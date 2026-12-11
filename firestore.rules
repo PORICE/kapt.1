@@ -1,0 +1,1671 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'bensonporice@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isWorkspaceOwner(workspaceId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerUid == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'role', 'organisationName', 'verificationStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'displayName', 'role', 'organisationName', 'verificationStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      data.uid is string && data.uid == userId && isValidId(data.uid) &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+      data.role in ['organiser', 'exhibitor', 'partner', 'super_admin'] &&
+      data.organisationName is string && data.organisationName.size() >= 1 && data.organisationName.size() <= 120 &&
+      data.verificationStatus in ['pending', 'verified', 'rejected'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateContact(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'country', 'updatedAt']) &&
+      data.keys().hasOnly(['uid', 'email', 'phone', 'country', 'website', 'updatedAt']) &&
+      data.uid is string && data.uid == userId && isValidId(data.uid) &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+      (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+      data.country is string && data.country.size() >= 1 && data.country.size() <= 80 &&
+      (!('website' in data) || (data.website is string && data.website.size() <= 200)) &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, userId) {
+      return data.keys().hasAll(['uid', 'permissionGroup', 'createdAt']) &&
+      data.keys().hasOnly(['uid', 'permissionGroup', 'createdAt']) &&
+      data.uid is string && data.uid == userId && isValidId(data.uid) &&
+      data.permissionGroup in ['super_admin', 'operations', 'finance', 'support'] &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidOrganisation(data, orgId) {
+      return data.keys().hasAll([
+        'id', 'name', 'type', 'ownerUid', 'country', 'verified', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'name', 'type', 'ownerUid', 'country', 'website', 'serviceLocations', 'verified', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == orgId && isValidId(data.id) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+      data.type in ['organiser', 'exhibitor', 'partner'] &&
+      data.ownerUid is string && isValidId(data.ownerUid) &&
+      data.country is string && data.country.size() >= 2 && data.country.size() <= 80 &&
+      (!('website' in data) || (data.website is string && data.website.size() <= 200)) &&
+      (!('serviceLocations' in data) || (data.serviceLocations is string && data.serviceLocations.size() <= 240)) &&
+      data.verified is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidExhibition(data, exhibitionId) {
+      return data.keys().hasAll([
+        'id', 'name', 'organiserUid', 'organiserName', 'country', 'city', 'venue',
+        'industry', 'startDate', 'endDate', 'expectedExhibitors', 'status',
+        'partnershipVerified', 'primaryColor', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'name', 'organiserUid', 'organiserName', 'country', 'city', 'venue',
+        'industry', 'startDate', 'endDate', 'expectedExhibitors', 'officialWebsite',
+        'description', 'welcomeMessage', 'bannerTagline', 'status', 'partnershipVerified',
+        'primaryColor', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == exhibitionId && isValidId(data.id) &&
+      data.name is string && data.name.size() >= 3 && data.name.size() <= 140 &&
+      data.organiserUid is string && isValidId(data.organiserUid) &&
+      data.organiserName is string && data.organiserName.size() >= 2 && data.organiserName.size() <= 120 &&
+      data.country is string && data.country.size() >= 2 && data.country.size() <= 80 &&
+      data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+      data.venue is string && data.venue.size() >= 2 && data.venue.size() <= 140 &&
+      data.industry is string && data.industry.size() >= 2 && data.industry.size() <= 80 &&
+      data.startDate is string && data.startDate.size() == 10 && data.startDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.endDate is string && data.endDate.size() == 10 && data.endDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.expectedExhibitors is number && data.expectedExhibitors >= 1 && data.expectedExhibitors <= 50000 &&
+      (!('officialWebsite' in data) || (data.officialWebsite is string && data.officialWebsite.size() <= 200)) &&
+      (!('description' in data) || (data.description is string && data.description.size() <= 1000)) &&
+      (!('welcomeMessage' in data) || (data.welcomeMessage is string && data.welcomeMessage.size() <= 240)) &&
+      (!('bannerTagline' in data) || (data.bannerTagline is string && data.bannerTagline.size() <= 140)) &&
+      data.status in [
+        'Draft', 'Pending verification', 'Upcoming', 'Preparing',
+        'Live', 'Reporting', 'Closed', 'Archived', 'Cancelled'
+      ] &&
+      data.partnershipVerified is bool &&
+      data.primaryColor is string && data.primaryColor.size() == 7 && data.primaryColor.matches('^#[0-9A-Fa-f]{6}$') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspace(data, workspaceId) {
+      return data.keys().hasAll([
+        'id', 'exhibitionId', 'exhibitionName', 'ownerUid', 'organiserUid',
+        'companyName', 'standNumber', 'licenceStatus', 'accessSource',
+        'readinessPercent', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'exhibitionId', 'exhibitionName', 'ownerUid', 'organiserUid',
+        'companyName', 'standNumber', 'licenceStatus', 'accessSource',
+        'invitationId', 'readinessPercent', 'plannedBudget', 'teamNotes',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == workspaceId && isValidId(data.id) &&
+      data.exhibitionId is string && isValidId(data.exhibitionId) &&
+      data.exhibitionName is string && data.exhibitionName.size() >= 3 && data.exhibitionName.size() <= 140 &&
+      data.ownerUid is string && isValidId(data.ownerUid) &&
+      data.organiserUid is string && isValidId(data.organiserUid) &&
+      data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 120 &&
+      data.standNumber is string && data.standNumber.size() <= 32 &&
+      data.licenceStatus in ['invited', 'active', 'expired'] &&
+      data.accessSource in ['organiser_invited', 'direct_request'] &&
+      (!('invitationId' in data) || (data.invitationId is string && data.invitationId.size() <= 128)) &&
+      data.readinessPercent is number && data.readinessPercent >= 0 && data.readinessPercent <= 100 &&
+      (!('plannedBudget' in data) || (data.plannedBudget is number && data.plannedBudget >= 0 && data.plannedBudget <= 10000000)) &&
+      (!('teamNotes' in data) || (data.teamNotes is string && data.teamNotes.size() <= 1500)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceTask(data, taskId) {
+      return data.keys().hasAll([
+        'id', 'title', 'category', 'assignee', 'dueDate', 'priority', 'completed', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'title', 'category', 'assignee', 'dueDate', 'priority', 'completed', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == taskId && isValidId(data.id) &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+      data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+      data.assignee is string && data.assignee.size() >= 1 && data.assignee.size() <= 80 &&
+      data.dueDate is string && data.dueDate.size() == 10 && data.dueDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.priority in ['High', 'Normal'] &&
+      data.completed is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceExpense(data, expenseId) {
+      return data.keys().hasAll([
+        'id', 'title', 'category', 'estimatedAmount', 'committedAmount', 'actualAmount', 'source', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'title', 'category', 'estimatedAmount', 'committedAmount', 'actualAmount', 'source', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == expenseId && isValidId(data.id) &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+      data.category in ['Exhibition space', 'Stand construction', 'Equipment rentals', 'Travel and accommodation', 'Other expenses'] &&
+      data.estimatedAmount is number && data.estimatedAmount >= 0 && data.estimatedAmount <= 5000000 &&
+      data.committedAmount is number && data.committedAmount >= 0 && data.committedAmount <= 5000000 &&
+      data.actualAmount is number && data.actualAmount >= 0 && data.actualAmount <= 5000000 &&
+      data.source in ['manual', 'kapt_order'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceTeamMember(data, memberId) {
+      return data.keys().hasAll(['id', 'name', 'email', 'roleTitle', 'status', 'createdAt']) &&
+      data.keys().hasOnly(['id', 'name', 'email', 'roleTitle', 'status', 'createdAt']) &&
+      data.id is string && data.id == memberId && isValidId(data.id) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+      data.roleTitle is string && data.roleTitle.size() >= 2 && data.roleTitle.size() <= 80 &&
+      data.status in ['invited', 'active'] &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidWorkspaceDocument(data, docId) {
+      return data.keys().hasAll(['id', 'title', 'category', 'referenceUrl', 'approvalStatus', 'createdAt']) &&
+      data.keys().hasOnly(['id', 'title', 'category', 'referenceUrl', 'approvalStatus', 'createdAt']) &&
+      data.id is string && data.id == docId && isValidId(data.id) &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+      data.category in ['Floorplan', 'Stand Design', 'Invoice', 'Logistics', 'Other'] &&
+      data.referenceUrl is string && data.referenceUrl.size() >= 1 && data.referenceUrl.size() <= 300 &&
+      data.approvalStatus in ['Draft', 'Submitted', 'Approved'] &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidInvitation(data, invitationId) {
+      return data.keys().hasAll([
+        'id', 'exhibitionId', 'exhibitionName', 'organiserUid', 'organiserName',
+        'companyName', 'contactName', 'contactEmail', 'standNumber', 'status', 'sentCount', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'exhibitionId', 'exhibitionName', 'organiserUid', 'organiserName',
+        'companyName', 'contactName', 'contactEmail', 'standNumber', 'status', 'sentCount', 'workspaceId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == invitationId && isValidId(data.id) &&
+      data.exhibitionId is string && isValidId(data.exhibitionId) &&
+      data.exhibitionName is string && data.exhibitionName.size() >= 3 && data.exhibitionName.size() <= 140 &&
+      data.organiserUid is string && isValidId(data.organiserUid) &&
+      data.organiserName is string && data.organiserName.size() >= 2 && data.organiserName.size() <= 120 &&
+      data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 120 &&
+      data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 80 &&
+      data.contactEmail is string && data.contactEmail.size() >= 3 && data.contactEmail.size() <= 120 &&
+      data.standNumber is string && data.standNumber.size() <= 32 &&
+      data.status in ['sent', 'accepted', 'revoked'] &&
+      data.sentCount is number && data.sentCount >= 1 && data.sentCount <= 100 &&
+      (!('workspaceId' in data) || (data.workspaceId is string && data.workspaceId.size() <= 128)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidLicenceBatch(data, batchId) {
+      return data.keys().hasAll([
+        'id', 'exhibitionId', 'exhibitionName', 'organiserUid', 'organiserName',
+        'batchCount', 'licenceQuantity', 'assignedCount', 'grossAmount',
+        'kaptShareAmount', 'organiserShareAmount', 'invoiceNumber',
+        'paymentStatus', 'paymentDeadline', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'exhibitionId', 'exhibitionName', 'organiserUid', 'organiserName',
+        'batchCount', 'licenceQuantity', 'assignedCount', 'grossAmount',
+        'kaptShareAmount', 'organiserShareAmount', 'invoiceNumber',
+        'paymentStatus', 'paymentDeadline', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == batchId && isValidId(data.id) &&
+      data.exhibitionId is string && isValidId(data.exhibitionId) &&
+      data.exhibitionName is string && data.exhibitionName.size() >= 3 && data.exhibitionName.size() <= 140 &&
+      data.organiserUid is string && isValidId(data.organiserUid) &&
+      data.organiserName is string && data.organiserName.size() >= 2 && data.organiserName.size() <= 120 &&
+      data.batchCount is number && data.batchCount >= 1 && data.batchCount <= 100 &&
+      data.licenceQuantity == data.batchCount * 50 &&
+      data.assignedCount is number && data.assignedCount >= 0 && data.assignedCount <= data.licenceQuantity &&
+      data.grossAmount == data.licenceQuantity * 100 &&
+      data.kaptShareAmount == data.licenceQuantity * 80 &&
+      data.organiserShareAmount == data.licenceQuantity * 20 &&
+      data.invoiceNumber is string && data.invoiceNumber.size() >= 4 && data.invoiceNumber.size() <= 40 &&
+      data.paymentStatus in ['Issued', 'Partially paid', 'Paid', 'Overdue', 'Cancelled'] &&
+      data.paymentDeadline is string && data.paymentDeadline.size() == 10 && data.paymentDeadline.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data, announcementId) {
+      return data.keys().hasAll(['id', 'exhibitionId', 'organiserUid', 'title', 'body', 'createdAt']) &&
+      data.keys().hasOnly(['id', 'exhibitionId', 'organiserUid', 'title', 'body', 'createdAt']) &&
+      data.id is string && data.id == announcementId && isValidId(data.id) &&
+      data.exhibitionId is string && isValidId(data.exhibitionId) &&
+      data.organiserUid is string && isValidId(data.organiserUid) &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+      data.body is string && data.body.size() >= 2 && data.body.size() <= 600 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidExclusivesProduct(data, productId) {
+      return data.keys().hasAll([
+        'id', 'name', 'category', 'description', 'dimensions', 'rentalPrice',
+        'totalStock', 'inventoryStatus', 'deliveryNotes', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'name', 'category', 'description', 'dimensions', 'rentalPrice',
+        'totalStock', 'inventoryStatus', 'deliveryNotes', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == productId && isValidId(data.id) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+      data.category in [
+        'Meeting furniture', 'Lounge furniture', 'Reception equipment',
+        'Electronics', 'Interactive equipment', 'Hospitality equipment'
+      ] &&
+      data.description is string && data.description.size() >= 2 && data.description.size() <= 400 &&
+      data.dimensions is string && data.dimensions.size() >= 2 && data.dimensions.size() <= 80 &&
+      data.rentalPrice is number && data.rentalPrice >= 1 && data.rentalPrice <= 100000 &&
+      data.totalStock is number && data.totalStock >= 0 && data.totalStock <= 5000 &&
+      data.inventoryStatus in [
+        'Available', 'Reserved', 'Confirmed', 'In transit', 'Delivered',
+        'In use', 'Returned', 'Maintenance', 'Damaged', 'Retired'
+      ] &&
+      data.deliveryNotes is string && data.deliveryNotes.size() >= 2 && data.deliveryNotes.size() <= 200 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidRentalOrder(data, orderId) {
+      return data.keys().hasAll([
+        'id', 'orderNumber', 'workspaceId', 'exhibitionId', 'exhibitionName',
+        'startDate', 'endDate', 'ownerUid', 'companyName', 'standNumber',
+        'itemSummary', 'productIds', 'subtotal', 'depositAmount', 'totalAmount',
+        'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'orderNumber', 'workspaceId', 'exhibitionId', 'exhibitionName',
+        'startDate', 'endDate', 'ownerUid', 'companyName', 'standNumber',
+        'packageName', 'itemSummary', 'productIds', 'subtotal', 'depositAmount',
+        'totalAmount', 'status', 'conditionNotes', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == orderId && isValidId(data.id) &&
+      data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 40 &&
+      data.workspaceId is string && isValidId(data.workspaceId) &&
+      data.exhibitionId is string && isValidId(data.exhibitionId) &&
+      data.exhibitionName is string && data.exhibitionName.size() >= 3 && data.exhibitionName.size() <= 140 &&
+      data.startDate is string && data.startDate.size() == 10 && data.startDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.endDate is string && data.endDate.size() == 10 && data.endDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.ownerUid is string && isValidId(data.ownerUid) &&
+      data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 120 &&
+      data.standNumber is string && data.standNumber.size() >= 1 && data.standNumber.size() <= 32 &&
+      (!('packageName' in data) || (data.packageName is string && data.packageName.size() <= 60)) &&
+      data.itemSummary is string && data.itemSummary.size() >= 2 && data.itemSummary.size() <= 400 &&
+      data.productIds is list && data.productIds.size() >= 1 && data.productIds.size() <= 20 && data.productIds[0] is string &&
+      data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 500000 &&
+      data.depositAmount is number && data.depositAmount >= 0 && data.depositAmount <= 200000 &&
+      data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 700000 &&
+      data.status in ['Confirmed', 'In transit', 'Delivered', 'In use', 'Returned', 'Closed', 'Cancelled'] &&
+      (!('conditionNotes' in data) || (data.conditionNotes is string && data.conditionNotes.size() <= 240)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPartnerProfile(data, partnerId) {
+      return data.keys().hasAll([
+        'id', 'ownerUid', 'companyName', 'serviceLocations', 'capabilities',
+        'portfolioHighlight', 'completedProjects', 'rating', 'verified', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'ownerUid', 'companyName', 'serviceLocations', 'capabilities',
+        'portfolioHighlight', 'completedProjects', 'rating', 'verified', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == partnerId && isValidId(data.id) &&
+      data.ownerUid is string && isValidId(data.ownerUid) &&
+      data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 120 &&
+      data.serviceLocations is string && data.serviceLocations.size() >= 2 && data.serviceLocations.size() <= 200 &&
+      data.capabilities is string && data.capabilities.size() >= 2 && data.capabilities.size() <= 240 &&
+      data.portfolioHighlight is string && data.portfolioHighlight.size() >= 2 && data.portfolioHighlight.size() <= 240 &&
+      data.completedProjects is number && data.completedProjects >= 0 && data.completedProjects <= 5000 &&
+      data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+      data.verified is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidStandBrief(data, briefId) {
+      return data.keys().hasAll([
+        'id', 'workspaceId', 'exhibitionId', 'exhibitionName', 'ownerUid',
+        'companyName', 'standDimensions', 'budgetRange', 'designPreferences',
+        'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'workspaceId', 'exhibitionId', 'exhibitionName', 'ownerUid',
+        'companyName', 'standDimensions', 'budgetRange', 'designPreferences',
+        'status', 'selectedQuotationId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == briefId && isValidId(data.id) &&
+      data.workspaceId is string && isValidId(data.workspaceId) &&
+      data.exhibitionId is string && isValidId(data.exhibitionId) &&
+      data.exhibitionName is string && data.exhibitionName.size() >= 3 && data.exhibitionName.size() <= 140 &&
+      data.ownerUid is string && isValidId(data.ownerUid) &&
+      data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 120 &&
+      data.standDimensions is string && data.standDimensions.size() >= 2 && data.standDimensions.size() <= 60 &&
+      data.budgetRange is string && data.budgetRange.size() >= 2 && data.budgetRange.size() <= 60 &&
+      data.designPreferences is string && data.designPreferences.size() >= 2 && data.designPreferences.size() <= 400 &&
+      data.status in ['Open', 'Quoted', 'Awarded', 'Cancelled'] &&
+      (!('selectedQuotationId' in data) || (data.selectedQuotationId is string && data.selectedQuotationId.size() <= 128)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidQuotation(data, quotationId) {
+      return data.keys().hasAll([
+        'id', 'briefId', 'briefOwnerUid', 'partnerId', 'partnerUid', 'partnerName',
+        'amount', 'scopeSummary', 'deliveryDays', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'briefId', 'briefOwnerUid', 'partnerId', 'partnerUid', 'partnerName',
+        'amount', 'scopeSummary', 'deliveryDays', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == quotationId && isValidId(data.id) &&
+      data.briefId is string && isValidId(data.briefId) &&
+      data.briefOwnerUid is string && isValidId(data.briefOwnerUid) &&
+      data.partnerId is string && isValidId(data.partnerId) &&
+      data.partnerUid is string && isValidId(data.partnerUid) &&
+      data.partnerName is string && data.partnerName.size() >= 2 && data.partnerName.size() <= 120 &&
+      data.amount is number && data.amount >= 100 && data.amount <= 5000000 &&
+      data.scopeSummary is string && data.scopeSummary.size() >= 2 && data.scopeSummary.size() <= 300 &&
+      data.deliveryDays is number && data.deliveryDays >= 1 && data.deliveryDays <= 365 &&
+      data.status in ['Submitted', 'Revised', 'Accepted', 'Declined'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidStandProject(data, projectId) {
+      return data.keys().hasAll([
+        'id', 'briefId', 'quotationId', 'exhibitionName', 'exhibitorUid', 'exhibitorCompany',
+        'partnerUid', 'partnerName', 'contractValue', 'commissionAmount',
+        'builderNetProceeds', 'stage', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'briefId', 'quotationId', 'exhibitionName', 'exhibitorUid', 'exhibitorCompany',
+        'partnerUid', 'partnerName', 'contractValue', 'commissionAmount',
+        'builderNetProceeds', 'stage', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == projectId && isValidId(data.id) &&
+      data.briefId is string && isValidId(data.briefId) &&
+      data.quotationId is string && isValidId(data.quotationId) &&
+      data.exhibitionName is string && data.exhibitionName.size() >= 3 && data.exhibitionName.size() <= 140 &&
+      data.exhibitorUid is string && isValidId(data.exhibitorUid) &&
+      data.exhibitorCompany is string && data.exhibitorCompany.size() >= 2 && data.exhibitorCompany.size() <= 120 &&
+      data.partnerUid is string && isValidId(data.partnerUid) &&
+      data.partnerName is string && data.partnerName.size() >= 2 && data.partnerName.size() <= 120 &&
+      data.contractValue is number && data.contractValue >= 100 && data.contractValue <= 5000000 &&
+      data.commissionAmount == data.contractValue * 0.1 &&
+      data.builderNetProceeds == data.contractValue - data.commissionAmount &&
+      data.stage in ['Contract confirmed', 'Design approval', 'Fabrication', 'Installation', 'Completed'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidCommission(data, commissionId) {
+      return data.keys().hasAll([
+        'id', 'projectId', 'partnerUid', 'partnerName', 'exhibitionName',
+        'invoiceNumber', 'contractValue', 'commissionRatePercent',
+        'commissionAmount', 'paymentStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'projectId', 'partnerUid', 'partnerName', 'exhibitionName',
+        'invoiceNumber', 'contractValue', 'commissionRatePercent',
+        'commissionAmount', 'paymentStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == commissionId && isValidId(data.id) &&
+      data.projectId is string && isValidId(data.projectId) &&
+      data.partnerUid is string && isValidId(data.partnerUid) &&
+      data.partnerName is string && data.partnerName.size() >= 2 && data.partnerName.size() <= 120 &&
+      data.exhibitionName is string && data.exhibitionName.size() >= 3 && data.exhibitionName.size() <= 140 &&
+      data.invoiceNumber is string && data.invoiceNumber.size() >= 4 && data.invoiceNumber.size() <= 40 &&
+      data.contractValue is number && data.contractValue >= 100 && data.contractValue <= 5000000 &&
+      data.commissionRatePercent == 10 &&
+      data.commissionAmount == data.contractValue * 0.1 &&
+      data.paymentStatus in ['Issued', 'Paid', 'Overdue', 'Disputed'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationLog(data, notificationId) {
+      return data.keys().hasAll([
+        'id', 'senderIdentity', 'recipientEmail', 'recipientName', 'subject',
+        'bodyPreview', 'triggerEvent', 'status', 'actorUid', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'senderIdentity', 'recipientEmail', 'recipientName', 'subject',
+        'bodyPreview', 'triggerEvent', 'exhibitionName', 'status', 'actorUid', 'createdAt'
+      ]) &&
+      data.id is string && data.id == notificationId && isValidId(data.id) &&
+      data.senderIdentity in [
+        'hello@kapt.com', 'organisers@kapt.com', 'exhibitors@kapt.com',
+        'partners@kapt.com', 'billing@kapt.com', 'exclusives@kapt.com', 'notifications@kapt.com'
+      ] &&
+      data.recipientEmail is string && data.recipientEmail.size() >= 3 && data.recipientEmail.size() <= 120 &&
+      data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 100 &&
+      data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 160 &&
+      data.bodyPreview is string && data.bodyPreview.size() >= 2 && data.bodyPreview.size() <= 600 &&
+      data.triggerEvent is string && data.triggerEvent.size() >= 2 && data.triggerEvent.size() <= 80 &&
+      (!('exhibitionName' in data) || (data.exhibitionName is string && data.exhibitionName.size() <= 140)) &&
+      data.status in ['Delivered', 'Queued'] &&
+      data.actorUid is string && isValidId(data.actorUid) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+        'actorUid', 'actorName', 'action', 'targetType', 'targetId', 'details', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'actorUid', 'actorName', 'action', 'targetType', 'targetId', 'details', 'createdAt'
+      ]) &&
+      data.actorUid is string && isValidId(data.actorUid) &&
+      data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 100 &&
+      data.action is string && data.action.size() >= 2 && data.action.size() <= 120 &&
+      data.targetType in [
+        'exhibition', 'user', 'organisation', 'workspace', 'licenceBatch',
+        'invitation', 'rentalOrder', 'project', 'commission', 'product', 'supportTicket'
+      ] &&
+      data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+      data.details is string && data.details.size() <= 400 &&
+      data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 4: Exhibition Engagement, Appointments, QR Leads & Analytics
+    // -------------------------------------------------------------------------
+    function isValidBookingProfile(data, profileId) {
+      return data.keys().hasAll([
+        'id', 'workspaceId', 'exhibitionId', 'exhibitionName', 'organiserUid', 'ownerUid',
+        'companyName', 'standNumber', 'meetingLocation', 'durationMinutes', 'bufferMinutes',
+        'maxDailyBookings', 'availableDates', 'timeSlots', 'representatives',
+        'bookingEnabled', 'qrEnabled', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'workspaceId', 'exhibitionId', 'exhibitionName', 'organiserUid', 'ownerUid',
+        'companyName', 'standNumber', 'tagline', 'meetingLocation', 'durationMinutes', 'bufferMinutes',
+        'maxDailyBookings', 'availableDates', 'timeSlots', 'representatives',
+        'bookingEnabled', 'qrEnabled', 'cancellationPolicy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == profileId && isValidId(data.id) &&
+      data.workspaceId is string && data.workspaceId == profileId && isValidId(data.workspaceId) &&
+      data.exhibitionId is string && isValidId(data.exhibitionId) &&
+      data.exhibitionName is string && data.exhibitionName.size() >= 3 && data.exhibitionName.size() <= 140 &&
+      data.organiserUid is string && isValidId(data.organiserUid) &&
+      data.ownerUid is string && isValidId(data.ownerUid) &&
+      data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 120 &&
+      data.standNumber is string && data.standNumber.size() >= 1 && data.standNumber.size() <= 32 &&
+      (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 160)) &&
+      data.meetingLocation is string && data.meetingLocation.size() >= 2 && data.meetingLocation.size() <= 120 &&
+      data.durationMinutes in [15, 30, 45, 60] &&
+      data.bufferMinutes is number && data.bufferMinutes >= 0 && data.bufferMinutes <= 60 &&
+      data.maxDailyBookings is number && data.maxDailyBookings >= 1 && data.maxDailyBookings <= 100 &&
+      data.availableDates is list && data.availableDates.size() >= 1 && data.availableDates.size() <= 60 &&
+      data.timeSlots is list && data.timeSlots.size() >= 1 && data.timeSlots.size() <= 40 &&
+      data.representatives is list && data.representatives.size() >= 1 && data.representatives.size() <= 20 &&
+      data.bookingEnabled is bool &&
+      data.qrEnabled is bool &&
+      (!('cancellationPolicy' in data) || (data.cancellationPolicy is string && data.cancellationPolicy.size() <= 200)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidBookedSlot(data, slotKey) {
+      return data.keys().hasAll([
+        'id', 'workspaceId', 'exhibitionId', 'slotDate', 'slotTime', 'durationMinutes', 'status', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'workspaceId', 'exhibitionId', 'slotDate', 'slotTime', 'durationMinutes', 'status', 'createdAt'
+      ]) &&
+      data.id is string && data.id == slotKey && isValidId(data.id) &&
+      data.workspaceId is string && isValidId(data.workspaceId) &&
+      data.exhibitionId is string && isValidId(data.exhibitionId) &&
+      data.slotDate is string && data.slotDate.size() == 10 && data.slotDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.slotTime is string && data.slotTime.size() >= 4 && data.slotTime.size() <= 10 &&
+      data.durationMinutes in [15, 30, 45, 60] &&
+      data.status in ['Booked', 'Cancelled'] &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidAppointment(data, appointmentId) {
+      return data.keys().hasAll([
+        'id', 'workspaceId', 'exhibitionId', 'exhibitionName', 'ownerUid', 'organiserUid',
+        'companyName', 'standNumber', 'passCode', 'slotDate', 'slotTime', 'durationMinutes',
+        'assignedRep', 'meetingLocation', 'visitorName', 'visitorEmail', 'visitorCompany',
+        'status', 'source', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'workspaceId', 'exhibitionId', 'exhibitionName', 'ownerUid', 'organiserUid',
+        'companyName', 'standNumber', 'passCode', 'slotDate', 'slotTime', 'durationMinutes',
+        'assignedRep', 'meetingLocation', 'visitorName', 'visitorEmail', 'visitorCompany',
+        'visitorJobTitle', 'visitorPhone', 'notes', 'status', 'source', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == appointmentId && isValidId(data.id) &&
+      data.workspaceId is string && isValidId(data.workspaceId) &&
+      data.exhibitionId is string && isValidId(data.exhibitionId) &&
+      data.exhibitionName is string && data.exhibitionName.size() >= 3 && data.exhibitionName.size() <= 140 &&
+      data.ownerUid is string && isValidId(data.ownerUid) &&
+      data.organiserUid is string && isValidId(data.organiserUid) &&
+      data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 120 &&
+      data.standNumber is string && data.standNumber.size() >= 1 && data.standNumber.size() <= 32 &&
+      data.passCode is string && data.passCode.size() >= 4 && data.passCode.size() <= 32 &&
+      data.slotDate is string && data.slotDate.size() == 10 && data.slotDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.slotTime is string && data.slotTime.size() >= 4 && data.slotTime.size() <= 10 &&
+      data.durationMinutes in [15, 30, 45, 60] &&
+      data.assignedRep is string && data.assignedRep.size() >= 1 && data.assignedRep.size() <= 80 &&
+      data.meetingLocation is string && data.meetingLocation.size() >= 2 && data.meetingLocation.size() <= 120 &&
+      data.visitorName is string && data.visitorName.size() >= 2 && data.visitorName.size() <= 100 &&
+      data.visitorEmail is string && data.visitorEmail.size() >= 3 && data.visitorEmail.size() <= 120 &&
+      data.visitorCompany is string && data.visitorCompany.size() >= 1 && data.visitorCompany.size() <= 120 &&
+      (!('visitorJobTitle' in data) || (data.visitorJobTitle is string && data.visitorJobTitle.size() <= 100)) &&
+      (!('visitorPhone' in data) || (data.visitorPhone is string && data.visitorPhone.size() <= 40)) &&
+      (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+      data.status in ['Scheduled', 'Checked in', 'Completed', 'Cancelled', 'Rescheduled'] &&
+      data.source in ['public_link', 'exhibitor_manual'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceLead(data, leadId, workspaceId) {
+      return data.keys().hasAll([
+        'id', 'workspaceId', 'exhibitionId', 'exhibitionName', 'fullName', 'email',
+        'company', 'source', 'rating', 'estimatedValue', 'consentGranted',
+        'captureDay', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'workspaceId', 'exhibitionId', 'exhibitionName', 'fullName', 'email',
+        'company', 'jobTitle', 'phone', 'source', 'rating', 'interestCategory',
+        'estimatedValue', 'assignedTo', 'followUpDate', 'notes', 'consentGranted',
+        'captureDay', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == leadId && isValidId(data.id) &&
+      data.workspaceId is string && data.workspaceId == workspaceId && isValidId(data.workspaceId) &&
+      data.exhibitionId is string && isValidId(data.exhibitionId) &&
+      data.exhibitionName is string && data.exhibitionName.size() >= 3 && data.exhibitionName.size() <= 140 &&
+      data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+      data.company is string && data.company.size() >= 1 && data.company.size() <= 120 &&
+      (!('jobTitle' in data) || (data.jobTitle is string && data.jobTitle.size() <= 100)) &&
+      (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+      data.source in ['Stand QR code', 'Appointment booking', 'Manual entry', 'CSV import', 'Public exhibitor page'] &&
+      data.rating in ['Hot', 'Warm', 'Cold'] &&
+      (!('interestCategory' in data) || (data.interestCategory is string && data.interestCategory.size() <= 80)) &&
+      data.estimatedValue is number && data.estimatedValue >= 0 && data.estimatedValue <= 10000000 &&
+      (!('assignedTo' in data) || (data.assignedTo is string && data.assignedTo.size() <= 80)) &&
+      (!('followUpDate' in data) || (data.followUpDate is string && (data.followUpDate.size() == 0 || (data.followUpDate.size() == 10 && data.followUpDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))))) &&
+      (!('notes' in data) || (data.notes is string && data.notes.size() <= 600)) &&
+      data.consentGranted is bool &&
+      data.captureDay is string && data.captureDay.size() == 10 && data.captureDay.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidEngagementStat(data, statId) {
+      return data.keys().hasAll([
+        'id', 'workspaceId', 'exhibitionId', 'organiserUid', 'ownerUid',
+        'companyName', 'standNumber', 'interactionsCount', 'uniqueVisitorsCount',
+        'appointmentsCount', 'qrScansCount', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'workspaceId', 'exhibitionId', 'organiserUid', 'ownerUid',
+        'companyName', 'standNumber', 'interactionsCount', 'uniqueVisitorsCount',
+        'appointmentsCount', 'qrScansCount', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == statId && isValidId(data.id) &&
+      data.workspaceId is string && data.workspaceId == statId && isValidId(data.workspaceId) &&
+      data.exhibitionId is string && isValidId(data.exhibitionId) &&
+      data.organiserUid is string && isValidId(data.organiserUid) &&
+      data.ownerUid is string && isValidId(data.ownerUid) &&
+      data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 120 &&
+      data.standNumber is string && data.standNumber.size() >= 1 && data.standNumber.size() <= 32 &&
+      data.interactionsCount is number && data.interactionsCount >= 0 && data.interactionsCount <= 1000000 &&
+      data.uniqueVisitorsCount is number && data.uniqueVisitorsCount >= 0 && data.uniqueVisitorsCount <= 1000000 &&
+      data.appointmentsCount is number && data.appointmentsCount >= 0 && data.appointmentsCount <= 1000000 &&
+      data.qrScansCount is number && data.qrScansCount >= 0 && data.qrScansCount <= 1000000 &&
+      data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 5: Centralised Customer Support
+    // -------------------------------------------------------------------------
+    function isValidSupportTicket(data, ticketId) {
+      return data.keys().hasAll([
+        'id', 'requesterUid', 'requesterName', 'requesterEmail', 'requesterRole',
+        'category', 'priority', 'subject', 'description', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'requesterUid', 'requesterName', 'requesterEmail', 'requesterRole',
+        'category', 'priority', 'subject', 'description', 'exhibitionName', 'workspaceId',
+        'status', 'assignedTeam', 'resolutionNotes', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == ticketId && isValidId(data.id) &&
+      data.requesterUid is string && isValidId(data.requesterUid) &&
+      data.requesterName is string && data.requesterName.size() >= 2 && data.requesterName.size() <= 100 &&
+      data.requesterEmail is string && data.requesterEmail.size() >= 3 && data.requesterEmail.size() <= 120 &&
+      data.requesterRole in ['organiser', 'exhibitor', 'partner'] &&
+      data.category in [
+        'Account access', 'Billing', 'Equipment rental',
+        'Stand construction', 'Appointments', 'Visitor QR', 'Technical'
+      ] &&
+      data.priority in ['Normal', 'Urgent'] &&
+      data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 140 &&
+      data.description is string && data.description.size() >= 5 && data.description.size() <= 1000 &&
+      (!('exhibitionName' in data) || (data.exhibitionName is string && data.exhibitionName.size() <= 140)) &&
+      (!('workspaceId' in data) || (data.workspaceId is string && data.workspaceId.size() <= 128)) &&
+      data.status in ['Open', 'In progress', 'Resolved'] &&
+      (!('assignedTeam' in data) || (data.assignedTeam is string && data.assignedTeam.size() <= 80)) &&
+      (!('resolutionNotes' in data) || (data.resolutionNotes is string && data.resolutionNotes.size() <= 600)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().role in ['organiser', 'exhibitor', 'partner'] &&
+            (
+              (incoming().role == 'exhibitor' && incoming().verificationStatus == 'verified') ||
+              (incoming().role in ['organiser', 'partner'] && incoming().verificationStatus == 'pending')
+            )
+          )
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['verificationStatus', 'role', 'organisationName', 'displayName', 'updatedAt'])
+          ) ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().verificationStatus == existing().verificationStatus &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'organisationName', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create, update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          (isOwner(userId) || isAdmin()) &&
+          isValidPrivateContact(incoming(), userId) &&
+          incoming().updatedAt == request.time;
+        allow delete: if false;
+      }
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(userId) &&
+        isValidAdminRecord(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /organisations/{orgId} {
+      allow get: if isValidId(orgId) && isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser() &&
+        isValidId(orgId) &&
+        isValidOrganisation(incoming(), orgId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().verified == false);
+
+      allow update: if isVerifiedUser() &&
+        isValidId(orgId) &&
+        isValidOrganisation(incoming(), orgId) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().type == existing().type &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['verified', 'name', 'country', 'website', 'serviceLocations', 'updatedAt'])
+          ) ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            incoming().verified == existing().verified &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'country', 'website', 'serviceLocations', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /exhibitions/{exhibitionId} {
+      allow get: if isValidId(exhibitionId) && (
+        existing().status in ['Upcoming', 'Preparing', 'Live', 'Reporting'] ||
+        isAdmin() ||
+        (isSignedIn() && existing().organiserUid == request.auth.uid)
+      );
+
+      allow list: if resource.data.status in ['Upcoming', 'Preparing', 'Live', 'Reporting'] ||
+        isAdmin() ||
+        (isSignedIn() && resource.data.organiserUid == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(exhibitionId) &&
+        isValidExhibition(incoming(), exhibitionId) &&
+        incoming().organiserUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().partnershipVerified == false &&
+            incoming().status in ['Draft', 'Pending verification']
+          )
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(exhibitionId) &&
+        isValidExhibition(incoming(), exhibitionId) &&
+        incoming().id == existing().id &&
+        incoming().organiserUid == existing().organiserUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        !(existing().status in ['Archived', 'Cancelled'] && !isAdmin()) &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'partnershipVerified', 'name', 'venue', 'city', 'country',
+              'industry', 'startDate', 'endDate', 'expectedExhibitors',
+              'officialWebsite', 'description', 'welcomeMessage', 'bannerTagline',
+              'primaryColor', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().organiserUid == request.auth.uid &&
+            incoming().partnershipVerified == existing().partnershipVerified &&
+            (
+              (
+                incoming().status in ['Draft', 'Pending verification'] &&
+                existing().status in ['Draft', 'Pending verification']
+              ) ||
+              incoming().status == existing().status
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'venue', 'city', 'country', 'industry', 'startDate', 'endDate',
+              'expectedExhibitors', 'officialWebsite', 'description', 'welcomeMessage',
+              'bannerTagline', 'primaryColor', 'status', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /workspaces/{workspaceId} {
+      allow get: if isValidId(workspaceId) && isSignedIn() && (
+        existing().ownerUid == request.auth.uid ||
+        existing().organiserUid == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid ||
+        resource.data.organiserUid == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(workspaceId) &&
+        isValidWorkspace(incoming(), workspaceId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/exhibitions/$(incoming().exhibitionId)) &&
+        incoming().organiserUid == get(/databases/$(database)/documents/exhibitions/$(incoming().exhibitionId)).data.organiserUid &&
+        (
+          isAdmin() ||
+          (incoming().accessSource == 'direct_request' && incoming().licenceStatus == 'active') ||
+          (
+            incoming().accessSource == 'organiser_invited' &&
+            incoming().licenceStatus == 'active' &&
+            'invitationId' in incoming() &&
+            isValidId(incoming().invitationId) &&
+            exists(/databases/$(database)/documents/invitations/$(incoming().invitationId))
+          )
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(workspaceId) &&
+        isValidWorkspace(incoming(), workspaceId) &&
+        incoming().id == existing().id &&
+        incoming().exhibitionId == existing().exhibitionId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().organiserUid == existing().organiserUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (existing().licenceStatus != 'expired' || isAdmin()) &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'licenceStatus', 'accessSource', 'standNumber', 'readinessPercent', 'plannedBudget', 'teamNotes', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            incoming().licenceStatus == existing().licenceStatus &&
+            incoming().accessSource == existing().accessSource &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'companyName', 'standNumber', 'readinessPercent', 'plannedBudget', 'teamNotes', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+
+      match /tasks/{taskId} {
+        allow get: if isValidId(workspaceId) && isValidId(taskId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+        allow list: if isValidId(workspaceId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(taskId) &&
+          (isWorkspaceOwner(workspaceId) || isAdmin()) &&
+          isValidWorkspaceTask(incoming(), taskId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(taskId) &&
+          (isWorkspaceOwner(workspaceId) || isAdmin()) &&
+          isValidWorkspaceTask(incoming(), taskId) &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'assignee', 'dueDate', 'priority', 'completed', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(workspaceId) && isValidId(taskId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+      }
+
+      match /expenses/{expenseId} {
+        allow get: if isValidId(workspaceId) && isValidId(expenseId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+        allow list: if isValidId(workspaceId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(expenseId) &&
+          (isWorkspaceOwner(workspaceId) || isAdmin()) &&
+          isValidWorkspaceExpense(incoming(), expenseId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(expenseId) &&
+          (isWorkspaceOwner(workspaceId) || isAdmin()) &&
+          isValidWorkspaceExpense(incoming(), expenseId) &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'estimatedAmount', 'committedAmount', 'actualAmount', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(workspaceId) && isValidId(expenseId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+      }
+
+      match /teamMembers/{memberId} {
+        allow get: if isValidId(workspaceId) && isValidId(memberId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+        allow list: if isValidId(workspaceId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(memberId) &&
+          (isWorkspaceOwner(workspaceId) || isAdmin()) &&
+          isValidWorkspaceTeamMember(incoming(), memberId) &&
+          incoming().createdAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(memberId) &&
+          (isWorkspaceOwner(workspaceId) || isAdmin()) &&
+          isValidWorkspaceTeamMember(incoming(), memberId) &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'roleTitle']);
+        allow delete: if isVerifiedUser() && isValidId(workspaceId) && isValidId(memberId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+      }
+
+      match /documents/{docId} {
+        allow get: if isValidId(workspaceId) && isValidId(docId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+        allow list: if isValidId(workspaceId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(docId) &&
+          (isWorkspaceOwner(workspaceId) || isAdmin()) &&
+          isValidWorkspaceDocument(incoming(), docId) &&
+          incoming().createdAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(docId) &&
+          (isWorkspaceOwner(workspaceId) || isAdmin()) &&
+          isValidWorkspaceDocument(incoming(), docId) &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'title', 'category', 'referenceUrl']);
+        allow delete: if isVerifiedUser() && isValidId(workspaceId) && isValidId(docId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+      }
+
+      match /leads/{leadId} {
+        allow get: if isValidId(workspaceId) && isValidId(leadId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+        allow list: if isValidId(workspaceId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+        allow create: if isValidId(workspaceId) &&
+          isValidId(leadId) &&
+          isValidWorkspaceLead(incoming(), leadId, workspaceId) &&
+          incoming().consentGranted == true &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (
+            (isVerifiedUser() && (isWorkspaceOwner(workspaceId) || isAdmin())) ||
+            (
+              exists(/databases/$(database)/documents/bookingProfiles/$(workspaceId)) &&
+              (
+                get(/databases/$(database)/documents/bookingProfiles/$(workspaceId)).data.qrEnabled == true ||
+                get(/databases/$(database)/documents/bookingProfiles/$(workspaceId)).data.bookingEnabled == true
+              ) &&
+              incoming().exhibitionId == get(/databases/$(database)/documents/bookingProfiles/$(workspaceId)).data.exhibitionId &&
+              incoming().source in ['Stand QR code', 'Appointment booking', 'Public exhibitor page']
+            )
+          );
+        allow update: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(leadId) &&
+          (isWorkspaceOwner(workspaceId) || isAdmin()) &&
+          isValidWorkspaceLead(incoming(), leadId, workspaceId) &&
+          incoming().id == existing().id &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().exhibitionId == existing().exhibitionId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'email', 'company', 'jobTitle', 'phone',
+            'rating', 'interestCategory', 'estimatedValue', 'assignedTo',
+            'followUpDate', 'notes', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedUser() && isValidId(workspaceId) && isValidId(leadId) && (isWorkspaceOwner(workspaceId) || isAdmin());
+      }
+    }
+
+    match /invitations/{invitationId} {
+      allow get: if isValidId(invitationId) && isSignedIn() && (
+        existing().organiserUid == request.auth.uid ||
+        existing().contactEmail == request.auth.token.email ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.organiserUid == request.auth.uid ||
+        resource.data.contactEmail == request.auth.token.email ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(invitationId) &&
+        isValidInvitation(incoming(), invitationId) &&
+        exists(/databases/$(database)/documents/exhibitions/$(incoming().exhibitionId)) &&
+        get(/databases/$(database)/documents/exhibitions/$(incoming().exhibitionId)).data.organiserUid == request.auth.uid &&
+        incoming().organiserUid == request.auth.uid &&
+        incoming().status == 'sent' &&
+        incoming().sentCount == 1 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(invitationId) &&
+        isValidInvitation(incoming(), invitationId) &&
+        incoming().id == existing().id &&
+        incoming().exhibitionId == existing().exhibitionId &&
+        incoming().organiserUid == existing().organiserUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            (existing().organiserUid == request.auth.uid || isAdmin()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['sentCount', 'status', 'standNumber', 'updatedAt'])
+          ) ||
+          (
+            existing().contactEmail == request.auth.token.email &&
+            existing().status == 'sent' &&
+            incoming().status == 'accepted' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'workspaceId', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /licenceBatches/{batchId} {
+      allow get: if isValidId(batchId) && isSignedIn() && (
+        existing().organiserUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.organiserUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(batchId) &&
+        isValidLicenceBatch(incoming(), batchId) &&
+        exists(/databases/$(database)/documents/exhibitions/$(incoming().exhibitionId)) &&
+        get(/databases/$(database)/documents/exhibitions/$(incoming().exhibitionId)).data.organiserUid == request.auth.uid &&
+        incoming().organiserUid == request.auth.uid &&
+        incoming().assignedCount == 0 &&
+        incoming().paymentStatus == 'Issued' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(batchId) &&
+        isValidLicenceBatch(incoming(), batchId) &&
+        incoming().id == existing().id &&
+        incoming().exhibitionId == existing().exhibitionId &&
+        incoming().organiserUid == existing().organiserUid &&
+        incoming().batchCount == existing().batchCount &&
+        incoming().licenceQuantity == existing().licenceQuantity &&
+        incoming().grossAmount == existing().grossAmount &&
+        incoming().kaptShareAmount == existing().kaptShareAmount &&
+        incoming().organiserShareAmount == existing().organiserShareAmount &&
+        incoming().invoiceNumber == existing().invoiceNumber &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'assignedCount', 'updatedAt'])
+          ) ||
+          (
+            existing().organiserUid == request.auth.uid &&
+            incoming().paymentStatus == existing().paymentStatus &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['assignedCount', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.exhibitionId is string;
+      allow create: if isVerifiedUser() &&
+        isValidId(announcementId) &&
+        isValidAnnouncement(incoming(), announcementId) &&
+        exists(/databases/$(database)/documents/exhibitions/$(incoming().exhibitionId)) &&
+        get(/databases/$(database)/documents/exhibitions/$(incoming().exhibitionId)).data.organiserUid == request.auth.uid &&
+        incoming().organiserUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 3: KAPT Exclusives & Stand Builder Marketplace
+    // -------------------------------------------------------------------------
+    match /exclusivesProducts/{productId} {
+      allow get: if isValidId(productId) && (existing().inventoryStatus != 'Retired' || isAdmin());
+      allow list: if resource.data.inventoryStatus != 'Retired' || isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(productId) &&
+        isValidExclusivesProduct(incoming(), productId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(productId) &&
+        isValidExclusivesProduct(incoming(), productId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'description', 'dimensions', 'rentalPrice',
+          'totalStock', 'inventoryStatus', 'deliveryNotes', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /rentalOrders/{orderId} {
+      // Signed-in users can read active/confirmed orders for date-overlap availability checking (no PII stored in rentalOrders)
+      allow get: if isValidId(orderId) && isSignedIn() && (
+        existing().ownerUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid ||
+        resource.data.status in ['Confirmed', 'In transit', 'Delivered', 'In use'] ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(orderId) &&
+        isValidRentalOrder(incoming(), orderId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'Confirmed' &&
+        exists(/databases/$(database)/documents/workspaces/$(incoming().workspaceId)) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(orderId) &&
+        isValidRentalOrder(incoming(), orderId) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().exhibitionId == existing().exhibitionId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        existing().status != 'Closed' &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'conditionNotes', 'updatedAt'])
+          ) ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            existing().status == 'Delivered' &&
+            incoming().status == 'In use' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /partners/{partnerId} {
+      allow get: if isValidId(partnerId) && (existing().verified == true || isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if resource.data.verified == true || isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(partnerId) &&
+        isValidPartnerProfile(incoming(), partnerId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().verified == false);
+      allow update: if isVerifiedUser() &&
+        isValidId(partnerId) &&
+        isValidPartnerProfile(incoming(), partnerId) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'verified', 'completedProjects', 'rating', 'companyName', 'serviceLocations',
+              'capabilities', 'portfolioHighlight', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            incoming().verified == existing().verified &&
+            incoming().completedProjects == existing().completedProjects &&
+            incoming().rating == existing().rating &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'companyName', 'serviceLocations', 'capabilities', 'portfolioHighlight', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /standBriefs/{briefId} {
+      allow get: if isValidId(briefId) && isSignedIn() && (
+        existing().ownerUid == request.auth.uid || existing().status in ['Open', 'Quoted'] || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid ||
+        resource.data.status in ['Open', 'Quoted'] ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(briefId) &&
+        isValidStandBrief(incoming(), briefId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'Open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(briefId) &&
+        isValidStandBrief(incoming(), briefId) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().exhibitionId == existing().exhibitionId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        existing().status != 'Cancelled' &&
+        (
+          isAdmin() ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'selectedQuotationId', 'updatedAt'])
+          ) ||
+          (
+            existing().status == 'Open' &&
+            incoming().status == 'Quoted' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /quotations/{quotationId} {
+      allow get: if isValidId(quotationId) && isSignedIn() && (
+        existing().briefOwnerUid == request.auth.uid ||
+        existing().partnerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.briefOwnerUid == request.auth.uid ||
+        resource.data.partnerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(quotationId) &&
+        isValidQuotation(incoming(), quotationId) &&
+        incoming().partnerUid == request.auth.uid &&
+        exists(/databases/$(database)/documents/standBriefs/$(incoming().briefId)) &&
+        incoming().briefOwnerUid == get(/databases/$(database)/documents/standBriefs/$(incoming().briefId)).data.ownerUid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(quotationId) &&
+        isValidQuotation(incoming(), quotationId) &&
+        incoming().id == existing().id &&
+        incoming().briefId == existing().briefId &&
+        incoming().briefOwnerUid == existing().briefOwnerUid &&
+        incoming().partnerUid == existing().partnerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().partnerUid == request.auth.uid &&
+            existing().status in ['Submitted', 'Revised'] &&
+            incoming().status == 'Revised' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['amount', 'scopeSummary', 'deliveryDays', 'status', 'updatedAt'])
+          ) ||
+          (
+            existing().briefOwnerUid == request.auth.uid &&
+            incoming().status in ['Accepted', 'Declined'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isSignedIn() && (
+        existing().exhibitorUid == request.auth.uid ||
+        existing().partnerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.exhibitorUid == request.auth.uid ||
+        resource.data.partnerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(projectId) &&
+        isValidStandProject(incoming(), projectId) &&
+        incoming().exhibitorUid == request.auth.uid &&
+        incoming().stage == 'Contract confirmed' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(projectId) &&
+        isValidStandProject(incoming(), projectId) &&
+        incoming().id == existing().id &&
+        incoming().briefId == existing().briefId &&
+        incoming().quotationId == existing().quotationId &&
+        incoming().exhibitorUid == existing().exhibitorUid &&
+        incoming().partnerUid == existing().partnerUid &&
+        incoming().contractValue == existing().contractValue &&
+        incoming().commissionAmount == existing().commissionAmount &&
+        incoming().builderNetProceeds == existing().builderNetProceeds &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || existing().partnerUid == request.auth.uid || existing().exhibitorUid == request.auth.uid) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /commissions/{commissionId} {
+      allow get: if isValidId(commissionId) && isSignedIn() && (
+        existing().partnerUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.partnerUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(commissionId) &&
+        isValidCommission(incoming(), commissionId) &&
+        incoming().paymentStatus == 'Issued' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(commissionId) &&
+        isValidCommission(incoming(), commissionId) &&
+        incoming().id == existing().id &&
+        incoming().projectId == existing().projectId &&
+        incoming().partnerUid == existing().partnerUid &&
+        incoming().contractValue == existing().contractValue &&
+        incoming().commissionAmount == existing().commissionAmount &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (
+        isAdmin() ||
+        existing().actorUid == request.auth.uid ||
+        existing().recipientEmail == request.auth.token.email
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.actorUid == request.auth.uid ||
+        resource.data.recipientEmail == request.auth.token.email
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(notificationId) &&
+        isValidNotificationLog(incoming(), notificationId) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(logId) &&
+        isValidAuditLog(incoming()) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 4: Booking Profiles, Slot Locks, Appointments & Aggregate Analytics
+    // -------------------------------------------------------------------------
+    match /bookingProfiles/{workspaceId} {
+      allow get: if isValidId(workspaceId) && (
+        (resource == null && (isWorkspaceOwner(workspaceId) || isAdmin())) ||
+        existing().bookingEnabled == true ||
+        existing().qrEnabled == true ||
+        isAdmin() ||
+        (isSignedIn() && (existing().ownerUid == request.auth.uid || existing().organiserUid == request.auth.uid))
+      );
+      allow list: if resource.data.bookingEnabled == true ||
+        resource.data.qrEnabled == true ||
+        isAdmin() ||
+        (isSignedIn() && (resource.data.ownerUid == request.auth.uid || resource.data.organiserUid == request.auth.uid));
+      allow create: if isVerifiedUser() &&
+        isValidId(workspaceId) &&
+        isValidBookingProfile(incoming(), workspaceId) &&
+        (isWorkspaceOwner(workspaceId) || isAdmin()) &&
+        incoming().ownerUid == get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerUid &&
+        incoming().organiserUid == get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.organiserUid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(workspaceId) &&
+        isValidBookingProfile(incoming(), workspaceId) &&
+        (isWorkspaceOwner(workspaceId) || isAdmin()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().exhibitionId == existing().exhibitionId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().organiserUid == existing().organiserUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'companyName', 'standNumber', 'tagline', 'meetingLocation',
+          'durationMinutes', 'bufferMinutes', 'maxDailyBookings',
+          'availableDates', 'timeSlots', 'representatives',
+          'bookingEnabled', 'qrEnabled', 'cancellationPolicy', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /bookedSlots/{slotKey} {
+        allow get: if isValidId(workspaceId) && isValidId(slotKey) && (
+          isWorkspaceOwner(workspaceId) ||
+          isAdmin() ||
+          (
+            exists(/databases/$(database)/documents/bookingProfiles/$(workspaceId)) &&
+            get(/databases/$(database)/documents/bookingProfiles/$(workspaceId)).data.bookingEnabled == true
+          )
+        );
+        allow list: if isValidId(workspaceId) && (
+          isWorkspaceOwner(workspaceId) ||
+          isAdmin() ||
+          (
+            exists(/databases/$(database)/documents/bookingProfiles/$(workspaceId)) &&
+            get(/databases/$(database)/documents/bookingProfiles/$(workspaceId)).data.bookingEnabled == true
+          )
+        );
+        allow create: if isValidId(workspaceId) &&
+          isValidId(slotKey) &&
+          isValidBookedSlot(incoming(), slotKey) &&
+          incoming().workspaceId == workspaceId &&
+          incoming().status == 'Booked' &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/bookingProfiles/$(workspaceId)) &&
+          get(/databases/$(database)/documents/bookingProfiles/$(workspaceId)).data.bookingEnabled == true &&
+          incoming().exhibitionId == get(/databases/$(database)/documents/bookingProfiles/$(workspaceId)).data.exhibitionId;
+        allow update: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(slotKey) &&
+          (isWorkspaceOwner(workspaceId) || isAdmin()) &&
+          isValidBookedSlot(incoming(), slotKey) &&
+          incoming().id == existing().id &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().exhibitionId == existing().exhibitionId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'slotDate', 'slotTime', 'durationMinutes']);
+        allow delete: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(slotKey) &&
+          (isWorkspaceOwner(workspaceId) || isAdmin());
+      }
+    }
+
+    match /appointments/{appointmentId} {
+      allow get: if isValidId(appointmentId) && isSignedIn() && (
+        existing().ownerUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isValidId(appointmentId) &&
+        isValidAppointment(incoming(), appointmentId) &&
+        incoming().status == 'Scheduled' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/bookingProfiles/$(incoming().workspaceId)) &&
+        get(/databases/$(database)/documents/bookingProfiles/$(incoming().workspaceId)).data.exhibitionId == incoming().exhibitionId &&
+        get(/databases/$(database)/documents/bookingProfiles/$(incoming().workspaceId)).data.ownerUid == incoming().ownerUid &&
+        get(/databases/$(database)/documents/bookingProfiles/$(incoming().workspaceId)).data.organiserUid == incoming().organiserUid &&
+        (
+          (isVerifiedUser() && (incoming().ownerUid == request.auth.uid || isAdmin())) ||
+          (
+            get(/databases/$(database)/documents/bookingProfiles/$(incoming().workspaceId)).data.bookingEnabled == true &&
+            incoming().source == 'public_link'
+          )
+        );
+      allow update: if isVerifiedUser() &&
+        isValidId(appointmentId) &&
+        isValidAppointment(incoming(), appointmentId) &&
+        (existing().ownerUid == request.auth.uid || isAdmin()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().exhibitionId == existing().exhibitionId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().organiserUid == existing().organiserUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'slotDate', 'slotTime', 'assignedRep', 'notes', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /engagementStats/{statId} {
+      allow get: if isValidId(statId) && isSignedIn() && (
+        (resource == null && (isWorkspaceOwner(statId) || isAdmin())) ||
+        existing().organiserUid == request.auth.uid ||
+        existing().ownerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.organiserUid == request.auth.uid ||
+        resource.data.ownerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(statId) &&
+        isValidEngagementStat(incoming(), statId) &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/bookingProfiles/$(statId)) &&
+        incoming().exhibitionId == get(/databases/$(database)/documents/bookingProfiles/$(statId)).data.exhibitionId &&
+        incoming().organiserUid == get(/databases/$(database)/documents/bookingProfiles/$(statId)).data.organiserUid &&
+        incoming().ownerUid == get(/databases/$(database)/documents/bookingProfiles/$(statId)).data.ownerUid &&
+        (
+          (isVerifiedUser() && (incoming().ownerUid == request.auth.uid || incoming().organiserUid == request.auth.uid || isAdmin())) ||
+          (
+            (get(/databases/$(database)/documents/bookingProfiles/$(statId)).data.bookingEnabled == true ||
+             get(/databases/$(database)/documents/bookingProfiles/$(statId)).data.qrEnabled == true) &&
+            incoming().interactionsCount <= 1 &&
+            incoming().uniqueVisitorsCount <= 1 &&
+            incoming().appointmentsCount <= 1 &&
+            incoming().qrScansCount <= 1
+          )
+        );
+      allow update: if isValidId(statId) &&
+        isValidEngagementStat(incoming(), statId) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().exhibitionId == existing().exhibitionId &&
+        incoming().organiserUid == existing().organiserUid &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'companyName', 'standNumber', 'interactionsCount', 'uniqueVisitorsCount',
+          'appointmentsCount', 'qrScansCount', 'updatedAt'
+        ]) &&
+        (
+          (isVerifiedUser() && (existing().ownerUid == request.auth.uid || existing().organiserUid == request.auth.uid || isAdmin())) ||
+          (
+            exists(/databases/$(database)/documents/bookingProfiles/$(statId)) &&
+            (get(/databases/$(database)/documents/bookingProfiles/$(statId)).data.bookingEnabled == true ||
+             get(/databases/$(database)/documents/bookingProfiles/$(statId)).data.qrEnabled == true) &&
+            incoming().companyName == existing().companyName &&
+            incoming().standNumber == existing().standNumber &&
+            incoming().interactionsCount >= existing().interactionsCount &&
+            incoming().interactionsCount <= existing().interactionsCount + 1 &&
+            incoming().uniqueVisitorsCount >= existing().uniqueVisitorsCount &&
+            incoming().uniqueVisitorsCount <= existing().uniqueVisitorsCount + 1 &&
+            incoming().appointmentsCount >= existing().appointmentsCount &&
+            incoming().appointmentsCount <= existing().appointmentsCount + 1 &&
+            incoming().qrScansCount >= existing().qrScansCount &&
+            incoming().qrScansCount <= existing().qrScansCount + 1
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /supportTickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && (
+        existing().requesterUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.requesterUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(ticketId) &&
+        isValidSupportTicket(incoming(), ticketId) &&
+        incoming().requesterUid == request.auth.uid &&
+        incoming().status == 'Open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(ticketId) &&
+        isValidSupportTicket(incoming(), ticketId) &&
+        isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().requesterUid == existing().requesterUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'priority', 'assignedTeam', 'resolutionNotes', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

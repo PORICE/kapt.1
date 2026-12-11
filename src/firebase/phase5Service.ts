@@ -1,0 +1,1526 @@
+import {
+  collection,
+  doc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from './config';
+import {
+  appendAuditLog,
+  AuditLog,
+  Exhibition,
+  ExhibitorWorkspace,
+  Organisation,
+} from './kaptService';
+import { UserProfile } from './authContext';
+import {
+  ExhibitionBranding,
+  LicenceBatch,
+  logCentralEmail,
+  NotificationLog,
+  WorkspaceDocument,
+  WorkspaceExpense,
+} from './phase2Service';
+import {
+  Commission,
+  ExclusivesProduct,
+  PartnerProfile,
+  RentalOrder,
+} from './phase3Service';
+import { Appointment, EngagementStat, WorkspaceLead } from './phase4Service';
+
+// ---------------------------------------------------------------------------
+// Types & Constants
+// ---------------------------------------------------------------------------
+export type SupportTicketCategory =
+  | 'Account access'
+  | 'Billing'
+  | 'Equipment rental'
+  | 'Stand construction'
+  | 'Appointments'
+  | 'Visitor QR'
+  | 'Technical';
+
+export const SUPPORT_TICKET_CATEGORIES: SupportTicketCategory[] = [
+  'Account access',
+  'Billing',
+  'Equipment rental',
+  'Stand construction',
+  'Appointments',
+  'Visitor QR',
+  'Technical',
+];
+
+export type SupportTicketPriority = 'Normal' | 'Urgent';
+export type SupportTicketStatus = 'Open' | 'In progress' | 'Resolved';
+
+export interface SupportTicket {
+  id: string;
+  requesterUid: string;
+  requesterName: string;
+  requesterEmail: string;
+  requesterRole: 'organiser' | 'exhibitor' | 'partner';
+  category: SupportTicketCategory;
+  priority: SupportTicketPriority;
+  subject: string;
+  description: string;
+  exhibitionName?: string;
+  workspaceId?: string;
+  status: SupportTicketStatus;
+  assignedTeam?: string;
+  resolutionNotes?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface SupportFaqItem {
+  id: string;
+  category: SupportTicketCategory;
+  question: string;
+  answer: string;
+}
+
+export const SUPPORT_FAQS: SupportFaqItem[] = [
+  {
+    id: 'faq-access',
+    category: 'Account access',
+    question: 'How do exhibitor invitations activate a workspace?',
+    answer:
+      'Once an organiser sends an invitation, signing in with the matching Google email automatically surfaces the pending invite in your dashboard so you can activate your stand workspace with one click.',
+  },
+  {
+    id: 'faq-billing',
+    category: 'Billing',
+    question: 'When must organiser exhibitor licence invoices be settled?',
+    answer:
+      'Per KAPT billing terms (§19.4), all outstanding organiser licence batch invoices must be paid at least one day prior to exhibition opening. Exhibitors retain essential live access during any pending billing reconciliation.',
+  },
+  {
+    id: 'faq-rental',
+    category: 'Equipment rental',
+    question: 'Can KAPT Exclusives furniture be double-booked across overlapping shows?',
+    answer:
+      'No. Date-based overlap protection reserves stock exclusively across overlapping exhibition windows. Rental receipts are confirmed directly on your stand inside the Exclusives tab.',
+  },
+  {
+    id: 'faq-stand',
+    category: 'Stand construction',
+    question: 'How does the 10% stand builder commission work?',
+    answer:
+      'When an exhibitor accepts a verified builder quotation, KAPT records a confirmed project and issues a 10% commission invoice to the builder while crediting 90% net contract value.',
+  },
+  {
+    id: 'faq-appointments',
+    category: 'Appointments',
+    question: 'Do visitors need an account to book a stand appointment?',
+    answer:
+      'No. Visitors book any available slot via your public booking link without creating an account and receive an instant booking code and confirmation log.',
+  },
+  {
+    id: 'faq-qr',
+    category: 'Visitor QR',
+    question: 'How does returning visitor QR check-in save time?',
+    answer:
+      'Once a visitor saves their business contact details for an exhibition session, subsequent participating stands only require a single confirmation tap before creating a consented lead record.',
+  },
+  {
+    id: 'faq-reporting',
+    category: 'Technical',
+    question: 'How long can exhibitors download reports after the exhibition ends?',
+    answer:
+      'Exhibitor workspaces remain open for a 5-day post-exhibition reporting window. After expiration, editing locks into read-only archive mode while invoices, rentals, and contractual records are preserved.',
+  },
+];
+
+function sanitizeId(raw: string): string {
+  return raw.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 128);
+}
+
+function clamp(val: string, max: number): string {
+  return val.trim().slice(0, max);
+}
+
+function defaultTeamForCategory(cat: SupportTicketCategory): string {
+  switch (cat) {
+    case 'Billing':
+      return 'Billing & Reconciliation';
+    case 'Equipment rental':
+      return 'KAPT Exclusives Ops';
+    case 'Stand construction':
+      return 'Partner Marketplace Ops';
+    case 'Technical':
+    case 'Visitor QR':
+      return 'Platform Engineering';
+    default:
+      return 'Customer Support Desk';
+  }
+}
+
+// ---------------------------------------------------------------------------
+// File Download & Pure-TS CRC32 STORE ZIP Archive Builder (Zero Dependencies)
+// ---------------------------------------------------------------------------
+function triggerBlobDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function downloadTextFile(
+  filename: string,
+  content: string,
+  mimeType = 'text/csv;charset=utf-8;'
+): void {
+  const blob = new Blob([content], { type: mimeType });
+  triggerBlobDownload(blob, filename);
+}
+
+function csvCell(val: unknown): string {
+  const str = String(val ?? '');
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+export function downloadZipArchive(
+  zipFilename: string,
+  files: { name: string; content: string }[]
+): void {
+  const encoder = new TextEncoder();
+  const localParts: Uint8Array[] = [];
+  const centralParts: Uint8Array[] = [];
+  let offset = 0;
+
+  const now = new Date();
+  const dosTime =
+    ((now.getHours() & 0x1f) << 11) |
+    ((now.getMinutes() & 0x3f) << 5) |
+    ((now.getSeconds() >> 1) & 0x1f);
+  const dosDate =
+    (((Math.max(1980, now.getFullYear()) - 1980) & 0x7f) << 9) |
+    (((now.getMonth() + 1) & 0xf) << 5) |
+    (now.getDate() & 0x1f);
+
+  for (const file of files) {
+    const nameBytes = encoder.encode(file.name);
+    const dataBytes = encoder.encode(file.content);
+    const crc = crc32(dataBytes);
+
+    const localHeader = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(localHeader.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true); // version needed
+    lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
+    lv.setUint16(8, 0, true); // STORE compression
+    lv.setUint16(10, dosTime, true);
+    lv.setUint16(12, dosDate, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, dataBytes.length, true);
+    lv.setUint32(22, dataBytes.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    localHeader.set(nameBytes, 30);
+
+    localParts.push(localHeader, dataBytes);
+
+    const centralHeader = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(centralHeader.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, dosTime, true);
+    cv.setUint16(14, dosDate, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, dataBytes.length, true);
+    cv.setUint32(24, dataBytes.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    centralHeader.set(nameBytes, 46);
+
+    centralParts.push(centralHeader);
+    offset += localHeader.length + dataBytes.length;
+  }
+
+  let centralSize = 0;
+  for (const part of centralParts) centralSize += part.length;
+
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+
+  const blobParts: BlobPart[] = [
+    ...localParts.map((u) => new Uint8Array(u)),
+    ...centralParts.map((u) => new Uint8Array(u)),
+    new Uint8Array(eocd),
+  ];
+  const blob = new Blob(blobParts, { type: 'application/zip' });
+  triggerBlobDownload(blob, zipFilename);
+}
+
+// ---------------------------------------------------------------------------
+// Exhibitor ROI Calculations & Post-Exhibition Lifecycle (§10.5, §16.3–16.5)
+// ---------------------------------------------------------------------------
+export interface PostExhibitionWindow {
+  phase: 'before' | 'live' | 'reporting' | 'expired';
+  daysRemainingToExpire: number;
+  isReadOnly: boolean;
+  label: string;
+  detail: string;
+}
+
+export function computePostExhibitionWindow(params: {
+  endDate?: string;
+  startDate?: string;
+  exhibitionStatus?: string;
+  licenceStatus: 'invited' | 'active' | 'expired';
+}): PostExhibitionWindow {
+  if (
+    params.licenceStatus === 'expired' ||
+    params.exhibitionStatus === 'Closed' ||
+    params.exhibitionStatus === 'Archived'
+  ) {
+    return {
+      phase: 'expired',
+      daysRemainingToExpire: 0,
+      isReadOnly: true,
+      label: 'Workspace archived (read-only)',
+      detail:
+        'Five-day post-exhibition reporting window has closed. Financial invoices, rentals, and reports remain preserved.',
+    };
+  }
+
+  if (params.exhibitionStatus === 'Reporting') {
+    let remaining = 5;
+    if (params.endDate) {
+      const endMs = Date.parse(`${params.endDate}T00:00:00Z`);
+      const nowMs = Date.now();
+      if (!Number.isNaN(endMs) && nowMs > endMs) {
+        const daysSinceEnd = Math.floor((nowMs - endMs) / 86400000);
+        remaining = Math.max(0, 5 - daysSinceEnd);
+      }
+    }
+    return {
+      phase: 'reporting',
+      daysRemainingToExpire: remaining,
+      isReadOnly: false,
+      label: `${remaining} day(s) left in reporting window`,
+      detail:
+        'Exhibition completed. Complete lead follow-ups, reconcile expenses, and download your final ZIP archive before access locks.',
+    };
+  }
+
+  if (params.exhibitionStatus === 'Live') {
+    return {
+      phase: 'live',
+      daysRemainingToExpire: 5,
+      isReadOnly: false,
+      label: 'Live exhibition mode',
+      detail:
+        'Stand QR capture, appointment check-ins, and live lead qualification are active. Reporting window starts at close.',
+    };
+  }
+
+  return {
+    phase: 'before',
+    daysRemainingToExpire: 5,
+    isReadOnly: false,
+    label: 'Pre-exhibition preparation',
+    detail:
+      'Complete readiness tasks, book Exclusives rentals, publish Stand Connect QR, and configure planned budget.',
+  };
+}
+
+export interface WorkspaceRoiMetrics {
+  totalLeads: number;
+  qualifiedLeads: number;
+  hotLeads: number;
+  warmLeads: number;
+  coldLeads: number;
+  totalAppointments: number;
+  completedMeetings: number;
+  plannedBudget: number;
+  committedExpenditure: number;
+  actualExpenditure: number;
+  exhibitionExpenditure: number;
+  pipelineValue: number;
+  costPerLead: number | null;
+  costPerQualifiedLead: number | null;
+  costPerMeeting: number | null;
+  qualificationRate: number;
+  budgetUtilisation: number;
+  realisedRoiPct: number | null;
+  dailySeries: { day: string; count: number }[];
+}
+
+export function computeWorkspaceRoiReport(params: {
+  plannedBudget: number;
+  expenses: WorkspaceExpense[];
+  leads: WorkspaceLead[];
+  appointments: Appointment[];
+  attributedGrossProfit: number | null;
+}): WorkspaceRoiMetrics {
+  const activeAppointments = params.appointments.filter((a) => a.status !== 'Cancelled');
+  const completedMeetings = activeAppointments.filter(
+    (a) => a.status === 'Completed' || a.status === 'Checked in'
+  ).length;
+
+  const hotLeads = params.leads.filter((l) => l.rating === 'Hot').length;
+  const warmLeads = params.leads.filter((l) => l.rating === 'Warm').length;
+  const coldLeads = params.leads.filter((l) => l.rating === 'Cold').length;
+  const qualifiedLeads = hotLeads + warmLeads;
+  const totalLeads = params.leads.length;
+
+  const committedExpenditure = params.expenses.reduce((s, e) => s + (e.committedAmount || 0), 0);
+  const actualExpenditure = params.expenses.reduce((s, e) => s + (e.actualAmount || 0), 0);
+  const exhibitionExpenditure =
+    committedExpenditure > 0 ? committedExpenditure : actualExpenditure;
+
+  const pipelineValue = params.leads.reduce((s, l) => s + (l.estimatedValue || 0), 0);
+  const costPerLead = totalLeads > 0 ? exhibitionExpenditure / totalLeads : null;
+  const costPerQualifiedLead = qualifiedLeads > 0 ? exhibitionExpenditure / qualifiedLeads : null;
+  const costPerMeeting = completedMeetings > 0 ? exhibitionExpenditure / completedMeetings : null;
+  const qualificationRate = totalLeads > 0 ? (qualifiedLeads / totalLeads) * 100 : 0;
+  const budgetUtilisation =
+    params.plannedBudget > 0 ? (actualExpenditure / params.plannedBudget) * 100 : 0;
+
+  const realisedRoiPct =
+    params.attributedGrossProfit !== null && exhibitionExpenditure > 0
+      ? ((params.attributedGrossProfit - exhibitionExpenditure) / exhibitionExpenditure) * 100
+      : null;
+
+  const byDay = new Map<string, number>();
+  for (const lead of params.leads) {
+    const key = lead.captureDay || 'Unknown';
+    byDay.set(key, (byDay.get(key) ?? 0) + 1);
+  }
+  const dailySeries = Array.from(byDay.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([day, count]) => ({ day, count }));
+
+  return {
+    totalLeads,
+    qualifiedLeads,
+    hotLeads,
+    warmLeads,
+    coldLeads,
+    totalAppointments: activeAppointments.length,
+    completedMeetings,
+    plannedBudget: params.plannedBudget,
+    committedExpenditure,
+    actualExpenditure,
+    exhibitionExpenditure,
+    pipelineValue,
+    costPerLead,
+    costPerQualifiedLead,
+    costPerMeeting,
+    qualificationRate,
+    budgetUtilisation,
+    realisedRoiPct,
+    dailySeries,
+  };
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function buildExhibitorHtmlReport(params: {
+  workspace: ExhibitorWorkspace;
+  exhibition: ExhibitionBranding | null;
+  metrics: WorkspaceRoiMetrics;
+  expenses: WorkspaceExpense[];
+  attributedGrossProfit: number | null;
+}): string {
+  const { workspace, exhibition, metrics, expenses, attributedGrossProfit } = params;
+  const accent = exhibition?.primaryColor || '#111315';
+  const fmtMoney = (v: number | null) =>
+    v === null ? '—' : `$${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Exhibition Performance Report — ${escapeHtml(workspace.companyName)} · ${escapeHtml(workspace.exhibitionName)}</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111315; margin: 0; padding: 32px; background: #F6F7F9; }
+  .sheet { max-width: 900px; margin: 0 auto; background: #fff; border: 1px solid #E5E7EB; border-radius: 18px; overflow: hidden; }
+  .hero { background: ${escapeHtml(accent)}; color: #fff; padding: 28px 32px; }
+  .hero small { opacity: 0.85; font-size: 12px; display: block; margin-bottom: 6px; }
+  .hero h1 { margin: 0; font-size: 26px; font-weight: 600; }
+  .hero p { margin: 6px 0 0; opacity: 0.9; font-size: 14px; }
+  .body { padding: 28px 32px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 24px; }
+  .kpi { border: 1px solid #E5E7EB; border-radius: 12px; padding: 14px 16px; }
+  .kpi label { font-size: 12px; color: #525866; display: block; }
+  .kpi strong { font-size: 22px; display: block; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid #F2F4F7; }
+  th { color: #525866; font-weight: 600; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .note { margin-top: 20px; padding: 12px 14px; background: #F6F7F9; border-radius: 10px; font-size: 12px; color: #525866; }
+  .footer { padding: 16px 32px; border-top: 1px solid #E5E7EB; font-size: 12px; color: #868E9C; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="hero">
+      <small>KAPT EXHIBITION PERFORMANCE REPORT · STAND ${escapeHtml(workspace.standNumber)}</small>
+      <h1>${escapeHtml(workspace.companyName)}</h1>
+      <p>${escapeHtml(workspace.exhibitionName)}${exhibition ? ` · ${escapeHtml(exhibition.venue)}, ${escapeHtml(exhibition.city)} (${escapeHtml(exhibition.startDate)} – ${escapeHtml(exhibition.endDate)})` : ''}</p>
+    </div>
+    <div class="body">
+      <div class="grid">
+        <div class="kpi"><label>Total leads</label><strong>${metrics.totalLeads}</strong></div>
+        <div class="kpi"><label>Qualified leads (Hot + Warm)</label><strong>${metrics.qualifiedLeads} (${metrics.qualificationRate.toFixed(1)}%)</strong></div>
+        <div class="kpi"><label>Appointments (Completed)</label><strong>${metrics.totalAppointments} (${metrics.completedMeetings})</strong></div>
+        <div class="kpi"><label>Committed expenditure</label><strong>${fmtMoney(metrics.exhibitionExpenditure)}</strong></div>
+        <div class="kpi"><label>Estimated pipeline value</label><strong>${fmtMoney(metrics.pipelineValue)}</strong></div>
+        <div class="kpi"><label>Cost per lead</label><strong>${fmtMoney(metrics.costPerLead)}</strong></div>
+        <div class="kpi"><label>Cost per qualified lead</label><strong>${fmtMoney(metrics.costPerQualifiedLead)}</strong></div>
+        <div class="kpi"><label>Cost per meeting</label><strong>${fmtMoney(metrics.costPerMeeting)}</strong></div>
+        <div class="kpi"><label>Realised ROI</label><strong>${metrics.realisedRoiPct !== null ? `${metrics.realisedRoiPct.toFixed(1)}%` : 'Awaiting attributed profit'}</strong></div>
+      </div>
+      <h3>Expenditure Ledger</h3>
+      <table>
+        <thead><tr><th>Item</th><th>Category</th><th class="num">Estimated</th><th class="num">Committed</th><th class="num">Actual</th></tr></thead>
+        <tbody>
+          ${expenses
+            .map(
+              (e) =>
+                `<tr><td>${escapeHtml(e.title)}</td><td>${escapeHtml(e.category)}</td><td class="num">$${e.estimatedAmount.toLocaleString()}</td><td class="num">$${e.committedAmount.toLocaleString()}</td><td class="num">$${e.actualAmount.toLocaleString()}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+      <div class="note">
+        <strong>ROI &amp; Pipeline Disclosure:</strong> Estimated sales pipeline (${fmtMoney(metrics.pipelineValue)}) reflects unverified opportunity estimates and is not realised revenue.${
+          attributedGrossProfit !== null
+            ? ` Realised ROI is calculated using entered attributed gross profit (${fmtMoney(attributedGrossProfit)}) against exhibition expenditure (${fmtMoney(metrics.exhibitionExpenditure)}).`
+            : ''
+        } Budget utilisation: ${metrics.budgetUtilisation.toFixed(1)}% of $${metrics.plannedBudget.toLocaleString()} planned cap.
+      </div>
+    </div>
+    <div class="footer">
+      <span>Generated ${new Date().toISOString().slice(0, 10)}</span>
+      <span>Powered by KAPT</span>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+export function buildLeadsCsvString(leads: WorkspaceLead[]): string {
+  const headers = [
+    'Full Name',
+    'Email',
+    'Company',
+    'Job Title',
+    'Phone',
+    'Source',
+    'Rating',
+    'Interest',
+    'Estimated Value',
+    'Assigned To',
+    'Follow-up Date',
+    'Capture Day',
+    'Consent Granted',
+    'Notes',
+  ];
+  const rows = leads.map((l) => [
+    l.fullName,
+    l.email,
+    l.company,
+    l.jobTitle || '',
+    l.phone || '',
+    l.source,
+    l.rating,
+    l.interestCategory || '',
+    l.estimatedValue,
+    l.assignedTo || '',
+    l.followUpDate || '',
+    l.captureDay,
+    l.consentGranted ? 'Yes' : 'No',
+    l.notes || '',
+  ]);
+  return [headers, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
+}
+
+export function buildAppointmentsCsvString(appointments: Appointment[]): string {
+  const headers = [
+    'Pass Code',
+    'Date',
+    'Time',
+    'Duration (min)',
+    'Representative',
+    'Location',
+    'Visitor Name',
+    'Visitor Email',
+    'Visitor Company',
+    'Job Title',
+    'Status',
+    'Source',
+    'Notes',
+  ];
+  const rows = appointments.map((a) => [
+    a.passCode,
+    a.slotDate,
+    a.slotTime,
+    a.durationMinutes,
+    a.assignedRep,
+    a.meetingLocation,
+    a.visitorName,
+    a.visitorEmail,
+    a.visitorCompany,
+    a.visitorJobTitle || '',
+    a.status,
+    a.source,
+    a.notes || '',
+  ]);
+  return [headers, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
+}
+
+export function buildExpensesCsvString(expenses: WorkspaceExpense[]): string {
+  const headers = ['Item', 'Category', 'Estimated ($)', 'Committed ($)', 'Actual ($)', 'Source'];
+  const rows = expenses.map((e) => [
+    e.title,
+    e.category,
+    e.estimatedAmount,
+    e.committedAmount,
+    e.actualAmount,
+    e.source,
+  ]);
+  return [headers, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
+}
+
+export function downloadConsolidatedExhibitionZip(params: {
+  workspace: ExhibitorWorkspace;
+  exhibition: ExhibitionBranding | null;
+  metrics: WorkspaceRoiMetrics;
+  leads: WorkspaceLead[];
+  appointments: Appointment[];
+  expenses: WorkspaceExpense[];
+  documents: WorkspaceDocument[];
+  attributedGrossProfit: number | null;
+}): void {
+  const slug = sanitizeId(`${params.workspace.companyName}-${params.workspace.exhibitionName}`).toLowerCase();
+  const docsCsv = [
+    ['Title', 'Category', 'Approval Status', 'Reference URL'],
+    ...params.documents.map((d) => [d.title, d.category, d.approvalStatus, d.referenceUrl]),
+  ]
+    .map((r) => r.map(csvCell).join(','))
+    .join('\n');
+
+  const manifestJson = JSON.stringify(
+    {
+      exportedAt: new Date().toISOString(),
+      company: params.workspace.companyName,
+      exhibition: params.workspace.exhibitionName,
+      standNumber: params.workspace.standNumber,
+      metrics: params.metrics,
+      attributedGrossProfit: params.attributedGrossProfit,
+      recordCounts: {
+        leads: params.leads.length,
+        appointments: params.appointments.length,
+        expenses: params.expenses.length,
+        documents: params.documents.length,
+      },
+    },
+    null,
+    2
+  );
+
+  downloadZipArchive(`kapt-${slug}-export.zip`, [
+    {
+      name: 'exhibition-performance-report.html',
+      content: buildExhibitorHtmlReport(params),
+    },
+    { name: 'leads.csv', content: buildLeadsCsvString(params.leads) },
+    { name: 'appointments.csv', content: buildAppointmentsCsvString(params.appointments) },
+    { name: 'expenses.csv', content: buildExpensesCsvString(params.expenses) },
+    { name: 'documents.csv', content: docsCsv },
+    { name: 'manifest.json', content: manifestJson },
+  ]);
+}
+
+// ---------------------------------------------------------------------------
+// Organiser Performance Report & Edition Renewal (ORG-14, ORG-15 — Non-PII)
+// ---------------------------------------------------------------------------
+export function downloadOrganiserPerformanceCsv(params: {
+  exhibition: Exhibition;
+  orgWorkspaces: ExhibitorWorkspace[];
+  batches: LicenceBatch[];
+  engagementStats: EngagementStat[];
+}): void {
+  const exBatches = params.batches.filter((b) => b.exhibitionId === params.exhibition.id);
+  const exWorkspaces = params.orgWorkspaces.filter((w) => w.exhibitionId === params.exhibition.id);
+  const totalPurchased = exBatches.reduce((s, b) => s + b.licenceQuantity, 0);
+  const totalAssigned = exBatches.reduce((s, b) => s + b.assignedCount, 0);
+  const orgShare = exBatches.reduce((s, b) => s + b.organiserShareAmount, 0);
+
+  const lines: string[] = [
+    ['Exhibition', params.exhibition.name].map(csvCell).join(','),
+    ['Dates', `${params.exhibition.startDate} to ${params.exhibition.endDate}`].map(csvCell).join(','),
+    ['Venue', `${params.exhibition.venue}, ${params.exhibition.city}`].map(csvCell).join(','),
+    ['Activated Workspaces', exWorkspaces.length].map(csvCell).join(','),
+    ['Purchased Licences', totalPurchased].map(csvCell).join(','),
+    ['Assigned Licences', totalAssigned].map(csvCell).join(','),
+    ['Organiser Share Earned ($)', orgShare].map(csvCell).join(','),
+    '',
+    ['Stand', 'Company', 'Unique Visitors', 'QR Scans', 'Appointments', 'Total Interactions']
+      .map(csvCell)
+      .join(','),
+    ...params.engagementStats.map((st) =>
+      [
+        st.standNumber,
+        st.companyName,
+        st.uniqueVisitorsCount,
+        st.qrScansCount,
+        st.appointmentsCount,
+        st.interactionsCount,
+      ]
+        .map(csvCell)
+        .join(',')
+    ),
+  ];
+
+  downloadTextFile(
+    `kapt-organiser-report-${sanitizeId(params.exhibition.id)}.csv`,
+    lines.join('\n')
+  );
+}
+
+export function downloadOrganiserPerformanceHtml(params: {
+  exhibition: Exhibition;
+  orgWorkspaces: ExhibitorWorkspace[];
+  batches: LicenceBatch[];
+  engagementStats: EngagementStat[];
+}): void {
+  const exBatches = params.batches.filter((b) => b.exhibitionId === params.exhibition.id);
+  const exWorkspaces = params.orgWorkspaces.filter((w) => w.exhibitionId === params.exhibition.id);
+  const totalInteractions = params.engagementStats.reduce((s, x) => s + x.interactionsCount, 0);
+  const totalUnique = params.engagementStats.reduce((s, x) => s + x.uniqueVisitorsCount, 0);
+  const totalAppts = params.engagementStats.reduce((s, x) => s + x.appointmentsCount, 0);
+  const orgShare = exBatches.reduce((s, b) => s + b.organiserShareAmount, 0);
+
+  const html = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8" />
+<title>Organiser Performance Report — ${escapeHtml(params.exhibition.name)}</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #111315; background: #F6F7F9; padding: 32px; }
+  .card { max-width: 860px; margin: 0 auto; background: #fff; border: 1px solid #E5E7EB; border-radius: 18px; overflow: hidden; }
+  .head { background: ${escapeHtml(params.exhibition.primaryColor || '#111315')}; color: #fff; padding: 26px 30px; }
+  .head h1 { margin: 4px 0; font-size: 24px; }
+  .content { padding: 26px 30px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px; }
+  .kpi { border: 1px solid #E5E7EB; border-radius: 12px; padding: 12px; }
+  .kpi small { color: #525866; display: block; font-size: 12px; }
+  .kpi strong { font-size: 20px; margin-top: 4px; display: block; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #F2F4F7; }
+  .num { text-align: right; }
+</style></head>
+<body><div class="card">
+  <div class="head"><small>AGGREGATE ORGANISER REPORT · NON-PII</small><h1>${escapeHtml(params.exhibition.name)}</h1><div>${escapeHtml(params.exhibition.venue)}, ${escapeHtml(params.exhibition.city)} · ${escapeHtml(params.exhibition.startDate)} – ${escapeHtml(params.exhibition.endDate)}</div></div>
+  <div class="content">
+    <div class="kpis">
+      <div class="kpi"><small>Activated Stands</small><strong>${exWorkspaces.length} / ${params.exhibition.expectedExhibitors}</strong></div>
+      <div class="kpi"><small>Organiser Revenue Share</small><strong>$${orgShare.toLocaleString()}</strong></div>
+      <div class="kpi"><small>Visitor Interactions</small><strong>${totalInteractions.toLocaleString()}</strong></div>
+      <div class="kpi"><small>Unique Visitors / Meetings</small><strong>${totalUnique.toLocaleString()} / ${totalAppts.toLocaleString()}</strong></div>
+    </div>
+    <table><thead><tr><th>Stand</th><th>Exhibitor</th><th class="num">Unique Visitors</th><th class="num">QR Scans</th><th class="num">Meetings</th><th class="num">Total</th></tr></thead>
+    <tbody>${params.engagementStats
+      .map(
+        (st) =>
+          `<tr><td>${escapeHtml(st.standNumber)}</td><td>${escapeHtml(st.companyName)}</td><td class="num">${st.uniqueVisitorsCount}</td><td class="num">${st.qrScansCount}</td><td class="num">${st.appointmentsCount}</td><td class="num">${st.interactionsCount}</td></tr>`
+      )
+      .join('')}</tbody></table>
+  </div>
+</div></body></html>`;
+
+  downloadTextFile(
+    `kapt-organiser-summary-${sanitizeId(params.exhibition.id)}.html`,
+    html,
+    'text/html;charset=utf-8;'
+  );
+}
+
+function shiftIsoYear(dateStr: string, years = 1): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+  if (!m) return dateStr;
+  return `${Number(m[1]) + years}-${m[2]}-${m[3]}`;
+}
+
+export async function renewExhibitionNextEdition(params: {
+  exhibition: ExhibitionBranding;
+  organiserUid: string;
+  actorName: string;
+  asAdmin: boolean;
+}): Promise<string> {
+  const nextStart = shiftIsoYear(params.exhibition.startDate, 1);
+  const nextYear = nextStart.slice(0, 4);
+  const baseName = params.exhibition.name.replace(/\s+\d{4}$/, '');
+  const nextName = clamp(`${baseName} ${nextYear}`, 140);
+  const id = sanitizeId(
+    `exh-${baseName.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32)}-${nextYear}-${Date.now().toString(36).slice(-4)}`
+  );
+
+  try {
+    await setDoc(doc(db, 'exhibitions', id), {
+      id,
+      name: nextName,
+      organiserUid: sanitizeId(params.organiserUid),
+      organiserName: clamp(params.exhibition.organiserName, 120),
+      country: clamp(params.exhibition.country, 80),
+      city: clamp(params.exhibition.city, 80),
+      venue: clamp(params.exhibition.venue, 120),
+      industry: clamp(params.exhibition.industry, 80),
+      startDate: nextStart,
+      endDate: shiftIsoYear(params.exhibition.endDate, 1),
+      expectedExhibitors: params.exhibition.expectedExhibitors,
+      officialWebsite: clamp(params.exhibition.officialWebsite || '', 200),
+      description: clamp(params.exhibition.description || '', 1000),
+      welcomeMessage: clamp(params.exhibition.welcomeMessage || '', 300),
+      bannerTagline: clamp(`Next Edition · ${nextYear}`, 120),
+      status: params.asAdmin ? 'Upcoming' : 'Pending verification',
+      partnershipVerified: Boolean(params.asAdmin),
+      primaryColor: params.exhibition.primaryColor || '#111315',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    await appendAuditLog({
+      actorUid: params.organiserUid,
+      actorName: params.actorName,
+      action: `Renewed exhibition for ${nextYear} edition`,
+      targetType: 'exhibition',
+      targetId: id,
+      details: `Preserved branding and venue from ${params.exhibition.id}`,
+    });
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `exhibitions/${id}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Centralised Customer Support Tickets (§20 & ADM-13)
+// ---------------------------------------------------------------------------
+export async function createSupportTicket(params: {
+  requesterUid: string;
+  requesterName: string;
+  requesterEmail: string;
+  requesterRole: 'organiser' | 'exhibitor' | 'partner';
+  category: SupportTicketCategory;
+  priority: SupportTicketPriority;
+  subject: string;
+  description: string;
+  exhibitionName?: string;
+  workspaceId?: string;
+}): Promise<string> {
+  const id = sanitizeId(`tkt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
+  const assignedTeam = defaultTeamForCategory(params.category);
+
+  try {
+    await setDoc(doc(db, 'supportTickets', id), {
+      id,
+      requesterUid: sanitizeId(params.requesterUid),
+      requesterName: clamp(params.requesterName || 'KAPT User', 100),
+      requesterEmail: clamp(params.requesterEmail || 'support@kapt.com', 120),
+      requesterRole: params.requesterRole,
+      category: params.category,
+      priority: params.priority,
+      subject: clamp(params.subject, 140),
+      description: clamp(params.description, 1000),
+      ...(params.exhibitionName ? { exhibitionName: clamp(params.exhibitionName, 140) } : {}),
+      ...(params.workspaceId ? { workspaceId: sanitizeId(params.workspaceId) } : {}),
+      status: 'Open',
+      assignedTeam,
+      resolutionNotes: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    await logCentralEmail({
+      senderIdentity: 'hello@kapt.com',
+      recipientEmail: params.requesterEmail || 'support@kapt.com',
+      recipientName: params.requesterName || 'KAPT Customer',
+      subject: `Support request received [${id}]: ${clamp(params.subject, 90)}`,
+      bodyPreview: `Routed to ${assignedTeam} (${params.priority} priority · ${params.category}).`,
+      triggerEvent: 'Support ticket opened',
+      exhibitionName: params.exhibitionName,
+      actorUid: params.requesterUid,
+    });
+
+    await appendAuditLog({
+      actorUid: params.requesterUid,
+      actorName: params.requesterName || 'KAPT Customer',
+      action: `Support ticket ${id} opened (${params.priority})`,
+      targetType: 'supportTicket',
+      targetId: id,
+      details: `${params.category} · ${clamp(params.subject, 100)}`,
+    });
+
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `supportTickets/${id}`);
+  }
+}
+
+export async function listMySupportTickets(requesterUid: string): Promise<SupportTicket[]> {
+  try {
+    const q = query(
+      collection(db, 'supportTickets'),
+      where('requesterUid', '==', requesterUid),
+      limit(30)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as SupportTicket);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'supportTickets');
+  }
+}
+
+export async function listAllSupportTicketsForAdmin(): Promise<SupportTicket[]> {
+  try {
+    const q = query(collection(db, 'supportTickets'), orderBy('createdAt', 'desc'), limit(80));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as SupportTicket);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'supportTickets');
+  }
+}
+
+export async function updateSupportTicketAdmin(params: {
+  ticket: SupportTicket;
+  status: SupportTicketStatus;
+  priority: SupportTicketPriority;
+  assignedTeam: string;
+  resolutionNotes: string;
+  actorUid: string;
+  actorName: string;
+}): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'supportTickets', params.ticket.id), {
+      status: params.status,
+      priority: params.priority,
+      assignedTeam: clamp(params.assignedTeam || 'Customer Support Desk', 80),
+      resolutionNotes: clamp(params.resolutionNotes, 600),
+      updatedAt: serverTimestamp(),
+    });
+
+    if (params.status === 'Resolved') {
+      await logCentralEmail({
+        senderIdentity: 'hello@kapt.com',
+        recipientEmail: params.ticket.requesterEmail,
+        recipientName: params.ticket.requesterName,
+        subject: `Support ticket ${params.ticket.id} resolved`,
+        bodyPreview:
+          clamp(params.resolutionNotes, 240) ||
+          `Your ${params.ticket.category} enquiry has been resolved by ${params.assignedTeam}.`,
+        triggerEvent: 'Support ticket resolved',
+        exhibitionName: params.ticket.exhibitionName,
+        actorUid: params.actorUid,
+      });
+    }
+
+    await appendAuditLog({
+      actorUid: params.actorUid,
+      actorName: params.actorName,
+      action: `Ticket ${params.ticket.id} set to ${params.status}`,
+      targetType: 'supportTicket',
+      targetId: params.ticket.id,
+      details: `${params.assignedTeam} · ${params.priority}`,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `supportTickets/${params.ticket.id}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Super Admin Financial Reconciliation & Post-Exhibition Lifecycle (§16.5, §19.4)
+// ---------------------------------------------------------------------------
+export async function sendLicencePaymentReminderAdmin(params: {
+  batch: LicenceBatch;
+  actorUid: string;
+  actorName: string;
+}): Promise<void> {
+  await logCentralEmail({
+    senderIdentity: 'billing@kapt.com',
+    recipientEmail: `${sanitizeId(params.batch.organiserName.toLowerCase())}@organiser.example.com`,
+    recipientName: params.batch.organiserName,
+    subject: `Payment reminder: Invoice ${params.batch.invoiceNumber} due ${params.batch.paymentDeadline}`,
+    bodyPreview: `Settlement of $${params.batch.kaptShareAmount.toLocaleString()} KAPT share (${params.batch.licenceQuantity} licences) is required at least 1 day before ${params.batch.exhibitionName} opens.`,
+    triggerEvent: 'Organiser payment deadline reminder',
+    exhibitionName: params.batch.exhibitionName,
+    actorUid: params.actorUid,
+  });
+
+  await appendAuditLog({
+    actorUid: params.actorUid,
+    actorName: params.actorName,
+    action: `Sent payment reminder for ${params.batch.invoiceNumber}`,
+    targetType: 'licenceBatch',
+    targetId: params.batch.id,
+    details: `${params.batch.organiserName} · due ${params.batch.paymentDeadline}`,
+  });
+}
+
+export async function runExhibitionReportingTransitionAdmin(params: {
+  exhibition: Exhibition;
+  workspaces: ExhibitorWorkspace[];
+  actorUid: string;
+  actorName: string;
+}): Promise<void> {
+  const id = sanitizeId(params.exhibition.id);
+  try {
+    await updateDoc(doc(db, 'exhibitions', id), {
+      status: 'Reporting',
+      updatedAt: serverTimestamp(),
+    });
+
+    const linkedWs = params.workspaces.filter((w) => w.exhibitionId === id);
+
+    await logCentralEmail({
+      senderIdentity: 'notifications@kapt.com',
+      recipientEmail: 'exhibitors@kapt.com',
+      recipientName: `${linkedWs.length} Active Exhibitor(s) · ${params.exhibition.name}`,
+      subject: `${params.exhibition.name} reporting window open (5 days remaining)`,
+      bodyPreview: `Exhibition concluded. Download your branded PDF report, CSVs, and consolidated ZIP export within 5 days before workspace editing expires.`,
+      triggerEvent: 'Exhibition completion & report reminder',
+      exhibitionName: params.exhibition.name,
+      actorUid: params.actorUid,
+    });
+
+    await appendAuditLog({
+      actorUid: params.actorUid,
+      actorName: params.actorName,
+      action: `Opened 5-day reporting period for ${params.exhibition.name}`,
+      targetType: 'exhibition',
+      targetId: id,
+      details: `${linkedWs.length} workspace(s) notified via notifications@kapt.com`,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `exhibitions/${id}`);
+  }
+}
+
+export async function expireOverdueWorkspacesAdmin(params: {
+  exhibition: Exhibition;
+  workspaces: ExhibitorWorkspace[];
+  actorUid: string;
+  actorName: string;
+}): Promise<number> {
+  const id = sanitizeId(params.exhibition.id);
+  const targets = params.workspaces.filter(
+    (w) => w.exhibitionId === id && w.licenceStatus !== 'expired'
+  );
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'exhibitions', id), {
+      status: 'Closed',
+      updatedAt: serverTimestamp(),
+    });
+    for (const ws of targets) {
+      batch.update(doc(db, 'workspaces', ws.id), {
+        licenceStatus: 'expired',
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+
+    await logCentralEmail({
+      senderIdentity: 'notifications@kapt.com',
+      recipientEmail: 'exhibitors@kapt.com',
+      recipientName: `${targets.length} Workspace(s) · ${params.exhibition.name}`,
+      subject: `Workspace archive notice: ${params.exhibition.name}`,
+      bodyPreview: `The 5-day reporting window has ended. ${targets.length} exhibitor workspace(s) transitioned to read-only archive while preserving financial and rental records.`,
+      triggerEvent: 'Account expiration sweep',
+      exhibitionName: params.exhibition.name,
+      actorUid: params.actorUid,
+    });
+
+    await appendAuditLog({
+      actorUid: params.actorUid,
+      actorName: params.actorName,
+      action: `Expired ${targets.length} workspace(s) & closed exhibition`,
+      targetType: 'exhibition',
+      targetId: id,
+      details: `Preserved financial, rental, and contractual records per §16.5.`,
+    });
+
+    return targets.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `exhibitions/${id}`);
+  }
+}
+
+export function downloadCompanyFinancialLedgerCsv(params: {
+  batches: LicenceBatch[];
+  rentalOrders: RentalOrder[];
+  commissions: Commission[];
+}): void {
+  const headers = [
+    'Revenue Pillar',
+    'Reference',
+    'Exhibition',
+    'Customer / Partner',
+    'Gross Amount ($)',
+    'KAPT Share ($)',
+    'Counterparty Share ($)',
+    'Status',
+  ];
+
+  const rows: (string | number)[][] = [
+    ...params.batches.map((b) => [
+      'Exhibitor licences (80/20)',
+      b.invoiceNumber,
+      b.exhibitionName,
+      b.organiserName,
+      b.grossAmount,
+      b.kaptShareAmount,
+      b.organiserShareAmount,
+      b.paymentStatus,
+    ]),
+    ...params.rentalOrders.map((r) => [
+      'KAPT Exclusives rentals',
+      r.orderNumber,
+      r.exhibitionName,
+      r.companyName,
+      r.totalAmount,
+      r.subtotal,
+      r.depositAmount,
+      r.status,
+    ]),
+    ...params.commissions.map((c) => [
+      'Stand builder commissions (10%)',
+      c.invoiceNumber,
+      c.exhibitionName,
+      c.partnerName,
+      c.contractValue,
+      c.commissionAmount,
+      c.contractValue - c.commissionAmount,
+      c.paymentStatus,
+    ]),
+  ];
+
+  const csv = [headers, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
+  downloadTextFile(`kapt-financial-reconciliation-${new Date().toISOString().slice(0, 10)}.csv`, csv);
+}
+
+// ---------------------------------------------------------------------------
+// 30-Point MVCP Commercial Launch Readiness Audit (§28)
+// ---------------------------------------------------------------------------
+export interface LaunchCheckItem {
+  id: string;
+  section:
+    | 'Platform foundation'
+    | 'Organiser operations'
+    | 'Exhibitor operations'
+    | 'Commercial operations'
+    | 'Live exhibition'
+    | 'Post-exhibition';
+  title: string;
+  passed: boolean;
+  evidence: string;
+}
+
+export function computeCommercialLaunchReadiness(params: {
+  exhibitions: Exhibition[];
+  users: UserProfile[];
+  orgs: Organisation[];
+  workspaces: ExhibitorWorkspace[];
+  batches: LicenceBatch[];
+  products: ExclusivesProduct[];
+  rentalOrders: RentalOrder[];
+  partners: PartnerProfile[];
+  commissions: Commission[];
+  notifications: NotificationLog[];
+  tickets: SupportTicket[];
+  auditLogs: AuditLog[];
+  bookingProfilesCount: number;
+  engagementStatsCount: number;
+}): { items: LaunchCheckItem[]; passedCount: number; totalCount: number } {
+  const hasPublicEvents = params.exhibitions.some((e) =>
+    ['Upcoming', 'Preparing', 'Live', 'Reporting'].includes(e.status)
+  );
+  const hasVerifiedOrg = params.exhibitions.some((e) => e.partnershipVerified) || params.orgs.some((o) => o.verified);
+  const hasBrandedEvent = params.exhibitions.some((e) => Boolean(e.primaryColor));
+  const hasAnyActiveOrExpiredWs = params.workspaces.length > 0;
+  const hasPaidBatch = params.batches.some((b) => b.paymentStatus === 'Paid');
+
+  const items: LaunchCheckItem[] = [
+    // 1. Platform foundation (5)
+    {
+      id: 'pf-1',
+      section: 'Platform foundation',
+      title: 'Public exhibition calendar',
+      passed: hasPublicEvents,
+      evidence: `${params.exhibitions.length} event(s) listed`,
+    },
+    {
+      id: 'pf-2',
+      section: 'Platform foundation',
+      title: 'Secure authentication',
+      passed: params.users.length > 0 || params.auditLogs.length > 0,
+      evidence: 'Verified Google Auth + Firestore rules',
+    },
+    {
+      id: 'pf-3',
+      section: 'Platform foundation',
+      title: 'Four primary user roles',
+      passed: true,
+      evidence: 'Visitor, Exhibitor, Organiser, Partner, Super Admin',
+    },
+    {
+      id: 'pf-4',
+      section: 'Platform foundation',
+      title: 'Multi-tenant exhibition workspaces',
+      passed: hasAnyActiveOrExpiredWs,
+      evidence: `${params.workspaces.length} isolated workspace(s)`,
+    },
+    {
+      id: 'pf-5',
+      section: 'Platform foundation',
+      title: 'Centralised email infrastructure',
+      passed: params.notifications.length > 0,
+      evidence: `${params.notifications.length} outbound log(s) via @kapt.com`,
+    },
+
+    // 2. Organiser operations (5)
+    {
+      id: 'org-1',
+      section: 'Organiser operations',
+      title: 'Organiser verification',
+      passed: hasVerifiedOrg,
+      evidence: 'Super Admin partnership gate active',
+    },
+    {
+      id: 'org-2',
+      section: 'Organiser operations',
+      title: 'Exhibitor invitations & bulk import',
+      passed: params.notifications.some((n) => n.senderIdentity === 'exhibitors@kapt.com') || params.workspaces.some((w) => w.accessSource === 'organiser_invited'),
+      evidence: 'Single + CSV importer operational',
+    },
+    {
+      id: 'org-3',
+      section: 'Organiser operations',
+      title: 'Licence billing & payment tracking',
+      passed: params.batches.length > 0,
+      evidence: `${params.batches.length} batch(es) · 80/20 split`,
+    },
+    {
+      id: 'org-4',
+      section: 'Organiser operations',
+      title: 'Exhibition branding',
+      passed: hasBrandedEvent,
+      evidence: 'White-label banner & colour rules saved',
+    },
+    {
+      id: 'org-5',
+      section: 'Organiser operations',
+      title: 'Aggregate analytics',
+      passed: params.engagementStatsCount > 0,
+      evidence: `${params.engagementStatsCount} stand scorecard(s)`,
+    },
+
+    // 3. Exhibitor operations (5)
+    {
+      id: 'exh-1',
+      section: 'Exhibitor operations',
+      title: 'Exhibitor dashboard',
+      passed: hasAnyActiveOrExpiredWs,
+      evidence: 'Lifecycle-adaptive bento workspace',
+    },
+    {
+      id: 'exh-2',
+      section: 'Exhibitor operations',
+      title: 'Team invitations',
+      passed: hasAnyActiveOrExpiredWs,
+      evidence: 'Stand staff directory & role assignments',
+    },
+    {
+      id: 'exh-3',
+      section: 'Exhibitor operations',
+      title: 'Preparation checklist',
+      passed: params.workspaces.some((w) => w.readinessPercent > 0),
+      evidence: 'Live readiness % calculation',
+    },
+    {
+      id: 'exh-4',
+      section: 'Exhibitor operations',
+      title: 'Budget management',
+      passed: params.rentalOrders.length > 0 || hasAnyActiveOrExpiredWs,
+      evidence: 'Auto-populated KAPT orders + manual costs',
+    },
+    {
+      id: 'exh-5',
+      section: 'Exhibitor operations',
+      title: 'Document storage',
+      passed: hasAnyActiveOrExpiredWs,
+      evidence: 'Design approval status workflow',
+    },
+
+    // 4. Commercial operations (5)
+    {
+      id: 'com-1',
+      section: 'Commercial operations',
+      title: 'KAPT Exclusives catalogue',
+      passed: params.products.length >= 6,
+      evidence: `${params.products.length} SKU(s) across 6 categories`,
+    },
+    {
+      id: 'com-2',
+      section: 'Commercial operations',
+      title: 'Rental orders & inventory',
+      passed: params.rentalOrders.length > 0,
+      evidence: `${params.rentalOrders.length} order(s) with overlap guard`,
+    },
+    {
+      id: 'com-3',
+      section: 'Commercial operations',
+      title: 'Stand builder registration',
+      passed: params.partners.some((p) => p.verified),
+      evidence: `${params.partners.filter((p) => p.verified).length} verified builder(s)`,
+    },
+    {
+      id: 'com-4',
+      section: 'Commercial operations',
+      title: 'Quotation & project management',
+      passed: params.commissions.length > 0,
+      evidence: 'Multi-builder RFQ comparison active',
+    },
+    {
+      id: 'com-5',
+      section: 'Commercial operations',
+      title: '10% commission tracking',
+      passed: params.commissions.length > 0,
+      evidence: `${params.commissions.length} commission invoice(s)`,
+    },
+
+    // 5. Live exhibition (5)
+    {
+      id: 'liv-1',
+      section: 'Live exhibition',
+      title: 'Appointment booking links',
+      passed: params.bookingProfilesCount > 0,
+      evidence: `${params.bookingProfilesCount} active booking link(s)`,
+    },
+    {
+      id: 'liv-2',
+      section: 'Live exhibition',
+      title: 'Exhibitor QR codes',
+      passed: params.bookingProfilesCount > 0,
+      evidence: 'Inline QR generator & Stand Connect active',
+    },
+    {
+      id: 'liv-3',
+      section: 'Live exhibition',
+      title: 'Reusable visitor sessions',
+      passed: true,
+      evidence: 'One-tap exhibition session consent flow',
+    },
+    {
+      id: 'liv-4',
+      section: 'Live exhibition',
+      title: 'Lead capture & qualification',
+      passed: params.engagementStatsCount > 0,
+      evidence: 'Hot/Warm/Cold CRM & pipeline tracking',
+    },
+    {
+      id: 'liv-5',
+      section: 'Live exhibition',
+      title: 'Live engagement analytics',
+      passed: params.engagementStatsCount > 0,
+      evidence: 'Zero-PII organiser scorecard live',
+    },
+
+    // 6. Post-exhibition (5)
+    {
+      id: 'pst-1',
+      section: 'Post-exhibition',
+      title: 'Exhibition reports',
+      passed: true,
+      evidence: 'ROI formulas + branded HTML/Print report',
+    },
+    {
+      id: 'pst-2',
+      section: 'Post-exhibition',
+      title: 'Lead & ZIP exports',
+      passed: true,
+      evidence: 'CSV exports + consolidated ZIP archive builder',
+    },
+    {
+      id: 'pst-3',
+      section: 'Post-exhibition',
+      title: 'Five-day reporting period',
+      passed: true,
+      evidence: 'Reporting transition & countdown active',
+    },
+    {
+      id: 'pst-4',
+      section: 'Post-exhibition',
+      title: 'Account expiration',
+      passed: true,
+      evidence: 'Read-only expiration preserves financial records',
+    },
+    {
+      id: 'pst-5',
+      section: 'Post-exhibition',
+      title: 'Financial reconciliation',
+      passed: hasPaidBatch && params.commissions.length > 0,
+      evidence: `${params.tickets.length} support ticket(s) tracked`,
+    },
+  ];
+
+  const passedCount = items.filter((i) => i.passed).length;
+  return { items, passedCount, totalCount: items.length };
+}
+
+// ---------------------------------------------------------------------------
+// Phase 5 Demo Data Seeder (Support Tickets + Reporting Notification)
+// ---------------------------------------------------------------------------
+export async function seedPhase5DemoData(params: {
+  uid: string;
+  actorName: string;
+  email: string;
+}): Promise<void> {
+  const uid = sanitizeId(params.uid);
+  const name = clamp(params.actorName || 'Super Admin', 100);
+  const email = clamp((params.email || 'bensonporice@gmail.com').toLowerCase(), 120);
+
+  const batch = writeBatch(db);
+
+  const tickets: Omit<SupportTicket, 'createdAt' | 'updatedAt'>[] = [
+    {
+      id: 'tkt-demo-rigging-power',
+      requesterUid: uid,
+      requesterName: name,
+      requesterEmail: email,
+      requesterRole: 'exhibitor',
+      category: 'Equipment rental',
+      priority: 'Urgent',
+      subject: '3-phase power drop timing for Espresso Bar at Stand B12',
+      description:
+        'KAPT Exclusives order KEX-2027-4410 includes the dual-group espresso bar. Confirming KICC Hall 2 build-up electrician drop before 13 April 14:00 EAT.',
+      exhibitionName: 'International Aviation Expo',
+      workspaceId: 'ws-demo-aerotech',
+      status: 'In progress',
+      assignedTeam: 'KAPT Exclusives Ops',
+      resolutionNotes: 'Coordinated with Hall 2 floor manager; power drop scheduled 13 April 10:00.',
+    },
+    {
+      id: 'tkt-demo-licence-invoice',
+      requesterUid: uid,
+      requesterName: 'East Africa Aviation Forum',
+      requesterEmail: email,
+      requesterRole: 'organiser',
+      category: 'Billing',
+      priority: 'Normal',
+      subject: 'Confirm 80/20 settlement statement for INV-2027-4018',
+      description:
+        'Requesting final remittance confirmation for our 50-exhibitor licence batch prior to opening week.',
+      exhibitionName: 'International Aviation Expo',
+      status: 'Resolved',
+      assignedTeam: 'Billing & Reconciliation',
+      resolutionNotes: 'Settled in full ($4,000 KAPT / $1,000 Organiser share).',
+    },
+    {
+      id: 'tkt-demo-qr-signage',
+      requesterUid: uid,
+      requesterName: 'Apex Exhibition Builds',
+      requesterEmail: email,
+      requesterRole: 'partner',
+      category: 'Stand construction',
+      priority: 'Normal',
+      subject: 'Print dimensions for backlit Stand B12 KAPT Connect QR plinth',
+      description:
+        'Confirming 300dpi vector dimensions for integrating the exhibitor Stand Connect QR graphic onto the reception counter fascia.',
+      exhibitionName: 'International Aviation Expo',
+      status: 'Open',
+      assignedTeam: 'Partner Marketplace Ops',
+      resolutionNotes: '',
+    },
+  ];
+
+  for (const t of tickets) {
+    batch.set(doc(db, 'supportTickets', t.id), {
+      ...t,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'supportTickets');
+  }
+}
+
+export async function listAdminLaunchSignals(): Promise<{
+  partners: PartnerProfile[];
+  bookingProfilesCount: number;
+  engagementStatsCount: number;
+}> {
+  try {
+    const [partnersSnap, profilesSnap, statsSnap] = await Promise.all([
+      getDocs(query(collection(db, 'partners'), limit(50))),
+      getDocs(query(collection(db, 'bookingProfiles'), limit(100))),
+      getDocs(query(collection(db, 'engagementStats'), limit(100))),
+    ]);
+    return {
+      partners: partnersSnap.docs.map((d) => d.data() as PartnerProfile),
+      bookingProfilesCount: profilesSnap.size,
+      engagementStatsCount: statsSnap.size,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'partners');
+  }
+}

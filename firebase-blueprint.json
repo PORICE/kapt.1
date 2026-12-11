@@ -1,0 +1,701 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public role and organisation identity for an authenticated KAPT user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["organiser", "exhibitor", "partner", "super_admin"] },
+        "organisationName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "verificationStatus": { "type": "string", "enum": ["pending", "verified", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "organisationName", "verificationStatus", "createdAt", "updatedAt"]
+    },
+    "UserPrivateContact": {
+      "title": "UserPrivateContact",
+      "description": "PII-isolated private contact details for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "country": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "website": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "country", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Registry document marking an authorised KAPT Super Admin UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "permissionGroup": { "type": "string", "enum": ["super_admin", "operations", "finance", "support"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "permissionGroup", "createdAt"]
+    },
+    "Organisation": {
+      "title": "Organisation",
+      "description": "Company or organiser entity registered on KAPT.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "type": { "type": "string", "enum": ["organiser", "exhibitor", "partner"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "country": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "website": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "serviceLocations": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "type", "ownerUid", "country", "verified", "createdAt", "updatedAt"]
+    },
+    "Exhibition": {
+      "title": "Exhibition",
+      "description": "Exhibition listing with lifecycle status, partnership verification, and organiser branding settings.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "organiserUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organiserName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "venue": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "industry": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "endDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "expectedExhibitors": { "type": "number" },
+        "officialWebsite": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "welcomeMessage": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "bannerTagline": { "type": "string", "minLength": 0, "maxLength": 140 },
+        "status": {
+          "type": "string",
+          "enum": ["Draft", "Pending verification", "Upcoming", "Preparing", "Live", "Reporting", "Closed", "Archived", "Cancelled"]
+        },
+        "partnershipVerified": { "type": "boolean" },
+        "primaryColor": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "name", "organiserUid", "organiserName", "country", "city", "venue",
+        "industry", "startDate", "endDate", "expectedExhibitors", "status",
+        "partnershipVerified", "primaryColor", "createdAt", "updatedAt"
+      ]
+    },
+    "ExhibitorWorkspace": {
+      "title": "ExhibitorWorkspace",
+      "description": "Event-specific multi-tenant workspace linking an exhibiting company to an exhibition.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionName": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organiserUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "standNumber": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "licenceStatus": { "type": "string", "enum": ["invited", "active", "expired"] },
+        "accessSource": { "type": "string", "enum": ["organiser_invited", "direct_request"] },
+        "invitationId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "readinessPercent": { "type": "number" },
+        "plannedBudget": { "type": "number" },
+        "teamNotes": { "type": "string", "minLength": 0, "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "exhibitionId", "exhibitionName", "ownerUid", "organiserUid",
+        "companyName", "standNumber", "licenceStatus", "accessSource",
+        "readinessPercent", "createdAt", "updatedAt"
+      ]
+    },
+    "WorkspaceTask": {
+      "title": "WorkspaceTask",
+      "description": "Exhibition preparation checklist task inside an exhibitor workspace.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "assignee": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "dueDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "priority": { "type": "string", "enum": ["High", "Normal"] },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "category", "assignee", "dueDate", "priority", "completed", "createdAt", "updatedAt"]
+    },
+    "WorkspaceExpense": {
+      "title": "WorkspaceExpense",
+      "description": "Estimated, committed, and actual exhibition expense item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "category": {
+          "type": "string",
+          "enum": ["Exhibition space", "Stand construction", "Equipment rentals", "Travel and accommodation", "Other expenses"]
+        },
+        "estimatedAmount": { "type": "number" },
+        "committedAmount": { "type": "number" },
+        "actualAmount": { "type": "number" },
+        "source": { "type": "string", "enum": ["manual", "kapt_order"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "category", "estimatedAmount", "committedAmount", "actualAmount", "source", "createdAt", "updatedAt"]
+    },
+    "WorkspaceTeamMember": {
+      "title": "WorkspaceTeamMember",
+      "description": "Team member invited into an exhibitor workspace under the company licence.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "roleTitle": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["invited", "active"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "email", "roleTitle", "status", "createdAt"]
+    },
+    "WorkspaceDocument": {
+      "title": "WorkspaceDocument",
+      "description": "Exhibition document reference and stand design approval record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["Floorplan", "Stand Design", "Invoice", "Logistics", "Other"] },
+        "referenceUrl": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "approvalStatus": { "type": "string", "enum": ["Draft", "Submitted", "Approved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "category", "referenceUrl", "approvalStatus", "createdAt"]
+    },
+    "Invitation": {
+      "title": "Invitation",
+      "description": "Organiser-issued invitation onboarding an exhibiting company.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionName": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "organiserUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organiserName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "contactName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "contactEmail": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "standNumber": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "status": { "type": "string", "enum": ["sent", "accepted", "revoked"] },
+        "sentCount": { "type": "number" },
+        "workspaceId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "exhibitionId", "exhibitionName", "organiserUid", "organiserName",
+        "companyName", "contactName", "contactEmail", "standNumber",
+        "status", "sentCount", "createdAt", "updatedAt"
+      ]
+    },
+    "LicenceBatch": {
+      "title": "LicenceBatch",
+      "description": "Organiser purchase of exhibitor licences in batches of 50.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionName": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "organiserUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organiserName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "batchCount": { "type": "number" },
+        "licenceQuantity": { "type": "number" },
+        "assignedCount": { "type": "number" },
+        "grossAmount": { "type": "number" },
+        "kaptShareAmount": { "type": "number" },
+        "organiserShareAmount": { "type": "number" },
+        "invoiceNumber": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "paymentStatus": { "type": "string", "enum": ["Issued", "Partially paid", "Paid", "Overdue", "Cancelled"] },
+        "paymentDeadline": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "exhibitionId", "exhibitionName", "organiserUid", "organiserName",
+        "batchCount", "licenceQuantity", "assignedCount", "grossAmount",
+        "kaptShareAmount", "organiserShareAmount", "invoiceNumber",
+        "paymentStatus", "paymentDeadline", "createdAt", "updatedAt"
+      ]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Exhibition-wide organiser announcement.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organiserUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "exhibitionId", "organiserUid", "title", "body", "createdAt"]
+    },
+    "ExclusivesProduct": {
+      "title": "ExclusivesProduct",
+      "description": "KAPT Exclusives direct rental catalogue product and inventory item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": {
+          "type": "string",
+          "enum": ["Meeting furniture", "Lounge furniture", "Reception equipment", "Electronics", "Interactive equipment", "Hospitality equipment"]
+        },
+        "description": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "dimensions": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "rentalPrice": { "type": "number" },
+        "totalStock": { "type": "number" },
+        "inventoryStatus": {
+          "type": "string",
+          "enum": ["Available", "Reserved", "Confirmed", "In transit", "Delivered", "In use", "Returned", "Maintenance", "Damaged", "Retired"]
+        },
+        "deliveryNotes": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "name", "category", "description", "dimensions",
+        "rentalPrice", "totalStock", "inventoryStatus", "deliveryNotes",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "RentalOrder": {
+      "title": "RentalOrder",
+      "description": "Date-bounded KAPT Exclusives equipment rental order with deposit and delivery tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionName": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "endDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "standNumber": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "packageName": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "itemSummary": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "productIds": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "depositAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["Confirmed", "In transit", "Delivered", "In use", "Returned", "Closed", "Cancelled"]
+        },
+        "conditionNotes": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "orderNumber", "workspaceId", "exhibitionId", "exhibitionName",
+        "startDate", "endDate", "ownerUid", "companyName", "standNumber",
+        "itemSummary", "productIds", "subtotal", "depositAmount", "totalAmount",
+        "status", "createdAt", "updatedAt"
+      ]
+    },
+    "PartnerProfile": {
+      "title": "PartnerProfile",
+      "description": "Verified stand builder marketplace profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "serviceLocations": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "capabilities": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "portfolioHighlight": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "completedProjects": { "type": "number" },
+        "rating": { "type": "number" },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "ownerUid", "companyName", "serviceLocations", "capabilities",
+        "portfolioHighlight", "completedProjects", "rating", "verified",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "StandBrief": {
+      "title": "StandBrief",
+      "description": "Exhibitor Request for Quotation (RFQ) brief for stand construction.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionName": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "standDimensions": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "budgetRange": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "designPreferences": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "status": { "type": "string", "enum": ["Open", "Quoted", "Awarded", "Cancelled"] },
+        "selectedQuotationId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "workspaceId", "exhibitionId", "exhibitionName", "ownerUid",
+        "companyName", "standDimensions", "budgetRange", "designPreferences",
+        "status", "createdAt", "updatedAt"
+      ]
+    },
+    "Quotation": {
+      "title": "Quotation",
+      "description": "Stand builder quotation submitted against an exhibitor StandBrief.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "briefId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "briefOwnerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "partnerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "partnerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "partnerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "amount": { "type": "number" },
+        "scopeSummary": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "deliveryDays": { "type": "number" },
+        "status": { "type": "string", "enum": ["Submitted", "Revised", "Accepted", "Declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "briefId", "briefOwnerUid", "partnerId", "partnerUid", "partnerName",
+        "amount", "scopeSummary", "deliveryDays", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "StandProject": {
+      "title": "StandProject",
+      "description": "Confirmed stand construction contract with 10% KAPT commission calculation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "briefId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "quotationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionName": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "exhibitorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitorCompany": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "partnerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "partnerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "contractValue": { "type": "number" },
+        "commissionAmount": { "type": "number" },
+        "builderNetProceeds": { "type": "number" },
+        "stage": {
+          "type": "string",
+          "enum": ["Contract confirmed", "Design approval", "Fabrication", "Installation", "Completed"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "briefId", "quotationId", "exhibitionName", "exhibitorUid", "exhibitorCompany",
+        "partnerUid", "partnerName", "contractValue", "commissionAmount",
+        "builderNetProceeds", "stage", "createdAt", "updatedAt"
+      ]
+    },
+    "Commission": {
+      "title": "Commission",
+      "description": "10% KAPT marketplace commission statement per confirmed stand project.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "partnerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "partnerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "exhibitionName": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "invoiceNumber": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "contractValue": { "type": "number" },
+        "commissionRatePercent": { "type": "number" },
+        "commissionAmount": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["Issued", "Paid", "Overdue", "Disputed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "projectId", "partnerUid", "partnerName", "exhibitionName",
+        "invoiceNumber", "contractValue", "commissionRatePercent",
+        "commissionAmount", "paymentStatus", "createdAt", "updatedAt"
+      ]
+    },
+    "NotificationLog": {
+      "title": "NotificationLog",
+      "description": "Centralised KAPT outbound email communication log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderIdentity": {
+          "type": "string",
+          "enum": ["hello@kapt.com", "organisers@kapt.com", "exhibitors@kapt.com", "partners@kapt.com", "billing@kapt.com", "exclusives@kapt.com", "notifications@kapt.com"]
+        },
+        "recipientEmail": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "recipientName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "bodyPreview": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "triggerEvent": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "exhibitionName": { "type": "string", "minLength": 0, "maxLength": 140 },
+        "status": { "type": "string", "enum": ["Delivered", "Queued"] },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "senderIdentity", "recipientEmail", "recipientName", "subject", "bodyPreview", "triggerEvent", "status", "actorUid", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative and operational audit log entry.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "targetType": {
+          "type": "string",
+          "enum": ["exhibition", "user", "organisation", "workspace", "licenceBatch", "invitation", "rentalOrder", "project", "commission", "product", "supportTicket"]
+        },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "details": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorName", "action", "targetType", "targetId", "details", "createdAt"]
+    },
+    "BookingProfile": {
+      "title": "BookingProfile",
+      "description": "Public zero-PII exhibitor stand booking and QR check-in configuration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionName": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "organiserUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "standNumber": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "tagline": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "meetingLocation": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "durationMinutes": { "type": "number" },
+        "bufferMinutes": { "type": "number" },
+        "maxDailyBookings": { "type": "number" },
+        "availableDates": { "type": "array" },
+        "timeSlots": { "type": "array" },
+        "representatives": { "type": "array" },
+        "bookingEnabled": { "type": "boolean" },
+        "qrEnabled": { "type": "boolean" },
+        "cancellationPolicy": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "workspaceId", "exhibitionId", "exhibitionName", "organiserUid", "ownerUid",
+        "companyName", "standNumber", "meetingLocation", "durationMinutes", "bufferMinutes",
+        "maxDailyBookings", "availableDates", "timeSlots", "representatives",
+        "bookingEnabled", "qrEnabled", "createdAt", "updatedAt"
+      ]
+    },
+    "BookedSlot": {
+      "title": "BookedSlot",
+      "description": "Zero-PII slot lock preventing double-booking of stand meeting times.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slotDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "slotTime": { "type": "string", "minLength": 4, "maxLength": 10 },
+        "durationMinutes": { "type": "number" },
+        "status": { "type": "string", "enum": ["Booked", "Cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "exhibitionId", "slotDate", "slotTime", "durationMinutes", "status", "createdAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Scheduled exhibitor-visitor stand meeting.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionName": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organiserUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "standNumber": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "passCode": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "slotDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "slotTime": { "type": "string", "minLength": 4, "maxLength": 10 },
+        "durationMinutes": { "type": "number" },
+        "assignedRep": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "meetingLocation": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "visitorName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "visitorEmail": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "visitorCompany": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "visitorJobTitle": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "visitorPhone": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["Scheduled", "Checked in", "Completed", "Cancelled", "Rescheduled"] },
+        "source": { "type": "string", "enum": ["public_link", "exhibitor_manual"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "workspaceId", "exhibitionId", "exhibitionName", "ownerUid", "organiserUid",
+        "companyName", "standNumber", "passCode", "slotDate", "slotTime", "durationMinutes",
+        "assignedRep", "meetingLocation", "visitorName", "visitorEmail", "visitorCompany",
+        "status", "source", "createdAt", "updatedAt"
+      ]
+    },
+    "WorkspaceLead": {
+      "title": "WorkspaceLead",
+      "description": "Exhibitor-isolated business lead captured via Stand QR, Appointment booking, Manual entry, or CSV import.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionName": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "company": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "jobTitle": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "source": {
+          "type": "string",
+          "enum": ["Stand QR code", "Appointment booking", "Manual entry", "CSV import", "Public exhibitor page"]
+        },
+        "rating": { "type": "string", "enum": ["Hot", "Warm", "Cold"] },
+        "interestCategory": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "estimatedValue": { "type": "number" },
+        "assignedTo": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "followUpDate": { "type": "string", "minLength": 0, "maxLength": 10 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "consentGranted": { "type": "boolean" },
+        "captureDay": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "workspaceId", "exhibitionId", "exhibitionName", "fullName", "email",
+        "company", "source", "rating", "estimatedValue", "consentGranted",
+        "captureDay", "createdAt", "updatedAt"
+      ]
+    },
+    "EngagementStat": {
+      "title": "EngagementStat",
+      "description": "Aggregate non-PII stand engagement counters visible to the exhibition organiser.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exhibitionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organiserUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "standNumber": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "interactionsCount": { "type": "number" },
+        "uniqueVisitorsCount": { "type": "number" },
+        "appointmentsCount": { "type": "number" },
+        "qrScansCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "workspaceId", "exhibitionId", "organiserUid", "ownerUid",
+        "companyName", "standNumber", "interactionsCount", "uniqueVisitorsCount",
+        "appointmentsCount", "qrScansCount", "updatedAt"
+      ]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Centralised customer support ticket submitted by organisers, exhibitors, or partners.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "requesterEmail": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "requesterRole": { "type": "string", "enum": ["organiser", "exhibitor", "partner"] },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Account access",
+            "Billing",
+            "Equipment rental",
+            "Stand construction",
+            "Appointments",
+            "Visitor QR",
+            "Technical"
+          ]
+        },
+        "priority": { "type": "string", "enum": ["Normal", "Urgent"] },
+        "subject": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "exhibitionName": { "type": "string", "minLength": 0, "maxLength": 140 },
+        "workspaceId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["Open", "In progress", "Resolved"] },
+        "assignedTeam": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "resolutionNotes": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "requesterUid", "requesterName", "requesterEmail", "requesterRole",
+        "category", "priority", "subject", "description", "status", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User role summary." },
+    "/users/{userId}/private/{docId}": { "schema": { "$ref": "#/entities/UserPrivateContact" }, "description": "PII-isolated contact record." },
+    "/admins/{userId}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "Super Admin registry." },
+    "/organisations/{orgId}": { "schema": { "$ref": "#/entities/Organisation" }, "description": "Organisations." },
+    "/exhibitions/{exhibitionId}": { "schema": { "$ref": "#/entities/Exhibition" }, "description": "Exhibitions and branding." },
+    "/workspaces/{workspaceId}": { "schema": { "$ref": "#/entities/ExhibitorWorkspace" }, "description": "Exhibitor workspaces." },
+    "/workspaces/{workspaceId}/tasks/{taskId}": { "schema": { "$ref": "#/entities/WorkspaceTask" }, "description": "Tasks." },
+    "/workspaces/{workspaceId}/expenses/{expenseId}": { "schema": { "$ref": "#/entities/WorkspaceExpense" }, "description": "Expenses." },
+    "/workspaces/{workspaceId}/teamMembers/{memberId}": { "schema": { "$ref": "#/entities/WorkspaceTeamMember" }, "description": "Team members." },
+    "/workspaces/{workspaceId}/documents/{docId}": { "schema": { "$ref": "#/entities/WorkspaceDocument" }, "description": "Documents." },
+    "/workspaces/{workspaceId}/leads/{leadId}": { "schema": { "$ref": "#/entities/WorkspaceLead" }, "description": "Exhibitor-isolated leads." },
+    "/invitations/{invitationId}": { "schema": { "$ref": "#/entities/Invitation" }, "description": "Exhibitor invitations." },
+    "/licenceBatches/{batchId}": { "schema": { "$ref": "#/entities/LicenceBatch" }, "description": "Licence batches." },
+    "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Announcements." },
+    "/exclusivesProducts/{productId}": { "schema": { "$ref": "#/entities/ExclusivesProduct" }, "description": "KAPT Exclusives rental catalogue." },
+    "/rentalOrders/{orderId}": { "schema": { "$ref": "#/entities/RentalOrder" }, "description": "KAPT Exclusives rental orders." },
+    "/partners/{partnerId}": { "schema": { "$ref": "#/entities/PartnerProfile" }, "description": "Verified stand builder profiles." },
+    "/standBriefs/{briefId}": { "schema": { "$ref": "#/entities/StandBrief" }, "description": "Stand construction RFQs." },
+    "/quotations/{quotationId}": { "schema": { "$ref": "#/entities/Quotation" }, "description": "Stand builder quotations." },
+    "/projects/{projectId}": { "schema": { "$ref": "#/entities/StandProject" }, "description": "Confirmed stand construction projects." },
+    "/commissions/{commissionId}": { "schema": { "$ref": "#/entities/Commission" }, "description": "10% KAPT stand commission records." },
+    "/bookingProfiles/{workspaceId}": { "schema": { "$ref": "#/entities/BookingProfile" }, "description": "Public zero-PII booking & QR landing settings." },
+    "/bookingProfiles/{workspaceId}/bookedSlots/{slotKey}": { "schema": { "$ref": "#/entities/BookedSlot" }, "description": "Zero-PII double-booking slot locks." },
+    "/appointments/{appointmentId}": { "schema": { "$ref": "#/entities/Appointment" }, "description": "Scheduled stand meetings." },
+    "/engagementStats/{statId}": { "schema": { "$ref": "#/entities/EngagementStat" }, "description": "Aggregate stand engagement stats for organisers." },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/NotificationLog" }, "description": "Centralised email logs." },
+    "/supportTickets/{ticketId}": { "schema": { "$ref": "#/entities/SupportTicket" }, "description": "Customer support tickets across all platform roles." },
+    "/auditLogs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Audit logs." }
+  }
+}

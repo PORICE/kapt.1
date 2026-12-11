@@ -1,0 +1,1891 @@
+KAPT — Master Product Requirements Document
+kapt.
+Everything exhibition. One place.
+
+MASTER PRODUCT REQUIREMENTS DOCUMENT
+Version
+
+2.0
+
+Date
+
+11 December 2026
+
+Product
+
+KAPT
+
+Commercial division
+
+KAPT Exclusives
+
+Market
+
+Global exhibition industry
+
+Status
+
+Development blueprint
+
+
+Simple on the outside. Powerful on the inside.
+
+
+01. Executive summary
+KAPT is a comprehensive exhibition management and commercial services platform designed to simplify the entire exhibition experience for organisers, exhibitors, visitors and exhibition service providers.
+
+The platform takes over the exhibitor management journey immediately after an exhibitor has confirmed and paid for exhibition space through an exhibition organiser.
+
+KAPT does not replace the organiser's existing registration, space booking, ticketing or exhibition administration systems. Instead, it provides a complementary ecosystem focused on exhibitor preparation, procurement, business networking, lead management and post-exhibition reporting.
+
+The company will operate through three interconnected commercial pillars:
+KAPT
+Exhibition management software and event-based exhibitor licensing.
+
+
+
+KAPT Exclusives
+Direct furniture, electronics and exhibition equipment rentals.
+
+
+
+KAPT Partners
+Commission-based marketplace connecting exhibitors with verified service providers.
+
+
+
+KAPT will be commercially operational from its first exhibition, with the flexibility to offer limited strategic pilots where necessary.
+
+The platform will be developed entirely using conventional software architecture, database-driven functionality and rule-based automation.
+
+02. Vision, mission and objectives
+2.1 Vision
+To become the global infrastructure connecting and simplifying the exhibition industry.
+2.2 Mission
+To make exhibiting anywhere in the world as simple as booking a hotel.
+2.3 Product philosophy
+Every feature introduced into KAPT must achieve at least one of the following objectives:
+- Save time.
+- Reduce exhibition costs.
+- Generate business opportunities.
+- Simplify exhibition preparation.
+- Improve the exhibition experience.
+- Provide measurable business value.
+Complexity must be handled by the platform rather than transferred to the user.
+2.4 Strategic objectives
+Objective	Intended outcome
+Simplify exhibiting	One central workspace
+Improve exhibitor ROI	Measurable exhibition results
+Support organisers	Additional revenue and analytics
+Support stand builders	Qualified project opportunities
+Simplify networking	Frictionless visitor interactions
+Generate direct revenue	KAPT Exclusives rentals
+Enable international expansion	Repeatable organiser partnerships
+Improve customer retention	Recurring exhibition participation
+
+
+03. Platform ecosystem
+
+3.1 User roles
+KAPT will have four primary authenticated user roles.
+Role	Access	Commercial model
+Organiser	Permanent account	Free
+Exhibitor	Event-based workspace	$100 per exhibition
+Partner	Permanent account	Commission-based
+Super Admin	Internal account	Company operations
+
+Visitors will use a lightweight guest experience without compulsory account creation.
+
+KAPT Exclusives will be an internal commercial division managed through the Super Admin dashboard rather than an additional external user role.
+
+04. Business model
+4.1 Exhibitor licensing
+Exhibitor fee$100
+Per exhibition
+
+KAPT share$80
+80%
+
+Organiser share$20
+20%
+
+
+The licence applies to an exhibiting company participating in a specific exhibition.
+
+The proposed licensing structure allows the exhibiting company to invite its team members without purchasing separate exhibitor licences.
+
+Licences are not monthly subscriptions. They are tied to the lifecycle of a specific exhibition.
+4.2 Organiser licence batches
+Organisers will purchase exhibitor licences in batches of 50.
+Standard licence batch
+Exhibitor licences
+
+50
+
+Gross exhibitor fees
+
+$5,000
+
+80%
+
+20%
+
+
+KAPT payment
+
+$4,000
+
+Organiser earnings
+
+$1,000
+
+
+The billing system must track licences purchased, assigned, available and outstanding.
+
+All outstanding exhibitor licence payments must be settled no later than the day before the exhibition officially begins.
+
+The exact treatment of unused batch credits and exhibitions requiring fewer than 50 additional licences remains an open commercial decision.
+4.3 Stand builder commissions
+Stand builders will register on KAPT without upfront registration or listing fees.
+
+KAPT will earn a 10% commission on the total agreed value of every stand construction project secured through the platform.
+Stand contract value	KAPT commission	Builder proceeds before other costs
+$2,000	$200	$1,800
+$5,000	$500	$4,500
+$10,000	$1,000	$9,000
+$25,000	$2,500	$22,500
+$50,000	$5,000	$45,000
+
+Commission collection, taxes, refunds and milestone payment arrangements must be defined in the partner commercial agreement.
+4.4 KAPT Exclusives
+KAPT Exclusives will generate direct revenue by renting furniture, electronics and other exhibition equipment to exhibitors.
+
+KAPT will manage the customer relationship, pricing, orders, equipment availability, delivery, collection and customer support.
+
+Rental revenue belongs to KAPT, subject to operating costs and any separately negotiated commercial arrangements.
+4.5 Future marketplace revenue
+Additional revenue streams may be introduced as the platform expands.
+Service category	Proposed revenue model
+Hotels	Booking commission
+Airport transfers	Transaction commission
+Private drivers	Booking commission
+Car rentals	Booking commission
+Safaris and tours	Referral or booking commission
+Exhibition logistics	Project commission
+Staffing	Service commission
+Printing and branding	Order commission
+Catering	Order commission
+
+These additional categories are not required for the initial launch.
+
+05. Go-to-market strategy
+5.1 Target exhibitions
+KAPT will prioritise exhibitions scheduled to take place four to six months from the date of initial engagement.
+
+Preferred exhibition characteristics include recurring editions, international participation, significant stand construction requirements, established organisers and strong business-to-business networking opportunities.
+
+KAPT should initially prioritise markets where it can reliably manage physical rental operations and verify stand construction partners.
+5.2 Organiser partnership options
+Preferred model
+Option A — Full commercial adoption
+KAPT is included in every exhibitor's exhibition package from the first edition. The organiser earns 20% of exhibitor licence revenue.
+
+Option B — Optional paid adoption
+Exhibitors voluntarily purchase KAPT access. The organiser promotes the platform and receives the agreed revenue share.
+
+Option C — Limited strategic pilot
+Complimentary licences may be offered to a limited number of exhibitors under agreed evaluation criteria. Conversion can occur before the same exhibition.
+
+KAPT must not automatically offer an entire annual exhibition cycle as a free trial.
+
+Full commercial adoption should be pursued from the first edition wherever possible.
+5.3 Continuous exhibition pipeline
+KAPT will pursue multiple exhibitions with overlapping preparation periods to avoid depending on the annual schedule of a single event.
+Illustrative annual operating pipeline
+
+Preparation
+
+Exhibition
+
+Reporting
+
+
+Feedback from one exhibition should inform improvements to subsequent exhibitions without waiting for the same exhibition to return the following year.
+
+06. Exhibition lifecycle
+KAPT's involvement begins after exhibition space has been confirmed through the organiser's existing system.
+1. Four to six months before
+   
+   Organiser partnership, event verification, exhibitor onboarding and initial preparation.
+2. Three to four months before
+   
+   Stand construction enquiries, quotations, equipment rental reservations and budget planning.
+3. One to two months before
+   
+   Confirmed supplier orders, appointment booking, team coordination and exhibition preparation.
+4. Final week
+   
+   Preparation checks, delivery schedules, payment reconciliation and exhibitor readiness.
+5. Day before opening
+   
+   Final deadline for organiser licence payments.
+6. Exhibition days
+   
+   Visitor interactions, lead collection, appointments, live analytics and operational support.
+7. Five days after closing
+   
+   Lead processing, final reports, downloads and exhibitor workspace expiration.
+
+6.1 Event statuses
+Status	Description
+Draft	Event created but not published
+Pending verification	Awaiting organiser approval
+Upcoming	Verified and available
+Preparing	Exhibitors actively preparing
+Live	Exhibition in progress
+Reporting	Five-day post-event period
+Closed	Exhibition workspace access expired
+Archived	Historical records retained according to policy
+Cancelled	Exhibition cancelled
+
+Event status changes will be controlled by exhibition dates and authorised administrative actions.
+
+07. Public website and exhibition calendar
+7.1 Homepage
+The KAPT homepage will primarily function as an exhibition discovery calendar.
+
+Users should immediately understand what KAPT does and find the exhibition they are participating in.
+kapt.
+
+Sign in
+
+Your next exhibition starts here.
+Discover exhibitions. Prepare your stand. Connect with opportunities.Search exhibitions...
+
+
+All countries
+All industries
+All dates
+
+
+Upcoming exhibitions
+
+
+APR14
+
+International Aviation Expo
+Nairobi, Kenya
+
+MAY19
+
+Global Technology Exhibition
+Dubai, UAE
+
+JUN08
+
+International Trade Exhibition
+Johannesburg, South Africa
+
+
+Illustrative interface with fictional exhibition listings.
+7.2 Exhibition discovery requirements
+ID	Requirement	Priority
+WEB-01	Public exhibition calendar	P0
+WEB-02	Search by exhibition name	P0
+WEB-03	Filter by country, date and industry	P0
+WEB-04	Individual exhibition information pages	P0
+WEB-05	Organiser verification status	P0
+WEB-06	Exhibition participation options	P0
+WEB-07	List and calendar viewing modes	P1
+WEB-08	Public exhibitor directory	P1
+WEB-09	Exhibition sharing links	P1
+
+P0 represents launch-critical functionality. P1 represents subsequent enhancements.
+7.3 Exhibition information page
+Each exhibition page should contain the exhibition name, official branding, dates, location, venue, industry, organiser information, official website and relevant participation options.
+
+An exhibition listing must not imply an official KAPT partnership unless the organiser has been verified and the partnership confirmed.
+
+08. User onboarding
+8.1 Onboarding philosophy
+Onboarding must be short, guided and understandable without training.
+
+Users should only provide information necessary for their selected role.
+Welcome to KAPT
+How are you participating?
+I'm an exhibition organiser
+Manage your exhibition and invite exhibitors.
+
+
+I'm an exhibitor
+Prepare and manage your exhibition.
+
+
+I'm a service provider
+Connect with exhibition customers.
+
+
+I'm a visitor
+Discover exhibitors and arrange meetings.
+
+
+Proposed role selection interface.
+8.2 Organiser onboarding
+The organiser selects an existing exhibition or submits a new exhibition, provides official company details, verifies their email address and submits their information for approval.
+
+Required information includes:
+- Organisation name.
+- Official business email.
+- Contact person and telephone number.
+- Exhibition name and dates.
+- Venue and country.
+- Expected exhibitor count.
+- Official website.
+- Exhibition branding assets.
+Once verified, the organiser receives access to their free dashboard.
+8.3 Exhibitor onboarding
+The primary exhibitor onboarding method will be an invitation from the organiser.
+#chatgpt-mermaid-_r_4da_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(13, 13, 13);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-_r_4da_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_4da_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_4da_ .error-icon{fill:rgb(243, 243, 243);}#chatgpt-mermaid-_r_4da_ .error-text{fill:rgb(13, 13, 13);stroke:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4da_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-_r_4da_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-_r_4da_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-_r_4da_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-_r_4da_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-_r_4da_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-_r_4da_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_4da_ .marker.cross{stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_4da_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-_r_4da_ p{margin:0;}#chatgpt-mermaid-_r_4da_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4da_ .cluster-label text{fill:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4da_ .cluster-label span{color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4da_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-_r_4da_ .label text,#chatgpt-mermaid-_r_4da_ span{fill:rgb(13, 13, 13);color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4da_ .node rect,#chatgpt-mermaid-_r_4da_ .node circle,#chatgpt-mermaid-_r_4da_ .node ellipse,#chatgpt-mermaid-_r_4da_ .node polygon,#chatgpt-mermaid-_r_4da_ .node path{fill:rgb(222, 234, 251);stroke:rgb(83, 154, 248);stroke-width:1px;}#chatgpt-mermaid-_r_4da_ .rough-node .label text,#chatgpt-mermaid-_r_4da_ .node .label text,#chatgpt-mermaid-_r_4da_ .image-shape .label,#chatgpt-mermaid-_r_4da_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-_r_4da_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-_r_4da_ .rough-node .label,#chatgpt-mermaid-_r_4da_ .node .label,#chatgpt-mermaid-_r_4da_ .image-shape .label,#chatgpt-mermaid-_r_4da_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-_r_4da_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-_r_4da_ .root .anchor path{fill:rgb(143, 143, 143)!important;stroke-width:0;stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_4da_ .arrowheadPath{fill:rgb(143, 143, 143);}#chatgpt-mermaid-_r_4da_ .edgePath .path{stroke:rgb(143, 143, 143);stroke-width:1px;}#chatgpt-mermaid-_r_4da_ .flowchart-link{stroke:rgb(143, 143, 143);fill:none;}#chatgpt-mermaid-_r_4da_ .edgeLabel{background-color:rgb(252, 252, 252);text-align:center;}#chatgpt-mermaid-_r_4da_ .edgeLabel p{background-color:rgb(252, 252, 252);}#chatgpt-mermaid-_r_4da_ .edgeLabel rect{opacity:0.5;background-color:rgb(252, 252, 252);fill:rgb(252, 252, 252);}#chatgpt-mermaid-_r_4da_ .labelBkg{background-color:rgba(252, 252, 252, 0.5);}#chatgpt-mermaid-_r_4da_ .cluster rect{fill:rgb(243, 243, 243);stroke:rgba(0, 0, 0, 0.1);stroke-width:1px;}#chatgpt-mermaid-_r_4da_ .cluster text{fill:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4da_ .cluster span{color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4da_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(243, 243, 243);border:1px solid rgba(0, 0, 0, 0.1);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-_r_4da_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4da_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-_r_4da_ .icon-shape,#chatgpt-mermaid-_r_4da_ .image-shape{background-color:rgb(252, 252, 252);text-align:center;}#chatgpt-mermaid-_r_4da_ .icon-shape p,#chatgpt-mermaid-_r_4da_ .image-shape p{background-color:rgb(252, 252, 252);padding:2px;}#chatgpt-mermaid-_r_4da_ .icon-shape .label rect,#chatgpt-mermaid-_r_4da_ .image-shape .label rect{opacity:0.5;background-color:rgb(252, 252, 252);fill:rgb(252, 252, 252);}#chatgpt-mermaid-_r_4da_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-_r_4da_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-_r_4da_ .node .neo-node{stroke:rgb(83, 154, 248);}#chatgpt-mermaid-_r_4da_ [data-look="neo"].node rect,#chatgpt-mermaid-_r_4da_ [data-look="neo"].cluster rect,#chatgpt-mermaid-_r_4da_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-_r_4da_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_4da_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-_r_4da_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-_r_4da_-gradient);stroke-width:1px;}#chatgpt-mermaid-_r_4da_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_4da_ [data-look="neo"].node .neo-line path{stroke:rgb(83, 154, 248);filter:none;}#chatgpt-mermaid-_r_4da_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-_r_4da_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_4da_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-_r_4da_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-_r_4da_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_4da_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-_r_4da_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_4da_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(0, 79, 153);}#chatgpt-mermaid-_r_4da_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(0, 79, 153);}#chatgpt-mermaid-_r_4da_ .node tspan[font-weight="normal"],#chatgpt-mermaid-_r_4da_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-_r_4da_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(245, 250, 255);stroke:rgb(206, 219, 229);stroke-width:1px;}#chatgpt-mermaid-_r_4da_ .node rect,#chatgpt-mermaid-_r_4da_ .node circle,#chatgpt-mermaid-_r_4da_ .node ellipse,#chatgpt-mermaid-_r_4da_ .node polygon,#chatgpt-mermaid-_r_4da_ .node path{fill:rgb(229, 243, 255);stroke:rgba(0, 0, 0, 0.1);stroke-width:1px;}#chatgpt-mermaid-_r_4da_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-_r_4da_ .mermaid-decision .label-container{fill:rgb(245, 250, 255);stroke:rgb(206, 219, 229);stroke-dasharray:2,2;}#chatgpt-mermaid-_r_4da_ .edgePaths .flowchart-link{stroke:rgb(143, 143, 143);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-_r_4da_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_4da_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Exhibitor confirms exhibitionspaceOrganiser creates exhibitorworkspaceKAPT sends invitation emailExhibitor verifies emailCompletes company profileAccesses exhibition dashboardInvites team members
+
+
+
+
+
+Organisers should be able to create exhibitors individually or upload multiple exhibitors using a CSV file.
+
+An exhibitor may also request direct access where an organiser is not partnered with KAPT. This access must not imply official organiser endorsement.
+8.4 Partner onboarding
+Stand builders will register through a dedicated partner onboarding process.
+
+They must provide business registration information, service locations, contact details, company portfolio, operational capabilities, relevant insurance or licences, and payment information where required.
+
+Partner accounts must be verified before they can accept commercial projects through KAPT.
+
+09. Organiser dashboard
+9.1 Purpose
+The organiser dashboard must remain extremely simple.
+
+Its purpose is to manage exhibitor access, exhibition branding, licence billing and aggregate exhibition analytics.
+
+It is not intended to become another full exhibition administration system.
+kapt.
+
+Organiser workspace
+
+Exhibition overview
+Illustrative event · 126 days remainingTotal exhibitors400
+
+
+Activated accounts285
+
+
+Available licences50
+
+
+Organiser earnings$5,700
+
+
+
++ Invite exhibitors
+
+Exhibitor activation
+
+
+285 of 400 exhibitors activated
+Manage exhibitors
+
+
+Licences and billing
+
+
+Exhibition analytics
+
+
+Exhibition branding
+
+
+Announcements
+
+
+Conceptual dashboard with sample data.
+9.2 Organiser functional requirements
+ID	Requirement	Priority
+ORG-01	Create and manage exhibitions	P0
+ORG-02	Create exhibitor workspaces	P0
+ORG-03	Bulk import exhibitors	P0
+ORG-04	Send and resend invitations	P0
+ORG-05	Track exhibitor activation	P0
+ORG-06	Purchase licence batches	P0
+ORG-07	View invoices and payment status	P0
+ORG-08	Configure exhibition branding	P0
+ORG-09	View aggregate engagement analytics	P0
+ORG-10	View most engaged exhibition stands	P0
+ORG-11	Publish announcements	P1
+ORG-12	Recommend preferred stand builders	P1
+ORG-13	Manage multiple exhibitions	P0
+ORG-14	Download exhibition performance reports	P0
+ORG-15	Renew partnerships for future editions	P1
+
+9.3 Organiser analytics
+Organisers will be able to view aggregate exhibition engagement.
+Exhibition engagement
+Recorded visitor interactions12,480
+
+Unique recorded visitors6,210
+
+Appointments booked1,840
+
+Active exhibition stands285
+
+
+
+Most engaged stands
+Exhibitor A
+1,240
+
+
+
+
+Exhibitor B
+985
+
+
+
+
+Exhibitor C
+810
+
+
+
+
+Exhibitor D
+640
+
+
+
+
+Exhibitor E
+420
+
+
+
+
+Sample analytics. Recorded interactions are not equivalent to total physical stand footfall.
+Organisers must not have unrestricted access to confidential exhibitor leads, private budgets, supplier negotiations or sales pipelines.
+
+10. Exhibitor dashboard
+10.1 Purpose
+The exhibitor dashboard is the primary customer-facing product.
+
+It must enable an exhibitor to manage everything required for a successful exhibition from one central workspace.
+10.2 Dashboard navigation
+The proposed primary navigation consists of five sections.
+kapt.
+
+
+
+Your exhibition workspace
+International Aviation Expo · 126 days remainingExhibition readiness
+
+65%
+
+
+
+13 of 20 preparation tasks completed
+Find a stand builder
+
+
+Rent equipment
+
+
+Book appointments
+
+
+Manage budget
+
+
+
+Your next tasks
+Confirm stand construction
+
+Reserve exhibition furniture
+
+Complete company profile
+
+
+Plan
+Services
+Connect
+Leads
+Reports
+
+Proposed exhibitor dashboard.
+10.3 Plan module
+The Plan module manages exhibition preparation and internal coordination.
+ID	Requirement	Priority
+PLN-01	Exhibition preparation checklist	P0
+PLN-02	Create and assign tasks	P0
+PLN-03	Task deadlines and reminders	P0
+PLN-04	Team member invitations	P0
+PLN-05	Exhibition budget management	P0
+PLN-06	Expense categorisation	P0
+PLN-07	Document uploads	P0
+PLN-08	Exhibition readiness percentage	P0
+PLN-09	Internal team notes	P1
+PLN-10	Supplier order tracking	P0
+PLN-11	Stand design approval records	P1
+PLN-12	Exhibition itinerary	P1
+
+10.4 Budget management
+Exhibitors must be able to track estimated, committed and actual exhibition expenses.
+Illustrative exhibition budgetTotal budget$25,000
+
+Committed expenditure$19,500
+
+
+
+
+78% of budget committed
+Exhibition space
+
+$8,000
+
+Stand construction
+
+$7,000
+
+Equipment rentals
+
+$2,000
+
+Travel and accommodation
+
+$1,500
+
+Other expenses
+
+$1,000
+
+
+Remaining budget
+
+$5,500
+
+
+Expenses generated through KAPT should automatically populate the exhibitor budget without requiring duplicate entry.
+
+Expenses incurred outside KAPT, including exhibition space fees, may be entered manually.
+10.5 Dashboard adaptation
+The dashboard will adapt using predefined exhibition lifecycle rules.
+Before exhibition	During exhibition	After exhibition
+Preparation tasks	Lead collection	Lead follow-up
+Stand procurement	Appointments	ROI analysis
+Equipment rentals	Visitor QR codes	Report generation
+Budget planning	Live engagement	Data downloads
+Team coordination	Operational support	Account expiration
+
+
+11. KAPT Exclusives
+11.1 Purpose
+KAPT Exclusives is the company's direct rental and exhibition equipment division.
+
+It will operate from the first exhibition and serve as a major source of commercial revenue.
+
+Unlike external marketplace suppliers, KAPT Exclusives will be presented as a direct KAPT service.
+11.2 Initial product categories
+
+
+
+
+
+
+
+
+
+
+Meeting furniture
+Tables, chairs and conference furniture.
+
+
+
+
+
+
+
+
+
+
+Lounge furniture
+Sofas, armchairs and coffee tables.
+
+
+
+
+
+
+
+
+
+
+Reception equipment
+Counters, stools and display cabinets.
+
+
+
+
+
+
+
+
+
+
+Electronics
+Televisions, monitors and digital displays.
+
+
+
+
+
+
+
+
+
+
+Interactive equipment
+Touchscreens, tablets and kiosks.
+
+
+
+
+
+
+
+
+
+
+Hospitality equipment
+Refrigerators, coffee machines and dispensers.
+
+11.3 Rental catalogue requirements
+Every rental product must contain a product name, description, photographs, dimensions, rental price, available quantity, applicable exhibition, delivery information and rental conditions.
+
+Exhibitors must be able to search, filter, compare and reserve products.
+11.4 Rental packages
+KAPT Exclusives should offer predefined packages for exhibitors who do not want to select individual products.
+Essential	Business	Executive
+Meeting table	Meeting furniture	Premium lounge
+Four chairs	Reception counter	Meeting furniture
+Waste bin	Bar stools	Reception counter
+—	Television	Large display
+—	—	Hospitality equipment
+
+Packages and prices will be configured according to local inventory, demand and exhibition duration.
+11.5 Rental order workflow
+#chatgpt-mermaid-_r_4gg_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(13, 13, 13);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-_r_4gg_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_4gg_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_4gg_ .error-icon{fill:rgb(243, 243, 243);}#chatgpt-mermaid-_r_4gg_ .error-text{fill:rgb(13, 13, 13);stroke:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4gg_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-_r_4gg_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-_r_4gg_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-_r_4gg_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-_r_4gg_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-_r_4gg_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-_r_4gg_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_4gg_ .marker.cross{stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_4gg_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-_r_4gg_ p{margin:0;}#chatgpt-mermaid-_r_4gg_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4gg_ .cluster-label text{fill:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4gg_ .cluster-label span{color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4gg_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-_r_4gg_ .label text,#chatgpt-mermaid-_r_4gg_ span{fill:rgb(13, 13, 13);color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4gg_ .node rect,#chatgpt-mermaid-_r_4gg_ .node circle,#chatgpt-mermaid-_r_4gg_ .node ellipse,#chatgpt-mermaid-_r_4gg_ .node polygon,#chatgpt-mermaid-_r_4gg_ .node path{fill:rgb(222, 234, 251);stroke:rgb(83, 154, 248);stroke-width:1px;}#chatgpt-mermaid-_r_4gg_ .rough-node .label text,#chatgpt-mermaid-_r_4gg_ .node .label text,#chatgpt-mermaid-_r_4gg_ .image-shape .label,#chatgpt-mermaid-_r_4gg_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-_r_4gg_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-_r_4gg_ .rough-node .label,#chatgpt-mermaid-_r_4gg_ .node .label,#chatgpt-mermaid-_r_4gg_ .image-shape .label,#chatgpt-mermaid-_r_4gg_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-_r_4gg_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-_r_4gg_ .root .anchor path{fill:rgb(143, 143, 143)!important;stroke-width:0;stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_4gg_ .arrowheadPath{fill:rgb(143, 143, 143);}#chatgpt-mermaid-_r_4gg_ .edgePath .path{stroke:rgb(143, 143, 143);stroke-width:1px;}#chatgpt-mermaid-_r_4gg_ .flowchart-link{stroke:rgb(143, 143, 143);fill:none;}#chatgpt-mermaid-_r_4gg_ .edgeLabel{background-color:rgb(252, 252, 252);text-align:center;}#chatgpt-mermaid-_r_4gg_ .edgeLabel p{background-color:rgb(252, 252, 252);}#chatgpt-mermaid-_r_4gg_ .edgeLabel rect{opacity:0.5;background-color:rgb(252, 252, 252);fill:rgb(252, 252, 252);}#chatgpt-mermaid-_r_4gg_ .labelBkg{background-color:rgba(252, 252, 252, 0.5);}#chatgpt-mermaid-_r_4gg_ .cluster rect{fill:rgb(243, 243, 243);stroke:rgba(0, 0, 0, 0.1);stroke-width:1px;}#chatgpt-mermaid-_r_4gg_ .cluster text{fill:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4gg_ .cluster span{color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4gg_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(243, 243, 243);border:1px solid rgba(0, 0, 0, 0.1);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-_r_4gg_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4gg_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-_r_4gg_ .icon-shape,#chatgpt-mermaid-_r_4gg_ .image-shape{background-color:rgb(252, 252, 252);text-align:center;}#chatgpt-mermaid-_r_4gg_ .icon-shape p,#chatgpt-mermaid-_r_4gg_ .image-shape p{background-color:rgb(252, 252, 252);padding:2px;}#chatgpt-mermaid-_r_4gg_ .icon-shape .label rect,#chatgpt-mermaid-_r_4gg_ .image-shape .label rect{opacity:0.5;background-color:rgb(252, 252, 252);fill:rgb(252, 252, 252);}#chatgpt-mermaid-_r_4gg_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-_r_4gg_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-_r_4gg_ .node .neo-node{stroke:rgb(83, 154, 248);}#chatgpt-mermaid-_r_4gg_ [data-look="neo"].node rect,#chatgpt-mermaid-_r_4gg_ [data-look="neo"].cluster rect,#chatgpt-mermaid-_r_4gg_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-_r_4gg_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_4gg_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-_r_4gg_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-_r_4gg_-gradient);stroke-width:1px;}#chatgpt-mermaid-_r_4gg_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_4gg_ [data-look="neo"].node .neo-line path{stroke:rgb(83, 154, 248);filter:none;}#chatgpt-mermaid-_r_4gg_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-_r_4gg_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_4gg_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-_r_4gg_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-_r_4gg_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_4gg_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-_r_4gg_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_4gg_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(0, 79, 153);}#chatgpt-mermaid-_r_4gg_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(0, 79, 153);}#chatgpt-mermaid-_r_4gg_ .node tspan[font-weight="normal"],#chatgpt-mermaid-_r_4gg_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-_r_4gg_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(245, 250, 255);stroke:rgb(206, 219, 229);stroke-width:1px;}#chatgpt-mermaid-_r_4gg_ .node rect,#chatgpt-mermaid-_r_4gg_ .node circle,#chatgpt-mermaid-_r_4gg_ .node ellipse,#chatgpt-mermaid-_r_4gg_ .node polygon,#chatgpt-mermaid-_r_4gg_ .node path{fill:rgb(229, 243, 255);stroke:rgba(0, 0, 0, 0.1);stroke-width:1px;}#chatgpt-mermaid-_r_4gg_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-_r_4gg_ .mermaid-decision .label-container{fill:rgb(245, 250, 255);stroke:rgb(206, 219, 229);stroke-dasharray:2,2;}#chatgpt-mermaid-_r_4gg_ .edgePaths .flowchart-link{stroke:rgb(143, 143, 143);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-_r_4gg_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_4gg_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Browse catalogueSelect products or packageCheck event availabilityReview rental orderPayment or depositOrder confirmedEquipment allocatedDelivery to exhibition standExhibitor confirms receiptPost-event collectionCondition inspectionOrder closed
+
+
+
+
+
+11.6 Inventory management
+The internal inventory system must support the following item statuses:
+Status	Meaning
+Available	Ready for reservation
+Reserved	Temporarily allocated
+Confirmed	Assigned to a paid order
+In transit	Being transported
+Delivered	At the exhibition stand
+In use	Currently rented
+Returned	Collected from exhibitor
+Maintenance	Temporarily unavailable
+Damaged	Requires assessment
+Retired	Removed from inventory
+
+The platform must prevent double-booking equipment across exhibitions with overlapping rental periods.
+11.7 KAPT Exclusives requirements
+ID	Requirement	Priority
+EXC-01	Product catalogue management	P0
+EXC-02	Product photographs and specifications	P0
+EXC-03	Event-specific rental pricing	P0
+EXC-04	Inventory quantity tracking	P0
+EXC-05	Date-based availability	P0
+EXC-06	Rental shopping cart	P0
+EXC-07	Order confirmation and invoicing	P0
+EXC-08	Delivery and collection scheduling	P0
+EXC-09	Deposit management	P0
+EXC-10	Equipment condition records	P0
+EXC-11	Damage and replacement management	P1
+EXC-12	Maintenance tracking	P1
+EXC-13	Rental packages	P0
+EXC-14	Profitability reporting	P0
+EXC-15	Asset utilisation reporting	P1
+EXC-16	Warehouse management	P1
+
+
+12. Stand builder marketplace
+12.1 Initial partner scope
+During the initial launch, stand builders will be the only external commercial marketplace partners.
+
+Furniture, electronics and exhibition equipment rentals will be handled through KAPT Exclusives.
+
+Additional service provider categories will be introduced gradually after the initial operating model has been validated.
+12.2 Stand builder profiles
+Each verified stand builder will have a public commercial profile containing company information, portfolio photographs, service locations, construction capabilities, contact information, completed projects and verified customer reviews where available.
+12.3 Request for quotation
+Exhibitors should be able to submit one stand construction brief and request quotations from multiple eligible builders.
+
+The brief may include stand dimensions, budget range, design preferences, branding assets, technical requirements, exhibition dates and reference documents.
+Request a stand quotation
+Illustrative quotation comparisonStand Builder A
+
+$5,000
+
+Custom fabrication · Installation includedQuotation received
+View proposal
+
+
+Stand Builder B
+
+$5,800
+
+Custom fabrication · Lighting includedQuotation received
+View proposal
+
+
+Stand Builder C
+
+$6,200
+
+Premium finishes · Full installationQuotation received
+View proposal
+
+
+
+12.4 Project lifecycle
+#chatgpt-mermaid-_r_4gr_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(13, 13, 13);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-_r_4gr_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_4gr_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_4gr_ .error-icon{fill:rgb(243, 243, 243);}#chatgpt-mermaid-_r_4gr_ .error-text{fill:rgb(13, 13, 13);stroke:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4gr_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-_r_4gr_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-_r_4gr_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-_r_4gr_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-_r_4gr_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-_r_4gr_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-_r_4gr_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_4gr_ .marker.cross{stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_4gr_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-_r_4gr_ p{margin:0;}#chatgpt-mermaid-_r_4gr_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4gr_ .cluster-label text{fill:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4gr_ .cluster-label span{color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4gr_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-_r_4gr_ .label text,#chatgpt-mermaid-_r_4gr_ span{fill:rgb(13, 13, 13);color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4gr_ .node rect,#chatgpt-mermaid-_r_4gr_ .node circle,#chatgpt-mermaid-_r_4gr_ .node ellipse,#chatgpt-mermaid-_r_4gr_ .node polygon,#chatgpt-mermaid-_r_4gr_ .node path{fill:rgb(222, 234, 251);stroke:rgb(83, 154, 248);stroke-width:1px;}#chatgpt-mermaid-_r_4gr_ .rough-node .label text,#chatgpt-mermaid-_r_4gr_ .node .label text,#chatgpt-mermaid-_r_4gr_ .image-shape .label,#chatgpt-mermaid-_r_4gr_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-_r_4gr_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-_r_4gr_ .rough-node .label,#chatgpt-mermaid-_r_4gr_ .node .label,#chatgpt-mermaid-_r_4gr_ .image-shape .label,#chatgpt-mermaid-_r_4gr_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-_r_4gr_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-_r_4gr_ .root .anchor path{fill:rgb(143, 143, 143)!important;stroke-width:0;stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_4gr_ .arrowheadPath{fill:rgb(143, 143, 143);}#chatgpt-mermaid-_r_4gr_ .edgePath .path{stroke:rgb(143, 143, 143);stroke-width:1px;}#chatgpt-mermaid-_r_4gr_ .flowchart-link{stroke:rgb(143, 143, 143);fill:none;}#chatgpt-mermaid-_r_4gr_ .edgeLabel{background-color:rgb(252, 252, 252);text-align:center;}#chatgpt-mermaid-_r_4gr_ .edgeLabel p{background-color:rgb(252, 252, 252);}#chatgpt-mermaid-_r_4gr_ .edgeLabel rect{opacity:0.5;background-color:rgb(252, 252, 252);fill:rgb(252, 252, 252);}#chatgpt-mermaid-_r_4gr_ .labelBkg{background-color:rgba(252, 252, 252, 0.5);}#chatgpt-mermaid-_r_4gr_ .cluster rect{fill:rgb(243, 243, 243);stroke:rgba(0, 0, 0, 0.1);stroke-width:1px;}#chatgpt-mermaid-_r_4gr_ .cluster text{fill:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4gr_ .cluster span{color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4gr_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(243, 243, 243);border:1px solid rgba(0, 0, 0, 0.1);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-_r_4gr_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(13, 13, 13);}#chatgpt-mermaid-_r_4gr_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-_r_4gr_ .icon-shape,#chatgpt-mermaid-_r_4gr_ .image-shape{background-color:rgb(252, 252, 252);text-align:center;}#chatgpt-mermaid-_r_4gr_ .icon-shape p,#chatgpt-mermaid-_r_4gr_ .image-shape p{background-color:rgb(252, 252, 252);padding:2px;}#chatgpt-mermaid-_r_4gr_ .icon-shape .label rect,#chatgpt-mermaid-_r_4gr_ .image-shape .label rect{opacity:0.5;background-color:rgb(252, 252, 252);fill:rgb(252, 252, 252);}#chatgpt-mermaid-_r_4gr_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-_r_4gr_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-_r_4gr_ .node .neo-node{stroke:rgb(83, 154, 248);}#chatgpt-mermaid-_r_4gr_ [data-look="neo"].node rect,#chatgpt-mermaid-_r_4gr_ [data-look="neo"].cluster rect,#chatgpt-mermaid-_r_4gr_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-_r_4gr_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_4gr_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-_r_4gr_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-_r_4gr_-gradient);stroke-width:1px;}#chatgpt-mermaid-_r_4gr_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_4gr_ [data-look="neo"].node .neo-line path{stroke:rgb(83, 154, 248);filter:none;}#chatgpt-mermaid-_r_4gr_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-_r_4gr_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_4gr_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-_r_4gr_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-_r_4gr_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_4gr_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-_r_4gr_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_4gr_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(0, 79, 153);}#chatgpt-mermaid-_r_4gr_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(0, 79, 153);}#chatgpt-mermaid-_r_4gr_ .node tspan[font-weight="normal"],#chatgpt-mermaid-_r_4gr_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-_r_4gr_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(245, 250, 255);stroke:rgb(206, 219, 229);stroke-width:1px;}#chatgpt-mermaid-_r_4gr_ .node rect,#chatgpt-mermaid-_r_4gr_ .node circle,#chatgpt-mermaid-_r_4gr_ .node ellipse,#chatgpt-mermaid-_r_4gr_ .node polygon,#chatgpt-mermaid-_r_4gr_ .node path{fill:rgb(229, 243, 255);stroke:rgba(0, 0, 0, 0.1);stroke-width:1px;}#chatgpt-mermaid-_r_4gr_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-_r_4gr_ .mermaid-decision .label-container{fill:rgb(245, 250, 255);stroke:rgb(206, 219, 229);stroke-dasharray:2,2;}#chatgpt-mermaid-_r_4gr_ .edgePaths .flowchart-link{stroke:rgb(143, 143, 143);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-_r_4gr_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_4gr_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Exhibitor submits briefEligible builders receiveenquiryBuilders submit quotationsExhibitor compares proposalsBuilder selectedContract value confirmedDesign and project approvalsFabrication and installationProject completionCommission reconciliationCustomer review
+
+
+
+
+
+12.5 Partner dashboard
+Partners must be able to manage enquiries, submit quotations, communicate with customers, track projects, record payments and view commission statements.
+kapt. partners
+
+
+
+Business overview
+New enquiries12
+
+
+Active projects5
+
+
+Contract value$35,000
+
+
+KAPT commission$3,500
+
+
+
+
+Project enquiries
+
+
+Quotations
+
+
+Active projects
+
+
+Payments and commissions
+
+
+Company portfolio
+
+
+Customer reviews
+
+
+Illustrative partner dashboard.
+12.6 Partner requirements
+ID	Requirement	Priority
+PRT-01	Partner registration	P0
+PRT-02	Business verification	P0
+PRT-03	Public company profile	P0
+PRT-04	Portfolio management	P0
+PRT-05	Receive project enquiries	P0
+PRT-06	Submit and revise quotations	P0
+PRT-07	Contract value confirmation	P0
+PRT-08	Project status management	P0
+PRT-09	Commission calculations	P0
+PRT-10	Commission statements	P0
+PRT-11	Customer communication	P0
+PRT-12	Customer reviews	P1
+PRT-13	Dispute management	P1
+PRT-14	Milestone payment tracking	P1
+
+
+13. Appointment booking engine
+13.1 Purpose
+Every exhibitor will have access to an integrated appointment booking engine.
+
+The exhibitor must be able to generate a public booking link before the exhibition and share it with existing customers, prospective clients and visitors.
+
+The booking engine is included in the exhibitor licence.
+13.2 Appointment configuration
+Exhibitors must be able to configure appointment dates, available time slots, meeting duration, buffer time, assigned representatives, meeting location, booking limits and cancellation conditions.
+13.3 Public booking experience
+INTERACTIVE BOOKING CONCEPTA
+
+Meet Exhibitor A
+International Aviation Expo · Stand B12
+
+30-minute meeting
+
+Exhibition stand B12
+
+Select a date
+14 Apr15 Apr16 Apr
+
+Available times · EAT09:00
+09:30
+10:00
+10:30
+11:00
+14:00
+
+Selected appointment
+
+14 April · 09:30 · 30 minutes
+
+Powered by KAPT. Demonstration only; no actual appointment is created.
+13.4 Appointment workflow
+A visitor opens the booking link, selects an available time, enters their contact information and confirms the appointment.
+
+KAPT sends confirmation emails to the visitor and exhibitor. The appointment appears in the exhibitor's internal calendar.
+
+After the meeting, the exhibitor may record notes, update the lead status and schedule follow-up activities.
+13.5 Appointment requirements
+ID	Requirement	Priority
+APT-01	Unique public booking links	P0
+APT-02	Configurable availability	P0
+APT-03	Meeting duration and buffers	P0
+APT-04	Representative assignment	P0
+APT-05	Prevent double bookings	P0
+APT-06	Public booking without account	P0
+APT-07	Confirmation emails	P0
+APT-08	Appointment reminders	P0
+APT-09	Cancellation and rescheduling	P0
+APT-10	Internal appointment calendar	P0
+APT-11	Calendar invitation files	P1
+APT-12	Meeting notes	P0
+APT-13	Appointment analytics	P0
+APT-14	Lead record creation	P0
+APT-15	Meeting check-in	P1
+
+External calendar account integrations are not required for launch.
+
+14. Visitor experience and QR system
+14.1 Visitor philosophy
+Visitors must not be forced to create a KAPT account or install an application.
+
+The visitor experience must be accessible through a standard mobile web browser.
+14.2 Exhibitor QR codes
+Each exhibitor will receive a unique exhibition-specific QR code.
+
+The QR code may be displayed on the exhibition stand, reception counter, digital screen, printed materials or exhibitor business cards.
+14.3 First-time visitor interaction
+1. Visitor scans the exhibitor's QR code using their phone.
+2. KAPT opens the exhibitor's branded visitor page.
+3. Visitor completes a short contact information form.
+4. Visitor authorises sharing their details with the exhibitor.
+5. KAPT creates a secure temporary visitor session.
+6. The exhibitor receives the visitor as a lead.
+
+14.4 Visitor information form
+The form should request only necessary business contact information.
+Connect with Exhibitor A
+Share your business contact details.
+Full nameEnter your name
+Business emailname@company.com
+CompanyCompany name
+Job titleYour position
+Phone number — optional+254 ...
+Remember my details on this device for this exhibition.
+
+Share my details
+
+Illustrative visitor form. No information is collected here.
+14.5 Returning visitor interaction
+Once a visitor has entered their information, they should not need to complete the form again when visiting another participating stand.
+Welcome back, Bennie.
+You're connecting with Exhibitor B.
+Your saved business details
+Bennie WambuaExample Company
+Share my details
+
+Edit my information
+Illustrative returning visitor experience.
+The visitor must explicitly confirm sharing their information with each new exhibitor.
+14.6 Visitor session duration
+KAPT should support temporary sessions lasting two hours or the remaining duration of the exhibition.
+
+The proposed default is the remaining exhibition duration, subject to visitor consent.
+
+Sessions must be event-specific, expire automatically and allow visitors to clear or edit their saved information.
+
+Session tokens must not expose personal information directly in QR codes or URLs.
+14.7 Future visitor features
+An optional visitor digital bag may later allow visitors to save brochures, business cards, exhibitor profiles, appointments and other exhibition materials.
+
+This is not required for the initial launch.
+
+15. Lead management
+15.1 Purpose
+KAPT must enable exhibitors to capture, organise, qualify and export business leads generated during an exhibition.
+15.2 Lead sources
+Source	Description
+Stand QR code	Visitor voluntarily shares contact details
+Appointment booking	Contact generated through meeting reservation
+Manual entry	Exhibitor enters lead details
+CSV import	Existing contacts imported where permitted
+Public exhibitor page	Visitor submits an enquiry
+
+15.3 Lead dashboard
+Exhibition leads
+
+
+Total leads248
+
+Hot leads62
+
+Meetings35
+
+
+
+AllHotWarmCold
+
+JM
+
+James Morgan
+Global Aviation Ltd
+Hot
+SC
+
+Sarah Chen
+International Logistics
+Warm
+DO
+
+David Otieno
+East Africa Trade
+Hot
+MS
+
+Maria Silva
+Aero Services Group
+Cold
+PK
+
+Peter Kimani
+Regional Solutions
+Warm
+Sample lead records and illustrative aggregate totals.
+15.4 Lead qualification
+Lead qualification will be performed manually by exhibitors.
+
+Users may assign lead ratings, interest categories, estimated opportunity values, responsible team members, follow-up dates and meeting notes.
+15.5 Lead requirements
+ID	Requirement	Priority
+LED-01	QR-based lead capture	P0
+LED-02	Manual lead creation	P0
+LED-03	Lead search and filtering	P0
+LED-04	Lead ratings and tags	P0
+LED-05	Notes and contact history	P0
+LED-06	Assign leads to team members	P0
+LED-07	Duplicate detection	P0
+LED-08	Follow-up reminders	P1
+LED-09	CSV and Excel exports	P0
+LED-10	Lead source tracking	P0
+LED-11	Consent records	P0
+LED-12	Offline capture and later synchronisation	P1
+LED-13	Opportunity value tracking	P1
+
+
+16. Reports and exhibition ROI
+16.1 Reporting objectives
+KAPT must enable exhibitors to understand the value generated from their exhibition participation.
+
+Reports will be generated automatically using recorded platform data and conventional calculations.
+16.2 Exhibitor performance report
+ILLUSTRATIVE EXHIBITION PERFORMANCE REPORTInternational Aviation Expo
+Total leads248
+
+
+Qualified leads120
+
+
+Appointments35
+
+
+Exhibition expenditure$19,500
+
+
+Estimated pipeline$180,000
+
+
+Cost per lead$78.63
+
+
+
+
+Daily lead generation
+
+0306090120Day 1Day 2Day 3
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Lead qualification
+
+
+Cold
+
+Hot
+
+Warm
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Illustrative data. Estimated sales pipeline is not realised revenue.
+16.3 Reporting calculations
+Metric	Calculation
+Cost per lead	Exhibition expenditure ÷ total leads
+Cost per qualified lead	Exhibition expenditure ÷ qualified leads
+Cost per meeting	Exhibition expenditure ÷ completed meetings
+Lead qualification rate	Qualified leads ÷ total leads × 100
+Budget utilisation	Actual expenditure ÷ planned budget × 100
+Pipeline value	Sum of estimated opportunity values
+Realised ROI	(Attributed gross profit − exhibition expenditure) ÷ exhibition expenditure × 100
+
+Actual ROI must be distinguished from estimated pipeline value. Where confirmed sales results are unavailable, KAPT must not present projected opportunities as realised returns.
+16.4 Download formats
+Exhibitors should be able to download a branded PDF exhibition report, CSV or Excel lead records, appointment history, expense records and relevant exhibition documents.
+
+A consolidated ZIP archive containing the exhibitor's exportable exhibition data is proposed.
+16.5 Five-day reporting period
+Post-exhibition access
+
+Exhibition completion email
+
+Report download reminders
+
+Final data export
+
+Workspace access expiration
+
+
+Exhibitor workspace access will expire five days after the exhibition ends.
+
+Account expiration must not automatically delete financial records, outstanding contractual obligations or information that must be retained for legal purposes.
+
+The underlying data retention and recovery policy must be finalised before launch.
+
+17. Communications and email infrastructure
+17.1 Centralised communications
+All official platform communications will be managed through KAPT-owned email addresses.
+
+Organisers, exhibitors and partners will not be required to integrate their personal or corporate email accounts into KAPT.
+
+KAPT will operate one centralised outbound email infrastructure with multiple functional sending identities.
+17.2 Proposed email addresses
+The following addresses are illustrative. The official company domain has not yet been confirmed.
+Email identity	Purpose
+hello@kapt.com	General enquiries
+organisers@kapt.com	Organiser partnerships
+exhibitors@kapt.com	Exhibitor communications
+partners@kapt.com	Partner communications
+billing@kapt.com	Invoices and payments
+support@kapt.com	Customer support
+appointments@kapt.com	Appointment notifications
+notifications@kapt.com	Platform updates
+exclusives@kapt.com	Rental operations
+security@kapt.com	Account security
+
+These may be configured as individual mailboxes, aliases or sending identities depending on operational requirements.
+17.3 Automated communication events
+Trigger	Recipient
+Organiser registration	Organiser
+Organiser approval	Organiser
+Exhibitor invitation	Exhibitor
+Licence invoice issued	Organiser
+Payment reminder	Organiser
+Payment confirmation	Paying customer
+Stand enquiry	Partner
+Quotation received	Exhibitor
+Rental order confirmation	Exhibitor
+Equipment delivery update	Exhibitor
+Appointment confirmation	Exhibitor and visitor
+Appointment reminder	Exhibitor and visitor
+Exhibition completion	Exhibitor and organiser
+Report download reminder	Exhibitor
+Account expiration	Exhibitor
+Commission statement	Partner
+
+17.4 Email branding
+Exhibition-related communications may carry the organiser's or exhibitor's branding while being sent through KAPT's verified email infrastructure.
+EXAMPLE TRANSACTIONAL EMAILFromExhibitor A via KAPT
+
+SubjectYour exhibition appointment is confirmed
+
+
+Your meeting is confirmed.
+Hello Bennie,
+
+Your appointment with Exhibitor A has been successfully scheduled.
+14 April · 10:00 AM
+
+International Aviation Expo
+
+Stand B12
+
+We look forward to meeting you.
+
+Powered by KAPT
+17.5 Email technical requirements
+The infrastructure must support transactional email templates, verified sending domains, SPF, DKIM, DMARC, delivery tracking, retry mechanisms, bounce management, communication logs and appropriate unsubscribe controls for non-transactional communications.
+
+The email provider remains an implementation decision.
+
+18. Super Admin dashboard
+18.1 Purpose
+The Super Admin dashboard is the central operational control centre for KAPT.
+
+It manages the entire platform, commercial relationships, billing, rental operations, customer support and platform security.
+kapt. admin
+
+
+
+COMPANY OVERVIEWExhibitions10
+
+
+Exhibitor accounts4,000
+
+
+Licence revenue$320,000
+
+
+Rental revenue$180,000
+
+
+Partner commissions$50,000
+
+
+Total revenue$550,000
+
+
+
+
+Management modules
+Exhibitions
+
+
+Organisers
+
+
+Exhibitors
+
+
+Partners
+
+
+KAPT Exclusives
+
+
+Billing and finance
+
+
+Communications
+
+
+Customer support
+
+
+Platform analytics
+
+
+Security and audit logs
+
+
+Platform settings
+
+
+Illustrative interface and hypothetical financial figures.
+18.2 Super Admin requirements
+ID	Requirement	Priority
+ADM-01	Manage public exhibition calendar	P0
+ADM-02	Verify organisers	P0
+ADM-03	Verify stand builders	P0
+ADM-04	Manage user accounts	P0
+ADM-05	Manage exhibition partnerships	P0
+ADM-06	Configure licence pricing	P0
+ADM-07	Configure commission rates	P0
+ADM-08	Generate invoices	P0
+ADM-09	Reconcile payments	P0
+ADM-10	Manage KAPT Exclusives	P0
+ADM-11	Manage email templates	P0
+ADM-12	Monitor communication delivery	P0
+ADM-13	Manage customer support	P0
+ADM-14	View company financial reports	P0
+ADM-15	Manage refunds and disputes	P1
+ADM-16	Manage internal staff permissions	P0
+ADM-17	View audit logs	P0
+ADM-18	Manage exhibition cancellations	P0
+ADM-19	Manage account expiration	P0
+ADM-20	Configure platform-wide settings	P0
+
+18.3 Internal administrative permissions
+Not every KAPT employee should receive unrestricted Super Admin access.
+
+Proposed internal permission groups include operations, finance, customer support, rental management, partnership management and technical administration.
+
+Sensitive customer information should only be accessible when necessary and authorised.
+
+19. Billing and payments
+19.1 Billing categories
+KAPT will support three primary billing categories at launch.
+Category	Customer	Billing model
+Exhibitor licences	Organiser or direct exhibitor	Event-based
+Equipment rentals	Exhibitor	Rental order
+Stand construction commission	Stand builder	Percentage of contract
+
+19.2 Invoice requirements
+Every invoice must contain a unique invoice number, customer details, exhibition reference, invoice date, payment deadline, currency, itemised charges, applicable taxes, payment instructions and payment status.
+19.3 Payment statuses
+Status	Meaning
+Draft	Invoice not yet issued
+Issued	Awaiting payment
+Partially paid	Outstanding balance remains
+Paid	Payment confirmed
+Overdue	Deadline exceeded
+Cancelled	Invoice voided
+Refunded	Payment returned
+Disputed	Payment under review
+
+19.4 Organiser payment deadline
+All outstanding organiser licence invoices must be paid no later than the day before the exhibition starts.
+
+KAPT must provide advance payment reminders and an administrative escalation process for overdue invoices.
+
+The consequences of non-payment must be defined in the organiser agreement. Exhibitors should not unexpectedly lose essential exhibition access because of an unresolved organiser billing dispute.
+19.5 Payment infrastructure
+The platform should support payment processing through licensed payment providers, with provision for international cards, bank transfers and relevant local payment methods.
+
+Mobile money support should be considered for markets where it is widely used.
+
+The payment provider, settlement arrangements and multi-currency policies must be selected before commercial deployment.
+
+KAPT should not independently hold or operate customer escrow funds without appropriate legal and regulatory arrangements.
+
+20. Customer support
+KAPT will provide centralised support to organisers, exhibitors and partners.
+
+The platform must include a searchable help centre, frequently asked questions, support contact options and a mechanism for reporting operational problems.
+
+Support requests should be categorised by account access, billing, equipment rental, stand construction, appointments, visitor interactions and technical issues.
+
+During live exhibitions, urgent operational requests should receive priority.
+
+A proposed support ticket system will allow KAPT staff to assign requests, track resolution status and retain communication history.
+
+21. Branding and white-label experience
+21.1 Organiser branding
+Organisers will be able to customise their exhibition workspace using approved branding settings.
+
+These may include exhibition logos, organiser logos, primary colours, cover photographs, exhibition names and welcome messages.
+AVIATION EXPOExhibitor workspace
+
+Welcome to your exhibition
+Prepare your stand
+Powered by KAPT
+
+
+GLOBAL TRADE EXPOExhibitor workspace
+
+Welcome to your exhibition
+Prepare your stand
+Powered by KAPT
+
+
+
+All branded exhibition workspaces should operate from the same underlying KAPT platform.
+
+Separate custom codebases must not be created for individual organisers.
+21.2 Exhibitor branding
+Exhibitors may customise their public appointment booking pages, QR landing pages and company profiles using their company logos and approved branding settings.
+21.3 KAPT brand consistency
+The KAPT brand should remain visible through a discreet Powered by KAPT identity.
+
+KAPT Exclusives will retain its own consistent commercial identity across exhibitions.
+
+22. Technical architecture
+22.1 Architecture principles
+KAPT will be a responsive, multi-tenant web platform with shared infrastructure and isolated exhibition workspaces.
+
+The platform must be scalable, maintainable, secure and capable of supporting multiple simultaneous exhibitions.
+Proposed logical architecture. Specific frameworks and hosting providers remain implementation decisions.
+22.2 Required technical components
+Component	Responsibility
+Frontend	Responsive user interfaces
+Backend	Business logic and application APIs
+Relational database	Structured platform records
+Authentication	Identity and session management
+Object storage	Documents, photographs and reports
+Background job system	Emails, reminders and scheduled processing
+Payment integration	Payment processing and reconciliation
+Email integration	Centralised communications
+Monitoring	Application health and error tracking
+Backup system	Data recovery and business continuity
+
+A modular architecture is recommended initially to avoid unnecessary infrastructure complexity.
+22.3 Multi-tenancy
+The platform must support multiple organisers, exhibitions and exhibitor workspaces without exposing information across unrelated accounts.
+
+Every event-specific resource must be associated with its appropriate exhibition and authorised organisation.
+
+Permanent user identities should be separate from event-based workspace access so that returning exhibitors can participate in future exhibitions without recreating their entire company profile.
+
+23. Core database structure
+The following represents the proposed logical data model.
+Entity	Purpose
+Users	Authentication identities
+Organisations	Company and organiser records
+Roles	User permissions
+Memberships	Organisation and workspace access
+Exhibitions	Event information
+ExhibitorWorkspaces	Event-specific exhibitor accounts
+Invitations	Account onboarding
+LicenceBatches	Organiser licence purchases
+Licences	Individual exhibitor entitlements
+Invoices	Billing records
+Payments	Payment transactions
+Partners	Verified service providers
+StandBriefs	Construction requirements
+Quotations	Supplier proposals
+Projects	Confirmed stand contracts
+Commissions	KAPT partner earnings
+Products	KAPT Exclusives catalogue
+Inventory	Rental equipment availability
+RentalOrders	Equipment reservations
+RentalOrderItems	Individual rented products
+Deliveries	Equipment logistics
+Appointments	Scheduled meetings
+Availability	Booking time slots
+VisitorSessions	Temporary visitor access
+Leads	Exhibitor contact records
+ConsentRecords	Visitor data-sharing permissions
+Tasks	Preparation activities
+Budgets	Exhibition financial planning
+Expenses	Exhibition expenditure
+Documents	Uploaded files
+Reports	Generated exhibition reports
+Notifications	Platform communications
+SupportTickets	Customer support requests
+AuditLogs	Security and operational history
+
+Database relationships, indexes, constraints and migration strategies must be documented during technical implementation.
+
+24. Security, privacy and compliance
+24.1 Authentication
+KAPT must support secure account authentication, email verification, password recovery, session expiration and protection against unauthorised login attempts.
+
+Multi-factor authentication should be required for privileged internal accounts.
+24.2 Access control
+Information	Organiser	Exhibitor	Partner	Admin
+Exhibition details	Manage	View	View relevant	Manage
+Exhibitor invitations	Manage	Own team	No	Authorised
+Exhibitor leads	Aggregate only	Own records	No	Restricted
+Exhibitor budget	No	Own records	No	Restricted
+Stand quotations	No	Own requests	Own proposals	Restricted
+Rental orders	No by default	Own orders	No	Authorised
+Licence invoices	Own invoices	Own invoices	No	Authorised
+Partner commissions	No	No	Own records	Authorised
+Platform financials	No	No	No	Finance permissions
+
+24.3 Data protection
+KAPT must implement encryption in transit and at rest where appropriate, secure file access, database isolation, audit logging, backup procedures, data minimisation and documented retention policies.
+
+Visitors must receive clear information about how their contact details are collected and shared.
+
+KAPT must account for applicable data protection requirements, including Kenya's Data Protection Act and relevant international regulations where the platform operates.
+
+Legal responsibilities, cross-border data transfers and contractual data-processing arrangements require professional review before international deployment.
+24.4 Payment security
+Sensitive card information should be handled by compliant payment processors rather than stored directly within KAPT.
+24.5 Administrative audit logs
+Sensitive administrative actions must record the responsible user, action performed, affected record, timestamp and relevant change history.
+
+25. Non-functional requirements
+The following are proposed engineering and usability targets.
+Category	Requirement
+Responsiveness	Support mobile, tablet and desktop
+Performance	Key pages should load within 3 seconds under normal target conditions
+Visitor QR experience	Returning visitor interaction should require one confirmation tap
+Availability	Target 99.9% uptime, subject to infrastructure validation
+Accessibility	Target WCAG 2.2 AA
+Scalability	Support multiple simultaneous exhibitions
+Reliability	Prevent duplicate bookings and financial transactions
+Security	Enforce server-side access controls
+Recoverability	Automated backups and tested restoration
+Compatibility	Support modern major browsers
+Internationalisation	Support currencies, countries and event time zones
+Maintainability	Modular, documented and testable code
+Observability	Application logs, monitoring and error alerts
+
+The platform must be tested under realistic exhibition conditions, including congested mobile networks and periods of high visitor scanning activity.
+
+26. User experience design standards
+26.1 Core design requirements
+KAPT must maintain a clean, modern and consistent interface across every user role.
+
+The design should prioritise clear typography, minimal navigation, familiar interaction patterns, readable information and obvious primary actions.
+
+Complex administrative functionality must not clutter the exhibitor or visitor experience.
+26.2 Usability targets
+User action	Design target
+Find an exhibition	One search
+Accept exhibitor invitation	One invitation link
+Create an appointment link	Under one minute
+Request multiple quotations	One project brief
+Reserve rental equipment	One checkout process
+Capture a returning visitor	One scan and confirmation
+Access exhibition budget	One navigation action
+Generate exhibition report	One action
+Download lead records	One action
+
+These targets must be validated through usability testing rather than assumed to have been achieved.
+26.3 Mobile-first priorities
+The following activities must work particularly well on mobile devices: visitor QR interactions, lead collection, appointment management, exhibitor notifications, rental order updates and live exhibition operations.
+
+27. Development roadmap
+The development roadmap should prioritise commercial readiness rather than attempting to launch the entire future ecosystem simultaneously.
+1. Phase 1 — Platform foundation
+   
+   Authentication, user roles, database architecture, public exhibition calendar, event management and basic Super Admin.
+   Outcome: A functional multi-tenant platform.
+2. Phase 2 — Organiser and exhibitor operations
+   
+   Organiser verification, exhibitor invitations, branded workspaces, licence management, preparation tasks, budgets and central email infrastructure.
+   Outcome: Organisers can onboard real exhibitors.
+3. Phase 3 — Commercial operations
+   
+   KAPT Exclusives catalogue, inventory, rental orders, stand builder onboarding, quotations, projects, commissions and billing.
+   Outcome: KAPT can generate commercial revenue.
+4. Phase 4 — Exhibition engagement
+   
+   Appointment booking, visitor QR sessions, lead capture, lead management and organiser engagement analytics.
+   Outcome: KAPT supports live exhibition operations.
+5. Phase 5 — Reporting and launch readiness
+   
+   Report generation, data exports, five-day account expiration, security testing, payment reconciliation and operational testing.
+   Outcome: Complete first-edition exhibition lifecycle.
+6. Phase 6 — Marketplace expansion
+   
+   Hotels, transport, private drivers, car rentals, travel services, logistics, safaris and additional exhibition services.
+   Outcome: Expanded exhibition services ecosystem.
+7. Phase 7 — International scaling
+   
+   Regional operations, localisation, additional payment methods, international partner networks and advanced platform integrations.
+   Outcome: Repeatable global expansion.
+
+Development phases are dependency-based. Specific delivery dates should be established after reviewing the existing KAPT codebase, team capacity and implementation requirements.
+
+28. Minimum viable commercial product
+The first commercial version must support a complete exhibition lifecycle, even if some advanced features are deferred.
+Commercial launch readiness checklist
+Requirements marked complete
+
+0/30
+
+
+
+
+Platform foundation
+[ ] Public exhibition calendar
+[ ] Secure authentication
+[ ] Four primary user roles
+[ ] Multi-tenant exhibition workspaces
+[ ] Centralised email infrastructure
+
+Organiser operations
+[ ] Organiser verification
+[ ] Exhibitor invitations and bulk import
+[ ] Licence billing and payment tracking
+[ ] Exhibition branding
+[ ] Aggregate analytics
+
+Exhibitor operations
+[ ] Exhibitor dashboard
+[ ] Team invitations
+[ ] Preparation checklist
+[ ] Budget management
+[ ] Document storage
+
+Commercial operations
+[ ] KAPT Exclusives catalogue
+[ ] Rental orders and inventory
+[ ] Stand builder registration
+[ ] Quotation and project management
+[ ] 10% commission tracking
+
+Live exhibition
+[ ] Appointment booking links
+[ ] Exhibitor QR codes
+[ ] Reusable visitor sessions
+[ ] Lead capture and qualification
+[ ] Live engagement analytics
+
+Post-exhibition
+[ ] Exhibition reports
+[ ] Lead exports
+[ ] Five-day reporting period
+[ ] Account expiration
+[ ] Financial reconciliation
+Planning checklist. No existing features have been marked complete because the current codebase has not been audited against this PRD.
+
+29. Future marketplace expansion
+Once KAPT has successfully established its initial commercial operations, additional service categories may be introduced.
+
+
+
+
+
+
+
+
+
+
+Accommodation
+Hotels and serviced apartments.
+
+
+
+
+
+
+
+
+
+
+Transport
+Private drivers, transfers and rentals.
+
+
+
+
+
+
+
+
+
+
+Logistics
+Freight, customs and storage.
+
+
+
+
+
+
+
+
+
+
+Exhibition staffing
+Hostesses, interpreters and technicians.
+
+
+
+
+
+
+
+
+
+
+Hospitality
+Catering and restaurant services.
+
+
+
+
+
+
+
+
+
+
+Experiences
+Safaris, tours and leisure activities.
+
+The long-term objective is for an international exhibitor to arrive in an unfamiliar country and manage nearly every exhibition-related requirement through KAPT.
+
+Future marketplace categories must not delay the initial commercial launch.
+
+30. Financial model
+KAPT's financial model combines event-based software revenue, direct rental revenue and stand construction commissions.
+
+The following interactive model allows us to evaluate different commercial scenarios.
+KAPT annual revenue simulator
+EXHIBITION LICENSINGExhibitions per year
+
+10
+
+
+
+Average exhibitors per event
+
+400
+
+
+
+Paid licence adoption
+
+100%
+
+
+
+
+KAPT EXCLUSIVESExhibitors renting equipment
+
+30%
+
+
+
+Average rental order
+
+$150
+
+
+
+Rental gross margin
+
+20%
+
+
+
+
+STAND BUILDER COMMISSIONSStand contracts per exhibition
+
+10
+
+
+
+Average stand contract value
+
+$5,000
+
+
+
+
+Annual financial overview
+Total exhibitor opportunities
+
+4,000
+
+Paid exhibitor licences
+
+4,000
+
+Organiser earnings
+
+$80,000
+
+
+KAPT licence revenue
+
+$320,000
+
+
+
+
+KAPT Exclusives revenue
+
+$180,000
+
+
+
+
+Stand builder commissions
+
+$50,000
+
+
+
+
+
+Total annual KAPT revenue$550,000
+Estimated contribution after direct rental costs$406,000
+
+Other annual operating expenses ($)
+Illustrative operating result before tax$406,000
+Scenario model only. Includes assumed adoption and rental margins, not validated demand. Operating expenses should include payroll, infrastructure, payment fees, marketing, insurance, depreciation and other applicable costs.
+
+31. Key performance indicators
+KAPT must measure commercial performance, product adoption and customer experience continuously.
+Category	KPI
+Organiser acquisition	Verified organiser partnerships
+Sales	Paid exhibitor licences
+Adoption	Exhibitor activation rate
+Engagement	Active exhibitor workspaces
+Preparation	Checklist completion rate
+Rentals	Rental order conversion rate
+Rentals	Inventory utilisation
+Rentals	Gross margin
+Marketplace	Stand construction contracts secured
+Marketplace	Commission collection rate
+Networking	Appointments booked
+Networking	Appointment completion rate
+Visitors	Unique recorded visitors
+Leads	Recorded visitor interactions
+Reporting	Report download rate
+Retention	Organiser partnership renewal rate
+Satisfaction	Exhibitor satisfaction score
+Reliability	Platform uptime
+Support	Support resolution time
+
+KPI definitions must remain consistent across exhibitions to enable meaningful comparisons.
+
+32. Risks and mitigation
+Risk	Mitigation
+Organisers resist compulsory adoption	Offer optional paid adoption or limited pilots
+Annual exhibition cycles slow growth	Maintain overlapping exhibition partnerships
+Exhibitors do not activate accounts	Simple onboarding and timely reminders
+Stand builders bypass commission	Commercial agreements and valuable project workflows
+Equipment is double-booked	Date-based inventory reservations
+Equipment is damaged or lost	Condition records, deposits and insurance
+Rental demand is overestimated	Validate demand before major inventory purchases
+Organiser payments are delayed	Advance invoicing and contractual deadlines
+Exhibition is cancelled	Defined cancellation and refund procedures
+Venue restricts external suppliers	Verify venue and organiser rules before selling
+Visitor privacy concerns	Minimal data collection and explicit consent
+Poor exhibition internet connectivity	Lightweight mobile interfaces and future offline support
+Platform becomes too complicated	Enforce simplicity and controlled feature expansion
+International expansion increases costs	Expand regionally according to operational capacity
+Customer data is exposed	Strict permissions, isolation and security testing
+
+
+33. Acceptance criteria for commercial launch
+KAPT will be considered ready for its first commercial exhibition when the following end-to-end scenarios have been successfully tested.
+Scenario	Acceptance criteria
+Organiser onboarding	Verified organiser can create an exhibition
+Exhibitor onboarding	Organiser can invite exhibitors individually and in bulk
+Licence management	Licences are assigned and invoiced accurately
+Exhibitor workspace	Exhibitor can manage tasks, budgets and team members
+Rental ordering	Exhibitor can reserve available equipment without double-booking
+Stand construction	Exhibitor can submit a brief and confirm a builder
+Commission billing	Confirmed stand value generates the correct 10% commission
+Appointment booking	Visitor can book without creating an account
+QR lead capture	Visitor can share details with an exhibitor
+Returning visitor	Saved details can be reused with explicit confirmation
+Data isolation	Users cannot access unrelated private workspaces
+Reporting	Exhibitor can generate and download accurate reports
+Account expiration	Access ends after the five-day reporting period
+Communications	Required transactional emails are delivered and tracked
+Payment reconciliation	Financial transactions reconcile with invoices
+Operational recovery	Backups can be restored successfully
+
+No exhibition should be launched commercially until critical security, payment and data isolation requirements have passed testing.
+
+34. Confirmed decisions and outstanding requirements
+34.1 Confirmed product direction
+Decision	Status
+KAPT complements organiser systems rather than replacing them	Confirmed
+Four primary authenticated user roles	Confirmed
+Free organiser dashboard	Confirmed
+$100 event-based exhibitor licence	Confirmed
+20% organiser revenue share	Confirmed
+Licence batches of 50	Confirmed
+Payment deadline one day before exhibition	Confirmed
+Five-day post-exhibition reporting period	Confirmed
+KAPT Exclusives direct rental operations	Confirmed
+Stand builders as initial external partners	Confirmed
+10% stand construction commission	Confirmed
+Visitor access without compulsory registration	Confirmed
+Reusable visitor information sessions	Confirmed
+Shareable appointment booking links	Confirmed
+Centralised company email infrastructure	Confirmed
+Target exhibitions four to six months away	Confirmed
+Conventional software and rule-based automation only	Confirmed
+Simplicity as a core product requirement	Confirmed
+
+34.2 Outstanding commercial and technical decisions
+The following items require further agreement before implementation or commercial deployment.
+- Official company domain and email provider.
+- Payment processing provider and settlement model.
+- Treatment of unused exhibitor licence credits.
+- Rental inventory investment and initial catalogue pricing.
+- Equipment deposits, damage policies and insurance.
+- Stand builder commission collection arrangements.
+- Tax treatment and international currency policies.
+- Exhibition cancellation and refund terms.
+- Data retention following exhibitor workspace expiration.
+- Final technology stack and hosting infrastructure.
+- Initial geographic launch market and exhibition shortlist.
+- Development team, budget and delivery schedule.
+- Exact eligibility criteria for complimentary pilot licences.
+The architecture, internal staff permission groups, performance targets, dashboard layouts and development sequencing in this document are proposed specifications rather than previously approved implementation decisions.
+
+35. Final product definition
+kapt.
+Everything exhibition. One place.
+KAPT is the central platform for managing exhibition participation, connecting exhibitors with commercial services, simplifying business networking and measuring exhibition performance.
+For organisers.
+Additional revenue, simpler exhibitor onboarding and meaningful exhibition analytics.
+For exhibitors.
+Everything needed to prepare, participate and succeed at an exhibition.
+For partners.
+Qualified customers and measurable commercial opportunities.
+For visitors.
+Effortless business connections without unnecessary registration.
+For KAPT.
+A scalable business built on software licensing, direct equipment rentals and marketplace commissions.
+
+Final development directive
+KAPT must never become complicated simply because the exhibition industry is complicated.
+
+The platform must absorb that complexity and present every user with a simple, relevant and intuitive experience.
+
+We are not building another exhibition registration system. We are building the ecosystem that takes over once exhibition space has been secured.
+
+We are not waiting an entire year to validate our business. We are pursuing commercial partnerships from the first edition, generating revenue through KAPT Exclusives and stand construction commissions, and continuously improving through overlapping exhibitions.
+
+This PRD supersedes the previous product vision and serves as the proposed master development blueprint for KAPT.
+
+One platform. Four primary user roles. Three revenue pillars. One complete exhibition experience.

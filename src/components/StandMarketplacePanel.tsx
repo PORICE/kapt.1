@@ -1,0 +1,361 @@
+import React, { useEffect, useState } from 'react';
+import { Hammer, Send, CheckCircle2, Star, MapPin, ShieldCheck } from 'lucide-react';
+import { ExhibitorWorkspace } from '../firebase/kaptService';
+import {
+  acceptQuotationAndCreateProject,
+  createStandBrief,
+  listProjectsForExhibitor,
+  listQuotationsForBriefOwner,
+  listStandBriefsForOwner,
+  listVerifiedPartners,
+  PartnerProfile,
+  Quotation,
+  StandBrief,
+  StandProject,
+} from '../firebase/phase3Service';
+import { useAuth } from '../firebase/authContext';
+import {
+  Button,
+  CardHeader,
+  SemanticStatus,
+  SurfaceCard,
+} from '../design-system/components/Primitives';
+
+export function StandMarketplacePanel({
+  workspace,
+  onProjectConfirmed,
+}: {
+  workspace: ExhibitorWorkspace;
+  onProjectConfirmed: () => Promise<void>;
+}) {
+  const { user } = useAuth();
+  const [partners, setPartners] = useState<PartnerProfile[]>([]);
+  const [briefs, setBriefs] = useState<StandBrief[]>([]);
+  const [quotations, setQuotations] = useState<Quotation[]>([]);
+  const [projects, setProjects] = useState<StandProject[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [awardNotice, setAwardNotice] = useState<string | null>(null);
+
+  // Brief submission form state
+  const [dimensions, setDimensions] = useState('6m × 4m (Corner)');
+  const [budgetRange, setBudgetRange] = useState('$8,000 – $14,000');
+  const [preferences, setPreferences] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const loadData = async () => {
+    if (!user) return;
+    setLoading(true);
+    try {
+      const [partnerList, briefList, quoteList, projList] = await Promise.all([
+        listVerifiedPartners(false),
+        listStandBriefsForOwner(user.uid),
+        listQuotationsForBriefOwner(user.uid),
+        listProjectsForExhibitor(user.uid),
+      ]);
+      setPartners(partnerList);
+      setBriefs(briefList);
+      setQuotations(quoteList);
+      setProjects(projList);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [workspace.id, user?.uid]);
+
+  const handleSubmitBrief = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !dimensions.trim() || !preferences.trim()) return;
+    setSubmitting(true);
+    try {
+      await createStandBrief({
+        workspace,
+        ownerUid: user.uid,
+        standDimensions: dimensions.trim(),
+        budgetRange: budgetRange.trim(),
+        designPreferences: preferences.trim(),
+      });
+      setPreferences('');
+      await loadData();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleAcceptQuote = async (brief: StandBrief, quote: Quotation, briefQuotes: Quotation[]) => {
+    if (!user) return;
+    setBusyId(quote.id);
+    setAwardNotice(null);
+    try {
+      await acceptQuotationAndCreateProject({
+        brief,
+        selectedQuotation: quote,
+        allBriefQuotations: briefQuotes,
+        actorUid: user.uid,
+        actorEmail: user.email || '',
+      });
+      setAwardNotice(
+        `Contract confirmed with ${quote.partnerName} ($${quote.amount.toLocaleString()}) and synced to your Budget under Stand construction.`
+      );
+      await loadData();
+      await onProjectConfirmed();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {awardNotice && (
+        <div className="rounded-[14px] bg-[#F0FDF4] border border-[#BBF7D0] p-4 text-[13px] text-[#15803D] flex items-center gap-2.5">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{awardNotice}</span>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Submit RFQ Stand Brief */}
+        <SurfaceCard className="lg:col-span-5">
+          <CardHeader
+            title="Submit stand design brief (RFQ)"
+            subtitle="Verified KAPT stand builders review your dimensions and respond with binding quotations."
+          />
+          <form onSubmit={handleSubmitBrief} className="space-y-4">
+            <div>
+              <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="rfq-dim">
+                Stand dimensions & configuration
+              </label>
+              <input
+                id="rfq-dim"
+                required
+                value={dimensions}
+                onChange={(e) => setDimensions(e.target.value)}
+                placeholder="e.g. 6m × 4m (Corner)"
+                className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+              />
+            </div>
+            <div>
+              <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="rfq-budget">
+                Target budget range
+              </label>
+              <input
+                id="rfq-budget"
+                required
+                value={budgetRange}
+                onChange={(e) => setBudgetRange(e.target.value)}
+                placeholder="$5,000 – $8,000"
+                className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+              />
+            </div>
+            <div>
+              <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="rfq-pref">
+                Design, structural & AV requirements
+              </label>
+              <textarea
+                id="rfq-pref"
+                required
+                minLength={6}
+                rows={4}
+                value={preferences}
+                onChange={(e) => setPreferences(e.target.value)}
+                placeholder="Describe fascia branding, private meeting alcove, storage closet, and lighting..."
+                className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+              />
+            </div>
+            <Button type="submit" variant="primary" className="w-full" disabled={submitting}>
+              <Send className="w-4 h-4" />
+              {submitting ? 'Broadcasting brief...' : 'Publish stand brief to builders'}
+            </Button>
+          </form>
+        </SurfaceCard>
+
+        {/* Active Projects & Quotation Comparison */}
+        <div className="lg:col-span-7 space-y-6">
+          {projects.length > 0 && (
+            <SurfaceCard>
+              <CardHeader
+                title="Confirmed stand construction projects"
+                subtitle="10% KAPT commercial protection · Automatic budget sync active."
+              />
+              <div className="divide-y divide-[#F2F4F7] text-[13px]">
+                {projects.map((proj) => (
+                  <div
+                    key={proj.id}
+                    className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div>
+                      <div className="font-semibold text-[#111315]">
+                        {proj.partnerName} · {proj.exhibitionName}
+                      </div>
+                      <div className="text-[12px] text-[#525866] mt-0.5 tabular-nums">
+                        Contract ${proj.contractValue.toLocaleString()} · Builder net $
+                        {proj.builderNetProceeds.toLocaleString()} · KAPT commission (10%) $
+                        {proj.commissionAmount.toLocaleString()}
+                      </div>
+                    </div>
+                    <SemanticStatus tone="success" label={proj.stage} />
+                  </div>
+                ))}
+              </div>
+            </SurfaceCard>
+          )}
+
+          <SurfaceCard>
+            <CardHeader
+              title="Your stand briefs & quotation comparisons"
+              subtitle="Compare verified stand builder quotations side-by-side and confirm your contractor."
+            />
+            {loading ? (
+              <div className="py-8 text-[13px] text-[#525866]">Loading briefs and quotations...</div>
+            ) : briefs.length === 0 ? (
+              <div className="py-8 text-center text-[13px] text-[#525866]">
+                No stand briefs submitted yet. Publish a brief on the left to request quotes.
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {briefs.map((brief) => {
+                  const briefQuotes = quotations.filter((q) => q.briefId === brief.id);
+                  return (
+                    <div
+                      key={brief.id}
+                      className="rounded-[16px] border border-[#E5E7EB] p-4 space-y-4 bg-[#F6F7F9]/50"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <div className="font-display text-[16px] font-semibold text-[#111315]">
+                            {brief.exhibitionName} · {brief.standDimensions}
+                          </div>
+                          <div className="text-[12px] text-[#525866] mt-0.5">
+                            Budget {brief.budgetRange} · {brief.designPreferences}
+                          </div>
+                        </div>
+                        <SemanticStatus
+                          tone={
+                            brief.status === 'Awarded'
+                              ? 'success'
+                              : brief.status === 'Quoted'
+                              ? 'warning'
+                              : 'neutral'
+                          }
+                          label={brief.status}
+                        />
+                      </div>
+
+                      {briefQuotes.length === 0 ? (
+                        <div className="rounded-[12px] bg-white border border-[#E5E7EB]/80 p-4 text-[12px] text-[#525866]">
+                          Awaiting quotations from verified stand builders. Switch to the Partner Demo view to submit a quote against this brief.
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                          {briefQuotes.map((q) => {
+                            const isAccepted = q.status === 'Accepted';
+                            return (
+                              <div
+                                key={q.id}
+                                className={`rounded-[14px] border p-3.5 bg-white flex flex-col justify-between gap-3 ${
+                                  isAccepted ? 'border-[#16A34A]' : 'border-[#E5E7EB]'
+                                }`}
+                              >
+                                <div>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[13px] font-semibold text-[#111315]">
+                                      {q.partnerName}
+                                    </span>
+                                    <SemanticStatus
+                                      tone={
+                                        q.status === 'Accepted'
+                                          ? 'success'
+                                          : q.status === 'Declined'
+                                          ? 'neutral'
+                                          : 'warning'
+                                      }
+                                      label={q.status}
+                                    />
+                                  </div>
+                                  <div className="font-mono text-[22px] font-semibold text-[#111315] tabular-nums mt-2">
+                                    ${q.amount.toLocaleString()}
+                                  </div>
+                                  <div className="text-[11px] font-mono text-[#868E9C] tabular-nums">
+                                    {q.deliveryDays} days turnaround
+                                  </div>
+                                  <p className="text-[12px] text-[#525866] mt-2 leading-relaxed">
+                                    {q.scopeSummary}
+                                  </p>
+                                </div>
+
+                                {brief.status !== 'Awarded' && (
+                                  <Button
+                                    variant="primary"
+                                    size="sm"
+                                    className="w-full"
+                                    disabled={busyId === q.id}
+                                    onClick={() => handleAcceptQuote(brief, q, briefQuotes)}
+                                  >
+                                    <Hammer className="w-3.5 h-3.5" />
+                                    {busyId === q.id ? 'Confirming...' : 'Select & confirm'}
+                                  </Button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </SurfaceCard>
+        </div>
+      </div>
+
+      {/* Verified Stand Builders Directory */}
+      <SurfaceCard>
+        <CardHeader
+          title="Verified Stand Builders"
+          subtitle="Zero registration fees for builders · 10% commission applied only on awarded contracts."
+        />
+        {partners.length === 0 ? (
+          <div className="py-8 text-center text-[13px] text-[#525866]">
+            No verified stand builders listed yet.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {partners.map((p) => (
+              <div
+                key={p.id}
+                className="rounded-[16px] border border-[#E5E7EB] p-4 space-y-2.5 bg-white"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="font-display text-[15px] font-semibold text-[#111315]">
+                    {p.companyName}
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[12px] font-mono text-[#111315] tabular-nums">
+                    <Star className="w-3.5 h-3.5 text-[#D97706] fill-[#D97706]" />
+                    {p.rating.toFixed(1)}
+                  </span>
+                </div>
+                <div className="text-[12px] text-[#525866] flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 shrink-0" />
+                  <span>{p.serviceLocations}</span>
+                </div>
+                <div className="text-[12px] text-[#111315] font-medium">{p.capabilities}</div>
+                <p className="text-[12px] text-[#525866] leading-relaxed">{p.portfolioHighlight}</p>
+                <div className="pt-2 border-t border-[#F2F4F7] flex items-center justify-between text-[11px] text-[#868E9C] tabular-nums">
+                  <span className="inline-flex items-center gap-1 text-[#15803D] font-medium">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    Verified Partner
+                  </span>
+                  <span>{p.completedProjects} completed builds</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </SurfaceCard>
+    </div>
+  );
+}

@@ -1,0 +1,1574 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Search,
+  MapPin,
+  Calendar as CalendarIcon,
+  Globe,
+  ArrowRight,
+  ArrowLeft,
+  Share2,
+  Check,
+  Building2,
+  Users,
+  Clock,
+  QrCode,
+  Download,
+  Mail,
+  UserCheck,
+  Copy,
+  RotateCcw,
+} from 'lucide-react';
+import {
+  Exhibition,
+  joinExhibitionWorkspace,
+  listPublicExhibitions,
+  seedSampleExhibitions,
+} from '../firebase/kaptService';
+import {
+  Appointment,
+  bookAppointment,
+  BookedSlot,
+  BookingProfile,
+  buildPublicStandUrl,
+  clearVisitorSession,
+  downloadAppointmentIcs,
+  getVisitorSession,
+  listBookedSlotsForWorkspace,
+  listPublicBookingProfilesByExhibition,
+  recordQrLeadCheckIn,
+  saveVisitorSession,
+  VisitorSession,
+} from '../firebase/phase4Service';
+import { useAuth } from '../firebase/authContext';
+import { QrCodeSvg } from '../components/QrCodeSvg';
+import {
+  Button,
+  SegmentedTabs,
+  SemanticStatus,
+  SurfaceCard,
+  ToolbarDropdown,
+} from '../design-system/components/Primitives';
+
+function formatMonthDay(isoDate: string): { month: string; day: string; full: string } {
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) return { month: 'TBD', day: '--', full: isoDate };
+  const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const monthIdx = Math.max(0, Math.min(11, Number(parts[1]) - 1));
+  return {
+    month: months[monthIdx] ?? 'TBD',
+    day: parts[2],
+    full: `${parts[2]} ${months[monthIdx]} ${parts[0]}`,
+  };
+}
+
+export function PublicCalendarPage({
+  onNavigateWorkspace,
+  onTriggerOnboarding,
+  refreshNonce = 0,
+  initialExhibitionId,
+  initialWorkspaceId,
+  onClearInitialTarget,
+}: {
+  onNavigateWorkspace: () => void;
+  onTriggerOnboarding: () => void;
+  refreshNonce?: number;
+  initialExhibitionId?: string;
+  initialWorkspaceId?: string;
+  onClearInitialTarget?: () => void;
+}) {
+  const { user, profile, isSuperAdmin, signInWithGoogle } = useAuth();
+  const [exhibitions, setExhibitions] = useState<Exhibition[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [countryFilter, setCountryFilter] = useState('All countries');
+  const [industryFilter, setIndustryFilter] = useState('All industries');
+  const [monthFilter, setMonthFilter] = useState('All dates');
+  const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
+  const [selectedExhibition, setSelectedExhibition] = useState<Exhibition | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [standInput, setStandInput] = useState('');
+
+  // Phase 4: Zero-account Visitor Engagement & Appointment Engine state
+  const [targetWorkspaceId, setTargetWorkspaceId] = useState<string>(initialWorkspaceId || '');
+  const [bookingProfiles, setBookingProfiles] = useState<BookingProfile[]>([]);
+  const [loadingDirectory, setLoadingDirectory] = useState(false);
+  const [activeProfileId, setActiveProfileId] = useState<string>('');
+  const [bookedSlots, setBookedSlots] = useState<BookedSlot[]>([]);
+  const [engagementMode, setEngagementMode] = useState<'book' | 'qr'>('book');
+
+  const [selectedDate, setSelectedDate] = useState('');
+  const [selectedTime, setSelectedTime] = useState('');
+  const [selectedRep, setSelectedRep] = useState('');
+
+  const [visitorName, setVisitorName] = useState('');
+  const [visitorEmail, setVisitorEmail] = useState('');
+  const [visitorCompany, setVisitorCompany] = useState('');
+  const [visitorJobTitle, setVisitorJobTitle] = useState('');
+  const [visitorPhone, setVisitorPhone] = useState('');
+  const [visitorNotes, setVisitorNotes] = useState('');
+  const [qrInterest, setQrInterest] = useState('Product enquiry');
+  const [qrConsent, setQrConsent] = useState(false);
+
+  const [visitorSession, setVisitorSession] = useState<VisitorSession | null>(null);
+  const [editingSession, setEditingSession] = useState(false);
+  const [submittingBooking, setSubmittingBooking] = useState(false);
+  const [bookingError, setBookingError] = useState<string | null>(null);
+  const [confirmedAppointment, setConfirmedAppointment] = useState<Appointment | null>(null);
+  const [qrCheckInDone, setQrCheckInDone] = useState<{
+    companyName: string;
+    standNumber: string;
+    visitorName: string;
+  } | null>(null);
+  const [copiedStandLink, setCopiedStandLink] = useState(false);
+
+  const loadExhibitions = async () => {
+    setLoading(true);
+    try {
+      const items = await listPublicExhibitions();
+      setExhibitions(items);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadExhibitions();
+  }, [refreshNonce]);
+
+  // Apply deep link from props or URL query (?exhibition=...&ws=...)
+  useEffect(() => {
+    if (exhibitions.length === 0) return;
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const queryExId = initialExhibitionId || params?.get('exhibition') || '';
+    const queryWsId = initialWorkspaceId || params?.get('ws') || '';
+    const queryMode = params?.get('mode');
+    if (queryWsId) {
+      setTargetWorkspaceId(queryWsId);
+    }
+    if (queryMode === 'qr') {
+      setEngagementMode('qr');
+    }
+    if (queryExId) {
+      const match = exhibitions.find((e) => e.id === queryExId);
+      if (match) {
+        setSelectedExhibition(match);
+      }
+    }
+  }, [exhibitions, initialExhibitionId, initialWorkspaceId]);
+
+  // Load participating exhibitor booking/QR profiles & visitor session when an exhibition is opened
+  useEffect(() => {
+    let active = true;
+    if (!selectedExhibition) {
+      setBookingProfiles([]);
+      setActiveProfileId('');
+      setBookedSlots([]);
+      setVisitorSession(null);
+      setConfirmedAppointment(null);
+      setQrCheckInDone(null);
+      setBookingError(null);
+      return;
+    }
+
+    const session = getVisitorSession(selectedExhibition.id);
+    setVisitorSession(session);
+    setEditingSession(false);
+    if (session) {
+      setVisitorName(session.fullName);
+      setVisitorEmail(session.email);
+      setVisitorCompany(session.company);
+      setVisitorJobTitle(session.jobTitle);
+      setVisitorPhone(session.phone);
+      setQrConsent(true);
+    } else {
+      setVisitorName('');
+      setVisitorEmail('');
+      setVisitorCompany('');
+      setVisitorJobTitle('');
+      setVisitorPhone('');
+      setQrConsent(false);
+    }
+
+    setConfirmedAppointment(null);
+    setQrCheckInDone(null);
+    setBookingError(null);
+    setLoadingDirectory(true);
+
+    listPublicBookingProfilesByExhibition(selectedExhibition.id)
+      .then((profiles) => {
+        if (!active) return;
+        setBookingProfiles(profiles);
+        if (profiles.length > 0) {
+          const preferred =
+            (targetWorkspaceId && profiles.find((p) => p.workspaceId === targetWorkspaceId)) ||
+            profiles[0];
+          setActiveProfileId(preferred.workspaceId);
+        } else {
+          setActiveProfileId('');
+        }
+      })
+      .catch(() => {
+        if (active) setBookingProfiles([]);
+      })
+      .finally(() => {
+        if (active) setLoadingDirectory(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedExhibition?.id, targetWorkspaceId, refreshNonce]);
+
+  const activeBookingProfile = useMemo(
+    () => bookingProfiles.find((p) => p.workspaceId === activeProfileId) ?? bookingProfiles[0] ?? null,
+    [bookingProfiles, activeProfileId]
+  );
+
+  // Load booked slots whenever selected exhibitor stand changes
+  useEffect(() => {
+    let active = true;
+    if (!activeBookingProfile) {
+      setBookedSlots([]);
+      return;
+    }
+    setSelectedDate((prev) =>
+      prev && activeBookingProfile.availableDates.includes(prev)
+        ? prev
+        : activeBookingProfile.availableDates[0] ?? ''
+    );
+    setSelectedRep((prev) =>
+      prev && activeBookingProfile.representatives.includes(prev)
+        ? prev
+        : activeBookingProfile.representatives[0] ?? 'Stand Lead'
+    );
+    setSelectedTime('');
+    setBookingError(null);
+    setConfirmedAppointment(null);
+    setQrCheckInDone(null);
+
+    listBookedSlotsForWorkspace(activeBookingProfile.workspaceId)
+      .then((slots) => {
+        if (active) setBookedSlots(slots);
+      })
+      .catch(() => {
+        if (active) setBookedSlots([]);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeBookingProfile?.workspaceId]);
+
+  const countries = useMemo(
+    () => ['All countries', ...Array.from(new Set(exhibitions.map((e) => e.country))).sort()],
+    [exhibitions]
+  );
+
+  const industries = useMemo(
+    () => ['All industries', ...Array.from(new Set(exhibitions.map((e) => e.industry))).sort()],
+    [exhibitions]
+  );
+
+  const months = useMemo(() => {
+    const keys = Array.from(
+      new Set(exhibitions.map((e) => e.startDate.slice(0, 7)))
+    ).sort();
+    return ['All dates', ...keys];
+  }, [exhibitions]);
+
+  const filteredExhibitions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return exhibitions.filter((ex) => {
+      const matchesSearch =
+        !q ||
+        ex.name.toLowerCase().includes(q) ||
+        ex.city.toLowerCase().includes(q) ||
+        ex.venue.toLowerCase().includes(q) ||
+        ex.industry.toLowerCase().includes(q);
+      const matchesCountry = countryFilter === 'All countries' || ex.country === countryFilter;
+      const matchesIndustry = industryFilter === 'All industries' || ex.industry === industryFilter;
+      const matchesMonth = monthFilter === 'All dates' || ex.startDate.startsWith(monthFilter);
+      return matchesSearch && matchesCountry && matchesIndustry && matchesMonth;
+    });
+  }, [exhibitions, searchQuery, countryFilter, industryFilter, monthFilter]);
+
+  const groupedByMonth = useMemo(() => {
+    const map = new Map<string, Exhibition[]>();
+    for (const ex of filteredExhibitions) {
+      const key = ex.startDate.slice(0, 7);
+      const existing = map.get(key) ?? [];
+      existing.push(ex);
+      map.set(key, existing);
+    }
+    return Array.from(map.entries());
+  }, [filteredExhibitions]);
+
+  const bookedTimesForSelectedDate = useMemo(() => {
+    return new Set(
+      bookedSlots
+        .filter((s) => s.slotDate === selectedDate && s.status === 'Booked')
+        .map((s) => s.slotTime)
+    );
+  }, [bookedSlots, selectedDate]);
+
+  const handleCopyShareLink = (ex: Exhibition) => {
+    const url = `${window.location.origin}/?exhibition=${encodeURIComponent(ex.id)}`;
+    navigator.clipboard?.writeText(url);
+    setCopiedId(ex.id);
+    setTimeout(() => setCopiedId(null), 1600);
+  };
+
+  const handleJoinAsExhibitor = async (ex: Exhibition) => {
+    if (!user) {
+      await signInWithGoogle();
+      return;
+    }
+    if (!profile) {
+      onTriggerOnboarding();
+      return;
+    }
+    setActionBusy(true);
+    setActionMessage(null);
+    try {
+      await joinExhibitionWorkspace({
+        exhibition: ex,
+        ownerUid: user.uid,
+        companyName: profile.organisationName,
+        standNumber: standInput || 'Pending allocation',
+      });
+      setActionMessage('Exhibitor workspace created for this exhibition.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleSeedSamples = async () => {
+    if (!user) return;
+    setActionBusy(true);
+    try {
+      await seedSampleExhibitions(user.uid, user.displayName || 'Super Admin');
+      await loadExhibitions();
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleBookAppointment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedExhibition || !activeBookingProfile) return;
+    if (!selectedDate || !selectedTime) {
+      setBookingError('Please select an available date and time slot.');
+      return;
+    }
+    if (bookedTimesForSelectedDate.has(selectedTime)) {
+      setBookingError('That slot has just been booked. Please pick another time.');
+      return;
+    }
+    if (bookedTimesForSelectedDate.size >= activeBookingProfile.maxDailyBookings) {
+      setBookingError('Daily booking capacity reached for this date. Please select another exhibition day.');
+      return;
+    }
+    if (!visitorName.trim() || !visitorEmail.trim() || !visitorCompany.trim()) {
+      setBookingError('Full name, work email, and company are required.');
+      return;
+    }
+
+    setSubmittingBooking(true);
+    setBookingError(null);
+    try {
+      const existingSession = getVisitorSession(selectedExhibition.id);
+      const isNewVisitorForStand = !existingSession?.sharedWorkspaceIds.includes(
+        activeBookingProfile.workspaceId
+      );
+
+      const apt = await bookAppointment({
+        profile: activeBookingProfile,
+        slotDate: selectedDate,
+        slotTime: selectedTime,
+        assignedRep: selectedRep || activeBookingProfile.representatives[0] || 'Stand Lead',
+        visitorName: visitorName.trim(),
+        visitorEmail: visitorEmail.trim(),
+        visitorCompany: visitorCompany.trim(),
+        visitorJobTitle: visitorJobTitle.trim(),
+        visitorPhone: visitorPhone.trim(),
+        notes: visitorNotes.trim(),
+        source: 'public_link',
+        isNewVisitorForStand,
+        actorUid: user?.uid ?? null,
+      });
+
+      const updatedSession = saveVisitorSession({
+        exhibitionId: selectedExhibition.id,
+        exhibitionEndDate: selectedExhibition.endDate,
+        fullName: visitorName.trim(),
+        email: visitorEmail.trim(),
+        company: visitorCompany.trim(),
+        jobTitle: visitorJobTitle.trim(),
+        phone: visitorPhone.trim(),
+        sharedWorkspaceId: activeBookingProfile.workspaceId,
+      });
+
+      setVisitorSession(updatedSession);
+      setConfirmedAppointment(apt);
+      setSelectedTime('');
+      setVisitorNotes('');
+
+      const freshSlots = await listBookedSlotsForWorkspace(activeBookingProfile.workspaceId);
+      setBookedSlots(freshSlots);
+    } catch {
+      setBookingError('Could not reserve this slot right now. Please select another open slot and try again.');
+    } finally {
+      setSubmittingBooking(false);
+    }
+  };
+
+  const handleQrFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedExhibition || !activeBookingProfile) return;
+    if (!visitorName.trim() || !visitorEmail.trim() || !visitorCompany.trim()) {
+      setBookingError('Full name, work email, and company are required.');
+      return;
+    }
+    if (!qrConsent) {
+      setBookingError('Please confirm consent to share your details with this exhibitor.');
+      return;
+    }
+
+    setSubmittingBooking(true);
+    setBookingError(null);
+    try {
+      const existingSession = getVisitorSession(selectedExhibition.id);
+      const isNewVisitorForStand = !existingSession?.sharedWorkspaceIds.includes(
+        activeBookingProfile.workspaceId
+      );
+
+      await recordQrLeadCheckIn({
+        profile: activeBookingProfile,
+        fullName: visitorName.trim(),
+        email: visitorEmail.trim(),
+        company: visitorCompany.trim(),
+        jobTitle: visitorJobTitle.trim(),
+        phone: visitorPhone.trim(),
+        interestCategory: qrInterest,
+        notes: visitorNotes.trim(),
+        isNewVisitorForStand,
+      });
+
+      const updatedSession = saveVisitorSession({
+        exhibitionId: selectedExhibition.id,
+        exhibitionEndDate: selectedExhibition.endDate,
+        fullName: visitorName.trim(),
+        email: visitorEmail.trim(),
+        company: visitorCompany.trim(),
+        jobTitle: visitorJobTitle.trim(),
+        phone: visitorPhone.trim(),
+        sharedWorkspaceId: activeBookingProfile.workspaceId,
+      });
+
+      setVisitorSession(updatedSession);
+      setEditingSession(false);
+      setQrCheckInDone({
+        companyName: activeBookingProfile.companyName,
+        standNumber: activeBookingProfile.standNumber,
+        visitorName: updatedSession.fullName,
+      });
+      setVisitorNotes('');
+    } catch {
+      setBookingError('Unable to record stand check-in right now. Please try again.');
+    } finally {
+      setSubmittingBooking(false);
+    }
+  };
+
+  const handleOneTapShare = async () => {
+    if (!selectedExhibition || !activeBookingProfile || !visitorSession) return;
+    setSubmittingBooking(true);
+    setBookingError(null);
+    try {
+      const isNewVisitorForStand = !visitorSession.sharedWorkspaceIds.includes(
+        activeBookingProfile.workspaceId
+      );
+
+      await recordQrLeadCheckIn({
+        profile: activeBookingProfile,
+        fullName: visitorSession.fullName,
+        email: visitorSession.email,
+        company: visitorSession.company,
+        jobTitle: visitorSession.jobTitle,
+        phone: visitorSession.phone,
+        interestCategory: qrInterest,
+        notes: `1-tap exhibition session check-in at Stand ${activeBookingProfile.standNumber}`,
+        isNewVisitorForStand,
+      });
+
+      const updatedSession = saveVisitorSession({
+        exhibitionId: selectedExhibition.id,
+        exhibitionEndDate: selectedExhibition.endDate,
+        fullName: visitorSession.fullName,
+        email: visitorSession.email,
+        company: visitorSession.company,
+        jobTitle: visitorSession.jobTitle,
+        phone: visitorSession.phone,
+        sharedWorkspaceId: activeBookingProfile.workspaceId,
+      });
+
+      setVisitorSession(updatedSession);
+      setQrCheckInDone({
+        companyName: activeBookingProfile.companyName,
+        standNumber: activeBookingProfile.standNumber,
+        visitorName: updatedSession.fullName,
+      });
+    } catch {
+      setBookingError('Unable to share details right now. Please try again.');
+    } finally {
+      setSubmittingBooking(false);
+    }
+  };
+
+  const handleClearVisitorSession = () => {
+    if (!selectedExhibition) return;
+    clearVisitorSession(selectedExhibition.id);
+    setVisitorSession(null);
+    setEditingSession(false);
+    setQrCheckInDone(null);
+    setVisitorName('');
+    setVisitorEmail('');
+    setVisitorCompany('');
+    setVisitorJobTitle('');
+    setVisitorPhone('');
+    setQrConsent(false);
+  };
+
+  if (selectedExhibition) {
+    const startFmt = formatMonthDay(selectedExhibition.startDate);
+    const endFmt = formatMonthDay(selectedExhibition.endDate);
+    const standShareUrl = activeBookingProfile
+      ? buildPublicStandUrl(
+          selectedExhibition.id,
+          activeBookingProfile.standNumber,
+          activeBookingProfile.workspaceId
+        )
+      : '';
+    const dailyCapReached =
+      Boolean(activeBookingProfile) &&
+      bookedTimesForSelectedDate.size >= (activeBookingProfile?.maxDailyBookings ?? 12);
+
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between gap-4">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedExhibition(null);
+              setTargetWorkspaceId('');
+              setActionMessage(null);
+              onClearInitialTarget?.();
+            }}
+            className="inline-flex items-center gap-2 text-[13px] font-medium text-[#525866] hover:text-[#111315] cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to exhibition calendar
+          </button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => handleCopyShareLink(selectedExhibition)}
+          >
+            {copiedId === selectedExhibition.id ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-[#16A34A]" />
+                Link copied
+              </>
+            ) : (
+              <>
+                <Share2 className="w-3.5 h-3.5" />
+                Share exhibition
+              </>
+            )}
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          <SurfaceCard className="lg:col-span-8 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="text-[13px] text-[#525866]">
+                <span>{selectedExhibition.industry}</span>
+                <span aria-hidden="true" className="mx-2">·</span>
+                <span>{selectedExhibition.status}</span>
+                <span aria-hidden="true" className="mx-2">·</span>
+                <span>Organised by {selectedExhibition.organiserName}</span>
+              </div>
+              <SemanticStatus
+                tone={selectedExhibition.partnershipVerified ? 'success' : 'neutral'}
+                label={
+                  selectedExhibition.partnershipVerified
+                    ? 'Verified KAPT Partner'
+                    : 'Independent Listing'
+                }
+              />
+            </div>
+
+            <div>
+              <h1 className="font-display text-[32px] font-semibold tracking-[-0.025em] text-[#111315] [text-wrap:balance]">
+                {selectedExhibition.name}
+              </h1>
+              <p className="text-[15px] text-[#525866] mt-3 leading-relaxed">
+                {selectedExhibition.description ||
+                  'Exhibition preparation, commercial rentals, stand construction requests, and visitor appointment scheduling.'}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-[#F2F4F7]">
+              <div>
+                <div className="text-[12px] text-[#868E9C]">Exhibition dates</div>
+                <div className="text-[14px] font-medium text-[#111315] mt-1 tabular-nums">
+                  {startFmt.full} – {endFmt.full}
+                </div>
+              </div>
+              <div>
+                <div className="text-[12px] text-[#868E9C]">Venue & city</div>
+                <div className="text-[14px] font-medium text-[#111315] mt-1">
+                  {selectedExhibition.venue}, {selectedExhibition.city}, {selectedExhibition.country}
+                </div>
+              </div>
+              <div>
+                <div className="text-[12px] text-[#868E9C]">Expected exhibitors</div>
+                <div className="text-[14px] font-medium text-[#111315] mt-1 tabular-nums">
+                  {selectedExhibition.expectedExhibitors.toLocaleString()} companies
+                </div>
+              </div>
+            </div>
+
+            {selectedExhibition.officialWebsite && (
+              <div className="pt-4 border-t border-[#F2F4F7] flex items-center gap-2 text-[13px] text-[#525866]">
+                <Globe className="w-4 h-4 text-[#111315]" />
+                <span>Official website:</span>
+                <span className="font-medium text-[#111315]">{selectedExhibition.officialWebsite}</span>
+              </div>
+            )}
+          </SurfaceCard>
+
+          <SurfaceCard className="lg:col-span-4 flex flex-col justify-between space-y-5">
+            <div>
+              <h2 className="font-display text-[18px] font-semibold text-[#111315]">
+                Participate in this exhibition
+              </h2>
+              <p className="text-[13px] text-[#525866] mt-1.5 leading-relaxed">
+                {selectedExhibition.partnershipVerified
+                  ? 'This exhibition is an official KAPT partner. Access your exhibitor workspace or request direct onboarding.'
+                  : 'This listing is independent and does not imply an official organiser partnership. Exhibitors may still request direct workspace access.'}
+              </p>
+
+              <div className="mt-5 space-y-3">
+                <label className="block text-[12px] font-medium text-[#525866]" htmlFor="stand-num-input">
+                  Stand number (optional)
+                </label>
+                <input
+                  id="stand-num-input"
+                  type="text"
+                  value={standInput}
+                  onChange={(e) => setStandInput(e.target.value)}
+                  placeholder="e.g. Stand B12"
+                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#111315] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {actionMessage && (
+                <div className="p-3 rounded-[10px] bg-[#F0FDF4] border border-[#BBF7D0] text-[13px] text-[#15803D]">
+                  {actionMessage}
+                </div>
+              )}
+
+              <Button
+                variant="primary"
+                className="w-full"
+                disabled={actionBusy}
+                onClick={() => handleJoinAsExhibitor(selectedExhibition)}
+              >
+                {!user
+                  ? 'Sign in to access exhibitor workspace'
+                  : !profile
+                  ? 'Complete onboarding to join'
+                  : actionBusy
+                  ? 'Creating workspace...'
+                  : 'Open exhibitor workspace ($100/event)'}
+              </Button>
+
+              {actionMessage && (
+                <Button variant="secondary" className="w-full" onClick={onNavigateWorkspace}>
+                  Go to my workspace
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              )}
+            </div>
+          </SurfaceCard>
+        </div>
+
+        {/* Phase 4: Zero-Account Visitor Appointment Booking & Reusable Stand QR Session (§13 & §14) */}
+        <SurfaceCard className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#F2F4F7]">
+            <div>
+              <p className="text-[12px] font-medium text-[#525866]">
+                Exhibitor Directory & Visitor Access · No visitor account required
+              </p>
+              <h2 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[#111315] mt-0.5">
+                Book a stand meeting or scan Stand QR
+              </h2>
+            </div>
+
+            <SegmentedTabs
+              value={engagementMode}
+              onChange={(mode) => {
+                setEngagementMode(mode);
+                setBookingError(null);
+              }}
+              options={[
+                { value: 'book', label: 'Book appointment' },
+                { value: 'qr', label: 'Stand QR check-in' },
+              ]}
+            />
+          </div>
+
+          {loadingDirectory ? (
+            <div className="py-10 text-center text-[13px] text-[#525866]">
+              Loading participating exhibitor stands...
+            </div>
+          ) : bookingProfiles.length === 0 ? (
+            <div className="py-10 text-center space-y-2">
+              <QrCode className="w-7 h-7 text-[#868E9C] mx-auto" />
+              <div className="text-[15px] font-medium text-[#111315]">
+                No public stand booking links active yet
+              </div>
+              <p className="text-[13px] text-[#525866] max-w-md mx-auto">
+                Exhibitors participating in {selectedExhibition.name} can enable public appointment booking and Stand QR check-in from the Connect module in their dashboard.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {/* Participating Exhibitor Selector */}
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <span className="text-[12px] font-medium text-[#525866]">
+                    Participating exhibitor stands ({bookingProfiles.length})
+                  </span>
+                  {visitorSession && (
+                    <span className="text-[12px] text-[#15803D] font-medium">
+                      Active exhibition pass: {visitorSession.firstName} ({visitorSession.company})
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {bookingProfiles.map((bp) => {
+                    const selected = bp.workspaceId === activeBookingProfile?.workspaceId;
+                    const alreadyCheckedIn = visitorSession?.sharedWorkspaceIds.includes(bp.workspaceId);
+                    return (
+                      <button
+                        key={bp.workspaceId}
+                        type="button"
+                        onClick={() => setActiveProfileId(bp.workspaceId)}
+                        className={`text-left p-4 rounded-[14px] border transition-colors cursor-pointer ${
+                          selected
+                            ? 'border-[#111315] bg-[#F6F7F9]'
+                            : 'border-[#E5E7EB] bg-white hover:border-[#111315]/35'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[14px] font-semibold text-[#111315] truncate">
+                            {bp.companyName}
+                          </span>
+                          <span className="font-mono text-[11px] font-semibold text-[#525866] shrink-0">
+                            Stand {bp.standNumber}
+                          </span>
+                        </div>
+                        <p className="text-[12px] text-[#525866] mt-1 line-clamp-1">
+                          {bp.meetingLocation}
+                        </p>
+                        <div className="mt-2.5 flex items-center justify-between text-[11px] text-[#868E9C]">
+                          <span className="tabular-nums">{bp.durationMinutes} min slots</span>
+                          {alreadyCheckedIn && (
+                            <span className="text-[#15803D] font-medium">Details shared</span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {activeBookingProfile && (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                  {/* Main Interactive Engagement Form */}
+                  <div className="lg:col-span-8 space-y-5">
+                    <div className="p-4 rounded-[14px] bg-[#F6F7F9] border border-[#E5E7EB]/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <div className="text-[15px] font-semibold text-[#111315]">
+                          {activeBookingProfile.companyName} · Stand {activeBookingProfile.standNumber}
+                        </div>
+                        <p className="text-[13px] text-[#525866] mt-0.5">
+                          {activeBookingProfile.tagline || activeBookingProfile.meetingLocation}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(standShareUrl);
+                            setCopiedStandLink(true);
+                            setTimeout(() => setCopiedStandLink(false), 1600);
+                          }}
+                        >
+                          {copiedStandLink ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-[#16A34A]" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              Copy stand link
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+
+                    {bookingError && (
+                      <div className="p-3 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#B91C1C]">
+                        {bookingError}
+                      </div>
+                    )}
+
+                    {engagementMode === 'book' ? (
+                      <form onSubmit={handleBookAppointment} className="space-y-5">
+                        {/* Date & Slot Picker */}
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[12px] font-medium text-[#525866]">
+                              1. Select exhibition date
+                            </span>
+                            <span className="text-[12px] text-[#868E9C] tabular-nums">
+                              {activeBookingProfile.durationMinutes} min · {activeBookingProfile.bufferMinutes} min buffer
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {activeBookingProfile.availableDates.map((d) => (
+                              <button
+                                key={d}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedDate(d);
+                                  setSelectedTime('');
+                                  setBookingError(null);
+                                }}
+                                className={`h-9 px-3.5 rounded-[10px] border font-mono text-[12px] font-medium transition-colors cursor-pointer ${
+                                  selectedDate === d
+                                    ? 'bg-[#111315] text-white border-[#111315]'
+                                    : 'bg-white text-[#111315] border-[#E5E7EB] hover:border-[#111315]/40'
+                                }`}
+                              >
+                                {d}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[12px] font-medium text-[#525866]">
+                              2. Select open meeting time
+                            </span>
+                            <span className="text-[12px] text-[#868E9C] tabular-nums">
+                              {bookedTimesForSelectedDate.size}/{activeBookingProfile.maxDailyBookings} booked on {selectedDate}
+                            </span>
+                          </div>
+                          {dailyCapReached ? (
+                            <div className="p-3 rounded-[10px] bg-[#FFFBEB] border border-[#FDE68A] text-[13px] text-[#B45309]">
+                              Daily booking limit reached for {selectedDate}. Select another exhibition date above.
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                              {activeBookingProfile.timeSlots.map((slot) => {
+                                const isBooked = bookedTimesForSelectedDate.has(slot);
+                                const isSelected = selectedTime === slot;
+                                return (
+                                  <button
+                                    key={slot}
+                                    type="button"
+                                    disabled={isBooked}
+                                    onClick={() => {
+                                      setSelectedTime(slot);
+                                      setBookingError(null);
+                                    }}
+                                    className={`h-10 rounded-[10px] border font-mono text-[12px] font-medium flex items-center justify-center gap-1 transition-colors ${
+                                      isBooked
+                                        ? 'bg-[#F2F4F7] text-[#868E9C] border-[#E5E7EB] line-through cursor-not-allowed'
+                                        : isSelected
+                                        ? 'bg-[#2563EB] text-white border-[#2563EB] cursor-pointer'
+                                        : 'bg-white text-[#111315] border-[#E5E7EB] hover:border-[#111315] cursor-pointer'
+                                    }`}
+                                  >
+                                    <Clock className="w-3 h-3" />
+                                    <span>{isBooked ? `${slot} Taken` : slot}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-[#F2F4F7]">
+                          <div>
+                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-name">
+                              Full name *
+                            </label>
+                            <input
+                              id="vis-name"
+                              required
+                              minLength={2}
+                              value={visitorName}
+                              onChange={(e) => setVisitorName(e.target.value)}
+                              placeholder="Dr. Grace Muthoni"
+                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-email">
+                              Work email *
+                            </label>
+                            <input
+                              id="vis-email"
+                              type="email"
+                              required
+                              value={visitorEmail}
+                              onChange={(e) => setVisitorEmail(e.target.value)}
+                              placeholder="name@company.com"
+                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-company">
+                              Company / organisation *
+                            </label>
+                            <input
+                              id="vis-company"
+                              required
+                              value={visitorCompany}
+                              onChange={(e) => setVisitorCompany(e.target.value)}
+                              placeholder="Kenya Regional Carriers"
+                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-role">
+                              Job title
+                            </label>
+                            <input
+                              id="vis-role"
+                              value={visitorJobTitle}
+                              onChange={(e) => setVisitorJobTitle(e.target.value)}
+                              placeholder="VP Fleet Engineering"
+                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-phone">
+                              Phone (optional)
+                            </label>
+                            <input
+                              id="vis-phone"
+                              value={visitorPhone}
+                              onChange={(e) => setVisitorPhone(e.target.value)}
+                              placeholder="+254 712 000 000"
+                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-rep">
+                              Exhibitor representative
+                            </label>
+                            <select
+                              id="vis-rep"
+                              value={selectedRep}
+                              onChange={(e) => setSelectedRep(e.target.value)}
+                              className="w-full h-10 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                            >
+                              {activeBookingProfile.representatives.map((rep) => (
+                                <option key={rep} value={rep}>
+                                  {rep}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-notes">
+                              Meeting topic / requirements (optional)
+                            </label>
+                            <input
+                              id="vis-notes"
+                              value={visitorNotes}
+                              onChange={(e) => setVisitorNotes(e.target.value)}
+                              placeholder="Avionics upgrade RFQ, technical specification briefing..."
+                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                            />
+                          </div>
+                        </div>
+
+                        {activeBookingProfile.cancellationPolicy && (
+                          <p className="text-[12px] text-[#868E9C]">
+                            Policy: {activeBookingProfile.cancellationPolicy}
+                          </p>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-3">
+                          <Button type="submit" variant="primary" disabled={submittingBooking || dailyCapReached}>
+                            {submittingBooking ? 'Confirming slot...' : 'Confirm stand appointment'}
+                          </Button>
+                          {visitorSession && (
+                            <Button type="button" variant="ghost" size="sm" onClick={handleClearVisitorSession}>
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              Clear visitor session
+                            </Button>
+                          )}
+                        </div>
+                      </form>
+                    ) : !activeBookingProfile.qrEnabled ? (
+                      <div className="p-6 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#525866]">
+                        Stand QR check-in is currently paused by this exhibitor. Use the Book appointment tab to schedule a meeting.
+                      </div>
+                    ) : visitorSession && !editingSession ? (
+                      /* Returning Exhibition Visitor 1-Tap QR Session (§14) */
+                      <div className="p-5 rounded-[16px] border border-[#E5E7EB] bg-[#F6F7F9] space-y-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <SemanticStatus tone="info" label="Reusable exhibition pass active" />
+                            <h3 className="font-display text-[19px] font-semibold text-[#111315] mt-2">
+                              Welcome back, {visitorSession.firstName}. You&apos;re connecting with{' '}
+                              {activeBookingProfile.companyName}.
+                            </h3>
+                            <p className="text-[13px] text-[#525866] mt-1">
+                              Share your verified visitor card with Stand {activeBookingProfile.standNumber} in one tap, or edit your details first.
+                            </p>
+                          </div>
+                          <UserCheck className="w-6 h-6 text-[#2563EB] shrink-0" />
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-[12px] bg-white border border-[#E5E7EB] text-[13px]">
+                          <div>
+                            <span className="text-[11px] text-[#868E9C] block">Visitor</span>
+                            <span className="font-medium text-[#111315]">{visitorSession.fullName}</span>
+                          </div>
+                          <div>
+                            <span className="text-[11px] text-[#868E9C] block">Company</span>
+                            <span className="font-medium text-[#111315]">
+                              {visitorSession.company}
+                              {visitorSession.jobTitle ? ` · ${visitorSession.jobTitle}` : ''}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[11px] text-[#868E9C] block">Email</span>
+                            <span className="font-mono text-[12px] text-[#111315]">{visitorSession.email}</span>
+                          </div>
+                          <div>
+                            <label className="text-[11px] text-[#868E9C] block mb-0.5" htmlFor="qr-topic-return">
+                              Topic of interest
+                            </label>
+                            <select
+                              id="qr-topic-return"
+                              value={qrInterest}
+                              onChange={(e) => setQrInterest(e.target.value)}
+                              className="w-full h-7 px-2 rounded-[6px] border border-[#E5E7EB] bg-[#F6F7F9] text-[12px]"
+                            >
+                              <option value="Product enquiry">Product enquiry</option>
+                              <option value="Partnership / distribution">Partnership / distribution</option>
+                              <option value="Live stand demo">Live stand demo</option>
+                              <option value="Procurement / RFP">Procurement / RFP</option>
+                              <option value="Technical specifications">Technical specifications</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <Button
+                            type="button"
+                            variant="primary"
+                            disabled={submittingBooking}
+                            onClick={handleOneTapShare}
+                          >
+                            <UserCheck className="w-4 h-4" />
+                            {submittingBooking ? 'Sharing...' : 'Share my details'}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => setEditingSession(true)}
+                          >
+                            Edit my information
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={handleClearVisitorSession}
+                          >
+                            Clear session
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      /* First-time or Editing Visitor Stand QR Check-In Form (§14) */
+                      <form onSubmit={handleQrFormSubmit} className="space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div>
+                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="qr-name">
+                              Full name *
+                            </label>
+                            <input
+                              id="qr-name"
+                              required
+                              minLength={2}
+                              value={visitorName}
+                              onChange={(e) => setVisitorName(e.target.value)}
+                              placeholder="Lina Al-Harbi"
+                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="qr-email">
+                              Work email *
+                            </label>
+                            <input
+                              id="qr-email"
+                              type="email"
+                              required
+                              value={visitorEmail}
+                              onChange={(e) => setVisitorEmail(e.target.value)}
+                              placeholder="name@company.com"
+                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="qr-company">
+                              Company *
+                            </label>
+                            <input
+                              id="qr-company"
+                              required
+                              value={visitorCompany}
+                              onChange={(e) => setVisitorCompany(e.target.value)}
+                              placeholder="Red Sea Executive Jets"
+                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="qr-role">
+                              Job title
+                            </label>
+                            <input
+                              id="qr-role"
+                              value={visitorJobTitle}
+                              onChange={(e) => setVisitorJobTitle(e.target.value)}
+                              placeholder="Technical Operations Manager"
+                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="qr-phone">
+                              Phone
+                            </label>
+                            <input
+                              id="qr-phone"
+                              value={visitorPhone}
+                              onChange={(e) => setVisitorPhone(e.target.value)}
+                              placeholder="+966 50 000 0000"
+                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="qr-topic">
+                              Interest category
+                            </label>
+                            <select
+                              id="qr-topic"
+                              value={qrInterest}
+                              onChange={(e) => setQrInterest(e.target.value)}
+                              className="w-full h-10 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                            >
+                              <option value="Product enquiry">Product enquiry</option>
+                              <option value="Partnership / distribution">Partnership / distribution</option>
+                              <option value="Live stand demo">Live stand demo</option>
+                              <option value="Procurement / RFP">Procurement / RFP</option>
+                              <option value="Technical specifications">Technical specifications</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <label className="flex items-start gap-2.5 p-3 rounded-[10px] bg-[#F6F7F9] border border-[#E5E7EB] text-[12px] text-[#525866] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={qrConsent}
+                            onChange={(e) => setQrConsent(e.target.checked)}
+                            className="mt-0.5 rounded border-[#D1D5DB]"
+                          />
+                          <span>
+                            I consent to share my contact details with{' '}
+                            <strong className="text-[#111315]">{activeBookingProfile.companyName}</strong>{' '}
+                            for this exhibition and save my visitor pass for fast check-in at other stands.
+                          </span>
+                        </label>
+
+                        <div className="flex flex-wrap items-center gap-3">
+                          <Button type="submit" variant="primary" disabled={submittingBooking}>
+                            <QrCode className="w-4 h-4" />
+                            {submittingBooking ? 'Recording check-in...' : 'Check in & share details'}
+                          </Button>
+                          {editingSession && (
+                            <Button type="button" variant="secondary" onClick={() => setEditingSession(false)}>
+                              Cancel edit
+                            </Button>
+                          )}
+                        </div>
+                      </form>
+                    )}
+                  </div>
+
+                  {/* Right Column: Live Confirmation, QR Pass, .ics & Email Preview */}
+                  <div className="lg:col-span-4 space-y-4">
+                    {confirmedAppointment ? (
+                      <div className="rounded-[16px] border border-[#BBF7D0] bg-[#F0FDF4]/60 p-5 space-y-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <SemanticStatus tone="success" label="Appointment confirmed" />
+                          <span className="font-mono text-[13px] font-semibold text-[#111315]">
+                            {confirmedAppointment.passCode}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-4">
+                          <QrCodeSvg
+                            value={`kapt-pass:${confirmedAppointment.passCode}:${confirmedAppointment.workspaceId}`}
+                            size={88}
+                            label={`Appointment pass ${confirmedAppointment.passCode}`}
+                          />
+                          <div className="min-w-0 space-y-1 text-[12px] text-[#525866]">
+                            <div className="text-[14px] font-semibold text-[#111315] truncate">
+                              {confirmedAppointment.companyName}
+                            </div>
+                            <div className="font-mono text-[#111315] tabular-nums">
+                              {confirmedAppointment.slotDate} · {confirmedAppointment.slotTime}
+                            </div>
+                            <div>{confirmedAppointment.meetingLocation}</div>
+                            <div>With {confirmedAppointment.assignedRep}</div>
+                          </div>
+                        </div>
+
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          className="w-full"
+                          onClick={() => downloadAppointmentIcs(confirmedAppointment)}
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          Download calendar invite (.ics)
+                        </Button>
+
+                        <div className="p-3.5 rounded-[12px] bg-white border border-[#E5E7EB] space-y-1.5 text-[12px]">
+                          <div className="flex items-center gap-1.5 font-medium text-[#111315]">
+                            <Mail className="w-3.5 h-3.5 text-[#2563EB]" />
+                            <span>Confirmation email dispatched</span>
+                          </div>
+                          <div className="text-[#868E9C] font-mono text-[11px]">
+                            From: notifications@kapt.com · To: {confirmedAppointment.visitorEmail}
+                          </div>
+                          <p className="text-[#525866] leading-relaxed">
+                            Your meeting at Stand {confirmedAppointment.standNumber} ({confirmedAppointment.meetingLocation}) with {confirmedAppointment.assignedRep} is confirmed. Pass code: {confirmedAppointment.passCode}.
+                          </p>
+                        </div>
+                      </div>
+                    ) : qrCheckInDone ? (
+                      <div className="rounded-[16px] border border-[#BBF7D0] bg-[#F0FDF4]/60 p-5 space-y-3">
+                        <SemanticStatus tone="success" label="Stand check-in recorded" />
+                        <h3 className="font-display text-[17px] font-semibold text-[#111315]">
+                          Details shared with {qrCheckInDone.companyName}
+                        </h3>
+                        <p className="text-[13px] text-[#525866]">
+                          Thank you, {qrCheckInDone.visitorName}. Stand {qrCheckInDone.standNumber} now has your verified contact record.
+                        </p>
+                        <p className="text-[12px] text-[#15803D] pt-2 border-t border-[#BBF7D0]">
+                          Your exhibition pass is saved on this device—select another participating stand above to share your details in one tap.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="rounded-[16px] border border-[#E5E7EB] bg-[#F6F7F9] p-5 space-y-4">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[12px] font-semibold text-[#111315]">
+                            Stand QR & Visitor Pass
+                          </span>
+                          <span className="font-mono text-[11px] text-[#525866]">
+                            Stand {activeBookingProfile.standNumber}
+                          </span>
+                        </div>
+                        <div className="flex justify-center">
+                          <QrCodeSvg
+                            value={standShareUrl}
+                            size={128}
+                            label={`Stand ${activeBookingProfile.standNumber} QR code`}
+                          />
+                        </div>
+                        <p className="text-[12px] text-[#525866] text-center leading-relaxed">
+                          Scan or submit your details on the left to generate a booking pass or activate 1-tap Stand QR check-in across {selectedExhibition.name}.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </SurfaceCard>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      {/* Hero Discovery Header */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
+        <div className="lg:col-span-8">
+          <p className="text-[13px] font-medium text-[#525866]">
+            Global Exhibition Discovery Calendar
+          </p>
+          <h1 className="font-display text-[36px] sm:text-[42px] font-semibold tracking-[-0.03em] leading-[1.1] text-[#111315] mt-2 [text-wrap:balance]">
+            Your next exhibition starts here.
+          </h1>
+          <p className="text-[15px] text-[#525866] mt-3 max-w-2xl">
+            Discover exhibitions, verify organiser partnerships, and launch your exhibitor workspace in one search.
+          </p>
+        </div>
+
+        <div className="lg:col-span-4 flex lg:justify-end">
+          <SegmentedTabs
+            value={viewMode}
+            onChange={setViewMode}
+            options={[
+              { value: 'list', label: 'List view' },
+              { value: 'calendar', label: 'Calendar view' },
+            ]}
+          />
+        </div>
+      </div>
+
+      {/* Search & Multi-Facet Filter Bar */}
+      <SurfaceCard padding="p-4">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-[#868E9C] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search exhibitions by name, city, venue, or industry..."
+              aria-label="Search exhibitions"
+              className="w-full h-10 pl-10 pr-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#111315] placeholder:text-[#868E9C] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <ToolbarDropdown
+              icon={<MapPin className="w-3.5 h-3.5" />}
+              label="Filter by country"
+              options={countries}
+              value={countryFilter}
+              onChange={setCountryFilter}
+            />
+            <ToolbarDropdown
+              icon={<Building2 className="w-3.5 h-3.5" />}
+              label="Filter by industry"
+              options={industries}
+              value={industryFilter}
+              onChange={setIndustryFilter}
+            />
+            <ToolbarDropdown
+              icon={<CalendarIcon className="w-3.5 h-3.5" />}
+              label="Filter by month"
+              options={months}
+              value={monthFilter}
+              onChange={setMonthFilter}
+            />
+          </div>
+        </div>
+      </SurfaceCard>
+
+      {/* Loading State */}
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {[1, 2, 3].map((n) => (
+            <SurfaceCard key={n} className="h-56 animate-pulse flex flex-col justify-between">
+              <div className="space-y-3">
+                <div className="h-4 w-24 bg-[#F2F4F7] rounded" />
+                <div className="h-6 w-3/4 bg-[#F2F4F7] rounded" />
+                <div className="h-4 w-1/2 bg-[#F2F4F7] rounded" />
+              </div>
+              <div className="h-4 w-full bg-[#F2F4F7] rounded" />
+            </SurfaceCard>
+          ))}
+        </div>
+      ) : filteredExhibitions.length === 0 ? (
+        <SurfaceCard className="py-12 text-center space-y-4">
+          <CalendarIcon className="w-8 h-8 text-[#868E9C] mx-auto" />
+          <div className="space-y-1">
+            <h2 className="font-display text-[18px] font-semibold text-[#111315]">
+              {exhibitions.length === 0
+                ? 'No published exhibitions yet'
+                : 'No exhibitions match your filters'}
+            </h2>
+            <p className="text-[14px] text-[#525866] max-w-md mx-auto">
+              {exhibitions.length === 0
+                ? 'Organisers can submit exhibitions from their workspace, or Super Admin can populate the initial calendar.'
+                : 'Clear your search query or reset country, industry, and date filters.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {exhibitions.length > 0 && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSearchQuery('');
+                  setCountryFilter('All countries');
+                  setIndustryFilter('All industries');
+                  setMonthFilter('All dates');
+                }}
+              >
+                Reset filters
+              </Button>
+            )}
+            {exhibitions.length === 0 && isSuperAdmin && (
+              <Button variant="primary" disabled={actionBusy} onClick={handleSeedSamples}>
+                {actionBusy ? 'Loading exhibitions...' : 'Seed 5 sample exhibitions'}
+              </Button>
+            )}
+            {exhibitions.length === 0 && !isSuperAdmin && (
+              <Button variant="primary" onClick={onNavigateWorkspace}>
+                Submit an exhibition
+              </Button>
+            )}
+          </div>
+        </SurfaceCard>
+      ) : viewMode === 'list' ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filteredExhibitions.map((ex) => {
+            const fmt = formatMonthDay(ex.startDate);
+            return (
+              <SurfaceCard
+                key={ex.id}
+                padding="p-5"
+                className="flex flex-col justify-between hover:border-[#111315]/25 transition-colors"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-4 mb-4">
+                    <div className="px-3 py-2 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/80 text-center min-w-[56px]">
+                      <div className="text-[10px] font-semibold text-[#525866] tracking-wide">
+                        {fmt.month}
+                      </div>
+                      <div className="font-display text-[20px] font-semibold text-[#111315] leading-tight tabular-nums">
+                        {fmt.day}
+                      </div>
+                    </div>
+
+                    <div className="text-right text-[12px] text-[#525866]">
+                      <div>{ex.industry}</div>
+                      <div className="text-[#868E9C] mt-0.5 tabular-nums">
+                        {ex.expectedExhibitors} exhibitors
+                      </div>
+                    </div>
+                  </div>
+
+                  <h2 className="font-display text-[18px] font-semibold text-[#111315] leading-snug">
+                    {ex.name}
+                  </h2>
+
+                  <div className="text-[13px] text-[#525866] mt-2">
+                    <span>{ex.city}, {ex.country}</span>
+                    <span aria-hidden="true" className="mx-1.5">·</span>
+                    <span>{ex.venue}</span>
+                  </div>
+                </div>
+
+                <div className="mt-5 pt-4 border-t border-[#F2F4F7] flex items-center justify-between gap-2">
+                  <SemanticStatus
+                    tone={ex.partnershipVerified ? 'success' : 'neutral'}
+                    label={ex.partnershipVerified ? 'Official Partner' : ex.status}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setSelectedExhibition(ex)}
+                    className="inline-flex items-center gap-1 text-[13px] font-medium text-[#111315] hover:underline cursor-pointer"
+                  >
+                    Details
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </SurfaceCard>
+            );
+          })}
+        </div>
+      ) : (
+        /* Calendar grouped view (WEB-07) */
+        <div className="space-y-6">
+          {groupedByMonth.map(([monthKey, items]) => (
+            <SurfaceCard key={monthKey}>
+              <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#F2F4F7]">
+                <h2 className="font-display text-[17px] font-semibold text-[#111315] font-mono tabular-nums">
+                  {monthKey}
+                </h2>
+                <span className="text-[12px] text-[#525866] tabular-nums">
+                  {items.length} {items.length === 1 ? 'exhibition' : 'exhibitions'}
+                </span>
+              </div>
+              <div className="divide-y divide-[#F2F4F7]">
+                {items.map((ex) => (
+                  <div
+                    key={ex.id}
+                    className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-4 min-w-0">
+                      <span className="font-mono text-[13px] font-medium text-[#111315] tabular-nums shrink-0">
+                        {ex.startDate} → {ex.endDate}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[14px] font-semibold text-[#111315] truncate">
+                          {ex.name}
+                        </div>
+                        <div className="text-[12px] text-[#525866] truncate">
+                          {ex.city}, {ex.country} · {ex.industry} · {ex.organiserName}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-4 shrink-0">
+                      <span className="inline-flex items-center gap-1 text-[12px] text-[#525866] tabular-nums">
+                        <Users className="w-3.5 h-3.5" />
+                        {ex.expectedExhibitors}
+                      </span>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setSelectedExhibition(ex)}
+                      >
+                        Open
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </SurfaceCard>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

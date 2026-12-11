@@ -1,0 +1,1318 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  CheckSquare,
+  Square,
+  Plus,
+  Trash2,
+  Users,
+  FileText,
+  Wallet,
+  Megaphone,
+  Save,
+  ArrowRight,
+  Armchair,
+  Hammer,
+  CalendarClock,
+  Contact2,
+  BarChart3,
+  Lock,
+} from 'lucide-react';
+import { ExhibitorWorkspace } from '../firebase/kaptService';
+import {
+  addWorkspaceDocument,
+  Announcement,
+  createWorkspaceExpense,
+  createWorkspaceTask,
+  deleteWorkspaceExpense,
+  deleteWorkspaceTask,
+  ExhibitionBranding,
+  ExpenseCategory,
+  getExhibitionById,
+  inviteWorkspaceTeamMember,
+  listAnnouncementsForExhibition,
+  listWorkspaceDocuments,
+  listWorkspaceExpenses,
+  listWorkspaceTasks,
+  listWorkspaceTeamMembers,
+  toggleWorkspaceTask,
+  updateDocumentApprovalStatus,
+  updateWorkspacePlanningMeta,
+  WorkspaceDocument,
+  WorkspaceExpense,
+  WorkspaceTask,
+  WorkspaceTeamMember,
+} from '../firebase/phase2Service';
+import {
+  listMyRentalOrders,
+  listProjectsForExhibitor,
+  listQuotationsForBriefOwner,
+  listStandBriefsForOwner,
+  Quotation,
+  RentalOrder,
+  StandBrief,
+  StandProject,
+} from '../firebase/phase3Service';
+import { useAuth } from '../firebase/authContext';
+import {
+  Button,
+  CardHeader,
+  SemanticStatus,
+  SurfaceCard,
+} from '../design-system/components/Primitives';
+import {
+  AtmosphericInsightCard,
+  HatchedBreakdownCard,
+} from '../design-system/components/DataViz';
+import { ExclusivesCatalogPanel } from './ExclusivesCatalogPanel';
+import { StandMarketplacePanel } from './StandMarketplacePanel';
+import {
+  Appointment,
+  listAppointmentsForWorkspace,
+  listLeadsForWorkspace,
+  WorkspaceLead,
+} from '../firebase/phase4Service';
+import { ExhibitorConnectPanel } from './ExhibitorConnectPanel';
+import { ExhibitorLeadsPanel } from './ExhibitorLeadsPanel';
+import { ExhibitorReportsPanel } from './ExhibitorReportsPanel';
+import { computePostExhibitionWindow } from '../firebase/phase5Service';
+
+export type ExhibitorTab =
+  | 'overview'
+  | 'tasks'
+  | 'budget'
+  | 'exclusives'
+  | 'builders'
+  | 'connect'
+  | 'leads'
+  | 'reports'
+  | 'team'
+  | 'documents';
+
+const EXPENSE_CATEGORIES: ExpenseCategory[] = [
+  'Exhibition space',
+  'Stand construction',
+  'Equipment rentals',
+  'Travel and accommodation',
+  'Other expenses',
+];
+
+export function ExhibitorPlanWorkspace({
+  workspace,
+  allWorkspaces,
+  onSelectWorkspace,
+  onOpenJoinExhibition,
+  activeTab,
+  onTabChange,
+  onWorkspaceMutated,
+  onOpenVisitorFlow,
+  refreshNonce = 0,
+}: {
+  workspace: ExhibitorWorkspace;
+  allWorkspaces: ExhibitorWorkspace[];
+  onSelectWorkspace: (workspaceId: string) => void;
+  onOpenJoinExhibition: () => void;
+  activeTab: ExhibitorTab;
+  onTabChange: (tab: ExhibitorTab) => void;
+  onWorkspaceMutated: () => Promise<void>;
+  onOpenVisitorFlow?: (exhibitionId: string, workspaceId: string) => void;
+  refreshNonce?: number;
+}) {
+  const { user } = useAuth();
+  const [exhibition, setExhibition] = useState<ExhibitionBranding | null>(null);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [tasks, setTasks] = useState<WorkspaceTask[]>([]);
+  const [expenses, setExpenses] = useState<WorkspaceExpense[]>([]);
+  const [team, setTeam] = useState<WorkspaceTeamMember[]>([]);
+  const [documents, setDocuments] = useState<WorkspaceDocument[]>([]);
+  const [rentalOrders, setRentalOrders] = useState<RentalOrder[]>([]);
+  const [standBriefs, setStandBriefs] = useState<StandBrief[]>([]);
+  const [quotations, setQuotations] = useState<Quotation[]>([]);
+  const [standProjects, setStandProjects] = useState<StandProject[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [leads, setLeads] = useState<WorkspaceLead[]>([]);
+  const [readiness, setReadiness] = useState(workspace.readinessPercent);
+  const [loading, setLoading] = useState(true);
+
+  // Task creation state
+  const [taskTitle, setTaskTitle] = useState('');
+  const [taskCategory, setTaskCategory] = useState('Stand & Production');
+  const [taskAssignee] = useState(user?.displayName || 'Lead Coordinator');
+  const [taskDueDate, setTaskDueDate] = useState('2027-04-01');
+  const [taskPriority] = useState<'High' | 'Normal'>('High');
+
+  // Notes & Budget cap state
+  const wsTyped = workspace as ExhibitorWorkspace & { plannedBudget?: number; teamNotes?: string };
+  const [plannedBudget, setPlannedBudget] = useState(wsTyped.plannedBudget ?? 25000);
+  const [teamNotes, setTeamNotes] = useState(wsTyped.teamNotes ?? '');
+  const [notesSavedMsg, setNotesSavedMsg] = useState(false);
+
+  // Expense creation state
+  const [expTitle, setExpTitle] = useState('');
+  const [expCat, setExpCat] = useState<ExpenseCategory>('Exhibition space');
+  const [expEstimated, setExpEstimated] = useState('8000');
+  const [expCommitted, setExpCommitted] = useState('8000');
+  const [expActual, setExpActual] = useState('8000');
+
+  // Team invite state
+  const [memberName, setMemberName] = useState('');
+  const [memberEmail, setMemberEmail] = useState('');
+  const [memberRole, setMemberRole] = useState('Stand Manager');
+
+  // Document state
+  const [docTitle, setDocTitle] = useState('');
+  const [docCat, setDocCat] = useState<WorkspaceDocument['category']>('Stand Design');
+  const [docUrl, setDocUrl] = useState('');
+
+  useEffect(() => {
+    const typed = workspace as ExhibitorWorkspace & { plannedBudget?: number; teamNotes?: string };
+    setPlannedBudget(typed.plannedBudget ?? 25000);
+    setTeamNotes(typed.teamNotes ?? '');
+    setReadiness(workspace.readinessPercent);
+  }, [workspace.id, workspace.readinessPercent]);
+
+  const loadAll = async () => {
+    setLoading(true);
+    try {
+      const [
+        exData,
+        annList,
+        taskList,
+        expList,
+        teamList,
+        docList,
+        myRentals,
+        myBriefs,
+        myQuotes,
+        myProjects,
+        wsAppointments,
+        wsLeads,
+      ] = await Promise.all([
+        getExhibitionById(workspace.exhibitionId),
+        listAnnouncementsForExhibition(workspace.exhibitionId),
+        listWorkspaceTasks(workspace.id),
+        listWorkspaceExpenses(workspace.id),
+        listWorkspaceTeamMembers(workspace.id),
+        listWorkspaceDocuments(workspace.id),
+        user ? listMyRentalOrders(user.uid) : Promise.resolve([]),
+        user ? listStandBriefsForOwner(user.uid) : Promise.resolve([]),
+        user ? listQuotationsForBriefOwner(user.uid) : Promise.resolve([]),
+        user ? listProjectsForExhibitor(user.uid) : Promise.resolve([]),
+        user ? listAppointmentsForWorkspace(workspace.id, workspace.ownerUid) : Promise.resolve([]),
+        user ? listLeadsForWorkspace(workspace.id) : Promise.resolve([]),
+      ]);
+      setExhibition(exData);
+      setAnnouncements(annList);
+      setTasks(taskList);
+      setExpenses(expList);
+      setTeam(teamList);
+      setDocuments(docList);
+      setRentalOrders(myRentals);
+      setStandBriefs(myBriefs);
+      setQuotations(myQuotes);
+      setStandProjects(myProjects);
+      setAppointments(wsAppointments);
+      setLeads(wsLeads);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadAll();
+  }, [workspace.id, refreshNonce]);
+
+  const workspaceRentals = useMemo(
+    () => rentalOrders.filter((o) => o.workspaceId === workspace.id && o.status !== 'Cancelled'),
+    [rentalOrders, workspace.id]
+  );
+
+  const workspaceBriefs = useMemo(
+    () => standBriefs.filter((b) => b.workspaceId === workspace.id),
+    [standBriefs, workspace.id]
+  );
+
+  const workspaceQuotes = useMemo(() => {
+    const briefIds = new Set(workspaceBriefs.map((b) => b.id));
+    return quotations.filter((q) => briefIds.has(q.briefId));
+  }, [quotations, workspaceBriefs]);
+
+  const workspaceProjects = useMemo(() => {
+    const briefIds = new Set(workspaceBriefs.map((b) => b.id));
+    return standProjects.filter(
+      (p) => briefIds.has(p.briefId) || p.exhibitionName === workspace.exhibitionName
+    );
+  }, [standProjects, workspaceBriefs, workspace.exhibitionName]);
+
+  const totalEstimated = useMemo(
+    () => expenses.reduce((s, e) => s + e.estimatedAmount, 0),
+    [expenses]
+  );
+  const totalCommitted = useMemo(
+    () => expenses.reduce((s, e) => s + e.committedAmount, 0),
+    [expenses]
+  );
+  const totalActual = useMemo(
+    () => expenses.reduce((s, e) => s + e.actualAmount, 0),
+    [expenses]
+  );
+  const remainingBudget = Math.max(0, plannedBudget - totalCommitted);
+  const committedPct = plannedBudget > 0 ? Math.round((totalCommitted / plannedBudget) * 100) : 0;
+
+  const categoryTotals = useMemo(() => {
+    const map = new Map<ExpenseCategory, number>();
+    for (const c of EXPENSE_CATEGORIES) map.set(c, 0);
+    for (const e of expenses) {
+      map.set(e.category, (map.get(e.category) ?? 0) + e.committedAmount);
+    }
+    return map;
+  }, [expenses]);
+
+  const exclusivesTotal = useMemo(
+    () => workspaceRentals.reduce((s, o) => s + o.subtotal, 0),
+    [workspaceRentals]
+  );
+
+  const completedTasksCount = useMemo(() => tasks.filter((t) => t.completed).length, [tasks]);
+  const openTasks = useMemo(() => tasks.filter((t) => !t.completed), [tasks]);
+
+  const lifecycleWindow = useMemo(
+    () =>
+      computePostExhibitionWindow({
+        startDate: exhibition?.startDate,
+        endDate: exhibition?.endDate,
+        exhibitionStatus: exhibition?.status,
+        licenceStatus: workspace.licenceStatus,
+      }),
+    [exhibition?.startDate, exhibition?.endDate, exhibition?.status, workspace.licenceStatus]
+  );
+
+  const handleLoadStarterChecklist = async () => {
+    if (lifecycleWindow.isReadOnly) return;
+    const starter: Omit<WorkspaceTask, 'id' | 'createdAt' | 'updatedAt'>[] = [
+      {
+        title: 'Confirm stand construction design & brief',
+        category: 'Stand & Production',
+        assignee: user?.displayName || 'Coordinator',
+        dueDate: '2027-02-15',
+        priority: 'High',
+        completed: false,
+      },
+      {
+        title: 'Reserve KAPT Exclusives furniture & AV package',
+        category: 'Equipment Rentals',
+        assignee: user?.displayName || 'Coordinator',
+        dueDate: '2027-03-01',
+        priority: 'High',
+        completed: false,
+      },
+      {
+        title: 'Upload stand electrical & rigging floorplan',
+        category: 'Compliance',
+        assignee: user?.displayName || 'Coordinator',
+        dueDate: '2027-03-15',
+        priority: 'Normal',
+        completed: false,
+      },
+      {
+        title: 'Configure public appointment booking link',
+        category: 'Connect & Leads',
+        assignee: user?.displayName || 'Coordinator',
+        dueDate: '2027-03-25',
+        priority: 'Normal',
+        completed: false,
+      },
+    ];
+    for (const t of starter) {
+      await createWorkspaceTask(workspace.id, t, tasks);
+    }
+    await loadAll();
+    await onWorkspaceMutated();
+  };
+
+  const handleCreateTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (lifecycleWindow.isReadOnly || !taskTitle.trim()) return;
+    await createWorkspaceTask(
+      workspace.id,
+      {
+        title: taskTitle.trim(),
+        category: taskCategory,
+        assignee: taskAssignee.trim() || 'Team',
+        dueDate: taskDueDate,
+        priority: taskPriority,
+        completed: false,
+      },
+      tasks
+    );
+    setTaskTitle('');
+    await loadAll();
+    const updatedTasks = await listWorkspaceTasks(workspace.id);
+    setTasks(updatedTasks);
+    const pct = updatedTasks.length
+      ? Math.round((updatedTasks.filter((t) => t.completed).length / updatedTasks.length) * 100)
+      : 0;
+    setReadiness(pct);
+    await onWorkspaceMutated();
+  };
+
+  const handleToggleTask = async (t: WorkspaceTask) => {
+    if (lifecycleWindow.isReadOnly) return;
+    const nextPct = await toggleWorkspaceTask(workspace.id, t, tasks);
+    setReadiness(nextPct);
+    setTasks((prev) =>
+      prev.map((item) => (item.id === t.id ? { ...item, completed: !t.completed } : item))
+    );
+    await onWorkspaceMutated();
+  };
+
+  const handleDeleteTask = async (taskId: string) => {
+    if (lifecycleWindow.isReadOnly) return;
+    const nextPct = await deleteWorkspaceTask(workspace.id, taskId, tasks);
+    setReadiness(nextPct);
+    setTasks((prev) => prev.filter((item) => item.id !== taskId));
+    await onWorkspaceMutated();
+  };
+
+  const handleSaveNotesAndBudget = async () => {
+    if (lifecycleWindow.isReadOnly) return;
+    await updateWorkspacePlanningMeta(workspace.id, {
+      plannedBudget,
+      teamNotes,
+    });
+    setNotesSavedMsg(true);
+    setTimeout(() => setNotesSavedMsg(false), 1500);
+    await onWorkspaceMutated();
+  };
+
+  const handleCreateExpense = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (lifecycleWindow.isReadOnly || !expTitle.trim()) return;
+    await createWorkspaceExpense(workspace.id, {
+      title: expTitle.trim(),
+      category: expCat,
+      estimatedAmount: Number(expEstimated) || 0,
+      committedAmount: Number(expCommitted) || 0,
+      actualAmount: Number(expActual) || 0,
+      source: 'manual',
+    });
+    setExpTitle('');
+    await loadAll();
+  };
+
+  const handleInviteTeam = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (lifecycleWindow.isReadOnly || !user || !memberName.trim() || !memberEmail.trim()) return;
+    await inviteWorkspaceTeamMember({
+      workspaceId: workspace.id,
+      exhibitionName: workspace.exhibitionName,
+      companyName: workspace.companyName,
+      name: memberName.trim(),
+      email: memberEmail.trim(),
+      roleTitle: memberRole.trim() || 'Team Member',
+      actorUid: user.uid,
+    });
+    setMemberName('');
+    setMemberEmail('');
+    await loadAll();
+  };
+
+  const handleAddDocument = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (lifecycleWindow.isReadOnly || !docTitle.trim() || !docUrl.trim()) return;
+    await addWorkspaceDocument(workspace.id, {
+      title: docTitle.trim(),
+      category: docCat,
+      referenceUrl: docUrl.trim(),
+      approvalStatus: 'Submitted',
+    });
+    setDocTitle('');
+    setDocUrl('');
+    await loadAll();
+  };
+
+  const brandColor = exhibition?.primaryColor || '#111315';
+  const activeProject = workspaceProjects[0] ?? null;
+
+  const scheduledMeetingsCount = useMemo(
+    () => appointments.filter((a) => a.status !== 'Cancelled').length,
+    [appointments]
+  );
+  const hotLeadsCount = useMemo(
+    () => leads.filter((l) => l.rating === 'Hot').length,
+    [leads]
+  );
+  const leadPipelineTotal = useMemo(
+    () => leads.reduce((s, l) => s + (l.estimatedValue || 0), 0),
+    [leads]
+  );
+
+  const insightSlides = [
+    {
+      kicker: 'Readiness',
+      metric: `${readiness}%`,
+      headline:
+        openTasks.length === 0
+          ? 'All tracked exhibition tasks are complete'
+          : `${openTasks.length} preparation milestone${openTasks.length === 1 ? '' : 's'} remaining`,
+      detail: `${completedTasksCount} of ${tasks.length} checklist items signed off for Stand ${workspace.standNumber || 'TBD'}.`,
+    },
+    {
+      kicker: 'Stand engagement',
+      metric: `${leads.length} leads`,
+      headline: `${scheduledMeetingsCount} stand meeting${scheduledMeetingsCount === 1 ? '' : 's'} · ${hotLeadsCount} Hot`,
+      detail: `$${leadPipelineTotal.toLocaleString()} estimated pipeline recorded exclusively in this workspace.`,
+    },
+    {
+      kicker: 'Budget headroom',
+      metric: `$${remainingBudget.toLocaleString()}`,
+      headline: `${committedPct}% of $${plannedBudget.toLocaleString()} cap committed`,
+      detail: `${workspaceRentals.length} Exclusives rental order${workspaceRentals.length === 1 ? '' : 's'} ($${exclusivesTotal.toLocaleString()}) linked to this show.`,
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {/* Compact Workspace Switcher & Context Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div className="text-[12px] text-[#525866]">
+            {workspace.companyName} · Stand {workspace.standNumber || 'TBD'} ·{' '}
+            {workspace.accessSource === 'organiser_invited' ? 'Organiser invited' : 'Direct access'}
+          </div>
+          <h1 className="font-display text-[26px] sm:text-[28px] font-semibold tracking-[-0.025em] text-[#111315] mt-0.5">
+            {activeTab === 'overview'
+              ? workspace.exhibitionName
+              : `${workspace.exhibitionName} — ${
+                  activeTab === 'tasks'
+                    ? 'Checklist'
+                    : activeTab === 'budget'
+                    ? 'Budget'
+                    : activeTab === 'exclusives'
+                    ? 'KAPT Exclusives'
+                    : activeTab === 'builders'
+                    ? 'Stand Builders'
+                    : activeTab === 'connect'
+                    ? 'Connect & QR'
+                    : activeTab === 'leads'
+                    ? 'Leads'
+                    : activeTab === 'reports'
+                    ? 'Reports & ROI'
+                    : activeTab === 'team'
+                    ? 'Team'
+                    : 'Documents'
+                }`}
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {allWorkspaces.length > 0 && (
+            <select
+              aria-label="Switch active exhibition workspace"
+              value={workspace.id}
+              onChange={(e) => onSelectWorkspace(e.target.value)}
+              className="h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px] font-medium text-[#111315] cursor-pointer"
+            >
+              {allWorkspaces.map((ws) => (
+                <option key={ws.id} value={ws.id}>
+                  {ws.exhibitionName} (Stand {ws.standNumber || 'TBD'})
+                </option>
+              ))}
+            </select>
+          )}
+          <Button variant="secondary" size="sm" onClick={() => onTabChange('reports')}>
+            <BarChart3 className="w-3.5 h-3.5" />
+            ROI Report
+          </Button>
+          <Button variant="secondary" size="sm" onClick={onOpenJoinExhibition}>
+            <Plus className="w-3.5 h-3.5" />
+            Join exhibition
+          </Button>
+        </div>
+      </div>
+
+      {/* Read-Only Expiration Archive Banner (§16.5) */}
+      {lifecycleWindow.isReadOnly && (
+        <SurfaceCard padding="p-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <Lock className="w-4 h-4 text-[#B42318] mt-0.5 shrink-0" />
+              <div className="text-[13px] text-[#525866]">
+                <span className="font-semibold text-[#111315]">{lifecycleWindow.label}: </span>
+                {lifecycleWindow.detail}
+              </div>
+            </div>
+            <Button variant="primary" size="sm" onClick={() => onTabChange('reports')}>
+              Download final archive
+            </Button>
+          </div>
+        </SurfaceCard>
+      )}
+
+      {/* Organiser Announcements Banner */}
+      {announcements.length > 0 && activeTab === 'overview' && (
+        <SurfaceCard padding="p-4">
+          <div className="flex items-start gap-3">
+            <Megaphone className="w-4 h-4 text-[#C96A09] mt-0.5 shrink-0" />
+            <div className="space-y-0.5">
+              <div className="text-[13px] font-semibold text-[#111315]">
+                Organiser update: {announcements[0].title}
+              </div>
+              <p className="text-[13px] text-[#525866]">{announcements[0].body}</p>
+            </div>
+          </div>
+        </SurfaceCard>
+      )}
+
+      {loading ? (
+        <SurfaceCard className="py-12 text-center text-[14px] text-[#525866]">
+          Loading exhibition dashboard...
+        </SurfaceCard>
+      ) : activeTab === 'overview' ? (
+        <div className="space-y-6">
+          {/* Organiser White-Label Exhibition Banner Strip */}
+          <div className="rounded-[20px] overflow-hidden border border-[#E5E7EB] bg-white">
+            <div style={{ backgroundColor: brandColor }} className="px-6 py-5 text-white">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <div className="text-[12px] text-white/80">
+                    {exhibition?.bannerTagline || 'Official Exhibitor Portal'} · Stand{' '}
+                    {workspace.standNumber || 'TBD'}
+                  </div>
+                  <p className="text-[14px] text-white/95 mt-1 max-w-2xl">
+                    {exhibition?.welcomeMessage ||
+                      'Coordinate stand preparation, Exclusives equipment rentals, and builder quotations from one workspace.'}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-5 shrink-0">
+                  <div className="text-left md:text-right">
+                    <div className="text-[11px] text-white/80">Readiness</div>
+                    <div className="font-display text-[28px] font-semibold tabular-nums leading-none mt-1">
+                      {readiness}%
+                    </div>
+                  </div>
+                  <div className="w-32">
+                    <div className="h-2.5 w-full bg-white/25 rounded-[6px] overflow-hidden">
+                      <div
+                        style={{ width: `${readiness}%` }}
+                        className="h-full bg-white rounded-[6px] transition-all duration-300"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bento Row 1: KPI Strip + Quick Actions (7-col) & Committed Budget Breakdown (5-col) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div className="lg:col-span-7 flex flex-col gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <SurfaceCard padding="p-4">
+                  <div className="text-[12px] text-[#525866]">Checklist</div>
+                  <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+                    {completedTasksCount}/{tasks.length}
+                  </div>
+                  <div className="text-[11px] text-[#868E9C] mt-1 tabular-nums">
+                    {readiness}% ready
+                  </div>
+                </SurfaceCard>
+
+                <SurfaceCard padding="p-4">
+                  <div className="text-[12px] text-[#525866]">Committed</div>
+                  <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+                    ${totalCommitted.toLocaleString()}
+                  </div>
+                  <div className="text-[11px] text-[#868E9C] mt-1 tabular-nums">
+                    of ${plannedBudget.toLocaleString()} cap
+                  </div>
+                </SurfaceCard>
+
+                <SurfaceCard padding="p-4">
+                  <div className="text-[12px] text-[#525866]">Exclusives</div>
+                  <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+                    {workspaceRentals.length}
+                  </div>
+                  <div className="text-[11px] text-[#868E9C] mt-1 tabular-nums">
+                    ${exclusivesTotal.toLocaleString()} rented
+                  </div>
+                </SurfaceCard>
+
+                <SurfaceCard padding="p-4">
+                  <div className="text-[12px] text-[#525866]">Stand Build</div>
+                  <div className="font-display text-[22px] font-semibold tabular-nums text-[#111315] mt-2 truncate">
+                    {activeProject ? activeProject.stage : `${workspaceQuotes.length} quotes`}
+                  </div>
+                  <div className="text-[11px] text-[#868E9C] mt-1 truncate">
+                    {activeProject ? activeProject.partnerName : `${workspaceBriefs.length} brief(s) active`}
+                  </div>
+                </SurfaceCard>
+              </div>
+
+              <SurfaceCard className="flex-1 flex flex-col justify-between space-y-4">
+                <CardHeader
+                  title="Quick workspace actions"
+                  subtitle="Jump straight into rentals, stand quotations, or milestone verification."
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => onTabChange('exclusives')}
+                    className="text-left p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9] hover:bg-white hover:border-[#111315]/30 transition-colors cursor-pointer space-y-2"
+                  >
+                    <Armchair className="w-4 h-4 text-[#111315]" />
+                    <div className="text-[13px] font-semibold text-[#111315]">Order furniture</div>
+                    <div className="text-[12px] text-[#525866]">
+                      Reserve KAPT Exclusives
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onTabChange('builders')}
+                    className="text-left p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9] hover:bg-white hover:border-[#111315]/30 transition-colors cursor-pointer space-y-2"
+                  >
+                    <Hammer className="w-4 h-4 text-[#111315]" />
+                    <div className="text-[13px] font-semibold text-[#111315]">
+                      {workspaceQuotes.length > 0 ? 'Compare quotes' : 'Find builder'}
+                    </div>
+                    <div className="text-[12px] text-[#525866]">
+                      {workspaceQuotes.length > 0
+                        ? `${workspaceQuotes.length} proposal(s) ready`
+                        : 'Submit stand brief'}
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onTabChange('connect')}
+                    className="text-left p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9] hover:bg-white hover:border-[#111315]/30 transition-colors cursor-pointer space-y-2"
+                  >
+                    <CalendarClock className="w-4 h-4 text-[#111315]" />
+                    <div className="text-[13px] font-semibold text-[#111315]">Connect & QR</div>
+                    <div className="text-[12px] text-[#525866]">
+                      {scheduledMeetingsCount} meeting(s) scheduled
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onTabChange('leads')}
+                    className="text-left p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9] hover:bg-white hover:border-[#111315]/30 transition-colors cursor-pointer space-y-2"
+                  >
+                    <Contact2 className="w-4 h-4 text-[#111315]" />
+                    <div className="text-[13px] font-semibold text-[#111315]">Leads CRM</div>
+                    <div className="text-[12px] text-[#525866]">
+                      {leads.length} captured · {hotLeadsCount} Hot
+                    </div>
+                  </button>
+                </div>
+              </SurfaceCard>
+            </div>
+
+            <div className="lg:col-span-5">
+              <HatchedBreakdownCard
+                title="Committed expenditure"
+                heroAmount={`$${totalCommitted.toLocaleString()}`}
+                deltaLabel={`${committedPct}% of $${plannedBudget.toLocaleString()}`}
+                rows={[
+                  {
+                    label: 'Exhibition space',
+                    amountLabel: `$${(categoryTotals.get('Exhibition space') ?? 0).toLocaleString()}`,
+                    percent: plannedBudget
+                      ? ((categoryTotals.get('Exhibition space') ?? 0) / plannedBudget) * 100
+                      : 0,
+                    hatchClass: 'kapt-hatch-amber',
+                  },
+                  {
+                    label: 'Stand construction',
+                    amountLabel: `$${(categoryTotals.get('Stand construction') ?? 0).toLocaleString()}`,
+                    percent: plannedBudget
+                      ? ((categoryTotals.get('Stand construction') ?? 0) / plannedBudget) * 100
+                      : 0,
+                    hatchClass: 'kapt-hatch-cobalt',
+                  },
+                  {
+                    label: 'Equipment rentals & other',
+                    amountLabel: `$${(
+                      (categoryTotals.get('Equipment rentals') ?? 0) +
+                      (categoryTotals.get('Travel and accommodation') ?? 0) +
+                      (categoryTotals.get('Other expenses') ?? 0)
+                    ).toLocaleString()}`,
+                    percent: plannedBudget
+                      ? (((categoryTotals.get('Equipment rentals') ?? 0) +
+                          (categoryTotals.get('Travel and accommodation') ?? 0) +
+                          (categoryTotals.get('Other expenses') ?? 0)) /
+                          plannedBudget) *
+                        100
+                      : 0,
+                    hatchClass: 'kapt-hatch-emerald',
+                  },
+                ]}
+              />
+            </div>
+          </div>
+
+          {/* Bento Row 2: Live Checklist Toggle Queue (7-col) + Atmospheric Insight Card (5-col) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <SurfaceCard className="lg:col-span-7 space-y-4">
+              <CardHeader
+                title="Preparation milestones"
+                subtitle="Toggle items directly to update your exhibition readiness score."
+                action={
+                  <Button variant="secondary" size="sm" onClick={() => onTabChange('tasks')}>
+                    Open checklist
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Button>
+                }
+              />
+
+              {tasks.length === 0 ? (
+                <div className="py-6 text-center space-y-3">
+                  <p className="text-[13px] text-[#525866]">
+                    No checklist milestones yet for this exhibition.
+                  </p>
+                  <Button variant="primary" size="sm" onClick={handleLoadStarterChecklist}>
+                    Load starter checklist
+                  </Button>
+                </div>
+              ) : (
+                <div className="divide-y divide-[#F2F4F7]">
+                  {tasks.slice(0, 5).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => handleToggleTask(t)}
+                      className="w-full py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#F6F7F9]/70 px-2 -mx-2 rounded-[10px]"
+                    >
+                      <div className="flex items-start gap-3 min-w-0">
+                        {t.completed ? (
+                          <CheckSquare className="w-4 h-4 text-[#16A34A] mt-0.5 shrink-0" />
+                        ) : (
+                          <Square className="w-4 h-4 text-[#868E9C] mt-0.5 shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <div
+                            className={`text-[13px] font-medium truncate ${
+                              t.completed ? 'line-through text-[#868E9C]' : 'text-[#111315]'
+                            }`}
+                          >
+                            {t.title}
+                          </div>
+                          <div className="text-[11px] text-[#525866]">
+                            {t.category} · Due {t.dueDate}
+                          </div>
+                        </div>
+                      </div>
+                      <SemanticStatus
+                        tone={t.completed ? 'success' : t.priority === 'High' ? 'warning' : 'neutral'}
+                        label={t.completed ? 'Done' : t.priority}
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </SurfaceCard>
+
+            <div className="lg:col-span-5">
+              <AtmosphericInsightCard slides={insightSlides} />
+            </div>
+          </div>
+        </div>
+      ) : activeTab === 'tasks' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <SurfaceCard className="lg:col-span-8 space-y-5">
+            <CardHeader
+              title="Exhibition preparation checklist"
+              subtitle="Track readiness milestones across stand construction, rentals, and visitor booking."
+              action={
+                tasks.length === 0 ? (
+                  <Button variant="secondary" size="sm" onClick={handleLoadStarterChecklist}>
+                    Load starter checklist
+                  </Button>
+                ) : undefined
+              }
+            />
+
+            <form onSubmit={handleCreateTask} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+              <input
+                required
+                minLength={2}
+                value={taskTitle}
+                onChange={(e) => setTaskTitle(e.target.value)}
+                placeholder="Add preparation task..."
+                aria-label="Task title"
+                className="sm:col-span-5 h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+              />
+              <input
+                value={taskCategory}
+                onChange={(e) => setTaskCategory(e.target.value)}
+                aria-label="Category"
+                className="sm:col-span-3 h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+              />
+              <input
+                type="date"
+                value={taskDueDate}
+                onChange={(e) => setTaskDueDate(e.target.value)}
+                aria-label="Due date"
+                className="sm:col-span-2 h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
+              />
+              <Button type="submit" variant="primary" size="sm" className="sm:col-span-2">
+                <Plus className="w-3.5 h-3.5" />
+                Add
+              </Button>
+            </form>
+
+            {tasks.length === 0 ? (
+              <div className="py-8 text-center text-[13px] text-[#525866]">
+                No tasks added yet. Add a custom task above or load the 4-item starter checklist.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#F2F4F7]">
+                {tasks.map((t) => (
+                  <div key={t.id} className="py-3 flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleTask(t)}
+                      className="flex items-start gap-3 text-left cursor-pointer min-w-0 flex-1"
+                    >
+                      {t.completed ? (
+                        <CheckSquare className="w-4 h-4 text-[#16A34A] mt-0.5 shrink-0" />
+                      ) : (
+                        <Square className="w-4 h-4 text-[#868E9C] mt-0.5 shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <div
+                          className={`text-[14px] font-medium ${
+                            t.completed ? 'line-through text-[#868E9C]' : 'text-[#111315]'
+                          }`}
+                        >
+                          {t.title}
+                        </div>
+                        <div className="text-[12px] text-[#525866]">
+                          {t.category} · {t.assignee} · Due {t.dueDate}
+                        </div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      aria-label={`Delete task ${t.title}`}
+                      onClick={() => handleDeleteTask(t.id)}
+                      className="p-1.5 text-[#868E9C] hover:text-[#DC2626] cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </SurfaceCard>
+
+          <SurfaceCard className="lg:col-span-4 space-y-4">
+            <CardHeader
+              title="Internal team notes"
+              subtitle="Private preparation notes visible only to your company workspace."
+            />
+            <textarea
+              rows={8}
+              value={teamNotes}
+              onChange={(e) => setTeamNotes(e.target.value)}
+              placeholder="Record shipping reference numbers, contractor contacts, or stand briefing notes..."
+              className="w-full p-3 rounded-[12px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+            />
+            <div className="flex items-center justify-between">
+              <span className="text-[12px] text-[#15803D]">
+                {notesSavedMsg ? 'Notes saved' : ''}
+              </span>
+              <Button variant="primary" size="sm" onClick={handleSaveNotesAndBudget}>
+                <Save className="w-3.5 h-3.5" />
+                Save notes
+              </Button>
+            </div>
+          </SurfaceCard>
+        </div>
+      ) : activeTab === 'budget' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-5 space-y-6">
+            <HatchedBreakdownCard
+              title="Committed expenditure"
+              heroAmount={`$${totalCommitted.toLocaleString()}`}
+              deltaLabel={`${committedPct}% of $${plannedBudget.toLocaleString()}`}
+              rows={[
+                {
+                  label: 'Exhibition space',
+                  amountLabel: `$${(categoryTotals.get('Exhibition space') ?? 0).toLocaleString()}`,
+                  percent: plannedBudget
+                    ? ((categoryTotals.get('Exhibition space') ?? 0) / plannedBudget) * 100
+                    : 0,
+                  hatchClass: 'kapt-hatch-amber',
+                },
+                {
+                  label: 'Stand construction',
+                  amountLabel: `$${(categoryTotals.get('Stand construction') ?? 0).toLocaleString()}`,
+                  percent: plannedBudget
+                    ? ((categoryTotals.get('Stand construction') ?? 0) / plannedBudget) * 100
+                    : 0,
+                  hatchClass: 'kapt-hatch-cobalt',
+                },
+                {
+                  label: 'Equipment rentals & other',
+                  amountLabel: `$${(
+                    (categoryTotals.get('Equipment rentals') ?? 0) +
+                    (categoryTotals.get('Travel and accommodation') ?? 0) +
+                    (categoryTotals.get('Other expenses') ?? 0)
+                  ).toLocaleString()}`,
+                  percent: plannedBudget
+                    ? (((categoryTotals.get('Equipment rentals') ?? 0) +
+                        (categoryTotals.get('Travel and accommodation') ?? 0) +
+                        (categoryTotals.get('Other expenses') ?? 0)) /
+                        plannedBudget) *
+                      100
+                    : 0,
+                  hatchClass: 'kapt-hatch-emerald',
+                },
+              ]}
+            />
+
+            <SurfaceCard padding="p-5" className="space-y-3">
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="text-[#525866]">Remaining planned budget</span>
+                <span className="font-mono font-semibold text-[#111315] tabular-nums">
+                  ${remainingBudget.toLocaleString()}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="text-[#525866]">Actual paid to date</span>
+                <span className="font-mono text-[#111315] tabular-nums">
+                  ${totalActual.toLocaleString()} (Est. ${totalEstimated.toLocaleString()})
+                </span>
+              </div>
+              <div className="pt-2 flex items-center gap-2">
+                <input
+                  type="number"
+                  value={plannedBudget}
+                  onChange={(e) => setPlannedBudget(Math.max(0, Number(e.target.value) || 0))}
+                  aria-label="Planned total budget"
+                  className="h-9 flex-1 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px] tabular-nums"
+                />
+                <Button variant="secondary" size="sm" onClick={handleSaveNotesAndBudget}>
+                  Update cap
+                </Button>
+              </div>
+            </SurfaceCard>
+          </div>
+
+          <SurfaceCard className="lg:col-span-7 space-y-5">
+            <CardHeader
+              title="Exhibition ledger & manual expenses"
+              subtitle="Log external space fees, travel, and contractor commitments."
+            />
+
+            <form onSubmit={handleCreateExpense} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+              <input
+                required
+                minLength={2}
+                value={expTitle}
+                onChange={(e) => setExpTitle(e.target.value)}
+                placeholder="Expense description..."
+                className="sm:col-span-4 h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+              />
+              <select
+                value={expCat}
+                onChange={(e) => setExpCat(e.target.value as ExpenseCategory)}
+                className="sm:col-span-3 h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white text-[12px]"
+              >
+                {EXPENSE_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="number"
+                min={0}
+                value={expCommitted}
+                onChange={(e) => {
+                  setExpCommitted(e.target.value);
+                  setExpEstimated(e.target.value);
+                  setExpActual(e.target.value);
+                }}
+                placeholder="$ Amount"
+                className="sm:col-span-3 h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px] tabular-nums"
+              />
+              <Button type="submit" variant="primary" size="sm" className="sm:col-span-2">
+                <Wallet className="w-3.5 h-3.5" />
+                Log
+              </Button>
+            </form>
+
+            {expenses.length === 0 ? (
+              <div className="py-8 text-center text-[13px] text-[#525866]">
+                No expenses recorded yet. Log exhibition space or travel costs above.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
+                      <th className="py-2 pr-3">Item</th>
+                      <th className="py-2 px-3">Category</th>
+                      <th className="py-2 px-3 text-right">Committed</th>
+                      <th className="py-2 pl-3 text-right">Remove</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
+                    {expenses.map((ex) => (
+                      <tr key={ex.id} className="h-[44px]">
+                        <td className="py-2.5 pr-3 font-medium text-[#111315]">{ex.title}</td>
+                        <td className="py-2.5 px-3 text-[#525866]">{ex.category}</td>
+                        <td className="py-2.5 px-3 text-right font-mono text-[#111315] tabular-nums">
+                          ${ex.committedAmount.toLocaleString()}
+                        </td>
+                        <td className="py-2.5 pl-3 text-right">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await deleteWorkspaceExpense(workspace.id, ex.id);
+                              await loadAll();
+                            }}
+                            className="p-1 text-[#868E9C] hover:text-[#DC2626] cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </SurfaceCard>
+        </div>
+      ) : activeTab === 'team' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <SurfaceCard className="lg:col-span-5">
+            <CardHeader
+              title="Invite team member"
+              subtitle="Included in your company exhibition licence at no extra licence cost."
+            />
+            <form onSubmit={handleInviteTeam} className="space-y-3.5">
+              <div>
+                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="tm-name">
+                  Full name
+                </label>
+                <input
+                  id="tm-name"
+                  required
+                  minLength={2}
+                  value={memberName}
+                  onChange={(e) => setMemberName(e.target.value)}
+                  className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="tm-email">
+                  Email address
+                </label>
+                <input
+                  id="tm-email"
+                  type="email"
+                  required
+                  value={memberEmail}
+                  onChange={(e) => setMemberEmail(e.target.value)}
+                  className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="tm-role">
+                  Exhibition role
+                </label>
+                <input
+                  id="tm-role"
+                  required
+                  value={memberRole}
+                  onChange={(e) => setMemberRole(e.target.value)}
+                  className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                />
+              </div>
+              <Button type="submit" variant="primary" className="w-full">
+                <Users className="w-4 h-4" />
+                Invite team member
+              </Button>
+            </form>
+          </SurfaceCard>
+
+          <SurfaceCard className="lg:col-span-7">
+            <CardHeader
+              title="Assigned company team"
+              subtitle="Team members coordinate preparation tasks and stand appointments."
+            />
+            {team.length === 0 ? (
+              <div className="py-8 text-center text-[13px] text-[#525866]">
+                No additional team members invited yet.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#F2F4F7] text-[13px]">
+                {team.map((m) => (
+                  <div key={m.id} className="py-3 flex items-center justify-between">
+                    <div>
+                      <div className="font-medium text-[#111315]">{m.name}</div>
+                      <div className="text-[12px] text-[#525866]">
+                        {m.roleTitle} · {m.email}
+                      </div>
+                    </div>
+                    <SemanticStatus
+                      tone={m.status === 'active' ? 'success' : 'warning'}
+                      label={m.status}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </SurfaceCard>
+        </div>
+      ) : activeTab === 'exclusives' ? (
+        <ExclusivesCatalogPanel
+          workspace={workspace}
+          exhibition={exhibition}
+          onOrderCompleted={loadAll}
+        />
+      ) : activeTab === 'builders' ? (
+        <StandMarketplacePanel
+          workspace={workspace}
+          onProjectConfirmed={loadAll}
+        />
+      ) : activeTab === 'connect' ? (
+        <ExhibitorConnectPanel
+          workspace={workspace}
+          exhibition={exhibition}
+          appointments={appointments}
+          onMutated={loadAll}
+          onOpenVisitorPreview={
+            onOpenVisitorFlow
+              ? () => onOpenVisitorFlow(workspace.exhibitionId, workspace.id)
+              : undefined
+          }
+        />
+      ) : activeTab === 'leads' ? (
+        <ExhibitorLeadsPanel
+          workspace={workspace}
+          leads={leads}
+          onMutated={loadAll}
+        />
+      ) : activeTab === 'reports' ? (
+        <ExhibitorReportsPanel
+          workspace={workspace}
+          exhibition={exhibition}
+          plannedBudget={plannedBudget}
+          expenses={expenses}
+          leads={leads}
+          appointments={appointments}
+          documents={documents}
+        />
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <SurfaceCard className="lg:col-span-5">
+            <CardHeader
+              title="Add exhibition document"
+              subtitle="Track floorplans, stand design approval links, and shipping manifests."
+            />
+            <form onSubmit={handleAddDocument} className="space-y-3.5">
+              <div>
+                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="doc-title">
+                  Document title
+                </label>
+                <input
+                  id="doc-title"
+                  required
+                  minLength={2}
+                  value={docTitle}
+                  onChange={(e) => setDocTitle(e.target.value)}
+                  placeholder="Stand B12 Structural Drawing v2"
+                  className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="doc-cat">
+                  Category
+                </label>
+                <select
+                  id="doc-cat"
+                  value={docCat}
+                  onChange={(e) => setDocCat(e.target.value as WorkspaceDocument['category'])}
+                  className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                >
+                  <option value="Stand Design">Stand Design</option>
+                  <option value="Floorplan">Floorplan</option>
+                  <option value="Invoice">Invoice</option>
+                  <option value="Logistics">Logistics</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="doc-url">
+                  Document URL / Reference
+                </label>
+                <input
+                  id="doc-url"
+                  required
+                  value={docUrl}
+                  onChange={(e) => setDocUrl(e.target.value)}
+                  placeholder="https://files.company.com/stand-b12.pdf"
+                  className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                />
+              </div>
+              <Button type="submit" variant="primary" className="w-full">
+                <FileText className="w-4 h-4" />
+                Save document record
+              </Button>
+            </form>
+          </SurfaceCard>
+
+          <SurfaceCard className="lg:col-span-7">
+            <CardHeader
+              title="Documents & stand design approvals"
+              subtitle="Update approval status as organiser and technical sign-offs complete."
+            />
+            {documents.length === 0 ? (
+              <div className="py-8 text-center text-[13px] text-[#525866]">
+                No document records saved yet.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#F2F4F7] text-[13px]">
+                {documents.map((d) => (
+                  <div key={d.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="font-medium text-[#111315]">{d.title}</div>
+                      <div className="text-[12px] text-[#525866]">
+                        {d.category} · {d.referenceUrl}
+                      </div>
+                    </div>
+                    <select
+                      aria-label={`Approval status for ${d.title}`}
+                      value={d.approvalStatus}
+                      onChange={async (e) => {
+                        await updateDocumentApprovalStatus(
+                          workspace.id,
+                          d.id,
+                          e.target.value as WorkspaceDocument['approvalStatus']
+                        );
+                        await loadAll();
+                      }}
+                      className="h-8 px-2.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px] font-medium"
+                    >
+                      <option value="Draft">Draft</option>
+                      <option value="Submitted">Submitted</option>
+                      <option value="Approved">Approved</option>
+                    </select>
+                  </div>
+                ))}
+              </div>
+            )}
+          </SurfaceCard>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,1394 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  increment,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from './config';
+import { appendAuditLog, Exhibition, ExhibitorWorkspace } from './kaptService';
+import { logCentralEmail } from './phase2Service';
+
+export type AppointmentStatus =
+  | 'Scheduled'
+  | 'Checked in'
+  | 'Completed'
+  | 'Cancelled'
+  | 'Rescheduled';
+
+export type LeadSource =
+  | 'Stand QR code'
+  | 'Appointment booking'
+  | 'Manual entry'
+  | 'CSV import'
+  | 'Public exhibitor page';
+
+export type LeadRating = 'Hot' | 'Warm' | 'Cold';
+
+export interface BookingProfile {
+  id: string;
+  workspaceId: string;
+  exhibitionId: string;
+  exhibitionName: string;
+  organiserUid: string;
+  ownerUid: string;
+  companyName: string;
+  standNumber: string;
+  tagline?: string;
+  meetingLocation: string;
+  durationMinutes: 15 | 30 | 45 | 60;
+  bufferMinutes: number;
+  maxDailyBookings: number;
+  availableDates: string[];
+  timeSlots: string[];
+  representatives: string[];
+  bookingEnabled: boolean;
+  qrEnabled: boolean;
+  cancellationPolicy?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface BookedSlot {
+  id: string;
+  workspaceId: string;
+  exhibitionId: string;
+  slotDate: string;
+  slotTime: string;
+  durationMinutes: 15 | 30 | 45 | 60;
+  status: 'Booked' | 'Cancelled';
+  createdAt?: unknown;
+}
+
+export interface Appointment {
+  id: string;
+  workspaceId: string;
+  exhibitionId: string;
+  exhibitionName: string;
+  ownerUid: string;
+  organiserUid: string;
+  companyName: string;
+  standNumber: string;
+  passCode: string;
+  slotDate: string;
+  slotTime: string;
+  durationMinutes: 15 | 30 | 45 | 60;
+  assignedRep: string;
+  meetingLocation: string;
+  visitorName: string;
+  visitorEmail: string;
+  visitorCompany: string;
+  visitorJobTitle?: string;
+  visitorPhone?: string;
+  notes?: string;
+  status: AppointmentStatus;
+  source: 'public_link' | 'exhibitor_manual';
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface WorkspaceLead {
+  id: string;
+  workspaceId: string;
+  exhibitionId: string;
+  exhibitionName: string;
+  fullName: string;
+  email: string;
+  company: string;
+  jobTitle?: string;
+  phone?: string;
+  source: LeadSource;
+  rating: LeadRating;
+  interestCategory?: string;
+  estimatedValue: number;
+  assignedTo?: string;
+  followUpDate?: string;
+  notes?: string;
+  consentGranted: boolean;
+  captureDay: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface EngagementStat {
+  id: string;
+  workspaceId: string;
+  exhibitionId: string;
+  organiserUid: string;
+  ownerUid: string;
+  companyName: string;
+  standNumber: string;
+  interactionsCount: number;
+  uniqueVisitorsCount: number;
+  appointmentsCount: number;
+  qrScansCount: number;
+  updatedAt?: unknown;
+}
+
+export interface VisitorSession {
+  exhibitionId: string;
+  fullName: string;
+  firstName: string;
+  email: string;
+  company: string;
+  jobTitle: string;
+  phone: string;
+  sharedWorkspaceIds: string[];
+  expiresAt: number;
+}
+
+function clamp(val: string, max: number): string {
+  return val.trim().slice(0, max);
+}
+
+function sanitizeId(raw: string): string {
+  return raw.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 128);
+}
+
+export function makeSlotKey(slotDate: string, slotTime: string): string {
+  return sanitizeId(`${slotDate}_${slotTime.replace(/[^0-9]/g, '')}`);
+}
+
+function generateDatesBetween(startIso: string, endIso: string): string[] {
+  const start = new Date(`${startIso}T00:00:00Z`);
+  const end = new Date(`${endIso}T00:00:00Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+    return ['2027-04-14', '2027-04-15', '2027-04-16'];
+  }
+  const dates: string[] = [];
+  const cursor = new Date(start);
+  while (cursor <= end && dates.length < 14) {
+    dates.push(cursor.toISOString().slice(0, 10));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return dates.length > 0 ? dates : [startIso];
+}
+
+export const DEFAULT_TIME_SLOTS = [
+  '09:30',
+  '10:15',
+  '11:00',
+  '11:45',
+  '13:30',
+  '14:15',
+  '15:00',
+  '15:45',
+  '16:30',
+];
+
+// ---------------------------------------------------------------------------
+// Visitor Reusable Event-Scoped Session (localStorage, zero-account QR flow)
+// ---------------------------------------------------------------------------
+const VISITOR_SESSION_PREFIX = 'kapt_visitor_session_';
+
+export function getVisitorSession(exhibitionId: string): VisitorSession | null {
+  try {
+    const raw = window.localStorage.getItem(`${VISITOR_SESSION_PREFIX}${exhibitionId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as VisitorSession;
+    if (!parsed || typeof parsed.expiresAt !== 'number' || Date.now() > parsed.expiresAt) {
+      window.localStorage.removeItem(`${VISITOR_SESSION_PREFIX}${exhibitionId}`);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function saveVisitorSession(params: {
+  exhibitionId: string;
+  exhibitionEndDate?: string;
+  fullName: string;
+  email: string;
+  company: string;
+  jobTitle?: string;
+  phone?: string;
+  sharedWorkspaceId?: string;
+}): VisitorSession {
+  const existing = getVisitorSession(params.exhibitionId);
+  const sharedSet = new Set<string>(existing?.sharedWorkspaceIds ?? []);
+  if (params.sharedWorkspaceId) sharedSet.add(params.sharedWorkspaceId);
+
+  const now = Date.now();
+  const twoHoursMs = 2 * 60 * 60 * 1000;
+  let expiresAt = now + twoHoursMs;
+  if (params.exhibitionEndDate) {
+    const endMs = new Date(`${params.exhibitionEndDate}T23:59:59Z`).getTime();
+    if (!Number.isNaN(endMs) && endMs > now) {
+      expiresAt = Math.max(expiresAt, Math.min(endMs, now + 14 * 24 * 60 * 60 * 1000));
+    }
+  }
+
+  const trimmedName = params.fullName.trim();
+  const firstName = trimmedName.split(/\s+/)[0] || 'Visitor';
+  const next: VisitorSession = {
+    exhibitionId: params.exhibitionId,
+    fullName: trimmedName,
+    firstName,
+    email: params.email.trim().toLowerCase(),
+    company: params.company.trim(),
+    jobTitle: (params.jobTitle ?? '').trim(),
+    phone: (params.phone ?? '').trim(),
+    sharedWorkspaceIds: Array.from(sharedSet),
+    expiresAt,
+  };
+
+  try {
+    window.localStorage.setItem(`${VISITOR_SESSION_PREFIX}${params.exhibitionId}`, JSON.stringify(next));
+  } catch {
+    // ignore storage quota failures cleanly
+  }
+  return next;
+}
+
+export function clearVisitorSession(exhibitionId: string): void {
+  try {
+    window.localStorage.removeItem(`${VISITOR_SESSION_PREFIX}${exhibitionId}`);
+  } catch {
+    // ignore
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Calendar (.ics) & CSV Helpers
+// ---------------------------------------------------------------------------
+export function downloadAppointmentIcs(apt: Appointment): void {
+  const dateCompact = apt.slotDate.replace(/-/g, '');
+  const [hh, mm] = apt.slotTime.split(':').map((n) => parseInt(n, 10) || 0);
+  const startDateObj = new Date(`${apt.slotDate}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00Z`);
+  const endDateObj = new Date(startDateObj.getTime() + apt.durationMinutes * 60 * 1000);
+  const formatIcsUtc = (d: Date) =>
+    d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//KAPT Exhibition Platform//EN',
+    'BEGIN:VEVENT',
+    `UID:${apt.id}@kapt.app`,
+    `DTSTAMP:${formatIcsUtc(new Date())}`,
+    `DTSTART:${formatIcsUtc(startDateObj)}`,
+    `DTEND:${formatIcsUtc(endDateObj)}`,
+    `SUMMARY:Stand Meeting: ${apt.companyName} (${apt.exhibitionName})`,
+    `LOCATION:Stand ${apt.standNumber} · ${apt.meetingLocation}`,
+    `DESCRIPTION:Representative: ${apt.assignedRep}\\nCheck-in Pass: ${apt.passCode}\\nVisitor: ${apt.visitorName} (${apt.visitorCompany})`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `kapt-meeting-${apt.standNumber}-${dateCompact}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function exportLeadsToCsv(leads: WorkspaceLead[], companyName: string): void {
+  const headers = [
+    'Full Name',
+    'Email',
+    'Company',
+    'Job Title',
+    'Phone',
+    'Source',
+    'Rating',
+    'Interest Category',
+    'Estimated Value USD',
+    'Assigned To',
+    'Follow-up Date',
+    'Consent Granted',
+    'Capture Day',
+    'Notes',
+  ];
+
+  const escapeCsv = (val: unknown) => {
+    const str = String(val ?? '').replace(/\r?\n/g, ' ');
+    return `"${str.replace(/"/g, '""')}"`;
+  };
+
+  const rows = leads.map((l) =>
+    [
+      l.fullName,
+      l.email,
+      l.company,
+      l.jobTitle ?? '',
+      l.phone ?? '',
+      l.source,
+      l.rating,
+      l.interestCategory ?? '',
+      l.estimatedValue,
+      l.assignedTo ?? '',
+      l.followUpDate ?? '',
+      l.consentGranted ? 'Yes' : 'No',
+      l.captureDay,
+      l.notes ?? '',
+    ]
+      .map(escapeCsv)
+      .join(',')
+  );
+
+  const csvContent = [headers.map(escapeCsv).join(','), ...rows].join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const slug = companyName.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32) || 'exhibitor';
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `kapt-leads-${slug}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function buildPublicStandUrl(exhibitionId: string, standNumber: string, workspaceId: string): string {
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const q = new URLSearchParams({
+    exhibition: exhibitionId,
+    stand: standNumber || 'TBD',
+    ws: workspaceId,
+  });
+  return `${origin}/?${q.toString()}`;
+}
+
+// ---------------------------------------------------------------------------
+// Booking Profile & Slot Availability
+// ---------------------------------------------------------------------------
+export async function getOrInitBookingProfile(
+  workspace: ExhibitorWorkspace,
+  exhibition?: Exhibition | null,
+  defaultRepName = 'Stand Lead'
+): Promise<BookingProfile> {
+  const wsId = sanitizeId(workspace.id);
+  const path = `bookingProfiles/${wsId}`;
+  try {
+    const snap = await getDoc(doc(db, 'bookingProfiles', wsId));
+    if (snap.exists()) {
+      const bp = snap.data() as BookingProfile;
+      // Ensure matching engagementStats exists so visitor counters always increment cleanly
+      const statSnap = await getDoc(doc(db, 'engagementStats', wsId));
+      if (!statSnap.exists()) {
+        await setDoc(doc(db, 'engagementStats', wsId), {
+          id: wsId,
+          workspaceId: wsId,
+          exhibitionId: bp.exhibitionId,
+          organiserUid: bp.organiserUid,
+          ownerUid: bp.ownerUid,
+          companyName: clamp(bp.companyName || 'Exhibitor', 120),
+          standNumber: clamp(bp.standNumber || 'TBD', 32) || 'TBD',
+          interactionsCount: 0,
+          uniqueVisitorsCount: 0,
+          appointmentsCount: 0,
+          qrScansCount: 0,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      return bp;
+    }
+
+    const dates = exhibition
+      ? generateDatesBetween(exhibition.startDate, exhibition.endDate)
+      : ['2027-04-14', '2027-04-15', '2027-04-16'];
+
+    const safeCompany = clamp(workspace.companyName || 'Exhibitor', 120);
+    const safeStand = clamp(workspace.standNumber || 'TBD', 32) || 'TBD';
+    const safeRep = clamp(defaultRepName || safeCompany || 'Stand Lead', 80) || 'Stand Lead';
+
+    const profile: BookingProfile = {
+      id: wsId,
+      workspaceId: wsId,
+      exhibitionId: workspace.exhibitionId,
+      exhibitionName: clamp(workspace.exhibitionName || 'Exhibition', 140),
+      organiserUid: workspace.organiserUid,
+      ownerUid: workspace.ownerUid,
+      companyName: safeCompany.length >= 2 ? safeCompany : `${safeCompany} Stand`,
+      standNumber: safeStand,
+      tagline: `Book a live stand briefing with ${clamp(safeCompany, 80)}.`,
+      meetingLocation: `Stand ${safeStand} Meeting Lounge`,
+      durationMinutes: 30,
+      bufferMinutes: 15,
+      maxDailyBookings: 12,
+      availableDates: dates,
+      timeSlots: DEFAULT_TIME_SLOTS,
+      representatives: [safeRep],
+      bookingEnabled: true,
+      qrEnabled: true,
+      cancellationPolicy: 'Free rescheduling or cancellation up to 2 hours prior to slot time.',
+    };
+
+    // Commit bookingProfiles first so engagementStats create rules see the committed parent doc
+    await setDoc(doc(db, 'bookingProfiles', wsId), {
+      ...profile,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    const statSnap = await getDoc(doc(db, 'engagementStats', wsId));
+    if (!statSnap.exists()) {
+      await setDoc(doc(db, 'engagementStats', wsId), {
+        id: wsId,
+        workspaceId: wsId,
+        exhibitionId: workspace.exhibitionId,
+        organiserUid: workspace.organiserUid,
+        ownerUid: workspace.ownerUid,
+        companyName: profile.companyName,
+        standNumber: profile.standNumber,
+        interactionsCount: 0,
+        uniqueVisitorsCount: 0,
+        appointmentsCount: 0,
+        qrScansCount: 0,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    return profile;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function saveBookingProfile(profile: BookingProfile): Promise<void> {
+  const wsId = sanitizeId(profile.workspaceId);
+  try {
+    await updateDoc(doc(db, 'bookingProfiles', wsId), {
+      companyName: clamp(profile.companyName, 120),
+      standNumber: clamp(profile.standNumber || 'TBD', 32),
+      tagline: clamp(profile.tagline ?? '', 160),
+      meetingLocation: clamp(profile.meetingLocation, 120),
+      durationMinutes: profile.durationMinutes,
+      bufferMinutes: Math.max(0, Math.min(60, Math.round(profile.bufferMinutes))),
+      maxDailyBookings: Math.max(1, Math.min(100, Math.round(profile.maxDailyBookings))),
+      availableDates: profile.availableDates.slice(0, 60),
+      timeSlots: profile.timeSlots.slice(0, 40),
+      representatives: profile.representatives.length > 0 ? profile.representatives.slice(0, 20) : ['Stand Lead'],
+      bookingEnabled: profile.bookingEnabled,
+      qrEnabled: profile.qrEnabled,
+      cancellationPolicy: clamp(profile.cancellationPolicy ?? '', 200),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `bookingProfiles/${wsId}`);
+  }
+}
+
+export async function listPublicBookingProfilesByExhibition(exhibitionId: string): Promise<BookingProfile[]> {
+  try {
+    const q = query(
+      collection(db, 'bookingProfiles'),
+      where('exhibitionId', '==', exhibitionId),
+      where('bookingEnabled', '==', true),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as BookingProfile);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'bookingProfiles');
+  }
+}
+
+export async function listBookedSlotsForWorkspace(workspaceId: string): Promise<BookedSlot[]> {
+  const path = `bookingProfiles/${workspaceId}/bookedSlots`;
+  try {
+    const q = query(collection(db, path), limit(100));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => d.data() as BookedSlot)
+      .filter((s) => s.status === 'Booked');
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Appointment Booking, Status Control & Rescheduling
+// ---------------------------------------------------------------------------
+export async function bookAppointment(params: {
+  profile: BookingProfile;
+  slotDate: string;
+  slotTime: string;
+  assignedRep: string;
+  visitorName: string;
+  visitorEmail: string;
+  visitorCompany: string;
+  visitorJobTitle?: string;
+  visitorPhone?: string;
+  notes?: string;
+  source: 'public_link' | 'exhibitor_manual';
+  isNewVisitorForStand?: boolean;
+  actorUid?: string | null;
+}): Promise<Appointment> {
+  const wsId = sanitizeId(params.profile.workspaceId);
+  const slotKey = makeSlotKey(params.slotDate, params.slotTime);
+  const aptId = sanitizeId(`apt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
+  const leadId = sanitizeId(`lead-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
+  const passCode = `PASS-${Math.floor(1000 + Math.random() * 8999)}`;
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  const appointment: Appointment = {
+    id: aptId,
+    workspaceId: wsId,
+    exhibitionId: params.profile.exhibitionId,
+    exhibitionName: clamp(params.profile.exhibitionName, 140),
+    ownerUid: params.profile.ownerUid,
+    organiserUid: params.profile.organiserUid,
+    companyName: clamp(params.profile.companyName, 120),
+    standNumber: clamp(params.profile.standNumber || 'TBD', 32),
+    passCode,
+    slotDate: params.slotDate,
+    slotTime: params.slotTime,
+    durationMinutes: params.profile.durationMinutes,
+    assignedRep: clamp(params.assignedRep || params.profile.representatives[0] || 'Stand Lead', 80),
+    meetingLocation: clamp(params.profile.meetingLocation, 120),
+    visitorName: clamp(params.visitorName, 100),
+    visitorEmail: clamp(params.visitorEmail.toLowerCase(), 120),
+    visitorCompany: clamp(params.visitorCompany, 120),
+    visitorJobTitle: clamp(params.visitorJobTitle ?? '', 100),
+    visitorPhone: clamp(params.visitorPhone ?? '', 40),
+    notes: clamp(params.notes ?? '', 500),
+    status: 'Scheduled',
+    source: params.source,
+  };
+
+  try {
+    // Atomic double-booking check via unique slotKey document creation
+    const batch = writeBatch(db);
+
+    batch.set(doc(db, 'bookingProfiles', wsId, 'bookedSlots', slotKey), {
+      id: slotKey,
+      workspaceId: wsId,
+      exhibitionId: params.profile.exhibitionId,
+      slotDate: params.slotDate,
+      slotTime: params.slotTime,
+      durationMinutes: params.profile.durationMinutes,
+      status: 'Booked',
+      createdAt: serverTimestamp(),
+    });
+
+    batch.set(doc(db, 'appointments', aptId), {
+      ...appointment,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.set(doc(db, 'workspaces', wsId, 'leads', leadId), {
+      id: leadId,
+      workspaceId: wsId,
+      exhibitionId: params.profile.exhibitionId,
+      exhibitionName: clamp(params.profile.exhibitionName, 140),
+      fullName: appointment.visitorName,
+      email: appointment.visitorEmail,
+      company: appointment.visitorCompany,
+      jobTitle: appointment.visitorJobTitle ?? '',
+      phone: appointment.visitorPhone ?? '',
+      source: 'Appointment booking',
+      rating: 'Warm',
+      interestCategory: 'Stand meeting',
+      estimatedValue: 0,
+      assignedTo: appointment.assignedRep,
+      followUpDate: appointment.slotDate,
+      notes: clamp(params.notes ? `Booking note: ${params.notes}` : `Booked ${appointment.slotDate} ${appointment.slotTime} (${passCode})`, 600),
+      consentGranted: true,
+      captureDay: todayIso,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+
+    // Update aggregate stand engagement stat (best-effort; never blocks confirmation)
+    try {
+      await updateDoc(doc(db, 'engagementStats', wsId), {
+        interactionsCount: increment(1),
+        appointmentsCount: increment(1),
+        ...(params.isNewVisitorForStand ? { uniqueVisitorsCount: increment(1) } : {}),
+        updatedAt: serverTimestamp(),
+      });
+    } catch {
+      // Stat doc may not exist if pre-Phase 4 workspace hasn't opened Connect yet
+    }
+
+    // Log transactional confirmation if signed-in exhibitor/actor created or tested it
+    if (params.actorUid) {
+      await logCentralEmail({
+        senderIdentity: 'notifications@kapt.com',
+        recipientEmail: appointment.visitorEmail,
+        recipientName: appointment.visitorName,
+        subject: `Stand meeting confirmed with ${appointment.companyName} (${appointment.slotDate} · ${appointment.slotTime})`,
+        bodyPreview: `Stand ${appointment.standNumber} (${appointment.meetingLocation}) at ${appointment.exhibitionName}. Check-in pass: ${passCode}. Representative: ${appointment.assignedRep}.`,
+        triggerEvent: 'Appointment confirmed',
+        exhibitionName: appointment.exhibitionName,
+        actorUid: params.actorUid,
+      });
+    }
+
+    return appointment;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `appointments/${aptId}`);
+  }
+}
+
+export async function listAppointmentsForWorkspace(
+  workspaceId: string,
+  ownerUid: string
+): Promise<Appointment[]> {
+  try {
+    const q = query(
+      collection(db, 'appointments'),
+      where('ownerUid', '==', ownerUid),
+      limit(60)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => d.data() as Appointment)
+      .filter((a) => a.workspaceId === workspaceId)
+      .sort((a, b) => `${a.slotDate} ${a.slotTime}`.localeCompare(`${b.slotDate} ${b.slotTime}`));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'appointments');
+  }
+}
+
+export async function updateAppointmentDetails(params: {
+  appointment: Appointment;
+  status?: AppointmentStatus;
+  notes?: string;
+  slotDate?: string;
+  slotTime?: string;
+  assignedRep?: string;
+}): Promise<void> {
+  const apt = params.appointment;
+  const nextStatus = params.status ?? apt.status;
+  const nextDate = params.slotDate ?? apt.slotDate;
+  const nextTime = params.slotTime ?? apt.slotTime;
+  const slotChanged = nextDate !== apt.slotDate || nextTime !== apt.slotTime;
+
+  try {
+    await updateDoc(doc(db, 'appointments', apt.id), {
+      status: nextStatus,
+      slotDate: nextDate,
+      slotTime: nextTime,
+      assignedRep: clamp(params.assignedRep ?? apt.assignedRep, 80),
+      notes: clamp(params.notes ?? apt.notes ?? '', 500),
+      updatedAt: serverTimestamp(),
+    });
+
+    const oldSlotKey = makeSlotKey(apt.slotDate, apt.slotTime);
+    if (nextStatus === 'Cancelled' || slotChanged) {
+      try {
+        await deleteDoc(doc(db, 'bookingProfiles', apt.workspaceId, 'bookedSlots', oldSlotKey));
+      } catch {
+        // slot may already be cleared
+      }
+    }
+    if (slotChanged && nextStatus !== 'Cancelled') {
+      const newSlotKey = makeSlotKey(nextDate, nextTime);
+      await setDoc(doc(db, 'bookingProfiles', apt.workspaceId, 'bookedSlots', newSlotKey), {
+        id: newSlotKey,
+        workspaceId: apt.workspaceId,
+        exhibitionId: apt.exhibitionId,
+        slotDate: nextDate,
+        slotTime: nextTime,
+        durationMinutes: apt.durationMinutes,
+        status: 'Booked',
+        createdAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `appointments/${apt.id}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Visitor Stand QR Check-In (Zero-Account + Reusable Session)
+// ---------------------------------------------------------------------------
+export async function recordQrLeadCheckIn(params: {
+  profile: BookingProfile;
+  fullName: string;
+  email: string;
+  company: string;
+  jobTitle?: string;
+  phone?: string;
+  interestCategory?: string;
+  notes?: string;
+  isNewVisitorForStand: boolean;
+}): Promise<string> {
+  const wsId = sanitizeId(params.profile.workspaceId);
+  const leadId = sanitizeId(`qr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  try {
+    await setDoc(doc(db, 'workspaces', wsId, 'leads', leadId), {
+      id: leadId,
+      workspaceId: wsId,
+      exhibitionId: params.profile.exhibitionId,
+      exhibitionName: clamp(params.profile.exhibitionName, 140),
+      fullName: clamp(params.fullName, 100),
+      email: clamp(params.email.toLowerCase(), 120),
+      company: clamp(params.company, 120),
+      jobTitle: clamp(params.jobTitle ?? '', 100),
+      phone: clamp(params.phone ?? '', 40),
+      source: 'Stand QR code',
+      rating: 'Warm',
+      interestCategory: clamp(params.interestCategory ?? 'Product enquiry', 80),
+      estimatedValue: 0,
+      assignedTo: params.profile.representatives[0] || 'Stand Lead',
+      followUpDate: todayIso,
+      notes: clamp(params.notes || `Checked in via Stand ${params.profile.standNumber} QR code`, 600),
+      consentGranted: true,
+      captureDay: todayIso,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    try {
+      await updateDoc(doc(db, 'engagementStats', wsId), {
+        interactionsCount: increment(1),
+        qrScansCount: increment(1),
+        ...(params.isNewVisitorForStand ? { uniqueVisitorsCount: increment(1) } : {}),
+        updatedAt: serverTimestamp(),
+      });
+    } catch {
+      // non-blocking counter update
+    }
+
+    return leadId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `workspaces/${wsId}/leads/${leadId}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Exhibitor Lead Management (Isolated per Workspace)
+// ---------------------------------------------------------------------------
+export async function listLeadsForWorkspace(workspaceId: string): Promise<WorkspaceLead[]> {
+  const path = `workspaces/${workspaceId}/leads`;
+  try {
+    const q = query(collection(db, path), limit(100));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => d.data() as WorkspaceLead)
+      .sort((a, b) => b.captureDay.localeCompare(a.captureDay));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function createManualLead(params: {
+  workspace: ExhibitorWorkspace;
+  existingLeads: WorkspaceLead[];
+  fullName: string;
+  email: string;
+  company: string;
+  jobTitle?: string;
+  phone?: string;
+  rating: LeadRating;
+  interestCategory?: string;
+  estimatedValue: number;
+  assignedTo?: string;
+  followUpDate?: string;
+  notes?: string;
+}): Promise<{ status: 'created' | 'duplicate'; leadId?: string }> {
+  const emailNorm = clamp(params.email.toLowerCase(), 120);
+  if (params.existingLeads.some((l) => l.email.toLowerCase() === emailNorm)) {
+    return { status: 'duplicate' };
+  }
+
+  const wsId = sanitizeId(params.workspace.id);
+  const leadId = sanitizeId(`lead-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  try {
+    await setDoc(doc(db, 'workspaces', wsId, 'leads', leadId), {
+      id: leadId,
+      workspaceId: wsId,
+      exhibitionId: params.workspace.exhibitionId,
+      exhibitionName: clamp(params.workspace.exhibitionName, 140),
+      fullName: clamp(params.fullName, 100),
+      email: emailNorm,
+      company: clamp(params.company, 120),
+      jobTitle: clamp(params.jobTitle ?? '', 100),
+      phone: clamp(params.phone ?? '', 40),
+      source: 'Manual entry',
+      rating: params.rating,
+      interestCategory: clamp(params.interestCategory ?? 'General', 80),
+      estimatedValue: Math.max(0, Math.round(params.estimatedValue || 0)),
+      assignedTo: clamp(params.assignedTo ?? '', 80),
+      followUpDate: clamp(params.followUpDate ?? '', 10),
+      notes: clamp(params.notes ?? '', 600),
+      consentGranted: true,
+      captureDay: todayIso,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return { status: 'created', leadId };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `workspaces/${wsId}/leads/${leadId}`);
+  }
+}
+
+export async function bulkImportLeadsCsv(params: {
+  workspace: ExhibitorWorkspace;
+  existingLeads: WorkspaceLead[];
+  rows: {
+    fullName: string;
+    email: string;
+    company: string;
+    jobTitle?: string;
+    phone?: string;
+    rating?: LeadRating;
+    estimatedValue?: number;
+  }[];
+}): Promise<{ imported: number; duplicatesSkipped: number }> {
+  const existingEmails = new Set(params.existingLeads.map((l) => l.email.toLowerCase()));
+  const uniqueRows: typeof params.rows = [];
+  let duplicatesSkipped = 0;
+
+  for (const row of params.rows) {
+    const e = row.email.trim().toLowerCase();
+    if (!e || existingEmails.has(e)) {
+      duplicatesSkipped++;
+      continue;
+    }
+    existingEmails.add(e);
+    uniqueRows.push(row);
+    if (uniqueRows.length >= 25) break;
+  }
+
+  if (uniqueRows.length === 0) {
+    return { imported: 0, duplicatesSkipped };
+  }
+
+  const wsId = sanitizeId(params.workspace.id);
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const batch = writeBatch(db);
+
+  for (let i = 0; i < uniqueRows.length; i++) {
+    const row = uniqueRows[i];
+    const leadId = sanitizeId(`csv-${Date.now().toString(36)}-${i}-${Math.random().toString(36).slice(2, 5)}`);
+    batch.set(doc(db, 'workspaces', wsId, 'leads', leadId), {
+      id: leadId,
+      workspaceId: wsId,
+      exhibitionId: params.workspace.exhibitionId,
+      exhibitionName: clamp(params.workspace.exhibitionName, 140),
+      fullName: clamp(row.fullName || 'Contact', 100),
+      email: clamp(row.email.toLowerCase(), 120),
+      company: clamp(row.company || 'Organisation', 120),
+      jobTitle: clamp(row.jobTitle ?? '', 100),
+      phone: clamp(row.phone ?? '', 40),
+      source: 'CSV import',
+      rating: row.rating ?? 'Warm',
+      interestCategory: 'CSV imported contact',
+      estimatedValue: Math.max(0, Math.round(row.estimatedValue ?? 0)),
+      assignedTo: '',
+      followUpDate: '',
+      notes: 'Imported via KAPT Exhibitor CSV intake.',
+      consentGranted: true,
+      captureDay: todayIso,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  try {
+    await batch.commit();
+    return { imported: uniqueRows.length, duplicatesSkipped };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `workspaces/${wsId}/leads`);
+  }
+}
+
+export async function updateWorkspaceLead(params: {
+  workspaceId: string;
+  leadId: string;
+  rating: LeadRating;
+  interestCategory: string;
+  estimatedValue: number;
+  assignedTo: string;
+  followUpDate: string;
+  notes: string;
+}): Promise<void> {
+  const wsId = sanitizeId(params.workspaceId);
+  const leadId = sanitizeId(params.leadId);
+  try {
+    await updateDoc(doc(db, 'workspaces', wsId, 'leads', leadId), {
+      rating: params.rating,
+      interestCategory: clamp(params.interestCategory, 80),
+      estimatedValue: Math.max(0, Math.round(params.estimatedValue || 0)),
+      assignedTo: clamp(params.assignedTo, 80),
+      followUpDate: /^\d{4}-\d{2}-\d{2}$/.test(params.followUpDate) ? params.followUpDate : '',
+      notes: clamp(params.notes, 600),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `workspaces/${wsId}/leads/${leadId}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Organiser Aggregate Engagement Analytics (Privacy-Preserving)
+// ---------------------------------------------------------------------------
+export async function listEngagementStatsForExhibition(
+  exhibitionId: string,
+  organiserUid: string
+): Promise<EngagementStat[]> {
+  try {
+    const q = query(
+      collection(db, 'engagementStats'),
+      where('organiserUid', '==', organiserUid),
+      limit(60)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => d.data() as EngagementStat)
+      .filter((s) => s.exhibitionId === exhibitionId)
+      .sort((a, b) => b.interactionsCount - a.interactionsCount);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'engagementStats');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Phase 4 Demo Dataset Seeder (Connect, Appointments, QR Leads & Analytics)
+// ---------------------------------------------------------------------------
+export async function seedPhase4DemoData(params: {
+  uid: string;
+  actorName: string;
+  email: string;
+}): Promise<void> {
+  const uid = sanitizeId(params.uid);
+  const batch = writeBatch(db);
+
+  // 1. Booking Profiles (4 participating stands across seeded exhibitions)
+  const bookingProfiles: Omit<BookingProfile, 'createdAt' | 'updatedAt'>[] = [
+    {
+      id: 'ws-demo-aerotech',
+      workspaceId: 'ws-demo-aerotech',
+      exhibitionId: 'exh-international-aviation-expo-2027',
+      exhibitionName: 'International Aviation Expo',
+      organiserUid: uid,
+      ownerUid: uid,
+      companyName: 'AeroTech Africa Ltd',
+      standNumber: 'B12',
+      tagline: 'Avionics retrofits, ground radar telemetry, and fleet MRO partnerships across East Africa.',
+      meetingLocation: 'Hall 2 · Stand B12 Private Pod',
+      durationMinutes: 30,
+      bufferMinutes: 15,
+      maxDailyBookings: 12,
+      availableDates: ['2027-04-14', '2027-04-15', '2027-04-16'],
+      timeSlots: DEFAULT_TIME_SLOTS,
+      representatives: [params.actorName || 'Wanjiku Kamau', 'Samuel Kiprop'],
+      bookingEnabled: true,
+      qrEnabled: true,
+      cancellationPolicy: 'Reschedule or cancel free of charge up to 2 hours before your slot.',
+    },
+    {
+      id: 'ws-demo-globaltech',
+      workspaceId: 'ws-demo-globaltech',
+      exhibitionId: 'exh-global-tech-exhibition-2027',
+      exhibitionName: 'Global Technology Exhibition',
+      organiserUid: uid,
+      ownerUid: uid,
+      companyName: 'AeroTech Africa Ltd',
+      standNumber: 'D08',
+      tagline: 'Industrial telemetry & edge aviation cloud briefings in Zaabeel Hall 4.',
+      meetingLocation: 'Zaabeel Hall 4 · Stand D08',
+      durationMinutes: 30,
+      bufferMinutes: 15,
+      maxDailyBookings: 10,
+      availableDates: ['2027-05-19', '2027-05-20', '2027-05-21', '2027-05-22'],
+      timeSlots: ['10:00', '11:00', '12:00', '14:00', '15:00', '16:00'],
+      representatives: ['Samuel Kiprop', params.actorName || 'Lead Representative'],
+      bookingEnabled: true,
+      qrEnabled: true,
+      cancellationPolicy: 'Notice requested 2 hours prior to meeting.',
+    },
+    {
+      id: 'ws-demo-skyline',
+      workspaceId: 'ws-demo-skyline',
+      exhibitionId: 'exh-international-aviation-expo-2027',
+      exhibitionName: 'International Aviation Expo',
+      organiserUid: uid,
+      ownerUid: uid,
+      companyName: 'Skyline Avionics Group',
+      standNumber: 'A04',
+      tagline: 'Flight deck display upgrades and regional fleet SATCOM integration.',
+      meetingLocation: 'Hall 1 · Stand A04 Lounge',
+      durationMinutes: 30,
+      bufferMinutes: 15,
+      maxDailyBookings: 10,
+      availableDates: ['2027-04-14', '2027-04-15', '2027-04-16'],
+      timeSlots: ['09:30', '10:30', '11:30', '14:00', '15:00'],
+      representatives: ['Tariq Al-Mansoor'],
+      bookingEnabled: true,
+      qrEnabled: true,
+      cancellationPolicy: 'Free cancellation up to 2 hours prior.',
+    },
+    {
+      id: 'ws-demo-savanna',
+      workspaceId: 'ws-demo-savanna',
+      exhibitionId: 'exh-international-aviation-expo-2027',
+      exhibitionName: 'International Aviation Expo',
+      organiserUid: uid,
+      ownerUid: uid,
+      companyName: 'Savanna Ground Systems',
+      standNumber: 'C19',
+      tagline: 'Electric baggage tractors, GPU units, and airside turnaround safety hardware.',
+      meetingLocation: 'Outdoor Apron · Stand C19',
+      durationMinutes: 45,
+      bufferMinutes: 15,
+      maxDailyBookings: 8,
+      availableDates: ['2027-04-14', '2027-04-15', '2027-04-16'],
+      timeSlots: ['10:00', '11:30', '14:00', '15:30'],
+      representatives: ['David Osei'],
+      bookingEnabled: true,
+      qrEnabled: true,
+      cancellationPolicy: 'Please notify stand concierge 1 hour prior.',
+    },
+  ];
+
+  // Ensure demo workspaces ws-demo-skyline & ws-demo-savanna exist BEFORE bookingProfiles commit
+  const workspaceBatch = writeBatch(db);
+  workspaceBatch.set(doc(db, 'workspaces', 'ws-demo-skyline'), {
+    id: 'ws-demo-skyline',
+    exhibitionId: 'exh-international-aviation-expo-2027',
+    exhibitionName: 'International Aviation Expo',
+    ownerUid: uid,
+    organiserUid: uid,
+    companyName: 'Skyline Avionics Group',
+    standNumber: 'A04',
+    licenceStatus: 'active',
+    accessSource: 'organiser_invited',
+    invitationId: 'inv-demo-skyline',
+    readinessPercent: 72,
+    plannedBudget: 21000,
+    teamNotes: 'Hall 1 Stand A04 SATCOM demonstration pod.',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  workspaceBatch.set(doc(db, 'workspaces', 'ws-demo-savanna'), {
+    id: 'ws-demo-savanna',
+    exhibitionId: 'exh-international-aviation-expo-2027',
+    exhibitionName: 'International Aviation Expo',
+    ownerUid: uid,
+    organiserUid: uid,
+    companyName: 'Savanna Ground Systems',
+    standNumber: 'C19',
+    licenceStatus: 'active',
+    accessSource: 'organiser_invited',
+    invitationId: 'inv-demo-safariair',
+    readinessPercent: 64,
+    plannedBudget: 19500,
+    teamNotes: 'Outdoor GSE demonstration stand C19.',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  const profilesBatch = writeBatch(db);
+  for (const bp of bookingProfiles) {
+    profilesBatch.set(doc(db, 'bookingProfiles', bp.id), {
+      ...bp,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  // 2. Booked Slots + Appointments for AeroTech Stand B12
+  const demoAppointments: Omit<Appointment, 'createdAt' | 'updatedAt'>[] = [
+    {
+      id: 'apt-demo-1',
+      workspaceId: 'ws-demo-aerotech',
+      exhibitionId: 'exh-international-aviation-expo-2027',
+      exhibitionName: 'International Aviation Expo',
+      ownerUid: uid,
+      organiserUid: uid,
+      companyName: 'AeroTech Africa Ltd',
+      standNumber: 'B12',
+      passCode: 'PASS-4812',
+      slotDate: '2027-04-14',
+      slotTime: '10:15',
+      durationMinutes: 30,
+      assignedRep: params.actorName || 'Wanjiku Kamau',
+      meetingLocation: 'Hall 2 · Stand B12 Private Pod',
+      visitorName: 'Dr. Grace Muthoni',
+      visitorEmail: 'gmuthoni@kqaero-group.example.com',
+      visitorCompany: 'Kenya Regional Carriers',
+      visitorJobTitle: 'VP Fleet Engineering',
+      visitorPhone: '+254 712 409 881',
+      notes: 'Evaluating Boeing 737-800 HUD retrofit schedule for Q3.',
+      status: 'Scheduled',
+      source: 'public_link',
+    },
+    {
+      id: 'apt-demo-2',
+      workspaceId: 'ws-demo-aerotech',
+      exhibitionId: 'exh-international-aviation-expo-2027',
+      exhibitionName: 'International Aviation Expo',
+      ownerUid: uid,
+      organiserUid: uid,
+      companyName: 'AeroTech Africa Ltd',
+      standNumber: 'B12',
+      passCode: 'PASS-7390',
+      slotDate: '2027-04-14',
+      slotTime: '14:15',
+      durationMinutes: 30,
+      assignedRep: 'Samuel Kiprop',
+      meetingLocation: 'Hall 2 · Stand B12 Private Pod',
+      visitorName: 'Henri Beaumont',
+      visitorEmail: 'h.beaumont@sahelcargo.example.com',
+      visitorCompany: 'Sahel Air Freight',
+      visitorJobTitle: 'Head of MRO Procurement',
+      visitorPhone: '+221 77 320 4412',
+      notes: 'Requires multi-airport spares consignment proposal.',
+      status: 'Checked in',
+      source: 'public_link',
+    },
+    {
+      id: 'apt-demo-3',
+      workspaceId: 'ws-demo-aerotech',
+      exhibitionId: 'exh-international-aviation-expo-2027',
+      exhibitionName: 'International Aviation Expo',
+      ownerUid: uid,
+      organiserUid: uid,
+      companyName: 'AeroTech Africa Ltd',
+      standNumber: 'B12',
+      passCode: 'PASS-2104',
+      slotDate: '2027-04-15',
+      slotTime: '11:00',
+      durationMinutes: 30,
+      assignedRep: 'Samuel Kiprop',
+      meetingLocation: 'Hall 2 · Stand B12 Private Pod',
+      visitorName: 'Amina Hassan',
+      visitorEmail: 'ahassan@zanzibarairports.example.com',
+      visitorCompany: 'Coastal Airport Authority',
+      visitorJobTitle: 'Director of Ground Radar',
+      visitorPhone: '+255 754 881 200',
+      notes: 'Completed briefing; follow-up tender docs due next Friday.',
+      status: 'Completed',
+      source: 'public_link',
+    },
+  ];
+
+  for (const apt of demoAppointments) {
+    batch.set(doc(db, 'appointments', apt.id), {
+      ...apt,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    const sk = makeSlotKey(apt.slotDate, apt.slotTime);
+    batch.set(doc(db, 'bookingProfiles', apt.workspaceId, 'bookedSlots', sk), {
+      id: sk,
+      workspaceId: apt.workspaceId,
+      exhibitionId: apt.exhibitionId,
+      slotDate: apt.slotDate,
+      slotTime: apt.slotTime,
+      durationMinutes: apt.durationMinutes,
+      status: 'Booked',
+      createdAt: serverTimestamp(),
+    });
+  }
+
+  // 3. Isolated Exhibitor Leads for AeroTech Stand B12
+  const demoLeads: Omit<WorkspaceLead, 'createdAt' | 'updatedAt'>[] = [
+    {
+      id: 'lead-demo-1',
+      workspaceId: 'ws-demo-aerotech',
+      exhibitionId: 'exh-international-aviation-expo-2027',
+      exhibitionName: 'International Aviation Expo',
+      fullName: 'Dr. Grace Muthoni',
+      email: 'gmuthoni@kqaero-group.example.com',
+      company: 'Kenya Regional Carriers',
+      jobTitle: 'VP Fleet Engineering',
+      phone: '+254 712 409 881',
+      source: 'Appointment booking',
+      rating: 'Hot',
+      interestCategory: 'Avionics & MRO',
+      estimatedValue: 185000,
+      assignedTo: params.actorName || 'Wanjiku Kamau',
+      followUpDate: '2027-04-18',
+      notes: 'Confirmed RFP window for 4 narrow-body aircraft retrofits.',
+      consentGranted: true,
+      captureDay: '2027-04-14',
+    },
+    {
+      id: 'lead-demo-2',
+      workspaceId: 'ws-demo-aerotech',
+      exhibitionId: 'exh-international-aviation-expo-2027',
+      exhibitionName: 'International Aviation Expo',
+      fullName: 'Henri Beaumont',
+      email: 'h.beaumont@sahelcargo.example.com',
+      company: 'Sahel Air Freight',
+      jobTitle: 'Head of MRO Procurement',
+      phone: '+221 77 320 4412',
+      source: 'Appointment booking',
+      rating: 'Hot',
+      interestCategory: 'Spares Consignment',
+      estimatedValue: 94000,
+      assignedTo: 'Samuel Kiprop',
+      followUpDate: '2027-04-19',
+      notes: 'Checked in at Stand B12; wants Dakar & Nairobi bonded stock pricing.',
+      consentGranted: true,
+      captureDay: '2027-04-14',
+    },
+    {
+      id: 'lead-demo-3',
+      workspaceId: 'ws-demo-aerotech',
+      exhibitionId: 'exh-international-aviation-expo-2027',
+      exhibitionName: 'International Aviation Expo',
+      fullName: 'Lina Al-Harbi',
+      email: 'lina.alharbi@redseajets.example.com',
+      company: 'Red Sea Executive Jets',
+      jobTitle: 'Technical Operations Manager',
+      phone: '+966 50 491 7732',
+      source: 'Stand QR code',
+      rating: 'Warm',
+      interestCategory: 'Ground Telemetry',
+      estimatedValue: 48000,
+      assignedTo: 'Samuel Kiprop',
+      followUpDate: '2027-04-21',
+      notes: 'Scanned Stand B12 QR plaque and downloaded spec sheet.',
+      consentGranted: true,
+      captureDay: '2027-04-14',
+    },
+    {
+      id: 'lead-demo-4',
+      workspaceId: 'ws-demo-aerotech',
+      exhibitionId: 'exh-international-aviation-expo-2027',
+      exhibitionName: 'International Aviation Expo',
+      fullName: 'Amina Hassan',
+      email: 'ahassan@zanzibarairports.example.com',
+      company: 'Coastal Airport Authority',
+      jobTitle: 'Director of Ground Radar',
+      phone: '+255 754 881 200',
+      source: 'Stand QR code',
+      rating: 'Hot',
+      interestCategory: 'Airfield Radar',
+      estimatedValue: 140000,
+      assignedTo: params.actorName || 'Wanjiku Kamau',
+      followUpDate: '2027-04-20',
+      notes: 'Follow up with tender compliance pack next week.',
+      consentGranted: true,
+      captureDay: '2027-04-15',
+    },
+    {
+      id: 'lead-demo-5',
+      workspaceId: 'ws-demo-aerotech',
+      exhibitionId: 'exh-international-aviation-expo-2027',
+      exhibitionName: 'International Aviation Expo',
+      fullName: 'Marcus Van Der Berg',
+      email: 'm.vanderberg@capecharters.example.com',
+      company: 'Cape Aero Charters',
+      jobTitle: 'Maintenance Controller',
+      phone: '+27 82 554 9012',
+      source: 'Manual entry',
+      rating: 'Cold',
+      interestCategory: 'Component Overhaul',
+      estimatedValue: 22000,
+      assignedTo: 'Samuel Kiprop',
+      followUpDate: '2027-05-02',
+      notes: 'Budget cycle opens Q4 2027; send quarterly parts bulletin.',
+      consentGranted: true,
+      captureDay: '2027-04-15',
+    },
+  ];
+
+  for (const lead of demoLeads) {
+    batch.set(doc(db, 'workspaces', 'ws-demo-aerotech', 'leads', lead.id), {
+      ...lead,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  // 4. Privacy-Preserving Aggregate Engagement Stats (Organiser Analytics)
+  const demoStats: Omit<EngagementStat, 'updatedAt'>[] = [
+    {
+      id: 'ws-demo-aerotech',
+      workspaceId: 'ws-demo-aerotech',
+      exhibitionId: 'exh-international-aviation-expo-2027',
+      organiserUid: uid,
+      ownerUid: uid,
+      companyName: 'AeroTech Africa Ltd',
+      standNumber: 'B12',
+      interactionsCount: 142,
+      uniqueVisitorsCount: 98,
+      appointmentsCount: 24,
+      qrScansCount: 118,
+    },
+    {
+      id: 'ws-demo-skyline',
+      workspaceId: 'ws-demo-skyline',
+      exhibitionId: 'exh-international-aviation-expo-2027',
+      organiserUid: uid,
+      ownerUid: uid,
+      companyName: 'Skyline Avionics Group',
+      standNumber: 'A04',
+      interactionsCount: 109,
+      uniqueVisitorsCount: 79,
+      appointmentsCount: 18,
+      qrScansCount: 91,
+    },
+    {
+      id: 'ws-demo-savanna',
+      workspaceId: 'ws-demo-savanna',
+      exhibitionId: 'exh-international-aviation-expo-2027',
+      organiserUid: uid,
+      ownerUid: uid,
+      companyName: 'Savanna Ground Systems',
+      standNumber: 'C19',
+      interactionsCount: 74,
+      uniqueVisitorsCount: 56,
+      appointmentsCount: 11,
+      qrScansCount: 63,
+    },
+    {
+      id: 'ws-demo-globaltech',
+      workspaceId: 'ws-demo-globaltech',
+      exhibitionId: 'exh-global-tech-exhibition-2027',
+      organiserUid: uid,
+      ownerUid: uid,
+      companyName: 'AeroTech Africa Ltd',
+      standNumber: 'D08',
+      interactionsCount: 38,
+      uniqueVisitorsCount: 29,
+      appointmentsCount: 9,
+      qrScansCount: 29,
+    },
+  ];
+
+  const statsBatch = writeBatch(db);
+  for (const stat of demoStats) {
+    statsBatch.set(doc(db, 'engagementStats', stat.id), {
+      ...stat,
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  try {
+    await workspaceBatch.commit();
+    await profilesBatch.commit();
+    await batch.commit();
+    await statsBatch.commit();
+    await appendAuditLog({
+      actorUid: uid,
+      actorName: clamp(params.actorName || 'Admin', 100),
+      action: 'Seeded Phase 4 engagement data',
+      targetType: 'workspace',
+      targetId: 'ws-demo-aerotech',
+      details: `Populated 4 booking profiles, 3 appointments, 5 isolated leads, and aggregate stand engagement counters for ${params.email}.`,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'seedPhase4DemoData');
+  }
+}

@@ -1,0 +1,868 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  increment,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from './config';
+import { appendAuditLog, Exhibition } from './kaptService';
+
+export type SenderIdentity =
+  | 'hello@kapt.com'
+  | 'organisers@kapt.com'
+  | 'exhibitors@kapt.com'
+  | 'partners@kapt.com'
+  | 'billing@kapt.com'
+  | 'exclusives@kapt.com'
+  | 'notifications@kapt.com';
+
+export interface ExhibitionBranding extends Exhibition {
+  welcomeMessage?: string;
+  bannerTagline?: string;
+}
+
+export interface Invitation {
+  id: string;
+  exhibitionId: string;
+  exhibitionName: string;
+  organiserUid: string;
+  organiserName: string;
+  companyName: string;
+  contactName: string;
+  contactEmail: string;
+  standNumber: string;
+  status: 'sent' | 'accepted' | 'revoked';
+  sentCount: number;
+  workspaceId?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type InvoicePaymentStatus =
+  | 'Issued'
+  | 'Partially paid'
+  | 'Paid'
+  | 'Overdue'
+  | 'Cancelled';
+
+export interface LicenceBatch {
+  id: string;
+  exhibitionId: string;
+  exhibitionName: string;
+  organiserUid: string;
+  organiserName: string;
+  batchCount: number;
+  licenceQuantity: number;
+  assignedCount: number;
+  grossAmount: number;
+  kaptShareAmount: number;
+  organiserShareAmount: number;
+  invoiceNumber: string;
+  paymentStatus: InvoicePaymentStatus;
+  paymentDeadline: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface Announcement {
+  id: string;
+  exhibitionId: string;
+  organiserUid: string;
+  title: string;
+  body: string;
+  createdAt?: unknown;
+}
+
+export interface NotificationLog {
+  id: string;
+  senderIdentity: SenderIdentity;
+  recipientEmail: string;
+  recipientName: string;
+  subject: string;
+  bodyPreview: string;
+  triggerEvent: string;
+  exhibitionName?: string;
+  status: 'Delivered' | 'Queued';
+  actorUid: string;
+  createdAt?: unknown;
+}
+
+export interface WorkspaceTask {
+  id: string;
+  title: string;
+  category: string;
+  assignee: string;
+  dueDate: string;
+  priority: 'High' | 'Normal';
+  completed: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type ExpenseCategory =
+  | 'Exhibition space'
+  | 'Stand construction'
+  | 'Equipment rentals'
+  | 'Travel and accommodation'
+  | 'Other expenses';
+
+export interface WorkspaceExpense {
+  id: string;
+  title: string;
+  category: ExpenseCategory;
+  estimatedAmount: number;
+  committedAmount: number;
+  actualAmount: number;
+  source: 'manual' | 'kapt_order';
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface WorkspaceTeamMember {
+  id: string;
+  name: string;
+  email: string;
+  roleTitle: string;
+  status: 'invited' | 'active';
+  createdAt?: unknown;
+}
+
+export interface WorkspaceDocument {
+  id: string;
+  title: string;
+  category: 'Floorplan' | 'Stand Design' | 'Invoice' | 'Logistics' | 'Other';
+  referenceUrl: string;
+  approvalStatus: 'Draft' | 'Submitted' | 'Approved';
+  createdAt?: unknown;
+}
+
+function clamp(val: string, max: number): string {
+  return val.trim().slice(0, max);
+}
+
+function sanitizeId(raw: string): string {
+  return raw.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 128);
+}
+
+function minusOneDay(isoDate: string): string {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
+export async function logCentralEmail(params: {
+  senderIdentity: SenderIdentity;
+  recipientEmail: string;
+  recipientName: string;
+  subject: string;
+  bodyPreview: string;
+  triggerEvent: string;
+  exhibitionName?: string;
+  actorUid: string;
+}): Promise<void> {
+  const id = sanitizeId(`mail-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
+  try {
+    await setDoc(doc(db, 'notifications', id), {
+      id,
+      senderIdentity: params.senderIdentity,
+      recipientEmail: clamp(params.recipientEmail, 120),
+      recipientName: clamp(params.recipientName || 'Recipient', 100),
+      subject: clamp(params.subject, 160),
+      bodyPreview: clamp(params.bodyPreview, 600),
+      triggerEvent: clamp(params.triggerEvent, 80),
+      exhibitionName: clamp(params.exhibitionName ?? '', 140),
+      status: 'Delivered',
+      actorUid: sanitizeId(params.actorUid),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `notifications/${id}`);
+  }
+}
+
+export async function listNotificationsForAdmin(): Promise<NotificationLog[]> {
+  try {
+    const q = query(collection(db, 'notifications'), orderBy('createdAt', 'desc'), limit(40));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as NotificationLog);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'notifications');
+  }
+}
+
+export async function listNotificationsForActor(actorUid: string): Promise<NotificationLog[]> {
+  try {
+    const q = query(
+      collection(db, 'notifications'),
+      where('actorUid', '==', actorUid),
+      limit(30)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as NotificationLog);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'notifications');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Organiser Branding & Announcements
+// ---------------------------------------------------------------------------
+export async function updateExhibitionBranding(params: {
+  exhibitionId: string;
+  primaryColor: string;
+  welcomeMessage: string;
+  bannerTagline: string;
+}): Promise<void> {
+  const id = sanitizeId(params.exhibitionId);
+  try {
+    await updateDoc(doc(db, 'exhibitions', id), {
+      primaryColor: /^#[0-9A-Fa-f]{6}$/.test(params.primaryColor) ? params.primaryColor : '#111315',
+      welcomeMessage: clamp(params.welcomeMessage, 240),
+      bannerTagline: clamp(params.bannerTagline, 140),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `exhibitions/${id}`);
+  }
+}
+
+export async function getExhibitionById(exhibitionId: string): Promise<ExhibitionBranding | null> {
+  const id = sanitizeId(exhibitionId);
+  try {
+    const snap = await getDoc(doc(db, 'exhibitions', id));
+    return snap.exists() ? (snap.data() as ExhibitionBranding) : null;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `exhibitions/${id}`);
+  }
+}
+
+export async function publishAnnouncement(params: {
+  exhibitionId: string;
+  organiserUid: string;
+  title: string;
+  body: string;
+}): Promise<void> {
+  const id = sanitizeId(`ann-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
+  try {
+    await setDoc(doc(db, 'announcements', id), {
+      id,
+      exhibitionId: sanitizeId(params.exhibitionId),
+      organiserUid: sanitizeId(params.organiserUid),
+      title: clamp(params.title, 120),
+      body: clamp(params.body, 600),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `announcements/${id}`);
+  }
+}
+
+export async function listAnnouncementsForExhibition(exhibitionId: string): Promise<Announcement[]> {
+  try {
+    const q = query(
+      collection(db, 'announcements'),
+      where('exhibitionId', '==', exhibitionId),
+      limit(20)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as Announcement);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'announcements');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Organiser Licence Batches (50 per batch, $5,000 gross, 80/20 split)
+// ---------------------------------------------------------------------------
+export async function purchaseLicenceBatch(params: {
+  exhibition: Exhibition;
+  organiserUid: string;
+  organiserName: string;
+  organiserEmail: string;
+  batchCount: number;
+}): Promise<string> {
+  const batches = Math.max(1, Math.min(20, Math.round(params.batchCount)));
+  const licenceQuantity = batches * 50;
+  const grossAmount = licenceQuantity * 100;
+  const kaptShareAmount = licenceQuantity * 80;
+  const organiserShareAmount = licenceQuantity * 20;
+  const id = sanitizeId(`batch-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`);
+  const invoiceNumber = `INV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 8999)}`;
+  const paymentDeadline = minusOneDay(params.exhibition.startDate);
+
+  try {
+    await setDoc(doc(db, 'licenceBatches', id), {
+      id,
+      exhibitionId: params.exhibition.id,
+      exhibitionName: clamp(params.exhibition.name, 140),
+      organiserUid: sanitizeId(params.organiserUid),
+      organiserName: clamp(params.organiserName, 120),
+      batchCount: batches,
+      licenceQuantity,
+      assignedCount: 0,
+      grossAmount,
+      kaptShareAmount,
+      organiserShareAmount,
+      invoiceNumber,
+      paymentStatus: 'Issued',
+      paymentDeadline,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    await logCentralEmail({
+      senderIdentity: 'billing@kapt.com',
+      recipientEmail: params.organiserEmail || 'organiser@example.com',
+      recipientName: params.organiserName,
+      subject: `Licence invoice ${invoiceNumber} issued for ${params.exhibition.name}`,
+      bodyPreview: `${licenceQuantity} exhibitor licences (${batches} batch). Gross $${grossAmount.toLocaleString()} · KAPT payable $${kaptShareAmount.toLocaleString()} · Organiser 20% share $${organiserShareAmount.toLocaleString()}. Settlement due by ${paymentDeadline}.`,
+      triggerEvent: 'Licence invoice issued',
+      exhibitionName: params.exhibition.name,
+      actorUid: params.organiserUid,
+    });
+
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `licenceBatches/${id}`);
+  }
+}
+
+export async function listLicenceBatchesForOrganiser(organiserUid: string): Promise<LicenceBatch[]> {
+  try {
+    const q = query(
+      collection(db, 'licenceBatches'),
+      where('organiserUid', '==', organiserUid),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as LicenceBatch);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'licenceBatches');
+  }
+}
+
+export async function listAllLicenceBatchesForAdmin(): Promise<LicenceBatch[]> {
+  try {
+    const q = query(collection(db, 'licenceBatches'), limit(50));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as LicenceBatch);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'licenceBatches');
+  }
+}
+
+export async function updateLicenceBatchPaymentStatus(params: {
+  batch: LicenceBatch;
+  paymentStatus: InvoicePaymentStatus;
+  actorUid: string;
+  actorName: string;
+}): Promise<void> {
+  const id = sanitizeId(params.batch.id);
+  try {
+    await updateDoc(doc(db, 'licenceBatches', id), {
+      paymentStatus: params.paymentStatus,
+      updatedAt: serverTimestamp(),
+    });
+
+    await appendAuditLog({
+      actorUid: params.actorUid,
+      actorName: params.actorName,
+      action: `Invoice ${params.batch.invoiceNumber} marked ${params.paymentStatus}`,
+      targetType: 'licenceBatch',
+      targetId: id,
+      details: `${params.batch.exhibitionName} · $${params.batch.kaptShareAmount.toLocaleString()} KAPT share`,
+    });
+
+    if (params.paymentStatus === 'Paid') {
+      await logCentralEmail({
+        senderIdentity: 'billing@kapt.com',
+        recipientEmail: 'organiser@kapt-verified.com',
+        recipientName: params.batch.organiserName,
+        subject: `Payment confirmed for ${params.batch.invoiceNumber}`,
+        bodyPreview: `Payment for ${params.batch.licenceQuantity} exhibitor licences (${params.batch.exhibitionName}) has been reconciled.`,
+        triggerEvent: 'Payment confirmation',
+        exhibitionName: params.batch.exhibitionName,
+        actorUid: params.actorUid,
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `licenceBatches/${id}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Organiser Exhibitor Invitations & CSV Bulk Import
+// ---------------------------------------------------------------------------
+export async function listInvitationsForOrganiser(organiserUid: string): Promise<Invitation[]> {
+  try {
+    const q = query(
+      collection(db, 'invitations'),
+      where('organiserUid', '==', organiserUid),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as Invitation);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'invitations');
+  }
+}
+
+export async function listPendingInvitationsForEmail(email: string): Promise<Invitation[]> {
+  if (!email) return [];
+  try {
+    const q = query(
+      collection(db, 'invitations'),
+      where('contactEmail', '==', email.toLowerCase()),
+      limit(20)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as Invitation);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'invitations');
+  }
+}
+
+export async function sendExhibitorInvitation(params: {
+  exhibition: Exhibition;
+  organiserUid: string;
+  organiserName: string;
+  companyName: string;
+  contactName: string;
+  contactEmail: string;
+  standNumber: string;
+  batchToConsume?: LicenceBatch;
+}): Promise<string> {
+  const id = sanitizeId(`inv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
+  const emailNorm = clamp(params.contactEmail.toLowerCase(), 120);
+
+  try {
+    await setDoc(doc(db, 'invitations', id), {
+      id,
+      exhibitionId: params.exhibition.id,
+      exhibitionName: clamp(params.exhibition.name, 140),
+      organiserUid: sanitizeId(params.organiserUid),
+      organiserName: clamp(params.organiserName, 120),
+      companyName: clamp(params.companyName, 120),
+      contactName: clamp(params.contactName || 'Exhibitor Team', 80),
+      contactEmail: emailNorm,
+      standNumber: clamp(params.standNumber, 32),
+      status: 'sent',
+      sentCount: 1,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    if (
+      params.batchToConsume &&
+      params.batchToConsume.assignedCount < params.batchToConsume.licenceQuantity
+    ) {
+      await updateDoc(doc(db, 'licenceBatches', params.batchToConsume.id), {
+        assignedCount: increment(1),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    await logCentralEmail({
+      senderIdentity: 'exhibitors@kapt.com',
+      recipientEmail: emailNorm,
+      recipientName: params.contactName || params.companyName,
+      subject: `You're invited to your ${params.exhibition.name} exhibitor workspace`,
+      bodyPreview: `${params.organiserName} has invited ${params.companyName} (Stand ${params.standNumber || 'TBD'}) to prepare for ${params.exhibition.name} on KAPT.`,
+      triggerEvent: 'Exhibitor invitation',
+      exhibitionName: params.exhibition.name,
+      actorUid: params.organiserUid,
+    });
+
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `invitations/${id}`);
+  }
+}
+
+export async function bulkImportInvitations(params: {
+  exhibition: Exhibition;
+  organiserUid: string;
+  organiserName: string;
+  rows: { companyName: string; contactName: string; contactEmail: string; standNumber: string }[];
+  batchToConsume?: LicenceBatch;
+}): Promise<number> {
+  const cappedRows = params.rows.slice(0, 25);
+  if (cappedRows.length === 0) return 0;
+
+  const batch = writeBatch(db);
+  for (let i = 0; i < cappedRows.length; i++) {
+    const row = cappedRows[i];
+    const id = sanitizeId(`inv-${Date.now().toString(36)}-${i}-${Math.random().toString(36).slice(2, 5)}`);
+    batch.set(doc(db, 'invitations', id), {
+      id,
+      exhibitionId: params.exhibition.id,
+      exhibitionName: clamp(params.exhibition.name, 140),
+      organiserUid: sanitizeId(params.organiserUid),
+      organiserName: clamp(params.organiserName, 120),
+      companyName: clamp(row.companyName, 120),
+      contactName: clamp(row.contactName || 'Exhibitor Contact', 80),
+      contactEmail: clamp(row.contactEmail.toLowerCase(), 120),
+      standNumber: clamp(row.standNumber, 32),
+      status: 'sent',
+      sentCount: 1,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  try {
+    await batch.commit();
+
+    if (params.batchToConsume) {
+      const remaining =
+        params.batchToConsume.licenceQuantity - params.batchToConsume.assignedCount;
+      const toAdd = Math.min(remaining, cappedRows.length);
+      if (toAdd > 0) {
+        await updateDoc(doc(db, 'licenceBatches', params.batchToConsume.id), {
+          assignedCount: increment(toAdd),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+
+    await logCentralEmail({
+      senderIdentity: 'exhibitors@kapt.com',
+      recipientEmail: cappedRows[0].contactEmail.toLowerCase(),
+      recipientName: `${cappedRows.length} exhibitors`,
+      subject: `Bulk invitation dispatch for ${params.exhibition.name}`,
+      bodyPreview: `Dispatched ${cappedRows.length} exhibitor workspace invitations on behalf of ${params.organiserName}.`,
+      triggerEvent: 'Bulk exhibitor invitation',
+      exhibitionName: params.exhibition.name,
+      actorUid: params.organiserUid,
+    });
+
+    return cappedRows.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'invitations');
+  }
+}
+
+export async function resendInvitation(inv: Invitation, actorUid: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'invitations', inv.id), {
+      sentCount: increment(1),
+      updatedAt: serverTimestamp(),
+    });
+
+    await logCentralEmail({
+      senderIdentity: 'exhibitors@kapt.com',
+      recipientEmail: inv.contactEmail,
+      recipientName: inv.contactName,
+      subject: `Reminder: Activate your ${inv.exhibitionName} exhibitor workspace`,
+      bodyPreview: `Reminder #${inv.sentCount + 1}: Activate ${inv.companyName}'s workspace for ${inv.exhibitionName}.`,
+      triggerEvent: 'Exhibitor invitation reminder',
+      exhibitionName: inv.exhibitionName,
+      actorUid,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `invitations/${inv.id}`);
+  }
+}
+
+export async function acceptInvitation(params: {
+  invitation: Invitation;
+  ownerUid: string;
+  companyNameOverride?: string;
+}): Promise<string> {
+  const wsId = sanitizeId(
+    `ws-${params.invitation.exhibitionId.slice(0, 32)}-${params.ownerUid.slice(0, 24)}`
+  );
+  try {
+    await setDoc(doc(db, 'workspaces', wsId), {
+      id: wsId,
+      exhibitionId: params.invitation.exhibitionId,
+      exhibitionName: params.invitation.exhibitionName,
+      ownerUid: sanitizeId(params.ownerUid),
+      organiserUid: params.invitation.organiserUid,
+      companyName: clamp(params.companyNameOverride || params.invitation.companyName, 120),
+      standNumber: params.invitation.standNumber || 'TBD',
+      licenceStatus: 'active',
+      accessSource: 'organiser_invited',
+      invitationId: params.invitation.id,
+      readinessPercent: 20,
+      plannedBudget: 25000,
+      teamNotes: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    await updateDoc(doc(db, 'invitations', params.invitation.id), {
+      status: 'accepted',
+      workspaceId: wsId,
+      updatedAt: serverTimestamp(),
+    });
+
+    return wsId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `workspaces/${wsId}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Exhibitor Plan Module: Tasks, Budget, Team, Documents, Notes
+// ---------------------------------------------------------------------------
+export async function listWorkspaceTasks(workspaceId: string): Promise<WorkspaceTask[]> {
+  const path = `workspaces/${workspaceId}/tasks`;
+  try {
+    const q = query(collection(db, path), limit(50));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as WorkspaceTask);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function createWorkspaceTask(
+  workspaceId: string,
+  task: Omit<WorkspaceTask, 'id' | 'createdAt' | 'updatedAt'>,
+  currentTasks: WorkspaceTask[]
+): Promise<void> {
+  const id = sanitizeId(`tsk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`);
+  const path = `workspaces/${workspaceId}/tasks`;
+  try {
+    await setDoc(doc(db, path, id), {
+      id,
+      title: clamp(task.title, 160),
+      category: clamp(task.category, 60),
+      assignee: clamp(task.assignee, 80),
+      dueDate: task.dueDate,
+      priority: task.priority,
+      completed: task.completed,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    const nextTasks = [...currentTasks, { ...task, id }];
+    const completedCount = nextTasks.filter((t) => t.completed).length;
+    const pct = Math.round((completedCount / nextTasks.length) * 100);
+    await updateDoc(doc(db, 'workspaces', workspaceId), {
+      readinessPercent: pct,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `${path}/${id}`);
+  }
+}
+
+export async function toggleWorkspaceTask(
+  workspaceId: string,
+  task: WorkspaceTask,
+  allTasks: WorkspaceTask[]
+): Promise<number> {
+  const path = `workspaces/${workspaceId}/tasks/${task.id}`;
+  const nextCompleted = !task.completed;
+  try {
+    await updateDoc(doc(db, path), {
+      completed: nextCompleted,
+      updatedAt: serverTimestamp(),
+    });
+
+    const updated = allTasks.map((t) =>
+      t.id === task.id ? { ...t, completed: nextCompleted } : t
+    );
+    const pct = updated.length
+      ? Math.round((updated.filter((t) => t.completed).length / updated.length) * 100)
+      : 0;
+    await updateDoc(doc(db, 'workspaces', workspaceId), {
+      readinessPercent: pct,
+      updatedAt: serverTimestamp(),
+    });
+    return pct;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteWorkspaceTask(
+  workspaceId: string,
+  taskId: string,
+  allTasks: WorkspaceTask[]
+): Promise<number> {
+  const path = `workspaces/${workspaceId}/tasks/${taskId}`;
+  try {
+    await deleteDoc(doc(db, path));
+    const remaining = allTasks.filter((t) => t.id !== taskId);
+    const pct = remaining.length
+      ? Math.round((remaining.filter((t) => t.completed).length / remaining.length) * 100)
+      : 0;
+    await updateDoc(doc(db, 'workspaces', workspaceId), {
+      readinessPercent: pct,
+      updatedAt: serverTimestamp(),
+    });
+    return pct;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function listWorkspaceExpenses(workspaceId: string): Promise<WorkspaceExpense[]> {
+  const path = `workspaces/${workspaceId}/expenses`;
+  try {
+    const q = query(collection(db, path), limit(50));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as WorkspaceExpense);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function createWorkspaceExpense(
+  workspaceId: string,
+  expense: Omit<WorkspaceExpense, 'id' | 'createdAt' | 'updatedAt'>
+): Promise<void> {
+  const id = sanitizeId(`exp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`);
+  const path = `workspaces/${workspaceId}/expenses`;
+  try {
+    await setDoc(doc(db, path, id), {
+      id,
+      title: clamp(expense.title, 140),
+      category: expense.category,
+      estimatedAmount: Math.max(0, Number(expense.estimatedAmount) || 0),
+      committedAmount: Math.max(0, Number(expense.committedAmount) || 0),
+      actualAmount: Math.max(0, Number(expense.actualAmount) || 0),
+      source: expense.source,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `${path}/${id}`);
+  }
+}
+
+export async function deleteWorkspaceExpense(workspaceId: string, expenseId: string): Promise<void> {
+  const path = `workspaces/${workspaceId}/expenses/${expenseId}`;
+  try {
+    await deleteDoc(doc(db, path));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function updateWorkspacePlanningMeta(
+  workspaceId: string,
+  updates: { plannedBudget?: number; teamNotes?: string; standNumber?: string }
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'workspaces', workspaceId), {
+      ...(updates.plannedBudget !== undefined
+        ? { plannedBudget: Math.max(0, Number(updates.plannedBudget) || 0) }
+        : {}),
+      ...(updates.teamNotes !== undefined
+        ? { teamNotes: clamp(updates.teamNotes, 1500) }
+        : {}),
+      ...(updates.standNumber !== undefined
+        ? { standNumber: clamp(updates.standNumber, 32) }
+        : {}),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `workspaces/${workspaceId}`);
+  }
+}
+
+export async function listWorkspaceTeamMembers(workspaceId: string): Promise<WorkspaceTeamMember[]> {
+  const path = `workspaces/${workspaceId}/teamMembers`;
+  try {
+    const q = query(collection(db, path), limit(30));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as WorkspaceTeamMember);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function inviteWorkspaceTeamMember(params: {
+  workspaceId: string;
+  exhibitionName: string;
+  companyName: string;
+  name: string;
+  email: string;
+  roleTitle: string;
+  actorUid: string;
+}): Promise<void> {
+  const id = sanitizeId(`mbr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`);
+  const path = `workspaces/${params.workspaceId}/teamMembers`;
+  try {
+    await setDoc(doc(db, path, id), {
+      id,
+      name: clamp(params.name, 80),
+      email: clamp(params.email.toLowerCase(), 120),
+      roleTitle: clamp(params.roleTitle, 80),
+      status: 'invited',
+      createdAt: serverTimestamp(),
+    });
+
+    await logCentralEmail({
+      senderIdentity: 'exhibitors@kapt.com',
+      recipientEmail: params.email.toLowerCase(),
+      recipientName: params.name,
+      subject: `Join ${params.companyName}'s team for ${params.exhibitionName}`,
+      bodyPreview: `You have been invited as ${params.roleTitle} inside ${params.companyName}'s KAPT exhibitor workspace (included in the company licence).`,
+      triggerEvent: 'Team member invitation',
+      exhibitionName: params.exhibitionName,
+      actorUid: params.actorUid,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `${path}/${id}`);
+  }
+}
+
+export async function listWorkspaceDocuments(workspaceId: string): Promise<WorkspaceDocument[]> {
+  const path = `workspaces/${workspaceId}/documents`;
+  try {
+    const q = query(collection(db, path), limit(30));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as WorkspaceDocument);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function addWorkspaceDocument(
+  workspaceId: string,
+  docInput: Omit<WorkspaceDocument, 'id' | 'createdAt'>
+): Promise<void> {
+  const id = sanitizeId(`doc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`);
+  const path = `workspaces/${workspaceId}/documents`;
+  try {
+    await setDoc(doc(db, path, id), {
+      id,
+      title: clamp(docInput.title, 140),
+      category: docInput.category,
+      referenceUrl: clamp(docInput.referenceUrl, 300),
+      approvalStatus: docInput.approvalStatus,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `${path}/${id}`);
+  }
+}
+
+export async function updateDocumentApprovalStatus(
+  workspaceId: string,
+  docId: string,
+  approvalStatus: WorkspaceDocument['approvalStatus']
+): Promise<void> {
+  const path = `workspaces/${workspaceId}/documents/${docId}`;
+  try {
+    await updateDoc(doc(db, path), { approvalStatus });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}

@@ -1,0 +1,137 @@
+@import "tailwindcss";
+
+:root {
+  /* 60% Dominant Neutral Canvas */
+  --kapt-canvas: #F6F7F9;
+  --kapt-canvas-subtle: #EFF1F4;
+
+  /* 30% Structural Surfaces & Inks */
+  --kapt-surface: #FFFFFF;
+  --kapt-surface-muted: #F2F4F7;
+  --kapt-border: #E5E7EB;
+  --kapt-border-subtle: rgba(17, 19, 21, 0.06);
+
+  --kapt-ink-primary: #111315;
+  --kapt-ink-secondary: #525866;
+  --kapt-ink-muted: #868E9C;
+
+  /* 10% Brand & Interactive Accents */
+  --kapt-obsidian: #111315;
+  --kapt-obsidian-hover: #26292E;
+  --kapt-amber: #E5851A;
+  --kapt-amber-deep: #C96A09;
+  --kapt-amber-soft: #FEF3C7;
+
+  /* Analytical & Semantic Spectrum (derived from reference UI) */
+  --kapt-cobalt: #2563EB;
+  --kapt-cobalt-deep: #1D4ED8;
+  --kapt-cobalt-tint: #DBEAFE;
+
+  --kapt-emerald: #16A34A;
+  --kapt-emerald-tint: #DCFCE7;
+
+  --kapt-rose: #DB2777;
+  --kapt-rose-tint: #FCE7F3;
+
+  --kapt-warning: #D97706;
+  --kapt-danger: #DC2626;
+
+  /* Motion */
+  --kapt-ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Typography */
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-body: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-body);
+    background-color: var(--kapt-canvas);
+    color: var(--kapt-ink-primary);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature 45-degree diagonal hatched bar textures from reference dashboard */
+.kapt-hatch-cobalt {
+  background-color: #EFF6FF;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #2563EB,
+    #2563EB 2px,
+    rgba(37, 99, 235, 0.14) 2px,
+    rgba(37, 99, 235, 0.14) 6px
+  );
+}
+
+.kapt-hatch-emerald {
+  background-color: #F0FDF4;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #16A34A,
+    #16A34A 2px,
+    rgba(22, 163, 74, 0.16) 2px,
+    rgba(22, 163, 74, 0.16) 5px
+  );
+}
+
+.kapt-hatch-rose {
+  background-color: #FDF2F8;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #EC4899,
+    #EC4899 2px,
+    rgba(236, 72, 153, 0.16) 2px,
+    rgba(236, 72, 153, 0.16) 5px
+  );
+}
+
+.kapt-hatch-amber {
+  background-color: #FFFBEB;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #E5851A,
+    #E5851A 2px,
+    rgba(229, 133, 26, 0.16) 2px,
+    rgba(229, 133, 26, 0.16) 5px
+  );
+}
+
+.kapt-hatch-subtle {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(17, 19, 21, 0.045),
+    rgba(17, 19, 21, 0.045) 1px,
+    transparent 1px,
+    transparent 6px
+  );
+}
+
+/* Atmospheric insight gradient derived from bottom-right reference card */
+.kapt-insight-surface {
+  background:
+    radial-gradient(120% 90% at 88% 12%, rgba(251, 146, 60, 0.92) 0%, rgba(251, 146, 60, 0) 58%),
+    radial-gradient(100% 100% at 15% 18%, rgba(114, 152, 181, 0.95) 0%, rgba(71, 99, 126, 0.85) 62%),
+    linear-gradient(135deg, #5F85A3 0%, #9E938D 48%, #B4692E 78%, #1C2733 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

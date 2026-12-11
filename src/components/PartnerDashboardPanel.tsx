@@ -1,0 +1,735 @@
+import React, { useEffect, useState } from 'react';
+import { Hammer, Send, Save, Receipt, Briefcase, ArrowRight } from 'lucide-react';
+import { useAuth } from '../firebase/authContext';
+import {
+  Commission,
+  listCommissionsForPartner,
+  listMyPartnerProfiles,
+  listOpenStandBriefsForPartners,
+  listProjectsForPartner,
+  listQuotationsForPartner,
+  PartnerProfile,
+  ProjectStage,
+  Quotation,
+  StandBrief,
+  StandProject,
+  submitOrReviseQuotation,
+  updateProjectStage,
+  upsertPartnerProfile,
+} from '../firebase/phase3Service';
+import {
+  Button,
+  CardHeader,
+  SemanticStatus,
+  SurfaceCard,
+} from '../design-system/components/Primitives';
+import {
+  AtmosphericInsightCard,
+  DotMatrixActivityChart,
+  HatchedBreakdownCard,
+} from '../design-system/components/DataViz';
+
+export type PartnerTab = 'overview' | 'enquiries' | 'quotations' | 'projects' | 'commissions' | 'profile';
+
+const PROJECT_STAGES: ProjectStage[] = [
+  'Contract confirmed',
+  'Design approval',
+  'Fabrication',
+  'Installation',
+  'Completed',
+];
+
+export function PartnerDashboardPanel({
+  isDemoMode = false,
+  activeTab,
+  onTabChange,
+  refreshNonce = 0,
+}: {
+  isDemoMode?: boolean;
+  activeTab: PartnerTab;
+  onTabChange: (tab: PartnerTab) => void;
+  refreshNonce?: number;
+}) {
+  const { user, profile, isSuperAdmin } = useAuth();
+  const [myPartners, setMyPartners] = useState<PartnerProfile[]>([]);
+  const [briefs, setBriefs] = useState<StandBrief[]>([]);
+  const [quotations, setQuotations] = useState<Quotation[]>([]);
+  const [projects, setProjects] = useState<StandProject[]>([]);
+  const [commissions, setCommissions] = useState<Commission[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  // Selected brief to quote
+  const [selectedBrief, setSelectedBrief] = useState<StandBrief | null>(null);
+  const [quoteAmount, setQuoteAmount] = useState('5400');
+  const [quoteDays, setQuoteDays] = useState('14');
+  const [quoteScope, setQuoteScope] = useState(
+    'Custom structural framing, tension fabric graphics, lighting rig, installation and teardown.'
+  );
+
+  // Partner profile edit state
+  const [companyName, setCompanyName] = useState('');
+  const [locations, setLocations] = useState('Kenya · UAE · South Africa');
+  const [capabilities, setCapabilities] = useState(
+    'Custom double-deck stands · Modular aluminium · LED integration'
+  );
+  const [portfolio, setPortfolio] = useState(
+    'Turnkey exhibition design & engineering across major international convention centres.'
+  );
+  const [savedProfileMsg, setSavedProfileMsg] = useState(false);
+
+  const loadData = async () => {
+    if (!user) return;
+    setLoading(true);
+    try {
+      const [partnerList, openBriefs, myQuotes, myProjs, myComms] = await Promise.all([
+        listMyPartnerProfiles(user.uid),
+        listOpenStandBriefsForPartners(),
+        listQuotationsForPartner(user.uid),
+        listProjectsForPartner(user.uid),
+        listCommissionsForPartner(user.uid),
+      ]);
+      setMyPartners(partnerList);
+      setBriefs(openBriefs);
+      setQuotations(myQuotes);
+      setProjects(myProjs);
+      setCommissions(myComms);
+
+      const primary = partnerList[0];
+      if (primary) {
+        setCompanyName(primary.companyName);
+        setLocations(primary.serviceLocations);
+        setCapabilities(primary.capabilities);
+        setPortfolio(primary.portfolioHighlight);
+      } else if (profile) {
+        setCompanyName(profile.organisationName);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [user?.uid, refreshNonce]);
+
+  if (!user) return null;
+
+  const activePartner = myPartners[0];
+  const isVerifiedPartner =
+    Boolean(activePartner?.verified) ||
+    profile?.verificationStatus === 'verified' ||
+    isSuperAdmin ||
+    isDemoMode;
+
+  const handleSubmitQuote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedBrief || !activePartner) return;
+    setBusyId(selectedBrief.id);
+    try {
+      const existing = quotations.find(
+        (q) => q.briefId === selectedBrief.id && q.partnerId === activePartner.id
+      );
+      await submitOrReviseQuotation({
+        existingQuotationId: existing?.id,
+        brief: selectedBrief,
+        partner: activePartner,
+        partnerUid: user.uid,
+        amount: Number(quoteAmount) || 5000,
+        scopeSummary: quoteScope,
+        deliveryDays: Number(quoteDays) || 14,
+      });
+      setSelectedBrief(null);
+      await loadData();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!companyName.trim()) return;
+    setBusyId('save-profile');
+    try {
+      await upsertPartnerProfile({
+        id: activePartner?.id,
+        ownerUid: user.uid,
+        companyName: companyName.trim(),
+        serviceLocations: locations.trim(),
+        capabilities: capabilities.trim(),
+        portfolioHighlight: portfolio.trim(),
+        verified: isSuperAdmin,
+        isAdmin: isSuperAdmin,
+      });
+      setSavedProfileMsg(true);
+      setTimeout(() => setSavedProfileMsg(false), 1800);
+      await loadData();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const totalContractValue = projects.reduce((s, p) => s + p.contractValue, 0);
+  const totalCommissionDue = commissions.reduce((s, c) => s + c.commissionAmount, 0);
+  const netBuilderRevenue = projects.reduce((s, p) => s + p.builderNetProceeds, 0);
+
+  return (
+    <div className="space-y-6">
+      {/* Compact Dashboard Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <p className="text-[13px] text-[#525866]">
+            {activePartner?.companyName || 'Apex Exhibition Builds'} · {activePartner?.serviceLocations || 'Global coverage'}
+          </p>
+          <h1 className="font-display text-[30px] font-semibold tracking-[-0.025em] text-[#111315] mt-0.5 capitalize">
+            {activeTab === 'overview' ? 'Overview' : activeTab}
+          </h1>
+        </div>
+        <div className="flex items-center gap-3">
+          <SemanticStatus
+            tone={isVerifiedPartner ? 'success' : 'warning'}
+            label={isVerifiedPartner ? 'Verified Stand Builder' : 'Pending verification'}
+          />
+          {activeTab !== 'enquiries' && (
+            <Button variant="primary" size="sm" onClick={() => onTabChange('enquiries')}>
+              View RFQs ({briefs.length})
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {!activePartner && activeTab !== 'profile' && (
+        <SurfaceCard className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="text-[14px] font-semibold text-[#111315]">
+              Initialize your Stand Builder partner profile
+            </div>
+            <div className="text-[12px] text-[#525866] mt-0.5">
+              Save your builder capabilities or seed demo data to respond to exhibitor RFQs.
+            </div>
+          </div>
+          <Button variant="primary" size="sm" onClick={() => onTabChange('profile')}>
+            Set up builder profile
+          </Button>
+        </SurfaceCard>
+      )}
+
+      {loading ? (
+        <SurfaceCard className="py-12 text-center text-[13px] text-[#525866]">
+          Loading Stand Builder Partner dashboard...
+        </SurfaceCard>
+      ) : activeTab === 'overview' ? (
+        <div className="space-y-5">
+          {/* Bento Row 1: 4 KPIs + 90/10 Revenue Breakdown */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div className="lg:col-span-7 flex flex-col gap-5 justify-between">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <SurfaceCard padding="p-4">
+                  <div className="text-[12px] text-[#525866]">New enquiries</div>
+                  <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+                    {briefs.length}
+                  </div>
+                  <div className="text-[11px] text-[#868E9C] mt-1">Open RFQ briefs</div>
+                </SurfaceCard>
+                <SurfaceCard padding="p-4">
+                  <div className="text-[12px] text-[#525866]">Quotes sent</div>
+                  <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+                    {quotations.length}
+                  </div>
+                  <div className="text-[11px] text-[#868E9C] mt-1">Active tenders</div>
+                </SurfaceCard>
+                <SurfaceCard padding="p-4">
+                  <div className="text-[12px] text-[#525866]">Active builds</div>
+                  <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+                    {projects.length}
+                  </div>
+                  <div className="text-[11px] text-[#15803D] mt-1">In progress</div>
+                </SurfaceCard>
+                <SurfaceCard padding="p-4">
+                  <div className="text-[12px] text-[#525866]">10% KAPT fee</div>
+                  <div className="font-display text-[26px] font-semibold tabular-nums text-[#111315] mt-1.5">
+                    ${totalCommissionDue.toLocaleString()}
+                  </div>
+                  <div className="text-[11px] text-[#868E9C] mt-1">Success fee only</div>
+                </SurfaceCard>
+              </div>
+
+              <DotMatrixActivityChart
+                title="Quotation & tender activity"
+                heroValue={`${quotations.length} quotes`}
+                comparisonText={`${briefs.length} open exhibitor RFQs ready to bid`}
+                peakLabel="Zero listing fee"
+                accent="cobalt"
+                columns={[
+                  { label: 'Mon', count: 2, dots: 2 },
+                  { label: 'Tue', count: 4, dots: 4 },
+                  { label: 'Wed', count: 6, dots: 6, isPeak: true },
+                  { label: 'Thu', count: 3, dots: 3 },
+                  { label: 'Fri', count: 5, dots: 5 },
+                  { label: 'Sat', count: 2, dots: 2 },
+                  { label: 'Sun', count: 1, dots: 1 },
+                ]}
+              />
+            </div>
+
+            <div className="lg:col-span-5 flex flex-col gap-5">
+              <HatchedBreakdownCard
+                title="Partner revenue split (90 / 10)"
+                heroAmount={`$${netBuilderRevenue.toLocaleString()}`}
+                deltaLabel={`$${totalContractValue.toLocaleString()} total contracts`}
+                rows={[
+                  {
+                    label: 'Builder net proceeds (90%)',
+                    amountLabel: `$${netBuilderRevenue.toLocaleString()}`,
+                    percent: totalContractValue ? (netBuilderRevenue / totalContractValue) * 100 : 0,
+                    hatchClass: 'kapt-hatch-emerald',
+                  },
+                  {
+                    label: 'KAPT commission (10%)',
+                    amountLabel: `$${totalCommissionDue.toLocaleString()}`,
+                    percent: totalContractValue ? (totalCommissionDue / totalContractValue) * 100 : 0,
+                    hatchClass: 'kapt-hatch-cobalt',
+                  },
+                ]}
+              />
+            </div>
+          </div>
+
+          {/* Bento Row 2: Open RFQs Action Queue + Insight Card */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <SurfaceCard className="lg:col-span-8">
+              <CardHeader
+                title="Incoming RFQ briefs ready for quotation"
+                subtitle="Respond to exhibitor stand briefs with competitive pricing and delivery timelines."
+                action={
+                  <Button variant="secondary" size="sm" onClick={() => onTabChange('enquiries')}>
+                    All enquiries
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Button>
+                }
+              />
+              {briefs.length === 0 ? (
+                <div className="py-6 text-[13px] text-[#525866]">
+                  No open stand briefs available right now.
+                </div>
+              ) : (
+                <div className="divide-y divide-[#F2F4F7] text-[13px]">
+                  {briefs.slice(0, 4).map((b) => (
+                    <div key={b.id} className="py-3.5 flex items-center justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[#111315] truncate">
+                          {b.companyName} · {b.exhibitionName}
+                        </div>
+                        <div className="text-[12px] text-[#525866]">
+                          {b.standDimensions} · {b.budgetRange}
+                        </div>
+                      </div>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={!activePartner || !isVerifiedPartner}
+                        onClick={() => {
+                          setSelectedBrief(b);
+                          onTabChange('enquiries');
+                        }}
+                      >
+                        Quote brief
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </SurfaceCard>
+
+            <div className="lg:col-span-4">
+              <AtmosphericInsightCard
+                slides={[
+                  {
+                    kicker: 'Commercial terms',
+                    metric: '90%',
+                    headline: 'Zero subscription or listing fees',
+                    detail: 'Builders only pay a 10% platform commission after an exhibitor awards a contract.',
+                  },
+                  {
+                    kicker: 'Portfolio rating',
+                    metric: `${(activePartner?.rating ?? 4.9).toFixed(1)}`,
+                    headline: `${activePartner?.completedProjects ?? 28} verified builds completed`,
+                    detail: 'High ratings rank your profile at the top of Exhibitor RFQ comparisons.',
+                  },
+                  {
+                    kicker: 'Active builds',
+                    metric: `${projects.length}`,
+                    headline: 'Stage tracking keeps exhibitors synced',
+                    detail: 'Update fabrication and installation stages to trigger automated progress updates.',
+                  },
+                ]}
+              />
+            </div>
+          </div>
+        </div>
+      ) : activeTab === 'enquiries' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <SurfaceCard className="lg:col-span-7">
+            <CardHeader
+              title="Open & quoted stand construction briefs"
+              subtitle="Select an exhibitor stand brief to submit or revise a binding quotation."
+            />
+            {briefs.length === 0 ? (
+              <div className="py-8 text-center text-[13px] text-[#525866]">
+                No open stand briefs available right now.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#F2F4F7] text-[13px]">
+                {briefs.map((b) => (
+                  <div
+                    key={b.id}
+                    className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1">
+                      <div className="font-semibold text-[#111315]">
+                        {b.companyName} · {b.exhibitionName}
+                      </div>
+                      <div className="text-[12px] text-[#525866]">
+                        {b.standDimensions} · Target {b.budgetRange}
+                      </div>
+                      <div className="text-[12px] text-[#868E9C]">{b.designPreferences}</div>
+                    </div>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={!activePartner || !isVerifiedPartner}
+                      onClick={() => setSelectedBrief(b)}
+                    >
+                      <Hammer className="w-3.5 h-3.5" />
+                      Quote brief
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </SurfaceCard>
+
+          <SurfaceCard className="lg:col-span-5">
+            <CardHeader
+              title={selectedBrief ? `Quote for ${selectedBrief.companyName}` : 'Submit quotation'}
+              subtitle={
+                selectedBrief
+                  ? `${selectedBrief.exhibitionName} · ${selectedBrief.standDimensions}`
+                  : 'Choose any brief from the left to prepare your commercial quotation.'
+              }
+            />
+            {selectedBrief ? (
+              <form onSubmit={handleSubmitQuote} className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="q-amt">
+                      Contract amount (USD)
+                    </label>
+                    <input
+                      id="q-amt"
+                      type="number"
+                      min={100}
+                      step={10}
+                      required
+                      value={quoteAmount}
+                      onChange={(e) => setQuoteAmount(e.target.value)}
+                      className="w-full h-10 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px] tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="q-days">
+                      Turnaround (days)
+                    </label>
+                    <input
+                      id="q-days"
+                      type="number"
+                      min={1}
+                      max={365}
+                      required
+                      value={quoteDays}
+                      onChange={(e) => setQuoteDays(e.target.value)}
+                      className="w-full h-10 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px] tabular-nums"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="q-scope">
+                    Deliverables & scope summary
+                  </label>
+                  <textarea
+                    id="q-scope"
+                    rows={4}
+                    required
+                    value={quoteScope}
+                    onChange={(e) => setQuoteScope(e.target.value)}
+                    className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                  />
+                </div>
+                <div className="rounded-[10px] bg-[#F6F7F9] p-3 text-[12px] text-[#525866] flex justify-between">
+                  <span>Estimated builder net (90%)</span>
+                  <span className="font-mono font-semibold text-[#111315] tabular-nums">
+                    ${Math.round((Number(quoteAmount) || 0) * 0.9).toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="secondary" onClick={() => setSelectedBrief(null)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    className="flex-1"
+                    disabled={busyId === selectedBrief.id}
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    {busyId === selectedBrief.id ? 'Submitting...' : 'Submit quotation'}
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <div className="py-10 text-center text-[13px] text-[#868E9C] space-y-2">
+                <Briefcase className="w-6 h-6 mx-auto" />
+                <div>Select an enquiry on the left to submit or revise a stand quotation.</div>
+              </div>
+            )}
+          </SurfaceCard>
+        </div>
+      ) : activeTab === 'quotations' ? (
+        <SurfaceCard>
+          <CardHeader
+            title="Submitted & revised quotations"
+            subtitle="Track quote status across active exhibitor tenders."
+          />
+          {quotations.length === 0 ? (
+            <div className="py-8 text-center text-[13px] text-[#525866]">
+              No quotations submitted yet.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-[13px]">
+                <thead>
+                  <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
+                    <th className="py-2.5 pr-4">Builder & Scope</th>
+                    <th className="py-2.5 px-3">Turnaround</th>
+                    <th className="py-2.5 px-3 text-right">Amount</th>
+                    <th className="py-2.5 pl-3 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F2F4F7]">
+                  {quotations.map((q) => (
+                    <tr key={q.id} className="h-[52px]">
+                      <td className="py-3 pr-4">
+                        <div className="font-medium text-[#111315]">{q.partnerName}</div>
+                        <div className="text-[12px] text-[#525866]">{q.scopeSummary}</div>
+                      </td>
+                      <td className="py-3 px-3 font-mono text-[12px] tabular-nums text-[#525866]">
+                        {q.deliveryDays} days
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
+                        ${q.amount.toLocaleString()}
+                      </td>
+                      <td className="py-3 pl-3 text-right">
+                        <SemanticStatus
+                          tone={
+                            q.status === 'Accepted'
+                              ? 'success'
+                              : q.status === 'Declined'
+                              ? 'danger'
+                              : 'warning'
+                          }
+                          label={q.status}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </SurfaceCard>
+      ) : activeTab === 'projects' ? (
+        <SurfaceCard>
+          <CardHeader
+            title="Active stand build projects"
+            subtitle="Advance build milestones from contract confirmation through on-site installation."
+          />
+          {projects.length === 0 ? (
+            <div className="py-8 text-center text-[13px] text-[#525866]">
+              No awarded stand projects yet.
+            </div>
+          ) : (
+            <div className="divide-y divide-[#F2F4F7] text-[13px]">
+              {projects.map((p) => (
+                <div
+                  key={p.id}
+                  className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                >
+                  <div>
+                    <div className="font-semibold text-[#111315]">
+                      {p.exhibitorCompany} · {p.exhibitionName}
+                    </div>
+                    <div className="text-[12px] text-[#525866] mt-0.5 tabular-nums">
+                      Contract ${p.contractValue.toLocaleString()} · Net proceeds $
+                      {p.builderNetProceeds.toLocaleString()} · KAPT commission $
+                      {p.commissionAmount.toLocaleString()}
+                    </div>
+                  </div>
+
+                  <select
+                    aria-label={`Project stage for ${p.exhibitorCompany}`}
+                    disabled={busyId === p.id}
+                    value={p.stage}
+                    onChange={async (e) => {
+                      setBusyId(p.id);
+                      try {
+                        await updateProjectStage({
+                          project: p,
+                          stage: e.target.value as ProjectStage,
+                          actorUid: user.uid,
+                          actorName: user.displayName || p.partnerName,
+                        });
+                        await loadData();
+                      } finally {
+                        setBusyId(null);
+                      }
+                    }}
+                    className="h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[12px] font-medium"
+                  >
+                    {PROJECT_STAGES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+          )}
+        </SurfaceCard>
+      ) : activeTab === 'commissions' ? (
+        <SurfaceCard>
+          <CardHeader
+            title="10% KAPT commission statements"
+            subtitle="Commission invoices are generated automatically when an exhibitor awards your quotation."
+          />
+          {commissions.length === 0 ? (
+            <div className="py-8 text-center text-[13px] text-[#525866]">
+              No commission statements generated yet.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-[13px]">
+                <thead>
+                  <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
+                    <th className="py-2.5 pr-4">Invoice & Exhibition</th>
+                    <th className="py-2.5 px-3 text-right">Contract Value</th>
+                    <th className="py-2.5 px-3 text-right">10% Commission</th>
+                    <th className="py-2.5 pl-3 text-right">Settlement</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F2F4F7]">
+                  {commissions.map((c) => (
+                    <tr key={c.id} className="h-[52px]">
+                      <td className="py-3 pr-4">
+                        <div className="font-mono font-medium text-[#111315] flex items-center gap-1.5">
+                          <Receipt className="w-3.5 h-3.5 text-[#525866]" />
+                          {c.invoiceNumber}
+                        </div>
+                        <div className="text-[12px] text-[#868E9C]">{c.exhibitionName}</div>
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono tabular-nums text-[#525866]">
+                        ${c.contractValue.toLocaleString()}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
+                        ${c.commissionAmount.toLocaleString()}
+                      </td>
+                      <td className="py-3 pl-3 text-right">
+                        <SemanticStatus
+                          tone={
+                            c.paymentStatus === 'Paid'
+                              ? 'success'
+                              : c.paymentStatus === 'Overdue' || c.paymentStatus === 'Disputed'
+                              ? 'danger'
+                              : 'warning'
+                          }
+                          label={c.paymentStatus}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </SurfaceCard>
+      ) : (
+        <SurfaceCard>
+          <CardHeader
+            title="Company profile & portfolio"
+            subtitle="Keep your capabilities and geographic coverage current for discovering exhibitors."
+          />
+          <form onSubmit={handleSaveProfile} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="p-comp">
+                Company name
+              </label>
+              <input
+                id="p-comp"
+                required
+                value={companyName}
+                onChange={(e) => setCompanyName(e.target.value)}
+                className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+              />
+            </div>
+            <div>
+              <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="p-loc">
+                Service locations
+              </label>
+              <input
+                id="p-loc"
+                required
+                value={locations}
+                onChange={(e) => setLocations(e.target.value)}
+                className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="p-cap">
+                Core capabilities
+              </label>
+              <input
+                id="p-cap"
+                required
+                value={capabilities}
+                onChange={(e) => setCapabilities(e.target.value)}
+                className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="p-port">
+                Portfolio highlight
+              </label>
+              <textarea
+                id="p-port"
+                rows={3}
+                required
+                value={portfolio}
+                onChange={(e) => setPortfolio(e.target.value)}
+                className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+              />
+            </div>
+            <div className="md:col-span-2 flex items-center justify-between">
+              <span className="text-[12px] text-[#15803D]">
+                {savedProfileMsg ? 'Partner profile updated' : ''}
+              </span>
+              <Button type="submit" variant="primary" disabled={busyId === 'save-profile'}>
+                <Save className="w-4 h-4" />
+                Save partner profile
+              </Button>
+            </div>
+          </form>
+        </SurfaceCard>
+      )}
+    </div>
+  );
+}

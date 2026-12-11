@@ -1,0 +1,6 @@
+{
+  "name": "KAPT Design System",
+  "description": "Design system, token architecture, and interactive UI blueprint for KAPT — the global exhibition management and commercial services platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

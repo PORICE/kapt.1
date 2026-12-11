@@ -1,0 +1,634 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  Clock,
+  Download,
+  Lock,
+  Mail,
+  MessageSquare,
+  Rocket,
+  ShieldAlert,
+} from 'lucide-react';
+import { AuditLog, Exhibition, ExhibitorWorkspace, Organisation } from '../firebase/kaptService';
+import { UserProfile } from '../firebase/authContext';
+import { LicenceBatch, NotificationLog } from '../firebase/phase2Service';
+import {
+  Commission,
+  ExclusivesProduct,
+  PartnerProfile,
+  RentalOrder,
+} from '../firebase/phase3Service';
+import {
+  computeCommercialLaunchReadiness,
+  downloadCompanyFinancialLedgerCsv,
+  expireOverdueWorkspacesAdmin,
+  runExhibitionReportingTransitionAdmin,
+  sendLicencePaymentReminderAdmin,
+  SupportTicket,
+  SupportTicketPriority,
+  SupportTicketStatus,
+  updateSupportTicketAdmin,
+} from '../firebase/phase5Service';
+import {
+  Button,
+  CardHeader,
+  SemanticStatus,
+  SurfaceCard,
+} from '../design-system/components/Primitives';
+
+// ---------------------------------------------------------------------------
+// Super Admin Support Queue (§20 & ADM-13)
+// ---------------------------------------------------------------------------
+export function AdminSupportPanel({
+  tickets,
+  actorUid,
+  actorName,
+  onMutated,
+}: {
+  tickets: SupportTicket[];
+  actorUid: string;
+  actorName: string;
+  onMutated: () => Promise<void>;
+}) {
+  const [statusFilter, setStatusFilter] = useState<'All' | SupportTicketStatus>('All');
+  const [priorityFilter, setPriorityFilter] = useState<'All' | SupportTicketPriority>('All');
+  const [selectedId, setSelectedId] = useState<string>(tickets[0]?.id ?? '');
+  const [editStatus, setEditStatus] = useState<SupportTicketStatus>('In progress');
+  const [editPriority, setEditPriority] = useState<SupportTicketPriority>('Normal');
+  const [editTeam, setEditTeam] = useState('');
+  const [editNotes, setEditNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const filtered = useMemo(
+    () =>
+      tickets.filter(
+        (t) =>
+          (statusFilter === 'All' || t.status === statusFilter) &&
+          (priorityFilter === 'All' || t.priority === priorityFilter)
+      ),
+    [tickets, statusFilter, priorityFilter]
+  );
+
+  const selected = useMemo(
+    () => filtered.find((t) => t.id === selectedId) ?? filtered[0] ?? null,
+    [filtered, selectedId]
+  );
+
+  useEffect(() => {
+    if (selected) {
+      setSelectedId(selected.id);
+      setEditStatus(selected.status);
+      setEditPriority(selected.priority);
+      setEditTeam(selected.assignedTeam || 'Customer Support Desk');
+      setEditNotes(selected.resolutionNotes || '');
+    }
+  }, [selected?.id]);
+
+  const handleSaveTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selected) return;
+    setSaving(true);
+    try {
+      await updateSupportTicketAdmin({
+        ticket: selected,
+        status: editStatus,
+        priority: editPriority,
+        assignedTeam: editTeam,
+        resolutionNotes: editNotes,
+        actorUid,
+        actorName,
+      });
+      await onMutated();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openCount = tickets.filter((t) => t.status === 'Open').length;
+  const urgentCount = tickets.filter((t) => t.priority === 'Urgent' && t.status !== 'Resolved').length;
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <SurfaceCard padding="p-4">
+          <div className="text-[12px] text-[#525866]">Total support tickets</div>
+          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1">
+            {tickets.length}
+          </div>
+        </SurfaceCard>
+        <SurfaceCard padding="p-4">
+          <div className="text-[12px] text-[#525866]">Open queue</div>
+          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1">
+            {openCount}
+          </div>
+        </SurfaceCard>
+        <SurfaceCard padding="p-4">
+          <div className="text-[12px] text-[#525866]">Urgent live requests</div>
+          <div className="font-display text-[28px] font-semibold tabular-nums text-[#B42318] mt-1">
+            {urgentCount}
+          </div>
+        </SurfaceCard>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <SurfaceCard className="lg:col-span-7 space-y-4">
+          <CardHeader
+            title="Customer support ticket queue"
+            subtitle="Triage urgent live exhibition requests from organisers, exhibitors, and partners."
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Filter tickets by status"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as 'All' | SupportTicketStatus)}
+                  className="h-8 px-2.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px]"
+                >
+                  <option value="All">All statuses</option>
+                  <option value="Open">Open</option>
+                  <option value="In progress">In progress</option>
+                  <option value="Resolved">Resolved</option>
+                </select>
+                <select
+                  aria-label="Filter tickets by priority"
+                  value={priorityFilter}
+                  onChange={(e) =>
+                    setPriorityFilter(e.target.value as 'All' | SupportTicketPriority)
+                  }
+                  className="h-8 px-2.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px]"
+                >
+                  <option value="All">All priorities</option>
+                  <option value="Urgent">Urgent</option>
+                  <option value="Normal">Normal</option>
+                </select>
+              </div>
+            }
+          />
+
+          {filtered.length === 0 ? (
+            <div className="py-10 text-center text-[13px] text-[#525866]">
+              No support tickets match the active filter.
+            </div>
+          ) : (
+            <div className="divide-y divide-[#F2F4F7]">
+              {filtered.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setSelectedId(t.id)}
+                  className={`w-full text-left py-3.5 px-3 -mx-3 rounded-[12px] transition-colors cursor-pointer ${
+                    selected?.id === t.id ? 'bg-[#F6F7F9]' : 'hover:bg-[#F6F7F9]/60'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-medium text-[13px] text-[#111315] truncate">
+                      {t.subject}
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {t.priority === 'Urgent' && <SemanticStatus tone="danger" label="Urgent" />}
+                      <SemanticStatus
+                        tone={
+                          t.status === 'Resolved'
+                            ? 'success'
+                            : t.status === 'In progress'
+                            ? 'info'
+                            : 'warning'
+                        }
+                        label={t.status}
+                      />
+                    </div>
+                  </div>
+                  <div className="text-[12px] text-[#525866] mt-1">
+                    {t.requesterName} ({t.requesterRole}) · {t.category} ·{' '}
+                    {t.exhibitionName || 'Platform'}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </SurfaceCard>
+
+        <SurfaceCard className="lg:col-span-5 space-y-4">
+          <CardHeader
+            title="Ticket triage & resolution"
+            subtitle="Assign specialist teams and send resolution notices via hello@kapt.com."
+          />
+
+          {!selected ? (
+            <div className="py-12 text-center text-[13px] text-[#868E9C] space-y-2">
+              <MessageSquare className="w-6 h-6 mx-auto" />
+              <div>Select a support ticket to inspect details and respond.</div>
+            </div>
+          ) : (
+            <form onSubmit={handleSaveTicket} className="space-y-4">
+              <div className="p-3.5 rounded-[12px] bg-[#F6F7F9] space-y-1.5">
+                <div className="font-mono text-[11px] text-[#868E9C]">{selected.id}</div>
+                <div className="text-[14px] font-semibold text-[#111315]">{selected.subject}</div>
+                <div className="text-[12px] text-[#525866]">
+                  From {selected.requesterName} · {selected.requesterEmail}
+                </div>
+                <p className="text-[13px] text-[#111315] pt-1 leading-relaxed">
+                  {selected.description}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-status">
+                    Status
+                  </label>
+                  <select
+                    id="adm-tkt-status"
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value as SupportTicketStatus)}
+                    className="w-full h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                  >
+                    <option value="Open">Open</option>
+                    <option value="In progress">In progress</option>
+                    <option value="Resolved">Resolved</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-prio">
+                    Priority
+                  </label>
+                  <select
+                    id="adm-tkt-prio"
+                    value={editPriority}
+                    onChange={(e) => setEditPriority(e.target.value as SupportTicketPriority)}
+                    className="w-full h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                  >
+                    <option value="Normal">Normal</option>
+                    <option value="Urgent">Urgent</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-team">
+                  Assigned KAPT permission group / team
+                </label>
+                <input
+                  id="adm-tkt-team"
+                  value={editTeam}
+                  onChange={(e) => setEditTeam(e.target.value)}
+                  className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-notes">
+                  Resolution notes
+                </label>
+                <textarea
+                  id="adm-tkt-notes"
+                  rows={3}
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  placeholder="Document actions taken and customer response..."
+                  className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                />
+              </div>
+
+              <Button type="submit" variant="primary" className="w-full" disabled={saving}>
+                {saving ? 'Updating ticket...' : 'Update support ticket'}
+              </Button>
+            </form>
+          )}
+        </SurfaceCard>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Super Admin Financial Reconciliation, Expiration Sweep & 30-Point MVCP Audit
+// ---------------------------------------------------------------------------
+export function AdminLaunchReadinessPanel({
+  exhibitions,
+  users,
+  orgs,
+  workspaces,
+  batches,
+  products,
+  rentalOrders,
+  partners,
+  commissions,
+  notifications,
+  tickets,
+  auditLogs,
+  bookingProfilesCount,
+  engagementStatsCount,
+  actorUid,
+  actorName,
+  onMutated,
+}: {
+  exhibitions: Exhibition[];
+  users: UserProfile[];
+  orgs: Organisation[];
+  workspaces: ExhibitorWorkspace[];
+  batches: LicenceBatch[];
+  products: ExclusivesProduct[];
+  rentalOrders: RentalOrder[];
+  partners: PartnerProfile[];
+  commissions: Commission[];
+  notifications: NotificationLog[];
+  tickets: SupportTicket[];
+  auditLogs: AuditLog[];
+  bookingProfilesCount: number;
+  engagementStatsCount: number;
+  actorUid: string;
+  actorName: string;
+  onMutated: () => Promise<void>;
+}) {
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const audit = useMemo(
+    () =>
+      computeCommercialLaunchReadiness({
+        exhibitions,
+        users,
+        orgs,
+        workspaces,
+        batches,
+        products,
+        rentalOrders,
+        partners,
+        commissions,
+        notifications,
+        tickets,
+        auditLogs,
+        bookingProfilesCount,
+        engagementStatsCount,
+      }),
+    [
+      exhibitions,
+      users,
+      orgs,
+      workspaces,
+      batches,
+      products,
+      rentalOrders,
+      partners,
+      commissions,
+      notifications,
+      tickets,
+      auditLogs,
+      bookingProfilesCount,
+      engagementStatsCount,
+    ]
+  );
+
+  const unpaidBatches = useMemo(
+    () => batches.filter((b) => b.paymentStatus !== 'Paid' && b.paymentStatus !== 'Cancelled'),
+    [batches]
+  );
+
+  const sections: (
+    | 'Platform foundation'
+    | 'Organiser operations'
+    | 'Exhibitor operations'
+    | 'Commercial operations'
+    | 'Live exhibition'
+    | 'Post-exhibition'
+  )[] = [
+    'Platform foundation',
+    'Organiser operations',
+    'Exhibitor operations',
+    'Commercial operations',
+    'Live exhibition',
+    'Post-exhibition',
+  ];
+
+  return (
+    <div className="space-y-6">
+      {feedback && (
+        <div className="p-3.5 rounded-[12px] bg-[#F0FDF4] border border-[#BBF7D0] text-[13px] text-[#15803D]">
+          {feedback}
+        </div>
+      )}
+
+      {/* Row 1: Payment Reconciliation & Ledger Export (§18.2 ADM-14, §19.4) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <SurfaceCard className="lg:col-span-6 space-y-4">
+          <CardHeader
+            title="Organiser payment deadline watch (§19.4)"
+            subtitle="Invoices must settle at least 1 day prior to exhibition opening without abruptly disrupting exhibitor access."
+            action={
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  downloadCompanyFinancialLedgerCsv({
+                    batches,
+                    rentalOrders,
+                    commissions,
+                  });
+                  setFeedback('Exported consolidated 3-pillar company financial ledger CSV.');
+                }}
+              >
+                <Download className="w-3.5 h-3.5" />
+                Ledger CSV
+              </Button>
+            }
+          />
+
+          {unpaidBatches.length === 0 ? (
+            <div className="py-6 text-[13px] text-[#15803D] flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4" />
+              All issued organiser licence batch invoices are reconciled as Paid.
+            </div>
+          ) : (
+            <div className="divide-y divide-[#F2F4F7] text-[13px]">
+              {unpaidBatches.map((b) => (
+                <div key={b.id} className="py-3 flex items-center justify-between gap-3">
+                  <div>
+                    <div className="font-medium text-[#111315]">
+                      {b.invoiceNumber} · {b.organiserName}
+                    </div>
+                    <div className="text-[12px] text-[#525866]">
+                      {b.exhibitionName} · Due {b.paymentDeadline} · ${b.kaptShareAmount.toLocaleString()} KAPT share
+                    </div>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={busyId === b.id}
+                    onClick={async () => {
+                      setBusyId(b.id);
+                      try {
+                        await sendLicencePaymentReminderAdmin({
+                          batch: b,
+                          actorUid,
+                          actorName,
+                        });
+                        setFeedback(`Sent billing@kapt.com payment reminder for ${b.invoiceNumber}.`);
+                        await onMutated();
+                      } finally {
+                        setBusyId(null);
+                      }
+                    }}
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    Remind
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </SurfaceCard>
+
+        {/* Post-Exhibition 5-Day Window & Workspace Expiration Sweep (§16.5, ADM-18, ADM-19) */}
+        <SurfaceCard className="lg:col-span-6 space-y-4">
+          <CardHeader
+            title="Five-day reporting & workspace expiration (§16.5)"
+            subtitle="Open the 5-day reporting period after an exhibition ends, or lock expired workspaces to read-only archive while preserving financial & rental records."
+          />
+
+          <div className="divide-y divide-[#F2F4F7] text-[13px] max-h-[280px] overflow-y-auto pr-1">
+            {exhibitions.map((ex) => {
+              const linked = workspaces.filter((w) => w.exhibitionId === ex.id);
+              const activeCount = linked.filter((w) => w.licenceStatus === 'active').length;
+              const expiredCount = linked.filter((w) => w.licenceStatus === 'expired').length;
+              return (
+                <div
+                  key={ex.id}
+                  className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                >
+                  <div>
+                    <div className="font-medium text-[#111315]">{ex.name}</div>
+                    <div className="text-[12px] text-[#525866] tabular-nums">
+                      Ends {ex.endDate} · {activeCount} active / {expiredCount} expired workspace(s)
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <SemanticStatus
+                      tone={
+                        ex.status === 'Closed'
+                          ? 'neutral'
+                          : ex.status === 'Reporting'
+                          ? 'warning'
+                          : 'info'
+                      }
+                      label={ex.status}
+                    />
+                    {ex.status !== 'Reporting' && ex.status !== 'Closed' && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={busyId === `rep-${ex.id}`}
+                        onClick={async () => {
+                          setBusyId(`rep-${ex.id}`);
+                          try {
+                            await runExhibitionReportingTransitionAdmin({
+                              exhibition: ex,
+                              workspaces,
+                              actorUid,
+                              actorName,
+                            });
+                            setFeedback(
+                              `Transitioned ${ex.name} to 5-day Reporting and notified exhibitors.`
+                            );
+                            await onMutated();
+                          } finally {
+                            setBusyId(null);
+                          }
+                        }}
+                      >
+                        <Clock className="w-3.5 h-3.5" />
+                        Open reporting
+                      </Button>
+                    )}
+                    {ex.status !== 'Closed' && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={busyId === `exp-${ex.id}`}
+                        onClick={async () => {
+                          setBusyId(`exp-${ex.id}`);
+                          try {
+                            const count = await expireOverdueWorkspacesAdmin({
+                              exhibition: ex,
+                              workspaces,
+                              actorUid,
+                              actorName,
+                            });
+                            setFeedback(
+                              `Closed ${ex.name} and locked ${count} workspace(s) to read-only archive while preserving financial & rental records.`
+                            );
+                            await onMutated();
+                          } finally {
+                            setBusyId(null);
+                          }
+                        }}
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                        Expire & close
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </SurfaceCard>
+      </div>
+
+      {/* Row 2: Live 30-Point MVCP Launch Readiness Audit (§28) */}
+      <SurfaceCard className="space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <Rocket className="w-5 h-5 text-[#111315] mt-0.5 shrink-0" />
+            <div>
+              <h2 className="font-display text-[17px] font-semibold text-[#111315]">
+                Commercial MVCP Launch Readiness Audit (§28)
+              </h2>
+              <p className="text-[13px] text-[#525866]">
+                Automated verification across all 6 roadmap pillars and live Firestore collections.
+              </p>
+            </div>
+          </div>
+          <SemanticStatus
+            tone={audit.passedCount === audit.totalCount ? 'success' : 'warning'}
+            label={`${audit.passedCount} / ${audit.totalCount} verified`}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {sections.map((sec) => {
+            const items = audit.items.filter((i) => i.section === sec);
+            const passed = items.filter((i) => i.passed).length;
+            return (
+              <div
+                key={sec}
+                className="p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9]/70 space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="text-[13px] font-semibold text-[#111315]">{sec}</div>
+                  <span className="font-mono text-[12px] font-medium text-[#525866] tabular-nums">
+                    {passed}/{items.length}
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {items.map((item) => (
+                    <div key={item.id} className="flex items-start gap-2 text-[12px]">
+                      {item.passed ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A] mt-0.5 shrink-0" />
+                      ) : (
+                        <ShieldAlert className="w-3.5 h-3.5 text-[#C96A09] mt-0.5 shrink-0" />
+                      )}
+                      <div>
+                        <div className="font-medium text-[#111315]">{item.title}</div>
+                        <div className="text-[11px] text-[#868E9C]">{item.evidence}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </SurfaceCard>
+    </div>
+  );
+}

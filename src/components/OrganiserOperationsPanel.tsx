@@ -1,0 +1,1284 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Mail,
+  Upload,
+  CreditCard,
+  Palette,
+  Megaphone,
+  RefreshCw,
+  Check,
+  Plus,
+  BarChart3,
+  ShieldCheck,
+  Download,
+  FileText,
+  CalendarPlus,
+} from 'lucide-react';
+import { Exhibition, ExhibitorWorkspace } from '../firebase/kaptService';
+import {
+  Announcement,
+  bulkImportInvitations,
+  Invitation,
+  LicenceBatch,
+  listAnnouncementsForExhibition,
+  listInvitationsForOrganiser,
+  listLicenceBatchesForOrganiser,
+  publishAnnouncement,
+  purchaseLicenceBatch,
+  resendInvitation,
+  sendExhibitorInvitation,
+  updateExhibitionBranding,
+} from '../firebase/phase2Service';
+import {
+  EngagementStat,
+  listEngagementStatsForExhibition,
+} from '../firebase/phase4Service';
+import {
+  downloadOrganiserPerformanceCsv,
+  downloadOrganiserPerformanceHtml,
+  renewExhibitionNextEdition,
+} from '../firebase/phase5Service';
+import { useAuth } from '../firebase/authContext';
+import {
+  Button,
+  CardHeader,
+  SemanticStatus,
+  SurfaceCard,
+} from '../design-system/components/Primitives';
+import {
+  AtmosphericInsightCard,
+  DotMatrixActivityChart,
+  HatchedBreakdownCard,
+  HatchedFunnelChart,
+  SteppedAreaChart,
+} from '../design-system/components/DataViz';
+
+export type OrganiserTab =
+  | 'overview'
+  | 'exhibitions'
+  | 'invitations'
+  | 'licences'
+  | 'analytics'
+  | 'branding'
+  | 'announcements';
+
+export function OrganiserOperationsPanel({
+  exhibitions,
+  orgWorkspaces,
+  onExhibitionUpdated,
+  activeTab,
+  onTabChange,
+  onNewExhibition,
+}: {
+  exhibitions: Exhibition[];
+  orgWorkspaces: ExhibitorWorkspace[];
+  onExhibitionUpdated: () => Promise<void>;
+  activeTab: OrganiserTab;
+  onTabChange: (tab: OrganiserTab) => void;
+  onNewExhibition: () => void;
+}) {
+  const { user, profile, isSuperAdmin } = useAuth();
+  const [selectedExId, setSelectedExId] = useState<string>(exhibitions[0]?.id ?? '');
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [batches, setBatches] = useState<LicenceBatch[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [engagementStats, setEngagementStats] = useState<EngagementStat[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  // Single invite state
+  const [companyName, setCompanyName] = useState('');
+  const [contactName, setContactName] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [standNumber, setStandNumber] = useState('');
+
+  // CSV bulk import state
+  const [csvText, setCsvText] = useState('');
+  const [showCsvBox, setShowCsvBox] = useState(false);
+
+  // Licence purchase state
+  const [batchCount, setBatchCount] = useState(1);
+
+  // Branding state
+  const selectedEx = useMemo(
+    () => exhibitions.find((e) => e.id === selectedExId) ?? exhibitions[0],
+    [exhibitions, selectedExId]
+  );
+  const [brandColor, setBrandColor] = useState(selectedEx?.primaryColor || '#1D4ED8');
+  const [welcomeMsg, setWelcomeMsg] = useState('Welcome to your exhibition workspace. Prepare your stand, rentals, and visitor meetings.');
+  const [tagline, setTagline] = useState('Official Exhibitor Portal');
+
+  // Announcement state
+  const [annTitle, setAnnTitle] = useState('');
+  const [annBody, setAnnBody] = useState('');
+
+  useEffect(() => {
+    if (exhibitions.length > 0 && !selectedExId) {
+      setSelectedExId(exhibitions[0].id);
+    }
+  }, [exhibitions, selectedExId]);
+
+  useEffect(() => {
+    if (selectedEx) {
+      setBrandColor(selectedEx.primaryColor || '#1D4ED8');
+      const exTyped = selectedEx as Exhibition & { welcomeMessage?: string; bannerTagline?: string };
+      setWelcomeMsg(
+        exTyped.welcomeMessage ||
+          'Welcome to your exhibition workspace. Prepare your stand, rentals, and visitor meetings.'
+      );
+      setTagline(exTyped.bannerTagline || 'Official Exhibitor Portal');
+    }
+  }, [selectedEx?.id]);
+
+  const loadOperations = async () => {
+    if (!user) return;
+    setLoading(true);
+    try {
+      const [invList, batchList] = await Promise.all([
+        listInvitationsForOrganiser(user.uid),
+        listLicenceBatchesForOrganiser(user.uid),
+      ]);
+      setInvitations(invList);
+      setBatches(batchList);
+
+      if (selectedEx) {
+        const [annList, statsList] = await Promise.all([
+          listAnnouncementsForExhibition(selectedEx.id),
+          listEngagementStatsForExhibition(selectedEx.id, user.uid),
+        ]);
+        setAnnouncements(annList);
+        setEngagementStats(statsList);
+      } else {
+        setEngagementStats([]);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadOperations();
+  }, [user?.uid, selectedEx?.id]);
+
+  const parsedCsvRows = useMemo(() => {
+    return csvText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !line.toLowerCase().startsWith('companyname'))
+      .map((line) => {
+        const [comp = '', cName = '', cEmail = '', stand = ''] = line.split(',').map((s) => s.trim());
+        return { companyName: comp, contactName: cName, contactEmail: cEmail, standNumber: stand };
+      })
+      .filter((r) => r.companyName.length >= 2 && r.contactEmail.includes('@'));
+  }, [csvText]);
+
+  if (!user) return null;
+  const orgName = profile?.organisationName || exhibitions[0]?.organiserName || 'East Africa Aviation Forum';
+
+  if (exhibitions.length === 0) {
+    return (
+      <SurfaceCard className="py-10 text-center space-y-3">
+        <h2 className="font-display text-[20px] font-semibold text-[#111315]">
+          No exhibitions under this organiser workspace yet
+        </h2>
+        <p className="text-[14px] text-[#525866] max-w-md mx-auto">
+          Create your first exhibition or click "Seed data" in the top bar to load sample events, licences, and exhibitor invitations.
+        </p>
+        <div className="flex justify-center">
+          <Button variant="primary" size="sm" onClick={onNewExhibition}>
+            <Plus className="w-4 h-4" />
+            New exhibition
+          </Button>
+        </div>
+      </SurfaceCard>
+    );
+  }
+
+  const totalPurchased = batches.reduce((acc, b) => acc + b.licenceQuantity, 0);
+  const totalAssigned = batches.reduce((acc, b) => acc + b.assignedCount, 0);
+  const availableLicences = Math.max(0, totalPurchased - totalAssigned);
+  const organiserEarnings = batches.reduce((acc, b) => acc + b.organiserShareAmount, 0);
+  const activeBatchWithRoom = batches.find((b) => b.assignedCount < b.licenceQuantity);
+  const acceptedInvites = invitations.filter((i) => i.status === 'accepted').length;
+
+  const handleSendSingleInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedEx || !companyName.trim() || !contactEmail.trim()) return;
+    setFeedback(null);
+    await sendExhibitorInvitation({
+      exhibition: selectedEx,
+      organiserUid: user.uid,
+      organiserName: orgName,
+      companyName: companyName.trim(),
+      contactName: contactName.trim(),
+      contactEmail: contactEmail.trim(),
+      standNumber: standNumber.trim(),
+      batchToConsume: activeBatchWithRoom,
+    });
+    setCompanyName('');
+    setContactName('');
+    setContactEmail('');
+    setStandNumber('');
+    setFeedback('Invitation dispatched via exhibitors@kapt.com.');
+    await loadOperations();
+  };
+
+  const handleBulkCsvSubmit = async () => {
+    if (!selectedEx || parsedCsvRows.length === 0) return;
+    setFeedback(null);
+    const count = await bulkImportInvitations({
+      exhibition: selectedEx,
+      organiserUid: user.uid,
+      organiserName: orgName,
+      rows: parsedCsvRows,
+      batchToConsume: activeBatchWithRoom,
+    });
+    setCsvText('');
+    setShowCsvBox(false);
+    setFeedback(`Dispatched ${count} exhibitor invitations via exhibitors@kapt.com.`);
+    await loadOperations();
+  };
+
+  const handleCsvFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setCsvText(reader.result);
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const handlePurchaseBatch = async () => {
+    if (!selectedEx) return;
+    setFeedback(null);
+    await purchaseLicenceBatch({
+      exhibition: selectedEx,
+      organiserUid: user.uid,
+      organiserName: orgName,
+      organiserEmail: user.email || '',
+      batchCount,
+    });
+    setFeedback(`Issued invoice for ${batchCount * 50} exhibitor licences via billing@kapt.com.`);
+    await loadOperations();
+  };
+
+  const handleSaveBranding = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedEx) return;
+    setFeedback(null);
+    await updateExhibitionBranding({
+      exhibitionId: selectedEx.id,
+      primaryColor: brandColor,
+      welcomeMessage: welcomeMsg,
+      bannerTagline: tagline,
+    });
+    await onExhibitionUpdated();
+    setFeedback('White-label exhibition branding updated across exhibitor workspaces.');
+  };
+
+  const handlePublishAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedEx || !annTitle.trim() || !annBody.trim()) return;
+    setFeedback(null);
+    await publishAnnouncement({
+      exhibitionId: selectedEx.id,
+      organiserUid: user.uid,
+      title: annTitle.trim(),
+      body: annBody.trim(),
+    });
+    setAnnTitle('');
+    setAnnBody('');
+    setFeedback('Announcement published to exhibitor workspaces.');
+    await loadOperations();
+  };
+
+  const totalInteractions = engagementStats.reduce((s, st) => s + st.interactionsCount, 0);
+  const totalUniqueVisitors = engagementStats.reduce((s, st) => s + st.uniqueVisitorsCount, 0);
+  const totalBookedMeetings = engagementStats.reduce((s, st) => s + st.appointmentsCount, 0);
+  const totalQrScans = engagementStats.reduce((s, st) => s + st.qrScansCount, 0);
+  const topStands = engagementStats.slice(0, 4);
+
+  const tabHeading =
+    activeTab === 'overview'
+      ? 'Overview'
+      : activeTab === 'exhibitions'
+      ? 'Managed exhibitions'
+      : activeTab === 'invitations'
+      ? 'Invitations & CSV'
+      : activeTab === 'licences'
+      ? 'Licences & billing'
+      : activeTab === 'analytics'
+      ? 'Engagement analytics'
+      : activeTab === 'branding'
+      ? 'Exhibition branding'
+      : 'Announcements';
+
+  return (
+    <div className="space-y-6">
+      {/* Dashboard Page Title + Active Exhibition Selector (matches screenshot toolbar) */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <p className="text-[13px] text-[#525866]">
+            {orgName} · Organiser Portal
+          </p>
+          <h1 className="font-display text-[30px] font-semibold tracking-[-0.025em] text-[#111315] mt-0.5">
+            {tabHeading}
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            id="org-ex-select"
+            aria-label="Active exhibition"
+            value={selectedEx?.id || ''}
+            onChange={(e) => setSelectedExId(e.target.value)}
+            className="h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px] font-medium text-[#111315]"
+          >
+            {exhibitions.map((ex) => (
+              <option key={ex.id} value={ex.id}>
+                {ex.name}
+              </option>
+            ))}
+          </select>
+          <Button variant="primary" size="sm" onClick={onNewExhibition}>
+            <Plus className="w-3.5 h-3.5" />
+            New exhibition
+          </Button>
+        </div>
+      </div>
+
+      {feedback && (
+        <div className="p-3.5 rounded-[12px] bg-[#F0FDF4] border border-[#BBF7D0] text-[13px] text-[#15803D] flex items-center gap-2">
+          <Check className="w-4 h-4 shrink-0" />
+          <span>{feedback}</span>
+        </div>
+      )}
+
+      {/* TAB 0: Bento Overview Dashboard */}
+      {activeTab === 'overview' && (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div className="lg:col-span-8">
+              <HatchedFunnelChart
+                title="Exhibitor onboarding funnel"
+                initialActiveId="workspaces"
+                stages={[
+                  {
+                    id: 'expected',
+                    label: 'Target Booths',
+                    valueLabel: String(selectedEx?.expectedExhibitors ?? 400),
+                    percentHeight: 90,
+                    metricDetail: `${selectedEx?.expectedExhibitors ?? 400} expected`,
+                    conversionLabel: 'Show capacity',
+                    deltaLabel: selectedEx?.city || 'Global',
+                  },
+                  {
+                    id: 'licences',
+                    label: 'Licences Held',
+                    valueLabel: String(totalPurchased),
+                    percentHeight: 72,
+                    metricDetail: `${totalPurchased} licences`,
+                    conversionLabel: `${batches.length} batches`,
+                    deltaLabel: `${availableLicences} remaining`,
+                  },
+                  {
+                    id: 'invited',
+                    label: 'Invited',
+                    valueLabel: String(invitations.length),
+                    percentHeight: 54,
+                    metricDetail: `${invitations.length} invited`,
+                    conversionLabel: `${totalAssigned} assigned`,
+                    deltaLabel: 'exhibitors@kapt.com',
+                  },
+                  {
+                    id: 'workspaces',
+                    label: 'Active Portals',
+                    valueLabel: String(orgWorkspaces.length),
+                    percentHeight: 42,
+                    metricDetail: `${orgWorkspaces.length} live`,
+                    conversionLabel: `${acceptedInvites} via invite`,
+                    deltaLabel: 'Active workspaces',
+                  },
+                  {
+                    id: 'ready',
+                    label: 'Show Ready',
+                    valueLabel: String(orgWorkspaces.filter((w) => w.readinessPercent >= 50).length),
+                    percentHeight: 28,
+                    metricDetail: `${orgWorkspaces.filter((w) => w.readinessPercent >= 50).length} ready`,
+                    conversionLabel: '>= 50% checklist',
+                    deltaLabel: 'On track',
+                  },
+                ]}
+              />
+            </div>
+
+            <div className="lg:col-span-4">
+              <HatchedBreakdownCard
+                title="Organiser 20% licence share"
+                heroAmount={`$${organiserEarnings.toLocaleString()}`}
+                deltaLabel={`${totalPurchased} total licences`}
+                rows={[
+                  {
+                    label: 'Assigned licences',
+                    amountLabel: `${totalAssigned} / ${totalPurchased}`,
+                    percent: totalPurchased ? (totalAssigned / totalPurchased) * 100 : 0,
+                    hatchClass: 'kapt-hatch-emerald',
+                  },
+                  {
+                    label: 'Available pool',
+                    amountLabel: `${availableLicences} licences`,
+                    percent: totalPurchased ? (availableLicences / totalPurchased) * 100 : 0,
+                    hatchClass: 'kapt-hatch-cobalt',
+                  },
+                  {
+                    label: 'Verified exhibitions',
+                    amountLabel: `${exhibitions.filter((e) => e.partnershipVerified).length} / ${exhibitions.length}`,
+                    percent: exhibitions.length
+                      ? (exhibitions.filter((e) => e.partnershipVerified).length / exhibitions.length) * 100
+                      : 0,
+                    hatchClass: 'kapt-hatch-amber',
+                  },
+                ]}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div className="lg:col-span-4">
+              <SteppedAreaChart
+                title="Activation velocity"
+                highlightValue={`${orgWorkspaces.length} live`}
+                points={[
+                  { label: 'W1', value: 18 },
+                  { label: 'W2', value: 32 },
+                  { label: 'W3', value: 48 },
+                  { label: 'W4', value: 65 },
+                  { label: 'W5', value: 78 },
+                  { label: 'Now', value: 92 },
+                ]}
+              />
+            </div>
+
+            <div className="lg:col-span-4">
+              <DotMatrixActivityChart
+                title="Exhibitor invitations"
+                heroValue={`${invitations.length}`}
+                comparisonText={`${acceptedInvites} accepted · ${invitations.filter((i) => i.status === 'sent').length} pending`}
+                peakLabel="Active batch"
+                accent="emerald"
+                columns={[
+                  { label: 'Mon', count: 1, dots: 1 },
+                  { label: 'Tue', count: 3, dots: 3 },
+                  { label: 'Wed', count: 5, dots: 5, isPeak: true },
+                  { label: 'Thu', count: 2, dots: 2 },
+                  { label: 'Fri', count: 4, dots: 4 },
+                  { label: 'Sat', count: 2, dots: 2 },
+                  { label: 'Sun', count: 1, dots: 1 },
+                ]}
+              />
+            </div>
+
+            <div className="lg:col-span-4">
+              <AtmosphericInsightCard
+                slides={[
+                  {
+                    kicker: 'Organiser revenue',
+                    metric: `$${organiserEarnings.toLocaleString()}`,
+                    headline: '20% share earned on every licence batch',
+                    detail: 'Each 50-licence batch ($5,000 gross) allocates $1,000 directly to your organiser account.',
+                  },
+                  {
+                    kicker: 'Active exhibition',
+                    metric: `${selectedEx?.expectedExhibitors ?? 0}`,
+                    headline: selectedEx?.name || 'Exhibition readiness',
+                    detail: `${selectedEx?.venue || 'Venue'} · ${selectedEx?.startDate || 'TBD'}`,
+                  },
+                  {
+                    kicker: 'White-label portal',
+                    metric: 'Live',
+                    headline: 'Branded workspaces carry your colours',
+                    detail: 'Update portal colours and announcements anytime from the Branding tab.',
+                  },
+                ]}
+              />
+            </div>
+          </div>
+
+          <SurfaceCard>
+            <CardHeader
+              title="Quick actions & recent invitations"
+              subtitle="Jump directly into invitations, batch ordering, or branding."
+              action={
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" size="sm" onClick={() => onTabChange('invitations')}>
+                    <Mail className="w-3.5 h-3.5" />
+                    Invite exhibitors
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => onTabChange('licences')}>
+                    <CreditCard className="w-3.5 h-3.5" />
+                    Order batch
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => onTabChange('analytics')}>
+                    <BarChart3 className="w-3.5 h-3.5" />
+                    Analytics ({totalInteractions})
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => onTabChange('branding')}>
+                    <Palette className="w-3.5 h-3.5" />
+                    Branding
+                  </Button>
+                </div>
+              }
+            />
+            {invitations.length === 0 ? (
+              <div className="py-6 text-[13px] text-[#525866]">
+                No exhibitor invitations dispatched yet.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#F2F4F7] text-[13px]">
+                {invitations.slice(0, 4).map((inv) => (
+                  <div key={inv.id} className="py-3 flex items-center justify-between gap-3">
+                    <div>
+                      <div className="font-medium text-[#111315]">{inv.companyName}</div>
+                      <div className="text-[12px] text-[#525866]">
+                        {inv.contactEmail} · Stand {inv.standNumber || 'TBD'}
+                      </div>
+                    </div>
+                    <SemanticStatus
+                      tone={inv.status === 'accepted' ? 'success' : 'warning'}
+                      label={inv.status === 'accepted' ? 'Activated' : 'Invited'}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </SurfaceCard>
+        </div>
+      )}
+
+      {/* TAB: Managed Exhibitions */}
+      {activeTab === 'exhibitions' && (
+        <SurfaceCard>
+          <CardHeader
+            title="Managed exhibitions"
+            subtitle="Track verification status, capacity, and dates across your portfolio."
+            action={
+              <Button variant="primary" size="sm" onClick={onNewExhibition}>
+                <Plus className="w-3.5 h-3.5" />
+                Create exhibition
+              </Button>
+            }
+          />
+          <div className="divide-y divide-[#F2F4F7]">
+            {exhibitions.map((ex) => (
+              <div
+                key={ex.id}
+                className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div>
+                  <div className="text-[14px] font-semibold text-[#111315]">{ex.name}</div>
+                  <div className="text-[12px] text-[#525866] mt-0.5 tabular-nums">
+                    {ex.startDate} → {ex.endDate} · {ex.venue}, {ex.city}, {ex.country} · {ex.expectedExhibitors} expected
+                  </div>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <SemanticStatus
+                    tone={
+                      ex.partnershipVerified
+                        ? 'success'
+                        : ex.status === 'Cancelled'
+                        ? 'danger'
+                        : 'warning'
+                    }
+                    label={ex.status}
+                  />
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={async () => {
+                      setFeedback(null);
+                      const newId = await renewExhibitionNextEdition({
+                        exhibition: ex,
+                        organiserUid: user.uid,
+                        actorName: orgName,
+                        asAdmin: isSuperAdmin,
+                      });
+                      setSelectedExId(newId);
+                      setFeedback(`Created next-year edition for ${ex.name} preserving branding and venue.`);
+                      await onExhibitionUpdated();
+                    }}
+                  >
+                    <CalendarPlus className="w-3.5 h-3.5" />
+                    Renew +1 yr
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedExId(ex.id);
+                      onTabChange('branding');
+                    }}
+                  >
+                    Configure
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </SurfaceCard>
+      )}
+
+      {/* TAB 1: Invitations & CSV Import */}
+      {activeTab === 'invitations' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <SurfaceCard className="lg:col-span-5 space-y-5">
+            <CardHeader
+              title="Invite exhibitor"
+              subtitle="Send an individual workspace invitation or bulk import via CSV."
+              action={
+                <Button variant="secondary" size="sm" onClick={() => setShowCsvBox((v) => !v)}>
+                  <Upload className="w-3.5 h-3.5" />
+                  {showCsvBox ? 'Single invite' : 'CSV import'}
+                </Button>
+              }
+            />
+
+            {showCsvBox ? (
+              <div className="space-y-4">
+                <div className="text-[12px] text-[#525866]">
+                  Format: <code className="font-mono text-[#111315]">companyName,contactName,contactEmail,standNumber</code>
+                </div>
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={handleCsvFileUpload}
+                  aria-label="Upload exhibitor CSV"
+                  className="block w-full text-[12px] text-[#525866] file:mr-3 file:py-1.5 file:px-3 file:rounded-[8px] file:border file:border-[#E5E7EB] file:bg-white file:text-[12px] file:font-medium file:text-[#111315]"
+                />
+                <textarea
+                  rows={5}
+                  value={csvText}
+                  onChange={(e) => setCsvText(e.target.value)}
+                  placeholder={'AeroTech Africa,Grace Wanjiku,grace@aerotech.co.ke,B12\nSkyLogistics,David Osei,david@skylogistics.com,C04'}
+                  className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                />
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] text-[#525866] tabular-nums">
+                    {parsedCsvRows.length} valid rows detected
+                  </span>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={parsedCsvRows.length === 0}
+                    onClick={handleBulkCsvSubmit}
+                  >
+                    Import & send ({parsedCsvRows.length})
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleSendSingleInvite} className="space-y-3.5">
+                <div>
+                  <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="inv-comp">
+                    Exhibiting company
+                  </label>
+                  <input
+                    id="inv-comp"
+                    required
+                    minLength={2}
+                    value={companyName}
+                    onChange={(e) => setCompanyName(e.target.value)}
+                    placeholder="Global Aviation Ltd"
+                    className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="inv-cname">
+                      Contact person
+                    </label>
+                    <input
+                      id="inv-cname"
+                      required
+                      value={contactName}
+                      onChange={(e) => setContactName(e.target.value)}
+                      placeholder="James Morgan"
+                      className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="inv-stand">
+                      Stand number
+                    </label>
+                    <input
+                      id="inv-stand"
+                      value={standNumber}
+                      onChange={(e) => setStandNumber(e.target.value)}
+                      placeholder="Stand B12"
+                      className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="inv-email">
+                    Business email
+                  </label>
+                  <input
+                    id="inv-email"
+                    type="email"
+                    required
+                    value={contactEmail}
+                    onChange={(e) => setContactEmail(e.target.value)}
+                    placeholder="exhibitor@company.com"
+                    className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                  />
+                </div>
+                <Button type="submit" variant="primary" className="w-full">
+                  <Mail className="w-4 h-4" />
+                  Send invitation
+                </Button>
+              </form>
+            )}
+          </SurfaceCard>
+
+          <SurfaceCard className="lg:col-span-7">
+            <CardHeader
+              title="Sent invitations & activation tracking"
+              subtitle="Resend reminders to exhibitors who have not yet activated their workspace."
+            />
+            {loading ? (
+              <div className="py-6 text-[13px] text-[#525866]">Loading invitations...</div>
+            ) : invitations.length === 0 ? (
+              <div className="py-8 text-center text-[13px] text-[#525866]">
+                No invitations sent yet. Use the form on the left to invite your first exhibitor.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
+                      <th className="py-2 pr-3">Company</th>
+                      <th className="py-2 px-3">Stand</th>
+                      <th className="py-2 px-3">Status</th>
+                      <th className="py-2 pl-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
+                    {invitations.map((inv) => (
+                      <tr key={inv.id} className="h-[46px]">
+                        <td className="py-2.5 pr-3">
+                          <div className="font-medium text-[#111315]">{inv.companyName}</div>
+                          <div className="text-[12px] text-[#868E9C]">{inv.contactEmail}</div>
+                        </td>
+                        <td className="py-2.5 px-3 text-[#525866]">{inv.standNumber || 'TBD'}</td>
+                        <td className="py-2.5 px-3">
+                          <SemanticStatus
+                            tone={inv.status === 'accepted' ? 'success' : 'warning'}
+                            label={
+                              inv.status === 'accepted'
+                                ? 'Activated'
+                                : `Sent (${inv.sentCount}×)`
+                            }
+                          />
+                        </td>
+                        <td className="py-2.5 pl-3 text-right">
+                          {inv.status === 'sent' && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={async () => {
+                                await resendInvitation(inv, user.uid);
+                                setFeedback(`Reminder resent to ${inv.contactEmail}.`);
+                                await loadOperations();
+                              }}
+                            >
+                              <RefreshCw className="w-3.5 h-3.5" />
+                              Resend
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </SurfaceCard>
+        </div>
+      )}
+
+      {/* TAB 2: Licences & Billing (Batches of 50) */}
+      {activeTab === 'licences' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <SurfaceCard className="lg:col-span-5 space-y-5">
+            <CardHeader
+              title="Order exhibitor licence batch"
+              subtitle="Standard batches of 50 licences ($5,000 gross · 80% KAPT / 20% Organiser)."
+            />
+            <div className="space-y-4">
+              <div>
+                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="batch-qty">
+                  Number of 50-licence batches
+                </label>
+                <input
+                  id="batch-qty"
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={batchCount}
+                  onChange={(e) => setBatchCount(Math.max(1, Number(e.target.value) || 1))}
+                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[14px] font-mono tabular-nums"
+                />
+              </div>
+
+              <div className="p-4 rounded-[14px] bg-[#F6F7F9] border border-[#E5E7EB]/80 space-y-2 text-[13px]">
+                <div className="flex justify-between">
+                  <span className="text-[#525866]">Total licences</span>
+                  <span className="font-mono font-semibold text-[#111315] tabular-nums">
+                    {(batchCount * 50).toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#525866]">Gross value ($100 each)</span>
+                  <span className="font-mono text-[#111315] tabular-nums">
+                    ${(batchCount * 5000).toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#525866]">KAPT payable (80%)</span>
+                  <span className="font-mono font-semibold text-[#111315] tabular-nums">
+                    ${(batchCount * 4000).toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-[#E5E7EB]">
+                  <span className="text-[#15803D] font-medium">Organiser earnings (20%)</span>
+                  <span className="font-mono font-semibold text-[#15803D] tabular-nums">
+                    ${(batchCount * 1000).toLocaleString()}
+                  </span>
+                </div>
+              </div>
+
+              <Button variant="primary" className="w-full" onClick={handlePurchaseBatch}>
+                <CreditCard className="w-4 h-4" />
+                Issue invoice & allocate batch
+              </Button>
+            </div>
+          </SurfaceCard>
+
+          <SurfaceCard className="lg:col-span-7">
+            <CardHeader
+              title="Licence batches & invoices"
+              subtitle="All outstanding invoices must be settled 1 day before the exhibition opens."
+            />
+            {batches.length === 0 ? (
+              <div className="py-8 text-center text-[13px] text-[#525866]">
+                No licence batches purchased yet.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
+                      <th className="py-2 pr-3">Invoice</th>
+                      <th className="py-2 px-3">Licences</th>
+                      <th className="py-2 px-3">Deadline</th>
+                      <th className="py-2 px-3">Status</th>
+                      <th className="py-2 pl-3 text-right">KAPT Payable</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
+                    {batches.map((b) => (
+                      <tr key={b.id} className="h-[46px]">
+                        <td className="py-2.5 pr-3">
+                          <div className="font-mono font-medium text-[#111315]">{b.invoiceNumber}</div>
+                          <div className="text-[12px] text-[#868E9C]">{b.exhibitionName}</div>
+                        </td>
+                        <td className="py-2.5 px-3 tabular-nums text-[#525866]">
+                          {b.assignedCount} / {b.licenceQuantity}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-[12px] text-[#525866] tabular-nums">
+                          {b.paymentDeadline}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <SemanticStatus
+                            tone={
+                              b.paymentStatus === 'Paid'
+                                ? 'success'
+                                : b.paymentStatus === 'Overdue'
+                                ? 'danger'
+                                : 'warning'
+                            }
+                            label={b.paymentStatus}
+                          />
+                        </td>
+                        <td className="py-2.5 pl-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
+                          ${b.kaptShareAmount.toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </SurfaceCard>
+        </div>
+      )}
+
+      {/* TAB 3: White-Label Exhibition Branding (§21.1) */}
+      {activeTab === 'branding' && selectedEx && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <SurfaceCard className="lg:col-span-6">
+            <CardHeader
+              title="Exhibition workspace branding"
+              subtitle="Customise exhibitor portals on the shared KAPT platform without separate codebases."
+            />
+            <form onSubmit={handleSaveBranding} className="space-y-4">
+              <div>
+                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="br-color">
+                  Primary exhibition colour
+                </label>
+                <div className="flex items-center gap-3">
+                  <input
+                    id="br-color"
+                    type="color"
+                    value={brandColor}
+                    onChange={(e) => setBrandColor(e.target.value)}
+                    className="h-10 w-14 rounded-[8px] border border-[#E5E7EB] bg-white p-1 cursor-pointer"
+                  />
+                  <span className="font-mono text-[13px] text-[#111315]">{brandColor}</span>
+                </div>
+              </div>
+              <div>
+                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="br-tag">
+                  Portal subtitle
+                </label>
+                <input
+                  id="br-tag"
+                  value={tagline}
+                  onChange={(e) => setTagline(e.target.value)}
+                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="br-msg">
+                  Exhibitor welcome message
+                </label>
+                <textarea
+                  id="br-msg"
+                  rows={3}
+                  value={welcomeMsg}
+                  onChange={(e) => setWelcomeMsg(e.target.value)}
+                  className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                />
+              </div>
+              <Button type="submit" variant="primary">
+                <Palette className="w-4 h-4" />
+                Save branding
+              </Button>
+            </form>
+          </SurfaceCard>
+
+          <SurfaceCard className="lg:col-span-6 space-y-4">
+            <CardHeader
+              title="Live exhibitor workspace preview"
+              subtitle="Includes discreet Powered by KAPT identity per §21.3."
+            />
+            <div className="rounded-[16px] overflow-hidden border border-[#E5E7EB]">
+              <div style={{ backgroundColor: brandColor }} className="p-6 text-white">
+                <div className="flex items-center justify-between text-[12px] text-white/80">
+                  <span>{tagline}</span>
+                  <span>Powered by KAPT</span>
+                </div>
+                <h4 className="font-display text-[22px] font-semibold mt-3">
+                  {selectedEx.name}
+                </h4>
+                <p className="text-[13px] text-white/90 mt-1.5 leading-relaxed">{welcomeMsg}</p>
+              </div>
+              <div className="bg-white p-4 flex items-center justify-between text-[12px] text-[#525866]">
+                <span>{selectedEx.venue}, {selectedEx.city}</span>
+                <span className="font-mono tabular-nums">{selectedEx.startDate}</span>
+              </div>
+            </div>
+          </SurfaceCard>
+        </div>
+      )}
+
+      {/* TAB 4: Announcements (ORG-11) */}
+      {activeTab === 'announcements' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <SurfaceCard className="lg:col-span-5">
+            <CardHeader
+              title="Publish announcement"
+              subtitle="Broadcast operational deadlines and shipping updates to all exhibitors."
+            />
+            <form onSubmit={handlePublishAnnouncement} className="space-y-3.5">
+              <div>
+                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="ann-title">
+                  Headline
+                </label>
+                <input
+                  id="ann-title"
+                  required
+                  minLength={2}
+                  value={annTitle}
+                  onChange={(e) => setAnnTitle(e.target.value)}
+                  placeholder="Build-up pass collection schedule"
+                  className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="ann-body">
+                  Message
+                </label>
+                <textarea
+                  id="ann-body"
+                  rows={4}
+                  required
+                  minLength={2}
+                  value={annBody}
+                  onChange={(e) => setAnnBody(e.target.value)}
+                  placeholder="Loading bay slots open 48 hours prior to opening..."
+                  className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                />
+              </div>
+              <Button type="submit" variant="primary" className="w-full">
+                <Megaphone className="w-4 h-4" />
+                Publish announcement
+              </Button>
+            </form>
+          </SurfaceCard>
+
+          <SurfaceCard className="lg:col-span-7">
+            <CardHeader
+              title="Published announcements"
+              subtitle="Displayed inside every linked exhibitor workspace."
+            />
+            {announcements.length === 0 ? (
+              <div className="py-8 text-center text-[13px] text-[#525866]">
+                No announcements published for this exhibition yet.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#F2F4F7]">
+                {announcements.map((a) => (
+                  <div key={a.id} className="py-3.5">
+                    <div className="font-display text-[15px] font-semibold text-[#111315]">
+                      {a.title}
+                    </div>
+                    <p className="text-[13px] text-[#525866] mt-1">{a.body}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </SurfaceCard>
+        </div>
+      )}
+
+      {/* TAB 5: Aggregate Engagement Analytics (§9.3, ORG-09, ORG-10) */}
+      {activeTab === 'analytics' && (
+        <div className="space-y-6">
+          <SurfaceCard padding="p-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <ShieldCheck className="w-4 h-4 text-[#15803D] mt-0.5 shrink-0" />
+                <div className="text-[13px] text-[#525866]">
+                  <span className="font-semibold text-[#111315]">Privacy boundary enforced: </span>
+                  Organisers see aggregate interaction volumes, QR check-in counts, and stand appointment totals only. Confidential exhibitor leads, contact PII, budgets, and builder quotes remain strictly private.
+                </div>
+              </div>
+              {selectedEx && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      downloadOrganiserPerformanceCsv({
+                        exhibition: selectedEx,
+                        orgWorkspaces,
+                        batches,
+                        engagementStats,
+                      });
+                      setFeedback(`Exported non-PII CSV report for ${selectedEx.name}.`);
+                    }}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Export CSV
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      downloadOrganiserPerformanceHtml({
+                        exhibition: selectedEx,
+                        orgWorkspaces,
+                        batches,
+                        engagementStats,
+                      });
+                      setFeedback(`Downloaded aggregate HTML report for ${selectedEx.name}.`);
+                    }}
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    Performance report
+                  </Button>
+                </div>
+              )}
+            </div>
+          </SurfaceCard>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <SurfaceCard padding="p-4">
+              <div className="text-[12px] text-[#525866]">Recorded visitor interactions</div>
+              <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+                {totalInteractions.toLocaleString()}
+              </div>
+              <div className="text-[11px] text-[#868E9C] mt-1 tabular-nums">
+                {totalQrScans.toLocaleString()} QR + {totalBookedMeetings.toLocaleString()} bookings
+              </div>
+            </SurfaceCard>
+
+            <SurfaceCard padding="p-4">
+              <div className="text-[12px] text-[#525866]">Unique recorded visitors</div>
+              <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+                {totalUniqueVisitors.toLocaleString()}
+              </div>
+              <div className="text-[11px] text-[#868E9C] mt-1">
+                Deduplicated per stand visit
+              </div>
+            </SurfaceCard>
+
+            <SurfaceCard padding="p-4">
+              <div className="text-[12px] text-[#525866]">Appointments booked</div>
+              <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+                {totalBookedMeetings.toLocaleString()}
+              </div>
+              <div className="text-[11px] text-[#868E9C] mt-1">
+                Scheduled floor meetings
+              </div>
+            </SurfaceCard>
+
+            <SurfaceCard padding="p-4">
+              <div className="text-[12px] text-[#525866]">Active engaged stands</div>
+              <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+                {engagementStats.length}
+              </div>
+              <div className="text-[11px] text-[#868E9C] mt-1 truncate">
+                {selectedEx?.name}
+              </div>
+            </SurfaceCard>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div className="lg:col-span-6">
+              <HatchedBreakdownCard
+                title="Most engaged exhibition stands"
+                heroAmount={`${totalInteractions.toLocaleString()}`}
+                deltaLabel={`${engagementStats.length} stands active`}
+                rows={
+                  topStands.length > 0
+                    ? topStands.map((st, idx) => ({
+                        label: `Stand ${st.standNumber} · ${st.companyName}`,
+                        amountLabel: `${st.interactionsCount} interactions`,
+                        percent: totalInteractions ? (st.interactionsCount / totalInteractions) * 100 : 0,
+                        hatchClass:
+                          idx === 0
+                            ? 'kapt-hatch-emerald'
+                            : idx === 1
+                            ? 'kapt-hatch-cobalt'
+                            : idx === 2
+                            ? 'kapt-hatch-amber'
+                            : 'kapt-hatch-rose',
+                      }))
+                    : [
+                        {
+                          label: 'No stand activity recorded yet',
+                          amountLabel: '0 interactions',
+                          percent: 0,
+                          hatchClass: 'kapt-hatch-cobalt',
+                        },
+                      ]
+                }
+              />
+            </div>
+
+            <div className="lg:col-span-6">
+              <DotMatrixActivityChart
+                title="Channel engagement mix"
+                heroValue={`${totalUniqueVisitors.toLocaleString()}`}
+                comparisonText={`${totalQrScans} QR scans · ${totalBookedMeetings} appointments`}
+                peakLabel={topStands[0] ? `Top: Stand ${topStands[0].standNumber}` : 'No activity yet'}
+                accent="cobalt"
+                columns={
+                  topStands.length > 0
+                    ? topStands.map((st, idx) => {
+                        const maxInt = Math.max(...topStands.map((s) => s.interactionsCount), 1);
+                        return {
+                          label: st.standNumber,
+                          count: st.interactionsCount,
+                          dots: Math.max(1, Math.min(6, Math.round((st.interactionsCount / maxInt) * 6))),
+                          isPeak: idx === 0 && st.interactionsCount > 0,
+                        };
+                      })
+                    : [
+                        { label: 'QR', count: 0, dots: 1 },
+                        { label: 'Book', count: 0, dots: 1 },
+                        { label: 'Unique', count: 0, dots: 1 },
+                      ]
+                }
+              />
+            </div>
+          </div>
+
+          <SurfaceCard>
+            <CardHeader
+              title="Stand-by-stand aggregate scorecard"
+              subtitle="Non-PII interaction counts across participating exhibitors in this exhibition."
+            />
+            {engagementStats.length === 0 ? (
+              <div className="py-8 text-center text-[13px] text-[#525866]">
+                No stand engagement counts recorded for this exhibition yet. Visitors connecting via Stand QR or public booking links will appear here automatically.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
+                      <th className="py-2 pr-3">Stand</th>
+                      <th className="py-2 px-3">Exhibitor</th>
+                      <th className="py-2 px-3 text-right">Unique visitors</th>
+                      <th className="py-2 px-3 text-right">QR scans</th>
+                      <th className="py-2 px-3 text-right">Appointments</th>
+                      <th className="py-2 pl-3 text-right">Total interactions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
+                    {engagementStats.map((st) => (
+                      <tr key={st.id} className="h-[46px]">
+                        <td className="py-2.5 pr-3 font-mono font-semibold text-[#111315]">
+                          {st.standNumber}
+                        </td>
+                        <td className="py-2.5 px-3 font-medium text-[#111315]">{st.companyName}</td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#525866]">
+                          {st.uniqueVisitorsCount.toLocaleString()}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#525866]">
+                          {st.qrScansCount.toLocaleString()}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#525866]">
+                          {st.appointmentsCount.toLocaleString()}
+                        </td>
+                        <td className="py-2.5 pl-3 text-right font-mono font-semibold tabular-nums text-[#111315]">
+                          {st.interactionsCount.toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </SurfaceCard>
+        </div>
+      )}
+    </div>
+  );
+}
