@@ -143,7 +143,10 @@ export function PublicCalendarPage({
   const [industryFilter, setIndustryFilter] = useState(() => readInitialFilterParam('industry', 'All industries'));
   const [monthFilter, setMonthFilter] = useState(() => readInitialFilterParam('month', 'All dates'));
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>(() => (readInitialFilterParam('view', 'list') === 'calendar' ? 'calendar' : 'list'));
-  const [sortBy, setSortBy] = useState<'date' | 'name' | 'country'>('date');
+  const [sortBy, setSortBy] = useState<'date' | 'name' | 'country'>(() => {
+    const saved = readInitialFilterParam('sort', 'date');
+    return saved === 'name' || saved === 'country' ? saved : 'date';
+  });
   const [selectedExhibition, setSelectedExhibition] = useState<Exhibition | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyNotice, setCopyNotice] = useState(false);
@@ -185,17 +188,19 @@ export function PublicCalendarPage({
   const [copiedStandLink, setCopiedStandLink] = useState(false);
 
   // Persist the public search/filters/view in the URL so filtered views can
-  // be shared and restored on load.
+  // be shared and restored on load. Unrelated query params (e.g. `exhibition`,
+  // `ws`, `mode`, `workspace`, `ticket`) are preserved.
   useEffect(() => {
-    const params = new URLSearchParams();
-    if (searchQuery.trim()) params.set('search', searchQuery.trim());
-    if (countryFilter !== 'All countries') params.set('country', countryFilter);
-    if (industryFilter !== 'All industries') params.set('industry', industryFilter);
-    if (monthFilter !== 'All dates') params.set('month', monthFilter);
-    if (viewMode !== 'list') params.set('view', viewMode);
-    if (sortBy !== 'date') params.set('sort', sortBy);
-    const qs = params.toString();
-    window.history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname);
+    const FILTER_KEYS = ['search', 'country', 'industry', 'month', 'view', 'sort'];
+    const url = new URL(window.location.href);
+    for (const key of FILTER_KEYS) url.searchParams.delete(key);
+    if (searchQuery.trim()) url.searchParams.set('search', searchQuery.trim());
+    if (countryFilter !== 'All countries') url.searchParams.set('country', countryFilter);
+    if (industryFilter !== 'All industries') url.searchParams.set('industry', industryFilter);
+    if (monthFilter !== 'All dates') url.searchParams.set('month', monthFilter);
+    if (viewMode !== 'list') url.searchParams.set('view', viewMode);
+    if (sortBy !== 'date') url.searchParams.set('sort', sortBy);
+    window.history.replaceState(null, '', url.toString());
   }, [searchQuery, countryFilter, industryFilter, monthFilter, viewMode, sortBy]);
 
   const loadExhibitions = async () => {
@@ -411,6 +416,40 @@ export function PublicCalendarPage({
         .map((s) => s.slotTime)
     );
   }, [bookedSlots, selectedDate]);
+
+  /** Open an exhibition as a routed detail view, pushing a history entry. */
+  const openExhibition = (ex: Exhibition) => {
+    setSelectedExhibition(ex);
+    const url = new URL(window.location.href);
+    url.searchParams.set('exhibition', ex.id);
+    window.history.pushState(null, '', url.toString());
+  };
+
+  /** Close the exhibition detail, popping the query params that scoped it. */
+  const closeExhibitionDetail = () => {
+    setSelectedExhibition(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('exhibition');
+    url.searchParams.delete('ws');
+    url.searchParams.delete('mode');
+    window.history.pushState(null, '', url.toString());
+  };
+
+  // Support browser back/forward + shared links for the exhibition detail.
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const exhibitionId = params.get('exhibition') || '';
+      if (!exhibitionId) {
+        setSelectedExhibition(null);
+        return;
+      }
+      const match = exhibitions.find((e) => e.id === exhibitionId);
+      if (match) setSelectedExhibition(match);
+    };
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
+  }, [exhibitions]);
 
   const handleCopyShareLink = async (ex: Exhibition) => {
     const url = `${window.location.origin}/?exhibition=${encodeURIComponent(ex.id)}`;
@@ -686,7 +725,7 @@ export function PublicCalendarPage({
           <button
             type="button"
             onClick={() => {
-              setSelectedExhibition(null);
+              closeExhibitionDetail();
               setTargetWorkspaceId('');
               setActionMessage(null);
               onClearInitialTarget?.();
@@ -1673,7 +1712,7 @@ export function PublicCalendarPage({
                 className="flex flex-col justify-between hover:border-[#111315]/25 transition-colors"
               >
                 <div
-                  onClick={() => setSelectedExhibition(ex)}
+                  onClick={() => openExhibition(ex)}
                   className="cursor-pointer"
                 >
                   <div className="flex items-start justify-between gap-4 mb-4">
@@ -1712,7 +1751,7 @@ export function PublicCalendarPage({
                   />
                   <button
                     type="button"
-                    onClick={() => setSelectedExhibition(ex)}
+                    onClick={() => openExhibition(ex)}
                     className="inline-flex items-center gap-1 text-[13px] font-medium text-[#111315] hover:underline cursor-pointer"
                   >
                     Exhibition details
@@ -1764,7 +1803,7 @@ export function PublicCalendarPage({
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() => setSelectedExhibition(ex)}
+                        onClick={() => openExhibition(ex)}
                       >
                         Exhibition details
                       </Button>

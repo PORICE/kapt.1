@@ -7,6 +7,13 @@ import { useConfirm } from '../design-system/components/Feedback';
 import { normaliseUrl } from '../utils/format';
 
 type SelectableRole = Exclude<UserRole, 'super_admin'>;
+type OnboardingStep = 'role' | 'details' | 'review';
+
+function readInitialOnboardingStep(): OnboardingStep {
+  if (typeof window === 'undefined') return 'role';
+  const saved = new URLSearchParams(window.location.search).get('step');
+  return saved === 'details' || saved === 'review' ? saved : 'role';
+}
 
 const ONBOARDING_DRAFT_KEY = 'kapt.onboardingDraft';
 
@@ -74,7 +81,7 @@ export function OnboardingView({
 }) {
   const { user, refreshProfile } = useAuth();
   const confirm = useConfirm();
-  const [step, setStep] = useState<'role' | 'details' | 'review'>('role');
+  const [step, setStep] = useState<OnboardingStep>(readInitialOnboardingStep);
   const [selectedRole, setSelectedRole] = useState<SelectableRole | null>(null);
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [organisationName, setOrganisationName] = useState('');
@@ -134,6 +141,24 @@ export function OnboardingView({
     website.trim() !== '' ||
     serviceLocations.trim() !== '' ||
     consentAccepted;
+
+  // Keep `?step=` in the URL so onboarding progress can be restored,
+  // shared, and navigated with browser back/forward.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (step === 'role') url.searchParams.delete('step');
+    else url.searchParams.set('step', step);
+    window.history.replaceState(null, '', url.toString());
+  }, [step]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const saved = new URLSearchParams(window.location.search).get('step');
+      setStep(saved === 'details' || saved === 'review' ? saved : 'role');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   // Restore a saved draft on mount.
   useEffect(() => {

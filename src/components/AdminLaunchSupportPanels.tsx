@@ -55,7 +55,11 @@ export function AdminSupportPanel({
 }) {
   const [statusFilter, setStatusFilter] = useState<'All' | SupportTicketStatus>('All');
   const [priorityFilter, setPriorityFilter] = useState<'All' | SupportTicketPriority>('All');
-  const [selectedId, setSelectedId] = useState<string>(tickets[0]?.id ?? '');
+  const [selectedId, setSelectedId] = useState<string>(() => {
+    if (typeof window === 'undefined') return tickets[0]?.id ?? '';
+    const fromUrl = new URLSearchParams(window.location.search).get('ticket');
+    return fromUrl || (tickets[0]?.id ?? '');
+  });
   const [editStatus, setEditStatus] = useState<SupportTicketStatus>('In progress');
   const [editPriority, setEditPriority] = useState<SupportTicketPriority>('Normal');
   const [editTeam, setEditTeam] = useState('');
@@ -76,6 +80,25 @@ export function AdminSupportPanel({
     () => filtered.find((t) => t.id === selectedId) ?? filtered[0] ?? null,
     [filtered, selectedId]
   );
+
+  // Keep `?ticket=` in the URL in sync; support ticket deep links restore
+  // on load; browser back/forward restores which ticket is selected.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (selected?.id) url.searchParams.set('ticket', selected.id);
+    else url.searchParams.delete('ticket');
+    window.history.replaceState(null, '', url.toString());
+  }, [selected?.id]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const ticketId = params.get('ticket');
+      if (ticketId) setSelectedId(ticketId);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   useEffect(() => {
     if (selected) {
