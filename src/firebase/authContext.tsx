@@ -54,7 +54,11 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-const SUPER_ADMIN_EMAIL = 'bensonporice@gmail.com';
+// Super-admin promotion should be granted server-side (a Firestore
+// `admins/{uid}` document or `users/{uid}.role === 'super_admin'`). No admin
+// email is hardcoded in source; an optional build-time allowlist address can
+// be provided via VITE_SUPER_ADMIN_EMAIL.
+const SUPER_ADMIN_EMAIL = (import.meta.env.VITE_SUPER_ADMIN_EMAIL ?? '').trim().toLowerCase();
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -118,7 +122,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [loadUserRecords]);
 
   const isSuperAdmin =
-    Boolean(user?.emailVerified && user?.email?.toLowerCase() === SUPER_ADMIN_EMAIL) ||
+    (SUPER_ADMIN_EMAIL !== '' &&
+      Boolean(user?.emailVerified && user?.email?.toLowerCase() === SUPER_ADMIN_EMAIL)) ||
     hasAdminDoc ||
     profile?.role === 'super_admin';
 

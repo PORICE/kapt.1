@@ -121,12 +121,16 @@ export async function completeUserOnboarding(params: {
   phone: string;
   website: string;
   serviceLocations?: string;
-  isSuperAdminEmail?: boolean;
+  /**
+   * Super-admin promotion must NOT be requested by the client. The platform
+   * grants admin access server-side (Firestore `admins/{uid}` doc or a
+   * server-side role assignment); this client never elevates roles.
+   */
 }): Promise<void> {
   const uid = sanitizeId(params.uid);
   const orgId = sanitizeId(`org-${uid}`);
   const verificationStatus: VerificationStatus =
-    params.role === 'exhibitor' || params.isSuperAdminEmail ? 'verified' : 'pending';
+    params.role === 'exhibitor' ? 'verified' : 'pending';
 
   const batch = writeBatch(db);
 
@@ -157,7 +161,7 @@ export async function completeUserOnboarding(params: {
     country: clampString(params.country, 80),
     website: clampString(params.website, 200),
     serviceLocations: clampString(params.serviceLocations ?? '', 240),
-    verified: Boolean(params.isSuperAdminEmail),
+    verified: false,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });

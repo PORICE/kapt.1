@@ -156,7 +156,8 @@ export function Button({
   type = 'button',
   className = '',
   disabled = false,
-}: {
+  ...rest
+}: Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'type'> & {
   children: React.ReactNode;
   variant?: 'primary' | 'secondary' | 'ghost' | 'accent';
   size?: 'sm' | 'md';
@@ -184,6 +185,7 @@ export function Button({
       type={type}
       disabled={disabled}
       onClick={onClick}
+      {...rest}
       className={`inline-flex items-center justify-center gap-2 rounded-[10px] font-medium whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-2 ${sizeClass} ${variantClass} ${className}`}
     >
       {children}
@@ -492,3 +494,50 @@ export function ErrorState({
   );
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Drawer                                                             */
+/* ------------------------------------------------------------------ */
+
+export function Drawer({
+  open,
+  onClose,
+  title,
+  children,
+  ariaLabel,
+  widthClass = 'w-[min(94vw,480px)]',
+}: {
+  open: boolean;
+  onClose: () => void;
+  title?: string;
+  children: React.ReactNode;
+  ariaLabel?: string;
+  widthClass?: string;
+}) {
+  const ref = React.useRef<HTMLDialogElement>(null);
+
+  React.useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  return (
+    <dialog
+      ref={ref}
+      aria-label={ariaLabel ?? title}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      className={`fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none rounded-none border-0 border-l border-[#E5E7EB] bg-white p-0 backdrop:bg-black/35 ${widthClass}`}
+    >
+      {open && children}
+    </dialog>
+  );
+}
