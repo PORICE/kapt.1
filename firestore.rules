@@ -1640,6 +1640,122 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    function isMarketplaceProvider(uid) {
+      let account = /databases/$(database)/documents/users/$(uid);
+      return isValidId(uid) && exists(account) &&
+        get(account).data.role == 'partner' &&
+        get(account).data.verificationStatus == 'verified';
+    }
+
+    function marketplaceText(value, min, max) {
+      return value is string && value.size() >= min && value.size() <= max;
+    }
+
+    function validServiceListing(data) {
+      return data.keys().hasAll([
+        'title', 'providerName', 'providerUid', 'category', 'location', 'description',
+        'active', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title', 'providerName', 'providerUid', 'category', 'location', 'description',
+        'active', 'createdAt', 'updatedAt'
+      ]) &&
+        marketplaceText(data.title, 2, 120) &&
+        marketplaceText(data.providerName, 2, 120) &&
+        isValidId(data.providerUid) &&
+        data.category in [
+          'accommodation', 'transport', 'car_rentals', 'travel', 'logistics',
+          'staffing', 'hospitality', 'experiences', 'exhibition_services'
+        ] &&
+        marketplaceText(data.location, 2, 160) &&
+        marketplaceText(data.description, 10, 1000) &&
+        data.active is bool &&
+        (!data.active || isMarketplaceProvider(data.providerUid)) &&
+        data.updatedAt == request.time;
+    }
+
+    function marketplaceWorkspaceIsOpen(workspace) {
+      let exhibition = get(/databases/$(database)/documents/exhibitions/$(workspace.exhibitionId)).data;
+      return workspace.ownerUid == request.auth.uid &&
+        workspace.licenceStatus == 'active' &&
+        exhibition.status in ['Upcoming', 'Preparing', 'Live', 'Reporting'];
+    }
+
+    function validServiceRequest(data) {
+      let workspace = get(/databases/$(database)/documents/workspaces/$(data.workspaceId)).data;
+      let listing = get(/databases/$(database)/documents/serviceListings/$(data.listingId)).data;
+      return data.keys().hasAll([
+        'listingId', 'serviceTitle', 'providerName', 'providerUid', 'requesterUid',
+        'workspaceId', 'exhibitionName', 'companyName', 'details', 'status', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'listingId', 'serviceTitle', 'providerName', 'providerUid', 'requesterUid',
+        'workspaceId', 'exhibitionName', 'companyName', 'details', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+        data.requesterUid == request.auth.uid &&
+        data.providerUid != data.requesterUid &&
+        marketplaceWorkspaceIsOpen(workspace) &&
+        data.exhibitionName == workspace.exhibitionName &&
+        data.companyName == workspace.companyName &&
+        listing.active == true &&
+        data.providerUid == listing.providerUid &&
+        isMarketplaceProvider(data.providerUid) &&
+        data.providerName == listing.providerName &&
+        data.serviceTitle == listing.title &&
+        marketplaceText(data.details, 10, 2000) &&
+        data.status == 'Requested' &&
+        data.createdAt == request.time && data.updatedAt == request.time;
+    }
+
+    function canReadServiceRequest(data) {
+      return isVerifiedUser() && (
+        isAdmin() ||
+        data.requesterUid == request.auth.uid ||
+        (data.providerUid == request.auth.uid && isMarketplaceProvider(request.auth.uid))
+      );
+    }
+
+    function validServiceQuote(quote) {
+      return quote is map &&
+        quote.keys().hasAll(['amount', 'currency', 'terms']) &&
+        quote.keys().hasOnly(['amount', 'currency', 'terms']) &&
+        quote.amount is number && quote.amount > 0 && quote.amount <= 1000000000 &&
+        quote.currency is string && quote.currency.matches('^[A-Z]{3}$') &&
+        marketplaceText(quote.terms, 10, 2000);
+    }
+
+    match /serviceListings/{listingId} {
+      allow get, list: if isVerifiedUser() && (isAdmin() || existing().active == true);
+      allow create: if isAdmin() && isValidId(listingId) &&
+        isMarketplaceProvider(incoming().providerUid) &&
+        validServiceListing(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(listingId) &&
+        validServiceListing(incoming()) &&
+        incoming().providerUid == existing().providerUid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+
+    match /serviceQuoteRequests/{requestId} {
+      allow get, list: if canReadServiceRequest(existing());
+      allow create: if isVerifiedUser() && isValidId(requestId) &&
+        isValidId(incoming().listingId) && isValidId(incoming().workspaceId) &&
+        validServiceRequest(incoming());
+      allow update: if isVerifiedUser() && isValidId(requestId) &&
+        existing().status == 'Requested' && incoming().updatedAt == request.time && (
+          (existing().providerUid == request.auth.uid &&
+            isMarketplaceProvider(request.auth.uid) &&
+            incoming().status == 'Quoted' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'quote', 'updatedAt']) &&
+            validServiceQuote(incoming().quote)) ||
+          (existing().requesterUid == request.auth.uid &&
+            incoming().status == 'Withdrawn' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+            marketplaceWorkspaceIsOpen(
+              get(/databases/$(database)/documents/workspaces/$(existing().workspaceId)).data
+            ))
+        );
+      allow delete: if false;
+    }
+
     match /supportTickets/{ticketId} {
       allow get: if isValidId(ticketId) && isSignedIn() && (
         existing().requesterUid == request.auth.uid || isAdmin()

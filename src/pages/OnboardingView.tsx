@@ -48,8 +48,8 @@ export function OnboardingView({
     {
       id: 'partner',
       title: "I'm a service provider",
-      subtitle: 'Receive stand construction enquiries and submit verified quotations.',
-      commercial: 'Free listing · 10% commission on won contracts',
+      subtitle: 'Receive and respond to quote requests for exhibition services.',
+      commercial: 'Free listing · 10% commission on confirmed stand contracts',
       icon: <Wrench className="w-5 h-5 text-[#111315]" />,
     },
   ];
@@ -253,7 +253,7 @@ export function OnboardingView({
 
             <div className="flex justify-end pt-2">
               <Button type="submit" variant="primary" disabled={saving}>
-                {saving ? 'Creating account...' : 'Create workspace'}
+                {saving ? 'Creating account...' : selectedRole === 'exhibitor' ? 'Create exhibitor account' : 'Submit for verification'}
                 <ArrowRight className="w-4 h-4" />
               </Button>
             </div>

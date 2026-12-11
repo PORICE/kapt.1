@@ -225,6 +225,7 @@ export function OrganiserOperationsPanel({
 
   const handleBulkCsvSubmit = async () => {
     if (!selectedEx || parsedCsvRows.length === 0) return;
+    if (!window.confirm(`Send ${parsedCsvRows.length} exhibitor invitations for ${selectedEx.name}?`)) return;
     setFeedback(null);
     const count = await bulkImportInvitations({
       exhibition: selectedEx,
@@ -254,6 +255,7 @@ export function OrganiserOperationsPanel({
   const handlePurchaseBatch = async () => {
     if (!selectedEx) return;
     setFeedback(null);
+    if (!window.confirm(`Issue an invoice for ${batchCount * 50} licences for ${selectedEx.name}? Gross value USD ${(batchCount * 5000).toLocaleString()}.`)) return;
     await purchaseLicenceBatch({
       exhibition: selectedEx,
       organiserUid: user.uid,
@@ -674,7 +676,7 @@ export function OrganiserOperationsPanel({
                     disabled={parsedCsvRows.length === 0}
                     onClick={handleBulkCsvSubmit}
                   >
-                    Import & send ({parsedCsvRows.length})
+                    Review invitations ({parsedCsvRows.length})
                   </Button>
                 </div>
               </div>
@@ -862,7 +864,7 @@ export function OrganiserOperationsPanel({
 
               <Button variant="primary" className="w-full" onClick={handlePurchaseBatch}>
                 <CreditCard className="w-4 h-4" />
-                Issue invoice & allocate batch
+                Review licence order
               </Button>
             </div>
           </SurfaceCard>

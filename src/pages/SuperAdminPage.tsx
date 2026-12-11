@@ -65,10 +65,13 @@ import {
   SteppedAreaChart,
 } from '../design-system/components/DataViz';
 
+import { AdminServiceMarketplace } from '../components/ServiceMarketplacePanel';
+
 export type AdminTab =
   | 'overview'
   | 'exhibitions'
   | 'accounts'
+  | 'marketplace'
   | 'billing'
   | 'exclusives'
   | 'commissions'
@@ -353,6 +356,7 @@ export function SuperAdminPage({
     exhibitions: 'Exhibitions & partnerships',
     accounts: 'Account verification',
     billing: 'Organiser licence billing',
+    marketplace: 'Service marketplace',
     exclusives: 'KAPT Exclusives logistics & SKUs',
     commissions: 'Partner 10% commissions',
     communications: 'Transactional email log',
@@ -393,7 +397,9 @@ export function SuperAdminPage({
         </h1>
       </div>
 
-      {loading ? (
+      {activeTab === 'marketplace' ? (
+        <AdminServiceMarketplace />
+      ) : loading ? (
         <SurfaceCard className="py-12 text-center text-[14px] text-[#525866]">
           Loading platform records...
         </SurfaceCard>
@@ -493,7 +499,7 @@ export function SuperAdminPage({
                       Pending account verifications ({pendingAccounts.length})
                     </div>
                     <div className="text-[12px] text-[#525866]">
-                      Organisers & stand builder partners awaiting commercial activation
+                      Organisers and service partners awaiting commercial activation
                     </div>
                   </div>
                   <Button variant="secondary" size="sm" onClick={() => onTabChange('accounts')}>
@@ -656,7 +662,7 @@ export function SuperAdminPage({
         <SurfaceCard>
           <CardHeader
             title="Organiser, exhibitor & partner verification"
-            subtitle="Organisers and stand builders must be verified before full commercial activation."
+            subtitle="Organisers and service partners must be verified before commercial activation."
           />
           {users.length === 0 ? (
             <div className="py-8 text-center text-[14px] text-[#525866]">

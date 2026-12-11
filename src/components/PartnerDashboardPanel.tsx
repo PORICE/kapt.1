@@ -29,7 +29,9 @@ import {
   HatchedBreakdownCard,
 } from '../design-system/components/DataViz';
 
-export type PartnerTab = 'overview' | 'enquiries' | 'quotations' | 'projects' | 'commissions' | 'profile';
+import { ProviderServiceQuotes } from './ServiceMarketplacePanel';
+
+export type PartnerTab = 'overview' | 'enquiries' | 'quotations' | 'service_quotes' | 'projects' | 'commissions' | 'profile';
 
 const PROJECT_STAGES: ProjectStage[] = [
   'Contract confirmed',
@@ -77,6 +79,7 @@ export function PartnerDashboardPanel({
     'Turnkey exhibition design & engineering across major international convention centres.'
   );
   const [savedProfileMsg, setSavedProfileMsg] = useState(false);
+  const isServiceQuotesTab = activeTab === 'service_quotes';
 
   const loadData = async () => {
     if (!user) return;
@@ -110,10 +113,17 @@ export function PartnerDashboardPanel({
   };
 
   useEffect(() => {
-    loadData();
-  }, [user?.uid, refreshNonce]);
+    if (!isServiceQuotesTab) loadData();
+  }, [user?.uid, refreshNonce, isServiceQuotesTab]);
 
   if (!user) return null;
+  if (isServiceQuotesTab) {
+    return user.emailVerified && profile?.role === 'partner' && profile.verificationStatus === 'verified' ? (
+      <ProviderServiceQuotes key={user.uid} userId={user.uid} />
+    ) : (
+      <SurfaceCard>Service quote requests are available to verified partner accounts.</SurfaceCard>
+    );
+  }
 
   const activePartner = myPartners[0];
   const isVerifiedPartner =
@@ -179,7 +189,8 @@ export function PartnerDashboardPanel({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="text-[13px] text-[#525866]">
-            {activePartner?.companyName || 'Apex Exhibition Builds'} · {activePartner?.serviceLocations || 'Global coverage'}
+            {activePartner?.companyName || profile?.organisationName || 'Service provider'}
+            {activePartner?.serviceLocations && ` · ${activePartner.serviceLocations}`}
           </p>
           <h1 className="font-display text-[30px] font-semibold tracking-[-0.025em] text-[#111315] mt-0.5 capitalize">
             {activeTab === 'overview' ? 'Overview' : activeTab}
@@ -202,10 +213,10 @@ export function PartnerDashboardPanel({
         <SurfaceCard className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="text-[14px] font-semibold text-[#111315]">
-              Initialize your Stand Builder partner profile
+              Offer stand construction services
             </div>
             <div className="text-[12px] text-[#525866] mt-0.5">
-              Save your builder capabilities or seed demo data to respond to exhibitor RFQs.
+              Add your construction capabilities to respond to stand building enquiries.
             </div>
           </div>
           <Button variant="primary" size="sm" onClick={() => onTabChange('profile')}>

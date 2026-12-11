@@ -412,7 +412,7 @@ export function AdminLaunchReadinessPanel({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <SurfaceCard className="lg:col-span-6 space-y-4">
           <CardHeader
-            title="Organiser payment deadline watch (§19.4)"
+            title="Organiser payment deadlines"
             subtitle="Invoices must settle at least 1 day prior to exhibition opening without abruptly disrupting exhibitor access."
             action={
               <Button
@@ -481,7 +481,7 @@ export function AdminLaunchReadinessPanel({
         {/* Post-Exhibition 5-Day Window & Workspace Expiration Sweep (§16.5, ADM-18, ADM-19) */}
         <SurfaceCard className="lg:col-span-6 space-y-4">
           <CardHeader
-            title="Five-day reporting & workspace expiration (§16.5)"
+            title="Workspaces ready to close"
             subtitle="Open the 5-day reporting period after an exhibition ends, or lock expired workspaces to read-only archive while preserving financial & rental records."
           />
 
@@ -545,6 +545,7 @@ export function AdminLaunchReadinessPanel({
                         size="sm"
                         disabled={busyId === `exp-${ex.id}`}
                         onClick={async () => {
+                          if (!window.confirm(`Close ${ex.name} and archive eligible workspaces? This exhibition has ${activeCount} active workspaces.`)) return;
                           setBusyId(`exp-${ex.id}`);
                           try {
                             const count = await expireOverdueWorkspacesAdmin({
@@ -563,7 +564,7 @@ export function AdminLaunchReadinessPanel({
                         }}
                       >
                         <Lock className="w-3.5 h-3.5" />
-                        Expire & close
+                        Review exhibition closure
                       </Button>
                     )}
                   </div>
@@ -581,7 +582,7 @@ export function AdminLaunchReadinessPanel({
             <Rocket className="w-5 h-5 text-[#111315] mt-0.5 shrink-0" />
             <div>
               <h2 className="font-display text-[17px] font-semibold text-[#111315]">
-                Commercial MVCP Launch Readiness Audit (§28)
+                Commercial launch readiness
               </h2>
               <p className="text-[13px] text-[#525866]">
                 Automated verification across all 6 roadmap pillars and live Firestore collections.

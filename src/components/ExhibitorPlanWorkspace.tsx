@@ -17,7 +17,7 @@ import {
   BarChart3,
   Lock,
 } from 'lucide-react';
-import { ExhibitorWorkspace } from '../firebase/kaptService';
+import { ExhibitorWorkspace, PUBLIC_EXHIBITION_STATUSES } from '../firebase/kaptService';
 import {
   addWorkspaceDocument,
   Announcement,
@@ -65,6 +65,7 @@ import {
 } from '../design-system/components/DataViz';
 import { ExclusivesCatalogPanel } from './ExclusivesCatalogPanel';
 import { StandMarketplacePanel } from './StandMarketplacePanel';
+import { ExhibitorServiceDirectory } from './ServiceMarketplacePanel';
 import {
   Appointment,
   listAppointmentsForWorkspace,
@@ -82,6 +83,7 @@ export type ExhibitorTab =
   | 'budget'
   | 'exclusives'
   | 'builders'
+  | 'services'
   | 'connect'
   | 'leads'
   | 'reports'
@@ -491,6 +493,8 @@ export function ExhibitorPlanWorkspace({
                     ? 'KAPT Exclusives'
                     : activeTab === 'builders'
                     ? 'Stand Builders'
+                    : activeTab === 'services'
+                    ? 'Services'
                     : activeTab === 'connect'
                     ? 'Connect & QR'
                     : activeTab === 'leads'
@@ -519,6 +523,7 @@ export function ExhibitorPlanWorkspace({
               ))}
             </select>
           )}
+          {activeTab === 'overview' && <>
           <Button variant="secondary" size="sm" onClick={() => onTabChange('reports')}>
             <BarChart3 className="w-3.5 h-3.5" />
             ROI Report
@@ -527,6 +532,7 @@ export function ExhibitorPlanWorkspace({
             <Plus className="w-3.5 h-3.5" />
             Join exhibition
           </Button>
+          </>}
         </div>
       </div>
 
@@ -1183,6 +1189,20 @@ export function ExhibitorPlanWorkspace({
           workspace={workspace}
           onProjectConfirmed={loadAll}
         />
+      ) : activeTab === 'services' && user?.emailVerified ? (
+        <ExhibitorServiceDirectory
+          key={`${user.uid}:${workspace.id}`}
+          workspace={workspace}
+          userId={user.uid}
+          canRequest={
+            workspace.ownerUid === user.uid &&
+            workspace.licenceStatus === 'active' &&
+            !lifecycleWindow.isReadOnly &&
+            !!exhibition && PUBLIC_EXHIBITION_STATUSES.includes(exhibition.status)
+          }
+        />
+      ) : activeTab === 'services' ? (
+        <SurfaceCard>Verify your email to browse the service directory.</SurfaceCard>
       ) : activeTab === 'connect' ? (
         <ExhibitorConnectPanel
           workspace={workspace}

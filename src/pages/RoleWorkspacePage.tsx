@@ -62,7 +62,7 @@ export function RoleWorkspacePage({
   const [orgWorkspaces, setOrgWorkspaces] = useState<ExhibitorWorkspace[]>([]);
   const [, setOrganisations] = useState<Organisation[]>([]);
   const [pendingInvites, setPendingInvites] = useState<Invitation[]>([]);
-  const [selectedWsId, setSelectedWsId] = useState<string>('');
+  const [selectedWsId, setSelectedWsId] = useState(() => new URLSearchParams(location.search).get('workspace') ?? '');
   const [loading, setLoading] = useState(false);
 
   // Join exhibition modal/panel for Exhibitor without leaving dashboard
@@ -139,7 +139,7 @@ export function RoleWorkspacePage({
           Sign in to access your dashboard
         </h1>
         <p className="text-[14px] text-[#525866] max-w-md mx-auto">
-          Organisers, exhibitors, and stand builder partners manage events, preparation, and
+          Organisers, exhibitors, and service partners manage events, preparation, and
           quotations from isolated role dashboards.
         </p>
         <div className="flex justify-center pt-2">
@@ -571,7 +571,9 @@ export function RoleWorkspacePage({
             allWorkspaces={myWorkspaces}
             onSelectWorkspace={(wsId) => {
               setSelectedWsId(wsId);
-              onExhibitorTabChange('overview');
+              const url = new URL(window.location.href);
+              url.searchParams.set('workspace', wsId);
+              window.history.replaceState(null, '', url);
             }}
             onOpenJoinExhibition={() => setShowJoinPanel(true)}
             activeTab={exhibitorTab}

@@ -329,6 +329,7 @@ export function PublicCalendarPage({
       onTriggerOnboarding();
       return;
     }
+    if (!window.confirm(`Activate a USD 100 exhibitor workspace for ${profile.organisationName} at ${ex.name}?`)) return;
     setActionBusy(true);
     setActionMessage(null);
     try {
@@ -696,7 +697,7 @@ export function PublicCalendarPage({
                   ? 'Complete onboarding to join'
                   : actionBusy
                   ? 'Creating workspace...'
-                  : 'Open exhibitor workspace ($100/event)'}
+                  : 'Review workspace activation ($100/event)'}
               </Button>
 
               {actionMessage && (
@@ -1508,7 +1509,7 @@ export function PublicCalendarPage({
                     onClick={() => setSelectedExhibition(ex)}
                     className="inline-flex items-center gap-1 text-[13px] font-medium text-[#111315] hover:underline cursor-pointer"
                   >
-                    Details
+                    Exhibition details
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -1523,7 +1524,7 @@ export function PublicCalendarPage({
             <SurfaceCard key={monthKey}>
               <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#F2F4F7]">
                 <h2 className="font-display text-[17px] font-semibold text-[#111315] font-mono tabular-nums">
-                  {monthKey}
+                  {new Date(monthKey + '-01T00:00:00Z').toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' })}
                 </h2>
                 <span className="text-[12px] text-[#525866] tabular-nums">
                   {items.length} {items.length === 1 ? 'exhibition' : 'exhibitions'}
@@ -1537,7 +1538,7 @@ export function PublicCalendarPage({
                   >
                     <div className="flex items-center gap-4 min-w-0">
                       <span className="font-mono text-[13px] font-medium text-[#111315] tabular-nums shrink-0">
-                        {ex.startDate} → {ex.endDate}
+                        {formatMonthDay(ex.startDate).full} – {formatMonthDay(ex.endDate).full}
                       </span>
                       <div className="min-w-0">
                         <div className="text-[14px] font-semibold text-[#111315] truncate">
@@ -1559,7 +1560,7 @@ export function PublicCalendarPage({
                         size="sm"
                         onClick={() => setSelectedExhibition(ex)}
                       >
-                        Open
+                        Exhibition details
                       </Button>
                     </div>
                   </div>

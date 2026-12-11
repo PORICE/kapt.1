@@ -292,10 +292,14 @@ export function StandMarketplacePanel({
                                     size="sm"
                                     className="w-full"
                                     disabled={busyId === q.id}
-                                    onClick={() => handleAcceptQuote(brief, q, briefQuotes)}
+                                    onClick={() => {
+                                      if (window.confirm(`Confirm the stand contract with ${q.partnerName} for ${brief.exhibitionName} at USD ${q.amount.toLocaleString()}?`)) {
+                                        void handleAcceptQuote(brief, q, briefQuotes);
+                                      }
+                                    }}
                                   >
                                     <Hammer className="w-3.5 h-3.5" />
-                                    {busyId === q.id ? 'Confirming...' : 'Select & confirm'}
+                                    {busyId === q.id ? 'Confirming...' : 'Review stand quotation'}
                                   </Button>
                                 )}
                               </div>
