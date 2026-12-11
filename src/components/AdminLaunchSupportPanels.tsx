@@ -1,3 +1,5 @@
+import { notify } from '../design-system/components/Feedback';
+import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -35,6 +37,7 @@ import {
   SemanticStatus,
   SurfaceCard,
 } from '../design-system/components/Primitives';
+import { useConfirm } from '../design-system/components/Feedback';
 
 // ---------------------------------------------------------------------------
 // Super Admin Support Queue (§20 & ADM-13)
@@ -99,6 +102,8 @@ export function AdminSupportPanel({
         actorName,
       });
       await onMutated();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -214,14 +219,14 @@ export function AdminSupportPanel({
           />
 
           {!selected ? (
-            <div className="py-12 text-center text-[13px] text-[#868E9C] space-y-2">
+            <div className="py-12 text-center text-[13px] text-[#6B7280] space-y-2">
               <MessageSquare className="w-6 h-6 mx-auto" />
               <div>Select a support ticket to inspect details and respond.</div>
             </div>
           ) : (
             <form onSubmit={handleSaveTicket} className="space-y-4">
               <div className="p-3.5 rounded-[12px] bg-[#F6F7F9] space-y-1.5">
-                <div className="font-mono text-[11px] text-[#868E9C]">{selected.id}</div>
+                <div className="font-mono text-[12px] text-[#6B7280]">{selected.id}</div>
                 <div className="text-[14px] font-semibold text-[#111315]">{selected.subject}</div>
                 <div className="text-[12px] text-[#525866]">
                   From {selected.requesterName} · {selected.requesterEmail}
@@ -342,6 +347,7 @@ export function AdminLaunchReadinessPanel({
 }) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const confirm = useConfirm();
 
   const audit = useMemo(
     () =>
@@ -464,6 +470,8 @@ export function AdminLaunchReadinessPanel({
                         });
                         setFeedback(`Sent billing@kapt.com payment reminder for ${b.invoiceNumber}.`);
                         await onMutated();
+                      } catch (err) {
+                        notify.error(getErrorMessage(err));
                       } finally {
                         setBusyId(null);
                       }
@@ -530,6 +538,8 @@ export function AdminLaunchReadinessPanel({
                               `Transitioned ${ex.name} to 5-day Reporting and notified exhibitors.`
                             );
                             await onMutated();
+                          } catch (err) {
+                            notify.error(getErrorMessage(err));
                           } finally {
                             setBusyId(null);
                           }
@@ -545,7 +555,13 @@ export function AdminLaunchReadinessPanel({
                         size="sm"
                         disabled={busyId === `exp-${ex.id}`}
                         onClick={async () => {
-                          if (!window.confirm(`Close ${ex.name} and archive eligible workspaces? This exhibition has ${activeCount} active workspaces.`)) return;
+                          const result = await confirm({
+                            title: 'Close exhibition',
+                            description: `Close ${ex.name} and archive eligible workspaces? This exhibition has ${activeCount} active workspaces.`,
+                            confirmLabel: 'Close exhibition',
+                            tone: 'danger',
+                          });
+                          if (!result.confirmed) return;
                           setBusyId(`exp-${ex.id}`);
                           try {
                             const count = await expireOverdueWorkspacesAdmin({
@@ -558,13 +574,15 @@ export function AdminLaunchReadinessPanel({
                               `Closed ${ex.name} and locked ${count} workspace(s) to read-only archive while preserving financial & rental records.`
                             );
                             await onMutated();
+                          } catch (err) {
+                            notify.error(getErrorMessage(err));
                           } finally {
                             setBusyId(null);
                           }
                         }}
                       >
                         <Lock className="w-3.5 h-3.5" />
-                        Review exhibition closure
+                        Close exhibition
                       </Button>
                     )}
                   </div>
@@ -620,7 +638,7 @@ export function AdminLaunchReadinessPanel({
                       )}
                       <div>
                         <div className="font-medium text-[#111315]">{item.title}</div>
-                        <div className="text-[11px] text-[#868E9C]">{item.evidence}</div>
+                        <div className="text-[12px] text-[#6B7280]">{item.evidence}</div>
                       </div>
                     </div>
                   ))}
@@ -633,3 +651,7 @@ export function AdminLaunchReadinessPanel({
     </div>
   );
 }
+
+
+
+

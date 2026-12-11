@@ -13,7 +13,7 @@
 
   --kapt-ink-primary: #111315;
   --kapt-ink-secondary: #525866;
-  --kapt-ink-muted: #868E9C;
+  --kapt-ink-muted: #6B7280;
 
   /* 10% Brand & Interactive Accents */
   --kapt-obsidian: #111315;
@@ -59,6 +59,14 @@
   code, pre, .font-mono {
     font-family: var(--font-mono);
   }
+}
+
+/* Visible focus fallback for form controls that do not carry a Tailwind
+   focus ring utility. Controls with their own focus classes are unaffected
+   because Tailwind utilities win on specificity. */
+:where(input, select, textarea):focus-visible {
+  outline: 2px solid var(--kapt-ink-primary);
+  outline-offset: 1px;
 }
 
 .tabular-nums {
@@ -135,3 +143,4 @@
     transition-duration: 0.01ms !important;
   }
 }
+

@@ -1,3 +1,5 @@
+import { notify } from '../design-system/components/Feedback';
+import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, ShieldCheck, XCircle, Mail, ArrowRight, Download } from 'lucide-react';
 import { useAuth, UserProfile } from '../firebase/authContext';
@@ -205,6 +207,8 @@ export function SuperAdminPage({
       setPartners(signals.partners);
       setBookingProfilesCount(signals.bookingProfilesCount);
       setEngagementStatsCount(signals.engagementStatsCount);
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -266,7 +270,7 @@ export function SuperAdminPage({
   if (!isSuperAdmin || !user) {
     return (
       <SurfaceCard className="max-w-xl mx-auto py-12 text-center space-y-3">
-        <ShieldCheck className="w-8 h-8 text-[#868E9C] mx-auto" />
+        <ShieldCheck className="w-8 h-8 text-[#6B7280] mx-auto" />
         <h1 className="font-display text-[22px] font-semibold text-[#111315]">
           Super Admin access restricted
         </h1>
@@ -292,6 +296,8 @@ export function SuperAdminPage({
         actorName: user.displayName || user.email || 'Super Admin',
       });
       await loadAll();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setBusyId(null);
     }
@@ -307,6 +313,8 @@ export function SuperAdminPage({
         actorName: user.displayName || user.email || 'Super Admin',
       });
       await loadAll();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setBusyId(null);
     }
@@ -322,6 +330,8 @@ export function SuperAdminPage({
         actorName: user.displayName || user.email || 'Super Admin',
       });
       await loadAll();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setBusyId(null);
     }
@@ -346,6 +356,8 @@ export function SuperAdminPage({
       });
       setSkuName('');
       await loadAll();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setBusyId(null);
     }
@@ -414,7 +426,7 @@ export function SuperAdminPage({
                   <div className="font-display text-[30px] font-semibold tabular-nums text-[#111315] mt-1.5">
                     {exhibitions.length}
                   </div>
-                  <div className="text-[12px] text-[#868E9C] mt-1.5 tabular-nums">
+                  <div className="text-[12px] text-[#6B7280] mt-1.5 tabular-nums">
                     {verifiedPartnerships} official partners · {orgs.length} orgs
                   </div>
                 </SurfaceCard>
@@ -424,7 +436,7 @@ export function SuperAdminPage({
                   <div className="font-display text-[30px] font-semibold tabular-nums text-[#111315] mt-1.5">
                     {rentalOrders.length + projects.length}
                   </div>
-                  <div className="text-[12px] text-[#868E9C] mt-1.5 tabular-nums">
+                  <div className="text-[12px] text-[#6B7280] mt-1.5 tabular-nums">
                     {rentalOrders.length} rentals · {projects.length} stand builds
                   </div>
                 </SurfaceCard>
@@ -434,7 +446,7 @@ export function SuperAdminPage({
                   <div className="font-display text-[30px] font-semibold tabular-nums text-[#111315] mt-1.5">
                     {pendingAccounts.length + pendingExhibitions.length + unpaidBatches.length}
                   </div>
-                  <div className="text-[12px] text-[#868E9C] mt-1.5 tabular-nums">
+                  <div className="text-[12px] text-[#6B7280] mt-1.5 tabular-nums">
                     {pendingAccounts.length} accounts · {unpaidBatches.length} open invoices
                   </div>
                 </SurfaceCard>
@@ -591,7 +603,7 @@ export function SuperAdminPage({
           />
           {exhibitions.length === 0 ? (
             <div className="py-8 text-center text-[14px] text-[#525866]">
-              No exhibitions found. Use "Seed data" in the top bar to populate sample data.
+              No exhibitions found. Create an exhibition, or enable Demo mode in the account menu to populate sample data.
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -610,7 +622,7 @@ export function SuperAdminPage({
                     <tr key={ex.id} className="h-[52px]">
                       <td className="py-3 pr-4">
                         <div className="font-medium text-[#111315]">{ex.name}</div>
-                        <div className="text-[12px] text-[#868E9C]">
+                        <div className="text-[12px] text-[#6B7280]">
                           {ex.city}, {ex.country}
                         </div>
                       </td>
@@ -684,7 +696,7 @@ export function SuperAdminPage({
                     <tr key={u.uid} className="h-[52px]">
                       <td className="py-3 pr-4">
                         <div className="font-medium text-[#111315]">{u.displayName}</div>
-                        <div className="text-[12px] text-[#868E9C]">{u.organisationName}</div>
+                        <div className="text-[12px] text-[#6B7280]">{u.organisationName}</div>
                       </td>
                       <td className="py-3 px-3 text-[#525866] capitalize">{u.role}</td>
                       <td className="py-3 px-3">
@@ -772,7 +784,7 @@ export function SuperAdminPage({
                     <tr key={b.id} className="h-[52px]">
                       <td className="py-3 pr-4">
                         <div className="font-mono font-medium text-[#111315]">{b.invoiceNumber}</div>
-                        <div className="text-[12px] text-[#868E9C]">{b.exhibitionName}</div>
+                        <div className="text-[12px] text-[#6B7280]">{b.exhibitionName}</div>
                       </td>
                       <td className="py-3 px-3 text-[#525866]">{b.organiserName}</td>
                       <td className="py-3 px-3 tabular-nums text-[#525866]">
@@ -800,6 +812,8 @@ export function SuperAdminPage({
                                     actorName: user.displayName || 'Super Admin',
                                   });
                                   await loadAll();
+                                } catch (err) {
+                                  notify.error(getErrorMessage(err));
                                 } finally {
                                   setBusyId(null);
                                 }
@@ -882,6 +896,8 @@ export function SuperAdminPage({
                                 isAdminAction: true,
                               });
                               await loadAll();
+                            } catch (err) {
+                              notify.error(getErrorMessage(err));
                             } finally {
                               setBusyId(null);
                             }
@@ -912,6 +928,8 @@ export function SuperAdminPage({
                               isAdminAction: true,
                             });
                             await loadAll();
+                          } catch (err) {
+                            notify.error(getErrorMessage(err));
                           } finally {
                             setBusyId(null);
                           }
@@ -998,7 +1016,7 @@ export function SuperAdminPage({
                     <tr key={prod.id} className="h-[46px]">
                       <td className="py-2.5 pr-3">
                         <div className="font-medium text-[#111315]">{prod.name}</div>
-                        <div className="text-[11px] text-[#868E9C]">
+                        <div className="text-[12px] text-[#6B7280]">
                           {prod.category} · {prod.dimensions}
                         </div>
                       </td>
@@ -1019,6 +1037,8 @@ export function SuperAdminPage({
                                 actorName: user.displayName || 'Super Admin',
                               });
                               await loadAll();
+                            } catch (err) {
+                              notify.error(getErrorMessage(err));
                             } finally {
                               setBusyId(null);
                             }
@@ -1066,7 +1086,7 @@ export function SuperAdminPage({
                     <tr key={c.id} className="h-[52px]">
                       <td className="py-3 pr-4">
                         <div className="font-mono font-medium text-[#111315]">{c.invoiceNumber}</div>
-                        <div className="text-[12px] text-[#868E9C]">{c.exhibitionName}</div>
+                        <div className="text-[12px] text-[#6B7280]">{c.exhibitionName}</div>
                       </td>
                       <td className="py-3 px-3 text-[#525866]">{c.partnerName}</td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-[#525866]">
@@ -1090,6 +1110,8 @@ export function SuperAdminPage({
                                 actorName: user.displayName || 'Super Admin',
                               });
                               await loadAll();
+                            } catch (err) {
+                              notify.error(getErrorMessage(err));
                             } finally {
                               setBusyId(null);
                             }
@@ -1152,15 +1174,15 @@ export function SuperAdminPage({
               <div className="rounded-[16px] border border-[#E5E7EB] bg-[#F6F7F9] p-5 space-y-4">
                 <div className="text-[12px] text-[#525866] space-y-1 border-b border-[#E5E7EB] pb-3">
                   <div>
-                    <span className="text-[#868E9C]">From:</span>{' '}
+                    <span className="text-[#6B7280]">From:</span>{' '}
                     <span className="font-mono text-[#111315]">{selectedMail.senderIdentity}</span>
                   </div>
                   <div>
-                    <span className="text-[#868E9C]">To:</span>{' '}
+                    <span className="text-[#6B7280]">To:</span>{' '}
                     <span className="font-mono text-[#111315]">{selectedMail.recipientEmail}</span>
                   </div>
                   <div>
-                    <span className="text-[#868E9C]">Subject:</span>{' '}
+                    <span className="text-[#6B7280]">Subject:</span>{' '}
                     <span className="font-medium text-[#111315]">{selectedMail.subject}</span>
                   </div>
                 </div>
@@ -1171,13 +1193,13 @@ export function SuperAdminPage({
                   <p className="text-[13px] text-[#525866] leading-relaxed">
                     {selectedMail.bodyPreview}
                   </p>
-                  <div className="pt-3 border-t border-[#F2F4F7] text-[11px] text-[#868E9C]">
+                  <div className="pt-3 border-t border-[#F2F4F7] text-[12px] text-[#6B7280]">
                     Powered by KAPT · {selectedMail.exhibitionName || 'KAPT Platform'}
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="py-12 text-center text-[13px] text-[#868E9C] space-y-2">
+              <div className="py-12 text-center text-[13px] text-[#6B7280] space-y-2">
                 <Mail className="w-6 h-6 mx-auto" />
                 <div>Select an email from the log to inspect its rendered template.</div>
               </div>
@@ -1243,3 +1265,7 @@ export function SuperAdminPage({
     </div>
   );
 }
+
+
+
+

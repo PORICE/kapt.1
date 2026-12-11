@@ -1,3 +1,5 @@
+import { notify } from '../design-system/components/Feedback';
+import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Download,
@@ -193,6 +195,8 @@ export function ExhibitorLeadsPanel({
       setBannerMsg('Lead saved and verified with consent metadata.');
       if (res.leadId) setSelectedLeadId(res.leadId);
       await onMutated();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setSavingLead(false);
     }
@@ -258,6 +262,8 @@ export function ExhibitorLeadsPanel({
         }.`
       );
       await onMutated();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setImportingCsv(false);
     }
@@ -281,6 +287,8 @@ export function ExhibitorLeadsPanel({
       });
       setBannerMsg(`Updated qualification for ${selectedLead.fullName}.`);
       await onMutated();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setUpdatingDetail(false);
     }
@@ -295,7 +303,7 @@ export function ExhibitorLeadsPanel({
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
             {stats.total}
           </div>
-          <div className="text-[11px] text-[#868E9C] mt-1">
+          <div className="text-[12px] text-[#6B7280] mt-1">
             Isolated to Stand {workspace.standNumber || 'TBD'}
           </div>
         </SurfaceCard>
@@ -305,7 +313,7 @@ export function ExhibitorLeadsPanel({
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
             {stats.hotCount}
           </div>
-          <div className="text-[11px] text-[#868E9C] mt-1 tabular-nums">
+          <div className="text-[12px] text-[#6B7280] mt-1 tabular-nums">
             ${stats.hotValue.toLocaleString()} priority value
           </div>
         </SurfaceCard>
@@ -315,7 +323,7 @@ export function ExhibitorLeadsPanel({
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
             {stats.qrOrBookingCount}
           </div>
-          <div className="text-[11px] text-[#868E9C] mt-1">
+          <div className="text-[12px] text-[#6B7280] mt-1">
             {stats.qrCount} QR · {stats.bookedCount} booked
           </div>
         </SurfaceCard>
@@ -325,7 +333,7 @@ export function ExhibitorLeadsPanel({
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
             ${stats.pipeline.toLocaleString()}
           </div>
-          <div className="text-[11px] text-[#868E9C] mt-1">
+          <div className="text-[12px] text-[#6B7280] mt-1">
             100% private to {workspace.companyName}
           </div>
         </SurfaceCard>
@@ -396,7 +404,7 @@ export function ExhibitorLeadsPanel({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#868E9C] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -623,7 +631,7 @@ export function ExhibitorLeadsPanel({
                       <div className="font-mono text-[13px] font-semibold text-[#111315] tabular-nums">
                         ${(lead.estimatedValue || 0).toLocaleString()}
                       </div>
-                      <div className="font-mono text-[11px] text-[#868E9C] tabular-nums">
+                      <div className="font-mono text-[12px] text-[#6B7280] tabular-nums">
                         {lead.captureDay}
                       </div>
                     </div>
@@ -769,3 +777,7 @@ export function ExhibitorLeadsPanel({
     </div>
   );
 }
+
+
+
+

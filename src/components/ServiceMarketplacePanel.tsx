@@ -1,3 +1,5 @@
+import { notify } from '../design-system/components/Feedback';
+import { getErrorMessage } from '../utils/errors';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { onSnapshot } from 'firebase/firestore';
@@ -63,8 +65,9 @@ function useMarketplaceWrite() {
       await action();
       setFeedback({ message: success, error: false });
       return true;
-    } catch {
+    } catch (err) {
       setFeedback({ message: failure, error: true });
+      notify.error(getErrorMessage(err));
       return false;
     } finally {
       pending.current = false;
@@ -415,3 +418,5 @@ export function AdminServiceMarketplace() {
     </div>
   );
 }
+
+

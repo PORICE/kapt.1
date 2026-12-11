@@ -148,7 +148,7 @@ export function RoleBlueprintsSection() {
                 </p>
               </div>
               <div className="relative w-full md:w-72">
-                <Search className="w-4 h-4 text-[#868E9C] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[#6B7280] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={calendarSearch}
@@ -256,7 +256,7 @@ export function RoleBlueprintsSection() {
                 <div className="font-display text-[32px] font-semibold tracking-[-0.03em] text-[#111315] tabular-nums mt-2">
                   {kpi.value}
                 </div>
-                <div className="text-[12px] text-[#868E9C] mt-2">{kpi.meta}</div>
+                <div className="text-[12px] text-[#6B7280] mt-2">{kpi.meta}</div>
               </SurfaceCard>
             ))}
           </div>
@@ -293,7 +293,7 @@ export function RoleBlueprintsSection() {
                       <div className="font-mono text-[14px] font-semibold text-[#111315] tabular-nums">
                         {b.quote}
                       </div>
-                      <div className="text-[11px] text-[#868E9C] tabular-nums">
+                      <div className="text-[12px] text-[#6B7280] tabular-nums">
                         {b.commission} KAPT fee
                       </div>
                     </div>
@@ -487,3 +487,5 @@ export function RoleBlueprintsSection() {
     </section>
   );
 }
+
+

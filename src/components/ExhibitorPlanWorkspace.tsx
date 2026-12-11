@@ -1,3 +1,5 @@
+import { notify, useConfirm } from '../design-system/components/Feedback';
+import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckSquare,
@@ -120,6 +122,7 @@ export function ExhibitorPlanWorkspace({
   refreshNonce?: number;
 }) {
   const { user } = useAuth();
+  const confirm = useConfirm();
   const [exhibition, setExhibition] = useState<ExhibitionBranding | null>(null);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [tasks, setTasks] = useState<WorkspaceTask[]>([]);
@@ -214,6 +217,8 @@ export function ExhibitorPlanWorkspace({
       setStandProjects(myProjects);
       setAppointments(wsAppointments);
       setLeads(wsLeads);
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -369,6 +374,14 @@ export function ExhibitorPlanWorkspace({
 
   const handleDeleteTask = async (taskId: string) => {
     if (lifecycleWindow.isReadOnly) return;
+    const task = tasks.find((t) => t.id === taskId);
+    const result = await confirm({
+      title: 'Delete task',
+      description: `Delete the task “${task?.title ?? taskId}”? This cannot be undone.`,
+      confirmLabel: 'Delete task',
+      tone: 'danger',
+    });
+    if (!result.confirmed) return;
     const nextPct = await deleteWorkspaceTask(workspace.id, taskId, tasks);
     setReadiness(nextPct);
     setTasks((prev) => prev.filter((item) => item.id !== taskId));
@@ -592,7 +605,7 @@ export function ExhibitorPlanWorkspace({
 
                 <div className="flex items-center gap-5 shrink-0">
                   <div className="text-left md:text-right">
-                    <div className="text-[11px] text-white/80">Readiness</div>
+                    <div className="text-[12px] text-white/80">Readiness</div>
                     <div className="font-display text-[28px] font-semibold tabular-nums leading-none mt-1">
                       {readiness}%
                     </div>
@@ -619,7 +632,7 @@ export function ExhibitorPlanWorkspace({
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                     {completedTasksCount}/{tasks.length}
                   </div>
-                  <div className="text-[11px] text-[#868E9C] mt-1 tabular-nums">
+                  <div className="text-[12px] text-[#6B7280] mt-1 tabular-nums">
                     {readiness}% ready
                   </div>
                 </SurfaceCard>
@@ -629,7 +642,7 @@ export function ExhibitorPlanWorkspace({
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                     ${totalCommitted.toLocaleString()}
                   </div>
-                  <div className="text-[11px] text-[#868E9C] mt-1 tabular-nums">
+                  <div className="text-[12px] text-[#6B7280] mt-1 tabular-nums">
                     of ${plannedBudget.toLocaleString()} cap
                   </div>
                 </SurfaceCard>
@@ -639,7 +652,7 @@ export function ExhibitorPlanWorkspace({
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                     {workspaceRentals.length}
                   </div>
-                  <div className="text-[11px] text-[#868E9C] mt-1 tabular-nums">
+                  <div className="text-[12px] text-[#6B7280] mt-1 tabular-nums">
                     ${exclusivesTotal.toLocaleString()} rented
                   </div>
                 </SurfaceCard>
@@ -649,7 +662,7 @@ export function ExhibitorPlanWorkspace({
                   <div className="font-display text-[22px] font-semibold tabular-nums text-[#111315] mt-2 truncate">
                     {activeProject ? activeProject.stage : `${workspaceQuotes.length} quotes`}
                   </div>
-                  <div className="text-[11px] text-[#868E9C] mt-1 truncate">
+                  <div className="text-[12px] text-[#6B7280] mt-1 truncate">
                     {activeProject ? activeProject.partnerName : `${workspaceBriefs.length} brief(s) active`}
                   </div>
                 </SurfaceCard>
@@ -795,17 +808,17 @@ export function ExhibitorPlanWorkspace({
                         {t.completed ? (
                           <CheckSquare className="w-4 h-4 text-[#16A34A] mt-0.5 shrink-0" />
                         ) : (
-                          <Square className="w-4 h-4 text-[#868E9C] mt-0.5 shrink-0" />
+                          <Square className="w-4 h-4 text-[#6B7280] mt-0.5 shrink-0" />
                         )}
                         <div className="min-w-0">
                           <div
                             className={`text-[13px] font-medium truncate ${
-                              t.completed ? 'line-through text-[#868E9C]' : 'text-[#111315]'
+                              t.completed ? 'line-through text-[#6B7280]' : 'text-[#111315]'
                             }`}
                           >
                             {t.title}
                           </div>
-                          <div className="text-[11px] text-[#525866]">
+                          <div className="text-[12px] text-[#525866]">
                             {t.category} · Due {t.dueDate}
                           </div>
                         </div>
@@ -885,12 +898,12 @@ export function ExhibitorPlanWorkspace({
                       {t.completed ? (
                         <CheckSquare className="w-4 h-4 text-[#16A34A] mt-0.5 shrink-0" />
                       ) : (
-                        <Square className="w-4 h-4 text-[#868E9C] mt-0.5 shrink-0" />
+                        <Square className="w-4 h-4 text-[#6B7280] mt-0.5 shrink-0" />
                       )}
                       <div className="min-w-0">
                         <div
                           className={`text-[14px] font-medium ${
-                            t.completed ? 'line-through text-[#868E9C]' : 'text-[#111315]'
+                            t.completed ? 'line-through text-[#6B7280]' : 'text-[#111315]'
                           }`}
                         >
                           {t.title}
@@ -905,7 +918,7 @@ export function ExhibitorPlanWorkspace({
                       type="button"
                       aria-label={`Delete task ${t.title}`}
                       onClick={() => handleDeleteTask(t.id)}
-                      className="p-1.5 text-[#868E9C] hover:text-[#DC2626] cursor-pointer"
+                      className="p-1.5 text-[#6B7280] hover:text-[#DC2626] cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -1080,10 +1093,17 @@ export function ExhibitorPlanWorkspace({
                           <button
                             type="button"
                             onClick={async () => {
+                              const result = await confirm({
+                                title: 'Remove expense',
+                                description: `Remove the expense “${ex.title}”? This cannot be undone.`,
+                                confirmLabel: 'Remove expense',
+                                tone: 'danger',
+                              });
+                              if (!result.confirmed) return;
                               await deleteWorkspaceExpense(workspace.id, ex.id);
                               await loadAll();
                             }}
-                            className="p-1 text-[#868E9C] hover:text-[#DC2626] cursor-pointer"
+                            className="p-1 text-[#6B7280] hover:text-[#DC2626] cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1336,3 +1356,7 @@ export function ExhibitorPlanWorkspace({
     </div>
   );
 }
+
+
+
+

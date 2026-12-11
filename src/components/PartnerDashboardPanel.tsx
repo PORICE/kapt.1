@@ -1,3 +1,5 @@
+import { notify } from '../design-system/components/Feedback';
+import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useState } from 'react';
 import { Hammer, Send, Save, Receipt, Briefcase, ArrowRight } from 'lucide-react';
 import { useAuth } from '../firebase/authContext';
@@ -107,6 +109,8 @@ export function PartnerDashboardPanel({
       } else if (profile) {
         setCompanyName(profile.organisationName);
       }
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -151,6 +155,8 @@ export function PartnerDashboardPanel({
       });
       setSelectedBrief(null);
       await loadData();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setBusyId(null);
     }
@@ -174,6 +180,8 @@ export function PartnerDashboardPanel({
       setSavedProfileMsg(true);
       setTimeout(() => setSavedProfileMsg(false), 1800);
       await loadData();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setBusyId(null);
     }
@@ -240,28 +248,28 @@ export function PartnerDashboardPanel({
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                     {briefs.length}
                   </div>
-                  <div className="text-[11px] text-[#868E9C] mt-1">Open RFQ briefs</div>
+                  <div className="text-[12px] text-[#6B7280] mt-1">Open RFQ briefs</div>
                 </SurfaceCard>
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Quotes sent</div>
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                     {quotations.length}
                   </div>
-                  <div className="text-[11px] text-[#868E9C] mt-1">Active tenders</div>
+                  <div className="text-[12px] text-[#6B7280] mt-1">Active tenders</div>
                 </SurfaceCard>
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Active builds</div>
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                     {projects.length}
                   </div>
-                  <div className="text-[11px] text-[#15803D] mt-1">In progress</div>
+                  <div className="text-[12px] text-[#15803D] mt-1">In progress</div>
                 </SurfaceCard>
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">10% KAPT fee</div>
                   <div className="font-display text-[26px] font-semibold tabular-nums text-[#111315] mt-1.5">
                     ${totalCommissionDue.toLocaleString()}
                   </div>
-                  <div className="text-[11px] text-[#868E9C] mt-1">Success fee only</div>
+                  <div className="text-[12px] text-[#6B7280] mt-1">Success fee only</div>
                 </SurfaceCard>
               </div>
 
@@ -403,7 +411,7 @@ export function PartnerDashboardPanel({
                       <div className="text-[12px] text-[#525866]">
                         {b.standDimensions} · Target {b.budgetRange}
                       </div>
-                      <div className="text-[12px] text-[#868E9C]">{b.designPreferences}</div>
+                      <div className="text-[12px] text-[#6B7280]">{b.designPreferences}</div>
                     </div>
                     <Button
                       variant="primary"
@@ -498,7 +506,7 @@ export function PartnerDashboardPanel({
                 </div>
               </form>
             ) : (
-              <div className="py-10 text-center text-[13px] text-[#868E9C] space-y-2">
+              <div className="py-10 text-center text-[13px] text-[#6B7280] space-y-2">
                 <Briefcase className="w-6 h-6 mx-auto" />
                 <div>Select an enquiry on the left to submit or revise a stand quotation.</div>
               </div>
@@ -600,6 +608,8 @@ export function PartnerDashboardPanel({
                           actorName: user.displayName || p.partnerName,
                         });
                         await loadData();
+                      } catch (err) {
+                        notify.error(getErrorMessage(err));
                       } finally {
                         setBusyId(null);
                       }
@@ -646,7 +656,7 @@ export function PartnerDashboardPanel({
                           <Receipt className="w-3.5 h-3.5 text-[#525866]" />
                           {c.invoiceNumber}
                         </div>
-                        <div className="text-[12px] text-[#868E9C]">{c.exhibitionName}</div>
+                        <div className="text-[12px] text-[#6B7280]">{c.exhibitionName}</div>
                       </td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-[#525866]">
                         ${c.contractValue.toLocaleString()}
@@ -744,3 +754,7 @@ export function PartnerDashboardPanel({
     </div>
   );
 }
+
+
+
+

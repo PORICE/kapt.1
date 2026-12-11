@@ -27,7 +27,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
             <p className="text-[14px] text-[#525866] leading-relaxed">
               A platform permission or data error occurred. You can reload the workspace to recover.
             </p>
-            <pre className="p-3 rounded-[10px] bg-[#F6F7F9] border border-[#E5E7EB] text-[11px] font-mono text-[#525866] overflow-x-auto max-h-40">
+            <pre className="p-3 rounded-[10px] bg-[#F6F7F9] border border-[#E5E7EB] text-[12px] font-mono text-[#525866] overflow-x-auto max-h-40">
               {this.state.message}
             </pre>
             <Button variant="primary" onClick={() => window.location.reload()}>
@@ -41,3 +41,4 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
     return this.props.children;
   }
 }
+

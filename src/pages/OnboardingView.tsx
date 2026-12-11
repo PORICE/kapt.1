@@ -191,7 +191,7 @@ export function OnboardingView({
                   required
                   value={organisationName}
                   onChange={(e) => setOrganisationName(e.target.value)}
-                  placeholder="e.g. East Africa Aviation Forum"
+                  placeholder="e.g. Acme Manufacturing Ltd"
                   className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                 />
               </div>

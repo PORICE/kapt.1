@@ -1,3 +1,5 @@
+import { notify } from '../design-system/components/Feedback';
+import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useMemo, useState } from 'react';
 import { HelpCircle, Search, Send, X } from 'lucide-react';
 import { useAuth } from '../firebase/authContext';
@@ -47,6 +49,8 @@ export function SupportCenterPanel({
     try {
       const list = await listMySupportTickets(user.uid);
       setTickets(list);
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -89,6 +93,8 @@ export function SupportCenterPanel({
       setDescription('');
       setSubmittedNotice(`Ticket ${ticketId} opened. Confirmation sent via hello@kapt.com.`);
       await loadTickets();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -112,7 +118,7 @@ export function SupportCenterPanel({
         <div className="lg:col-span-7 space-y-5">
           <div className="space-y-3">
             <div className="relative">
-              <Search className="w-4 h-4 text-[#868E9C] absolute left-3 top-2.5" />
+              <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-2.5" />
               <input
                 value={faqQuery}
                 onChange={(e) => setFaqQuery(e.target.value)}
@@ -128,7 +134,7 @@ export function SupportCenterPanel({
                   key={faq.id}
                   className="p-3 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70 space-y-1"
                 >
-                  <div className="text-[11px] font-medium text-[#2563EB]">{faq.category}</div>
+                  <div className="text-[12px] font-medium text-[#2563EB]">{faq.category}</div>
                   <div className="text-[12px] font-semibold text-[#111315]">{faq.question}</div>
                   <p className="text-[12px] text-[#525866] leading-relaxed">{faq.answer}</p>
                 </div>
@@ -211,7 +217,7 @@ export function SupportCenterPanel({
               {submittedNotice ? (
                 <span className="text-[12px] font-medium text-[#15803D]">{submittedNotice}</span>
               ) : (
-                <span className="text-[12px] text-[#868E9C]">
+                <span className="text-[12px] text-[#6B7280]">
                   Routed automatically by category · hello@kapt.com
                 </span>
               )}
@@ -229,11 +235,11 @@ export function SupportCenterPanel({
             <div className="text-[13px] font-semibold text-[#111315]">
               Your support tickets ({tickets.length})
             </div>
-            <HelpCircle className="w-4 h-4 text-[#868E9C]" />
+            <HelpCircle className="w-4 h-4 text-[#6B7280]" />
           </div>
 
           {loading ? (
-            <div className="py-8 text-[13px] text-[#868E9C]">Loading ticket history...</div>
+            <div className="py-8 text-[13px] text-[#6B7280]">Loading ticket history...</div>
           ) : tickets.length === 0 ? (
             <div className="py-8 text-[13px] text-[#525866]">
               No support requests submitted yet under this account.
@@ -246,7 +252,7 @@ export function SupportCenterPanel({
                   className="p-3.5 rounded-[12px] border border-[#E5E7EB] bg-white space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] text-[#868E9C]">{t.id}</span>
+                    <span className="font-mono text-[12px] text-[#6B7280]">{t.id}</span>
                     <div className="flex items-center gap-1.5">
                       {t.priority === 'Urgent' && <SemanticStatus tone="danger" label="Urgent" />}
                       <SemanticStatus
@@ -262,7 +268,7 @@ export function SupportCenterPanel({
                     </div>
                   </div>
                   <div className="text-[13px] font-semibold text-[#111315]">{t.subject}</div>
-                  <div className="text-[11px] text-[#525866]">
+                  <div className="text-[12px] text-[#525866]">
                     {t.category} · {t.assignedTeam || 'Support Desk'}
                   </div>
                   {t.resolutionNotes && (
@@ -280,3 +286,7 @@ export function SupportCenterPanel({
     </SurfaceCard>
   );
 }
+
+
+
+

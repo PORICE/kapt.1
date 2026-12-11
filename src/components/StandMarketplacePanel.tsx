@@ -1,3 +1,5 @@
+import { notify } from '../design-system/components/Feedback';
+import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useState } from 'react';
 import { Hammer, Send, CheckCircle2, Star, MapPin, ShieldCheck } from 'lucide-react';
 import { ExhibitorWorkspace } from '../firebase/kaptService';
@@ -14,6 +16,7 @@ import {
   StandProject,
 } from '../firebase/phase3Service';
 import { useAuth } from '../firebase/authContext';
+import { useConfirm } from '../design-system/components/Feedback';
 import {
   Button,
   CardHeader,
@@ -29,6 +32,7 @@ export function StandMarketplacePanel({
   onProjectConfirmed: () => Promise<void>;
 }) {
   const { user } = useAuth();
+  const confirm = useConfirm();
   const [partners, setPartners] = useState<PartnerProfile[]>([]);
   const [briefs, setBriefs] = useState<StandBrief[]>([]);
   const [quotations, setQuotations] = useState<Quotation[]>([]);
@@ -57,6 +61,8 @@ export function StandMarketplacePanel({
       setBriefs(briefList);
       setQuotations(quoteList);
       setProjects(projList);
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -80,6 +86,8 @@ export function StandMarketplacePanel({
       });
       setPreferences('');
       await loadData();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -102,9 +110,23 @@ export function StandMarketplacePanel({
       );
       await loadData();
       await onProjectConfirmed();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setBusyId(null);
     }
+  };
+
+  const handleAwardQuote = async (brief: StandBrief, quote: Quotation, briefQuotes: Quotation[]) => {
+    if (!user) return;
+    const result = await confirm({
+      title: 'Award stand contract',
+      description: `Confirm the stand contract with ${quote.partnerName} for ${brief.exhibitionName} at USD ${quote.amount.toLocaleString()}?`,
+      confirmLabel: 'Award contract',
+      tone: 'danger',
+    });
+    if (!result.confirmed) return;
+    await handleAcceptQuote(brief, quote, briefQuotes);
   };
 
   return (
@@ -246,7 +268,7 @@ export function StandMarketplacePanel({
 
                       {briefQuotes.length === 0 ? (
                         <div className="rounded-[12px] bg-white border border-[#E5E7EB]/80 p-4 text-[12px] text-[#525866]">
-                          Awaiting quotations from verified stand builders. Switch to the Partner Demo view to submit a quote against this brief.
+                          Awaiting quotations from verified stand builders. Partners can submit a quote against this brief in their dashboard.
                         </div>
                       ) : (
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -278,7 +300,7 @@ export function StandMarketplacePanel({
                                   <div className="font-mono text-[22px] font-semibold text-[#111315] tabular-nums mt-2">
                                     ${q.amount.toLocaleString()}
                                   </div>
-                                  <div className="text-[11px] font-mono text-[#868E9C] tabular-nums">
+                                  <div className="text-[12px] font-mono text-[#6B7280] tabular-nums">
                                     {q.deliveryDays} days turnaround
                                   </div>
                                   <p className="text-[12px] text-[#525866] mt-2 leading-relaxed">
@@ -293,13 +315,11 @@ export function StandMarketplacePanel({
                                     className="w-full"
                                     disabled={busyId === q.id}
                                     onClick={() => {
-                                      if (window.confirm(`Confirm the stand contract with ${q.partnerName} for ${brief.exhibitionName} at USD ${q.amount.toLocaleString()}?`)) {
-                                        void handleAcceptQuote(brief, q, briefQuotes);
-                                      }
+                                      void handleAwardQuote(brief, q, briefQuotes);
                                     }}
                                   >
                                     <Hammer className="w-3.5 h-3.5" />
-                                    {busyId === q.id ? 'Confirming...' : 'Review stand quotation'}
+                                    {busyId === q.id ? 'Confirming...' : 'Award contract'}
                                   </Button>
                                 )}
                               </div>
@@ -348,7 +368,7 @@ export function StandMarketplacePanel({
                 </div>
                 <div className="text-[12px] text-[#111315] font-medium">{p.capabilities}</div>
                 <p className="text-[12px] text-[#525866] leading-relaxed">{p.portfolioHighlight}</p>
-                <div className="pt-2 border-t border-[#F2F4F7] flex items-center justify-between text-[11px] text-[#868E9C] tabular-nums">
+                <div className="pt-2 border-t border-[#F2F4F7] flex items-center justify-between text-[12px] text-[#6B7280] tabular-nums">
                   <span className="inline-flex items-center gap-1 text-[#15803D] font-medium">
                     <ShieldCheck className="w-3.5 h-3.5" />
                     Verified Partner
@@ -363,3 +383,7 @@ export function StandMarketplacePanel({
     </div>
   );
 }
+
+
+
+

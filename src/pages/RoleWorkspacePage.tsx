@@ -1,3 +1,5 @@
+import { notify } from '../design-system/components/Feedback';
+import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useState } from 'react';
 import { Building2, Mail, ArrowRight, Plus, X, HelpCircle } from 'lucide-react';
 import { useAuth } from '../firebase/authContext';
@@ -69,7 +71,7 @@ export function RoleWorkspacePage({
   const [showJoinPanel, setShowJoinPanel] = useState(false);
   const [publicExhibitions, setPublicExhibitions] = useState<Exhibition[]>([]);
   const [joinExhibitionId, setJoinExhibitionId] = useState('');
-  const [joinStandNumber, setJoinStandNumber] = useState('C14');
+  const [joinStandNumber, setJoinStandNumber] = useState('');
   const [joining, setJoining] = useState(false);
   const [showSupportPanel, setShowSupportPanel] = useState(false);
 
@@ -121,6 +123,8 @@ export function RoleWorkspacePage({
           setJoinExhibitionId(pubEvents[0].id);
         }
       }
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -173,10 +177,10 @@ export function RoleWorkspacePage({
 
   const activeOrgName =
     effectiveRole === 'exhibitor'
-      ? myWorkspaces[0]?.companyName || profile?.organisationName || 'AeroTech Africa Ltd'
+      ? myWorkspaces[0]?.companyName || profile?.organisationName || 'Your organisation'
       : effectiveRole === 'partner'
-      ? 'Apex Exhibition Builds'
-      : profile?.organisationName || 'East Africa Aviation Forum';
+      ? 'Your organisation'
+      : profile?.organisationName || 'Your organisation';
 
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -205,6 +209,8 @@ export function RoleWorkspacePage({
       setVenue('');
       setDescription('');
       await loadWorkspaceData();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -234,6 +240,8 @@ export function RoleWorkspacePage({
       setSelectedWsId(wsId);
       setShowJoinPanel(false);
       await loadWorkspaceData();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setJoining(false);
     }
@@ -515,7 +523,7 @@ export function RoleWorkspacePage({
           />
           {publicExhibitions.length === 0 ? (
             <div className="py-6 text-[13px] text-[#525866]">
-              No published exhibitions are listed yet. Use "Seed data" in the top bar or ask an organiser to publish an event.
+              No published exhibitions are listed yet. Ask an organiser to publish an event.
             </div>
           ) : (
             <form onSubmit={handleJoinExhibition} className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
@@ -544,7 +552,7 @@ export function RoleWorkspacePage({
                   id="join-stand"
                   value={joinStandNumber}
                   onChange={(e) => setJoinStandNumber(e.target.value)}
-                  placeholder="e.g. C14"
+                  placeholder="e.g. B12"
                   className="w-full h-10 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                 />
               </div>
@@ -584,7 +592,7 @@ export function RoleWorkspacePage({
           />
         ) : (
           <SurfaceCard className="py-12 text-center space-y-4">
-            <Building2 className="w-8 h-8 text-[#868E9C] mx-auto" />
+            <Building2 className="w-8 h-8 text-[#6B7280] mx-auto" />
             <div className="space-y-1">
               <h2 className="font-display text-[20px] font-semibold text-[#111315]">
                 No exhibition workspace active
@@ -615,3 +623,6 @@ export function RoleWorkspacePage({
     </div>
   );
 }
+
+
+

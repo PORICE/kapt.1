@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { LogOut, Database, Check, PanelLeftClose, PanelLeftOpen, Menu, X, LayoutDashboard, Store, CalendarDays, Users, FileText, Wallet, ListChecks, Hammer, ChartColumn, Mail, Briefcase, Package, Contact, Bell, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { PanelLeftClose, PanelLeftOpen, Menu, X, LayoutDashboard, Store, CalendarDays, Users, FileText, Wallet, ListChecks, Hammer, ChartColumn, Mail, Briefcase, Package, Contact, Bell, ShieldCheck } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider, DemoRole, useAuth } from './firebase/authContext';
 import { seedFullDemoSuite } from './firebase/phase3Service';
 import { KaptLogo, Button } from './design-system/components/Primitives';
+import { ToolkitProvider, notify } from './design-system/components/Feedback';
+import { AccountMenu } from './components/AccountMenu';
 import { PublicCalendarPage } from './pages/PublicCalendarPage';
 import { OnboardingView } from './pages/OnboardingView';
 import { RoleWorkspacePage } from './pages/RoleWorkspacePage';
@@ -18,6 +20,7 @@ import {
   ComponentsAndTablesSection,
 } from './sections/DesignSystemSections';
 import { RoleBlueprintsSection } from './sections/RoleBlueprintsSection';
+import { getErrorMessage } from './utils/errors';
 
 type AppPage = 'calendar' | 'workspace' | 'onboarding' | 'admin' | 'design-system';
 
@@ -104,6 +107,32 @@ const moduleIcons: Record<string, typeof LayoutDashboard> = {
   commissions: Wallet, profile: Contact, accounts: Users, marketplace: Store, billing: Wallet,
   communications: Mail, support: Contact, launch: ListChecks, audit: ShieldCheck,
 };
+
+const ROLE_LABELS: Record<string, string> = {
+  super_admin: 'Super Admin',
+  organiser: 'Organiser',
+  exhibitor: 'Exhibitor',
+  partner: 'Partner',
+  visitor: 'Visitor',
+  default: 'My account',
+};
+
+function readBooleanStorage(key: string): boolean {
+  try {
+    return window.localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeBooleanStorage(key: string, value: boolean) {
+  try {
+    window.localStorage.setItem(key, value ? '1' : '0');
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 function KaptAppShell() {
   const {
     user,
@@ -116,7 +145,9 @@ function KaptAppShell() {
     signInWithGoogle,
     signOutUser,
   } = useAuth();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => readBooleanStorage('kapt.sidebarCollapsed'));
+  const [demoMode, setDemoMode] = useState(() => readBooleanStorage('kapt.demoMode'));
+  const mainRef = useRef<HTMLElement | null>(null);
   const drawer = React.useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const desktop = matchMedia('(min-width: 768px)');
@@ -124,11 +155,26 @@ function KaptAppShell() {
     desktop.addEventListener('change', close);
     return () => desktop.removeEventListener('change', close);
   }, []);
+  useEffect(() => {
+    writeBooleanStorage('kapt.sidebarCollapsed', collapsed);
+  }, [collapsed]);
+
+  // Move keyboard focus to the main region when a dashboard tab or page
+  // changes, so screen-reader/virtual users land on fresh content.
   const [activePage, setActivePage] = useState<AppPage>('calendar');
   const [organiserTab, setOrganiserTab] = useDashboardTab<OrganiserTab>('organiser', ORGANISER_NAV, 'overview');
   const [exhibitorTab, setExhibitorTab] = useDashboardTab<ExhibitorTab>('exhibitor', EXHIBITOR_NAV, 'overview');
   const [partnerTab, setPartnerTab] = useDashboardTab<PartnerTab>('partner', PARTNER_NAV, 'overview');
   const [adminTab, setAdminTab] = useDashboardTab<AdminTab>('admin', ADMIN_NAV, 'overview');
+  const focusKey = [activePage, organiserTab, exhibitorTab, partnerTab, adminTab];
+  useEffect(() => {
+    const element = mainRef.current;
+    if (!element) return;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    element.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, focusKey);
+
   const [seeding, setSeeding] = useState(false);
   const [seedDone, setSeedDone] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
@@ -195,7 +241,12 @@ function KaptAppShell() {
       return;
     }
     const nextRole = value as DemoRole;
+    // Selecting a demo role switches to demo mode so the product chrome
+    // that is demo-only is visible.
     setVisitorTarget(null);
+    if (nextRole !== 'default') {
+      setDemoMode(true);
+    }
     setDemoRole(nextRole);
     window.location.hash = 'top';
 
@@ -206,6 +257,20 @@ function KaptAppShell() {
     } else {
       setActivePage('workspace');
     }
+  };
+
+  const handleToggleDemoMode = () => {
+    if (demoMode) {
+      setDemoMode(false);
+      setDemoRole('default');
+    } else {
+      setDemoMode(true);
+    }
+  };
+
+  const handleExitDemoMode = () => {
+    setDemoMode(false);
+    setDemoRole('default');
   };
 
   const handleSeedAllRoles = async () => {
@@ -220,7 +285,10 @@ function KaptAppShell() {
       });
       setRefreshNonce((n) => n + 1);
       setSeedDone(true);
+      notify.success('Demo data seeded for all roles.');
       setTimeout(() => setSeedDone(false), 3000);
+    } catch (err) {
+      notify.error('Seeding demo data failed.', getErrorMessage(err));
     } finally {
       setSeeding(false);
     }
@@ -302,51 +370,80 @@ function KaptAppShell() {
   function sidebarContents(compact: boolean, mobile: boolean) {
     const groups = effectiveRole === 'exhibitor' ? [
       ['', ['overview']], ['Prepare', ['tasks', 'budget', 'team', 'documents']],
-      ['Source services', ['exclusives', 'builders', 'services']], ['Run the event', ['connect', 'leads']], ['Report', ['reports']],
+      ['Source services', ['exclusives', 'builders', 'services']], ['Run the event', ['connect', 'leads']],
+      ['Report', ['reports']],
     ] as const : [['', roleNavItems.map(item => item.id)]] as const;
-    return <>
-      <div className="flex h-16 shrink-0 items-center justify-between border-b border-stone-200 px-4">
-        {compact ? <LayoutDashboard size={21} aria-label="KAPT" /> : <KaptLogo variant={activePage === 'admin' ? 'admin' : 'default'} />}
-        {mobile && <button aria-label="Close navigation" onClick={() => drawer.current?.close()}><X size={20} /></button>}
+    return <React.Fragment>
+      <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#E5E7EB] px-4">
+        {compact ? <LayoutDashboard size={21} aria-hidden="true" /> : <KaptLogo variant={activePage === 'admin' ? 'admin' : 'default'} />}
+        {mobile && <button aria-label="Close navigation" onClick={() => drawer.current?.close()}><X size={20} aria-hidden="true" /></button>}
       </div>
       <nav aria-label="Dashboard modules" className="flex-1 overflow-y-auto p-2">
-        {!compact && <p className="px-3 py-4 text-xs font-semibold text-stone-600 capitalize">{effectiveRole === 'super_admin' ? 'Super Admin' : effectiveRole} workspace</p>}
+        {!compact && <p className="px-3 py-4 text-xs font-semibold text-[#525866] capitalize">{effectiveRole === 'super_admin' ? 'Super Admin' : effectiveRole} workspace</p>}
         {groups.map(([label, ids]) => <div key={label} className="mb-2">
-          {label && !compact && <p className="px-3 py-1.5 text-xs text-stone-500">{label}</p>}
+          {label && !compact && <p className="px-3 py-1.5 text-xs text-[#525866]">{label}</p>}
           {ids.map(id => {
             const item = roleNavItems.find(entry => entry.id === id);
             if (!item) return null;
             const Icon = moduleIcons[id] ?? FileText;
             return <button key={id} aria-label={item.label} title={compact ? item.label : undefined}
               aria-current={item.active ? 'page' : undefined} onClick={() => { item.onClick(); drawer.current?.close(); }}
-              className={`mb-1 flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-sm focus-visible:outline-2 ${compact ? 'justify-center' : ''} ${item.active ? 'bg-stone-900 font-semibold text-white' : 'text-stone-700 hover:bg-amber-50'}`}>
+              className={`mb-1 flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${compact ? 'justify-center' : ''} ${item.active ? 'bg-[#111315] font-semibold text-white' : 'text-[#525866] hover:bg-[#F6F7F9]'}`}>
               <Icon size={17} aria-hidden="true" />{!compact && item.label}
             </button>;
           })}
         </div>)}
       </nav>
       {!mobile && <button aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(!compact)}
-        className="flex min-h-12 items-center justify-center gap-2 border-t border-stone-200 text-xs text-stone-600">
-        {compact ? <PanelLeftOpen size={17} /> : <><PanelLeftClose size={17} />Collapse sidebar</>}
+        className="flex min-h-12 items-center justify-center gap-2 border-t border-[#E5E7EB] text-xs text-[#525866]">
+        {compact ? <PanelLeftOpen size={17} aria-hidden="true" /> : <><PanelLeftClose size={17} aria-hidden="true" />Collapse sidebar</>}
       </button>}
-    </>;
+    </React.Fragment>;
   }
+
+  const roleLabel = effectiveRole ? ROLE_LABELS[effectiveRole] ?? effectiveRole : 'My account';
 
   return (
     <div className={`min-h-screen bg-[#F6F7F9] text-[#111315] flex flex-col ${inRoleDashboard ? (collapsed ? 'md:pl-16' : 'md:pl-56') : ''}`}>
-      {inRoleDashboard && <>
-        <aside className={`fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-stone-200 bg-white md:flex ${collapsed ? 'w-16' : 'w-56'}`}>
+      {/* Skip to content */}
+      <a
+        href="#kapt-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:z-[130] focus:m-4 focus:rounded-[10px] focus:border focus:border-[#E5E7EB] focus:bg-white focus:px-4 focus:py-2 focus:text-[13px] focus:font-medium focus:text-[#111315] focus:shadow-[0_4px_16px_rgba(17,19,21,0.12)]"
+      >
+        Skip to content
+      </a>
+
+      {demoMode && isSuperAdmin && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-[#FDE68A] bg-[#FFFBEB] px-4 py-2 text-[13px] text-[#B45309]"
+        >
+          <span className="font-medium">
+            Demo mode — sample data is enabled. These controls do not affect production records.
+          </span>
+          <button
+            type="button"
+            onClick={handleExitDemoMode}
+            className="inline-flex h-8 items-center rounded-[8px] border border-[#FDE68A] bg-white px-3 text-[12px] font-medium text-[#B45309] hover:bg-[#FEF3C7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+          >
+            Exit demo mode
+          </button>
+        </div>
+      )}
+
+      {inRoleDashboard && <aside className={`fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-[#E5E7EB] bg-white md:flex ${collapsed ? 'w-16' : 'w-56'}`}>
           {sidebarContents(collapsed, false)}
-        </aside>
+        </aside>}
+      {inRoleDashboard && (
         <dialog ref={drawer} aria-label="Dashboard navigation" onClick={event => { if (event.target === event.currentTarget) drawer.current?.close(); }}
           className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-72 max-w-[85vw] border-0 p-0 backdrop:bg-black/35">
           <div className="flex h-full flex-col">{sidebarContents(false, true)}</div>
         </dialog>
-      </>}
+      )}
       {/* Single 3-zone Top Bar: swaps seamlessly between Role Dashboard Navigation and Public Visitor Calendar */}
       <header className="w-full bg-white/95 backdrop-blur-md border-b border-[#E5E7EB]/80 sticky top-0 z-30">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
-          {inRoleDashboard && <button aria-label="Open navigation" aria-haspopup="dialog" className="rounded-lg border p-2 md:hidden" onClick={() => drawer.current?.showModal()}><Menu size={18} /></button>}
+          {inRoleDashboard && <button aria-label="Open navigation" aria-haspopup="dialog" className="rounded-lg border p-2 md:hidden" onClick={() => drawer.current?.showModal()}><Menu size={18} aria-hidden="true" /></button>}
           {inRoleDashboard ? <span className="hidden md:block text-sm font-semibold">{roleNavItems.find(item => item.active)?.label}</span> : <a
             href="#top"
             onClick={handleLogoClick}
@@ -366,7 +463,7 @@ function KaptAppShell() {
                 key={item.id}
                 type="button"
                 onClick={item.onClick}
-                className={`px-3.5 py-2 rounded-[10px] text-[13px] font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
+                className={`px-3.5 py-2 rounded-[10px] text-[13px] font-medium whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
                   item.active
                     ? 'bg-[#111315] text-white'
                     : 'text-[#525866] hover:text-[#111315] hover:bg-[#F2F4F7]'
@@ -379,67 +476,31 @@ function KaptAppShell() {
 
           <div className="flex items-center gap-2.5 shrink-0">
             {!authReady ? (
-              <span className="text-[13px] text-[#868E9C]">Loading...</span>
+              <span className="text-[13px] text-[#525866]">Loading...</span>
             ) : !user ? (
               <Button variant="primary" size="sm" onClick={handlePrimaryAuthAction}>
                 Sign in
               </Button>
             ) : (
-              <>
-                {isSuperAdmin && (
-                  <>
-                    <select
-                      aria-label="Switch role view"
-                      value={activePage === 'design-system' ? 'design-system' : demoRole}
-                      onChange={(e) => handleRoleSelectChange(e.target.value)}
-                      className="h-8 px-2.5 rounded-[9px] border border-[#E5E7EB] bg-[#F6F7F9] text-[12px] font-medium text-[#111315] cursor-pointer"
-                    >
-                      {ROLE_SWITCHER_OPTIONS.map((opt) => (
-                        <option key={opt.id} value={opt.id}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-
-                    <details className="relative">
-                      <summary className="cursor-pointer text-sm">Demo tools</summary>
-                      <div className="absolute right-0 top-full mt-2 rounded-xl border bg-white p-2 shadow-sm">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={seeding}
-                      onClick={handleSeedAllRoles}
-                    >
-                      {seedDone ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-[#16A34A]" />
-                          <span className="inline">Seeded</span>
-                        </>
-                      ) : (
-                        <>
-                          <Database className="w-3.5 h-3.5" />
-                          <span className="inline">
-                            {seeding ? 'Seeding...' : 'Seed data'}
-                          </span>
-                        </>
-                      )}
-                    </Button>
-                      </div>
-                    </details>
-                  </>
-                )}
-
-                {!isSuperAdmin && profile && (
-                  <span className="hidden lg:inline text-[12px] font-medium text-[#525866] truncate max-w-[160px]">
-                    {profile.organisationName}
-                  </span>
-                )}
-
-                <Button variant="secondary" size="sm" onClick={signOutUser}>
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Sign out</span>
-                </Button>
-              </>
+              <AccountMenu
+                name={user.displayName || user.email || 'KAPT user'}
+                email={user.email ?? undefined}
+                organisationName={profile?.organisationName}
+                roleLabel={roleLabel}
+                isSuperAdmin={isSuperAdmin}
+                demoMode={demoMode}
+                onToggleDemoMode={handleToggleDemoMode}
+                roleOptions={ROLE_SWITCHER_OPTIONS}
+                demoRole={demoRole}
+                onRoleChange={handleRoleSelectChange}
+                onSeedDemo={handleSeedAllRoles}
+                seeding={seeding}
+                seedDone={seedDone}
+                onOpenCalendar={() => setActivePage('calendar')}
+                onOpenDashboard={() => setActivePage(inRoleDashboard ? (effectiveRole === 'super_admin' ? 'admin' : 'workspace') : 'calendar')}
+                onOpenDesignSystem={() => setActivePage('design-system')}
+                onSignOut={signOutUser}
+              />
             )}
           </div>
         </div>
@@ -463,7 +524,12 @@ function KaptAppShell() {
         )}
       </header>
 
-      <main className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-8 py-8">
+      <main
+        id="kapt-main"
+        ref={mainRef}
+        tabIndex={-1}
+        className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-8 py-8 outline-none focus:outline-none"
+      >
         {activePage === 'calendar' && (
           <PublicCalendarPage
             onNavigateWorkspace={() => {
@@ -541,7 +607,9 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <KaptAppShell />
+        <ToolkitProvider>
+          <KaptAppShell />
+        </ToolkitProvider>
       </AuthProvider>
     </ErrorBoundary>
   );

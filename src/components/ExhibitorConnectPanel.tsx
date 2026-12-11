@@ -1,3 +1,5 @@
+import { notify } from '../design-system/components/Feedback';
+import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
@@ -122,6 +124,8 @@ export function ExhibitorConnectPanel({
       setProfile(bp);
       setBookedSlots(slots);
       hydrateForm(bp);
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -206,6 +210,8 @@ export function ExhibitorConnectPanel({
       setProfile(updated);
       setSavedBanner('Booking and QR settings updated.');
       setShowSettingsForm(false);
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setSavingSettings(false);
     }
@@ -244,6 +250,7 @@ export function ExhibitorConnectPanel({
       await onMutated();
     } catch (err) {
       setBookingError(err instanceof Error ? err.message : 'Unable to book slot.');
+      notify.error(getErrorMessage(err));
     } finally {
       setBookingBusy(false);
     }
@@ -298,7 +305,7 @@ export function ExhibitorConnectPanel({
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
             {scheduledCount}
           </div>
-          <div className="text-[11px] text-[#868E9C] mt-1 tabular-nums">
+          <div className="text-[12px] text-[#6B7280] mt-1 tabular-nums">
             {profile.durationMinutes} min slots
           </div>
         </SurfaceCard>
@@ -308,7 +315,7 @@ export function ExhibitorConnectPanel({
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
             {checkedInCount}
           </div>
-          <div className="text-[11px] text-[#868E9C] mt-1">
+          <div className="text-[12px] text-[#6B7280] mt-1">
             Recorded on stand
           </div>
         </SurfaceCard>
@@ -321,7 +328,7 @@ export function ExhibitorConnectPanel({
               label={profile.bookingEnabled ? 'Active for visitors' : 'Paused'}
             />
           </div>
-          <div className="text-[11px] text-[#868E9C] mt-2">
+          <div className="text-[12px] text-[#6B7280] mt-2">
             Max {profile.maxDailyBookings}/day · {profile.bufferMinutes}m buffer
           </div>
         </SurfaceCard>
@@ -331,7 +338,7 @@ export function ExhibitorConnectPanel({
           <div className="font-display text-[16px] font-semibold text-[#111315] mt-2 truncate">
             {profile.meetingLocation}
           </div>
-          <div className="text-[11px] text-[#868E9C] mt-1 truncate">
+          <div className="text-[12px] text-[#6B7280] mt-1 truncate">
             Reps: {profile.representatives.join(', ')}
           </div>
         </SurfaceCard>
@@ -368,7 +375,7 @@ export function ExhibitorConnectPanel({
                 <div className="text-[12px] text-[#525866] leading-relaxed">
                   {profile.tagline || 'Meet our specialists directly at the exhibition stand.'}
                 </div>
-                <div className="text-[11px] font-mono text-[#525866] truncate bg-white px-2.5 py-1.5 rounded-[8px] border border-[#E5E7EB]">
+                <div className="text-[12px] font-mono text-[#525866] truncate bg-white px-2.5 py-1.5 rounded-[8px] border border-[#E5E7EB]">
                   {publicUrl}
                 </div>
                 <div className="flex flex-wrap gap-2 pt-1">
@@ -688,7 +695,7 @@ export function ExhibitorConnectPanel({
 
             {filteredAppointments.length === 0 ? (
               <div className="py-10 text-center space-y-2">
-                <Calendar className="w-6 h-6 text-[#868E9C] mx-auto" />
+                <Calendar className="w-6 h-6 text-[#6B7280] mx-auto" />
                 <div className="text-[13px] font-medium text-[#111315]">
                   No appointments in this view
                 </div>
@@ -717,7 +724,7 @@ export function ExhibitorConnectPanel({
                             <span className="font-mono text-[12px] font-semibold text-[#111315] tabular-nums">
                               {apt.slotDate} · {apt.slotTime}
                             </span>
-                            <span className="font-mono text-[11px] text-[#525866]">
+                            <span className="font-mono text-[12px] text-[#525866]">
                               {apt.passCode}
                             </span>
                             <SemanticStatus
@@ -793,7 +800,7 @@ export function ExhibitorConnectPanel({
                         >
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <div>
-                              <label className="block text-[11px] font-medium text-[#525866] mb-1">
+                              <label className="block text-[12px] font-medium text-[#525866] mb-1">
                                 Reschedule date
                               </label>
                               <select
@@ -809,7 +816,7 @@ export function ExhibitorConnectPanel({
                               </select>
                             </div>
                             <div>
-                              <label className="block text-[11px] font-medium text-[#525866] mb-1">
+                              <label className="block text-[12px] font-medium text-[#525866] mb-1">
                                 Reschedule slot
                               </label>
                               <select
@@ -827,7 +834,7 @@ export function ExhibitorConnectPanel({
                           </div>
 
                           <div>
-                            <label className="block text-[11px] font-medium text-[#525866] mb-1">
+                            <label className="block text-[12px] font-medium text-[#525866] mb-1">
                               Post-meeting notes
                             </label>
                             <textarea
@@ -865,3 +872,7 @@ export function ExhibitorConnectPanel({
     </div>
   );
 }
+
+
+
+

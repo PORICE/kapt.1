@@ -1,3 +1,5 @@
+import { notify } from '../design-system/components/Feedback';
+import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Search,
@@ -17,6 +19,7 @@ import {
   UserCheck,
   Copy,
   RotateCcw,
+  CalendarPlus,
 } from 'lucide-react';
 import {
   Exhibition,
@@ -48,6 +51,61 @@ import {
   SurfaceCard,
   ToolbarDropdown,
 } from '../design-system/components/Primitives';
+import { useConfirm } from '../design-system/components/Feedback';
+
+function readInitialFilterParam(key: string, fallback: string): string {
+  if (typeof window === 'undefined') return fallback;
+  return new URLSearchParams(window.location.search).get(key) || fallback;
+}
+
+function getSkeletonCount(): number {
+  if (typeof window === 'undefined') return 3;
+  return window.innerWidth >= 1024 ? 6 : window.innerWidth >= 768 ? 4 : 2;
+}
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // fall through to the legacy path
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function exhibitionIcs(ex: Exhibition): string {
+  const end = ex.endDate || ex.startDate;
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//KAPT//Exhibitions//EN',
+    'BEGIN:VEVENT',
+    `UID:kapt-${ex.id}@kapt.app`,
+    `DTSTAMP:20260101T000000Z`,
+    `DTSTART:${ex.startDate.replace(/-/g, '')}T000000`,
+    `DTEND:${end.replace(/-/g, '')}T000000`,
+    `SUMMARY:${ex.name}`,
+    `LOCATION:${ex.venue}, ${ex.city}, ${ex.country}`,
+    `DESCRIPTION:${ex.name}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+}
 
 function formatMonthDay(isoDate: string): { month: string; day: string; full: string } {
   const parts = isoDate.split('-');
@@ -77,15 +135,18 @@ export function PublicCalendarPage({
   onClearInitialTarget?: () => void;
 }) {
   const { user, profile, isSuperAdmin, signInWithGoogle } = useAuth();
+  const confirm = useConfirm();
   const [exhibitions, setExhibitions] = useState<Exhibition[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [countryFilter, setCountryFilter] = useState('All countries');
-  const [industryFilter, setIndustryFilter] = useState('All industries');
-  const [monthFilter, setMonthFilter] = useState('All dates');
-  const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
+  const [searchQuery, setSearchQuery] = useState(() => readInitialFilterParam('search', ''));
+  const [countryFilter, setCountryFilter] = useState(() => readInitialFilterParam('country', 'All countries'));
+  const [industryFilter, setIndustryFilter] = useState(() => readInitialFilterParam('industry', 'All industries'));
+  const [monthFilter, setMonthFilter] = useState(() => readInitialFilterParam('month', 'All dates'));
+  const [viewMode, setViewMode] = useState<'list' | 'calendar'>(() => (readInitialFilterParam('view', 'list') === 'calendar' ? 'calendar' : 'list'));
+  const [sortBy, setSortBy] = useState<'date' | 'name' | 'country'>('date');
   const [selectedExhibition, setSelectedExhibition] = useState<Exhibition | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copyNotice, setCopyNotice] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [standInput, setStandInput] = useState('');
@@ -123,11 +184,27 @@ export function PublicCalendarPage({
   } | null>(null);
   const [copiedStandLink, setCopiedStandLink] = useState(false);
 
+  // Persist the public search/filters/view in the URL so filtered views can
+  // be shared and restored on load.
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (searchQuery.trim()) params.set('search', searchQuery.trim());
+    if (countryFilter !== 'All countries') params.set('country', countryFilter);
+    if (industryFilter !== 'All industries') params.set('industry', industryFilter);
+    if (monthFilter !== 'All dates') params.set('month', monthFilter);
+    if (viewMode !== 'list') params.set('view', viewMode);
+    if (sortBy !== 'date') params.set('sort', sortBy);
+    const qs = params.toString();
+    window.history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname);
+  }, [searchQuery, countryFilter, industryFilter, monthFilter, viewMode, sortBy]);
+
   const loadExhibitions = async () => {
     setLoading(true);
     try {
       const items = await listPublicExhibitions();
       setExhibitions(items);
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -280,7 +357,7 @@ export function PublicCalendarPage({
 
   const filteredExhibitions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return exhibitions.filter((ex) => {
+    const list = exhibitions.filter((ex) => {
       const matchesSearch =
         !q ||
         ex.name.toLowerCase().includes(q) ||
@@ -292,7 +369,29 @@ export function PublicCalendarPage({
       const matchesMonth = monthFilter === 'All dates' || ex.startDate.startsWith(monthFilter);
       return matchesSearch && matchesCountry && matchesIndustry && matchesMonth;
     });
-  }, [exhibitions, searchQuery, countryFilter, industryFilter, monthFilter]);
+    if (sortBy === 'name') {
+      list.sort((a, b) => a.name.localeCompare(b.name));
+    } else if (sortBy === 'country') {
+      list.sort((a, b) => a.country.localeCompare(b.country) || a.name.localeCompare(b.name));
+    } else {
+      list.sort((a, b) => a.startDate.localeCompare(b.startDate) || a.name.localeCompare(b.name));
+    }
+    return list;
+  }, [exhibitions, searchQuery, countryFilter, industryFilter, monthFilter, sortBy]);
+
+  const activeFilterChips: { id: string; label: string; clear: () => void }[] = [];
+  if (searchQuery.trim()) {
+    activeFilterChips.push({ id: 'search', label: searchQuery.trim(), clear: () => setSearchQuery('') });
+  }
+  if (countryFilter !== 'All countries') {
+    activeFilterChips.push({ id: 'country', label: countryFilter, clear: () => setCountryFilter('All countries') });
+  }
+  if (industryFilter !== 'All industries') {
+    activeFilterChips.push({ id: 'industry', label: industryFilter, clear: () => setIndustryFilter('All industries') });
+  }
+  if (monthFilter !== 'All dates') {
+    activeFilterChips.push({ id: 'month', label: monthFilter, clear: () => setMonthFilter('All dates') });
+  }
 
   const groupedByMonth = useMemo(() => {
     const map = new Map<string, Exhibition[]>();
@@ -313,11 +412,15 @@ export function PublicCalendarPage({
     );
   }, [bookedSlots, selectedDate]);
 
-  const handleCopyShareLink = (ex: Exhibition) => {
+  const handleCopyShareLink = async (ex: Exhibition) => {
     const url = `${window.location.origin}/?exhibition=${encodeURIComponent(ex.id)}`;
-    navigator.clipboard?.writeText(url);
-    setCopiedId(ex.id);
-    setTimeout(() => setCopiedId(null), 1600);
+    const ok = await copyTextToClipboard(url);
+    if (ok) {
+      setCopiedId(ex.id);
+      setTimeout(() => setCopiedId(null), 1600);
+    } else {
+      setCopyNotice(true);
+    }
   };
 
   const handleJoinAsExhibitor = async (ex: Exhibition) => {
@@ -329,7 +432,13 @@ export function PublicCalendarPage({
       onTriggerOnboarding();
       return;
     }
-    if (!window.confirm(`Activate a USD 100 exhibitor workspace for ${profile.organisationName} at ${ex.name}?`)) return;
+    const result = await confirm({
+      title: 'Activate exhibitor workspace',
+      description: `Activate a USD 100 exhibitor workspace for ${profile.organisationName} at ${ex.name}?`,
+      confirmLabel: 'Activate workspace',
+      tone: 'danger',
+    });
+    if (!result.confirmed) return;
     setActionBusy(true);
     setActionMessage(null);
     try {
@@ -340,6 +449,8 @@ export function PublicCalendarPage({
         standNumber: standInput || 'Pending allocation',
       });
       setActionMessage('Exhibitor workspace created for this exhibition.');
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setActionBusy(false);
     }
@@ -351,6 +462,8 @@ export function PublicCalendarPage({
     try {
       await seedSampleExhibitions(user.uid, user.displayName || 'Super Admin');
       await loadExhibitions();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setActionBusy(false);
     }
@@ -418,8 +531,9 @@ export function PublicCalendarPage({
 
       const freshSlots = await listBookedSlotsForWorkspace(activeBookingProfile.workspaceId);
       setBookedSlots(freshSlots);
-    } catch {
+    } catch (err) {
       setBookingError('Could not reserve this slot right now. Please select another open slot and try again.');
+      notify.error(getErrorMessage(err));
     } finally {
       setSubmittingBooking(false);
     }
@@ -476,8 +590,9 @@ export function PublicCalendarPage({
         visitorName: updatedSession.fullName,
       });
       setVisitorNotes('');
-    } catch {
+    } catch (err) {
       setBookingError('Unable to record stand check-in right now. Please try again.');
+      notify.error(getErrorMessage(err));
     } finally {
       setSubmittingBooking(false);
     }
@@ -521,15 +636,24 @@ export function PublicCalendarPage({
         standNumber: activeBookingProfile.standNumber,
         visitorName: updatedSession.fullName,
       });
-    } catch {
+    } catch (err) {
       setBookingError('Unable to share details right now. Please try again.');
+      notify.error(getErrorMessage(err));
     } finally {
       setSubmittingBooking(false);
     }
   };
 
-  const handleClearVisitorSession = () => {
+  const confirmClearVisitorSession = async () => {
     if (!selectedExhibition) return;
+    const result = await confirm({
+      title: 'Clear visitor session',
+      description:
+        'This deletes the saved visitor pass for this exhibition, including the details you entered. The exhibitor will no longer see your details from this device.',
+      confirmLabel: 'Clear session',
+      tone: 'danger',
+    });
+    if (!result.confirmed) return;
     clearVisitorSession(selectedExhibition.id);
     setVisitorSession(null);
     setEditingSession(false);
@@ -624,19 +748,19 @@ export function PublicCalendarPage({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-[#F2F4F7]">
               <div>
-                <div className="text-[12px] text-[#868E9C]">Exhibition dates</div>
+                <div className="text-[12px] text-[#6B7280]">Exhibition dates</div>
                 <div className="text-[14px] font-medium text-[#111315] mt-1 tabular-nums">
                   {startFmt.full} – {endFmt.full}
                 </div>
               </div>
               <div>
-                <div className="text-[12px] text-[#868E9C]">Venue & city</div>
+                <div className="text-[12px] text-[#6B7280]">Venue & city</div>
                 <div className="text-[14px] font-medium text-[#111315] mt-1">
                   {selectedExhibition.venue}, {selectedExhibition.city}, {selectedExhibition.country}
                 </div>
               </div>
               <div>
-                <div className="text-[12px] text-[#868E9C]">Expected exhibitors</div>
+                <div className="text-[12px] text-[#6B7280]">Expected exhibitors</div>
                 <div className="text-[14px] font-medium text-[#111315] mt-1 tabular-nums">
                   {selectedExhibition.expectedExhibitors.toLocaleString()} companies
                 </div>
@@ -644,12 +768,43 @@ export function PublicCalendarPage({
             </div>
 
             {selectedExhibition.officialWebsite && (
-              <div className="pt-4 border-t border-[#F2F4F7] flex items-center gap-2 text-[13px] text-[#525866]">
-                <Globe className="w-4 h-4 text-[#111315]" />
+              <div className="pt-4 border-t border-[#F2F4F7] flex flex-wrap items-center gap-2 text-[13px] text-[#525866]">
+                <Globe className="w-4 h-4 text-[#111315]" aria-hidden="true" />
                 <span>Official website:</span>
-                <span className="font-medium text-[#111315]">{selectedExhibition.officialWebsite}</span>
+                <a
+                  href={selectedExhibition.officialWebsite}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-[#111315] underline decoration-[#E5E7EB] underline-offset-2 hover:decoration-[#111315]"
+                >
+                  {selectedExhibition.officialWebsite}
+                </a>
               </div>
             )}
+
+            <div className="pt-4 border-t border-[#F2F4F7] flex flex-wrap items-center gap-2 text-[13px]">
+              <MapPin className="w-4 h-4 text-[#111315]" aria-hidden="true" />
+              <span className="text-[#525866]">Venue:</span>
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${selectedExhibition.venue}, ${selectedExhibition.city}, ${selectedExhibition.country}`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-[#111315] underline decoration-[#E5E7EB] underline-offset-2 hover:decoration-[#111315]"
+              >
+                {selectedExhibition.venue}
+              </a>
+            </div>
+
+            <div className="pt-4 border-t border-[#F2F4F7] flex flex-wrap items-center gap-2 text-[13px]">
+              <CalendarPlus className="w-4 h-4 text-[#111315]" aria-hidden="true" />
+              <a
+                href={`data:text/calendar;charset=utf-8,${encodeURIComponent(exhibitionIcs(selectedExhibition))}`}
+                download={`kapt-exhibition-${selectedExhibition.startDate.replace(/-/g, '')}.ics`}
+                className="font-medium text-[#111315] underline decoration-[#E5E7EB] underline-offset-2 hover:decoration-[#111315]"
+              >
+                Add exhibition dates to calendar (.ics)
+              </a>
+            </div>
           </SurfaceCard>
 
           <SurfaceCard className="lg:col-span-4 flex flex-col justify-between space-y-5">
@@ -697,7 +852,7 @@ export function PublicCalendarPage({
                   ? 'Complete onboarding to join'
                   : actionBusy
                   ? 'Creating workspace...'
-                  : 'Review workspace activation ($100/event)'}
+                  : 'Activate workspace ($100)'}
               </Button>
 
               {actionMessage && (
@@ -741,7 +896,7 @@ export function PublicCalendarPage({
             </div>
           ) : bookingProfiles.length === 0 ? (
             <div className="py-10 text-center space-y-2">
-              <QrCode className="w-7 h-7 text-[#868E9C] mx-auto" />
+              <QrCode className="w-7 h-7 text-[#6B7280] mx-auto" />
               <div className="text-[15px] font-medium text-[#111315]">
                 No public stand booking links active yet
               </div>
@@ -782,14 +937,14 @@ export function PublicCalendarPage({
                           <span className="text-[14px] font-semibold text-[#111315] truncate">
                             {bp.companyName}
                           </span>
-                          <span className="font-mono text-[11px] font-semibold text-[#525866] shrink-0">
+                          <span className="font-mono text-[12px] font-semibold text-[#525866] shrink-0">
                             Stand {bp.standNumber}
                           </span>
                         </div>
                         <p className="text-[12px] text-[#525866] mt-1 line-clamp-1">
                           {bp.meetingLocation}
                         </p>
-                        <div className="mt-2.5 flex items-center justify-between text-[11px] text-[#868E9C]">
+                        <div className="mt-2.5 flex items-center justify-between text-[12px] text-[#6B7280]">
                           <span className="tabular-nums">{bp.durationMinutes} min slots</span>
                           {alreadyCheckedIn && (
                             <span className="text-[#15803D] font-medium">Details shared</span>
@@ -818,10 +973,14 @@ export function PublicCalendarPage({
                         <Button
                           variant="secondary"
                           size="sm"
-                          onClick={() => {
-                            navigator.clipboard?.writeText(standShareUrl);
-                            setCopiedStandLink(true);
-                            setTimeout(() => setCopiedStandLink(false), 1600);
+                          onClick={async () => {
+                            const ok = await copyTextToClipboard(standShareUrl);
+                            if (ok) {
+                              setCopiedStandLink(true);
+                              setTimeout(() => setCopiedStandLink(false), 1600);
+                            } else {
+                              setCopyNotice(true);
+                            }
                           }}
                         >
                           {copiedStandLink ? (
@@ -853,7 +1012,7 @@ export function PublicCalendarPage({
                             <span className="text-[12px] font-medium text-[#525866]">
                               1. Select exhibition date
                             </span>
-                            <span className="text-[12px] text-[#868E9C] tabular-nums">
+                            <span className="text-[12px] text-[#6B7280] tabular-nums">
                               {activeBookingProfile.durationMinutes} min · {activeBookingProfile.bufferMinutes} min buffer
                             </span>
                           </div>
@@ -884,7 +1043,7 @@ export function PublicCalendarPage({
                             <span className="text-[12px] font-medium text-[#525866]">
                               2. Select open meeting time
                             </span>
-                            <span className="text-[12px] text-[#868E9C] tabular-nums">
+                            <span className="text-[12px] text-[#6B7280] tabular-nums">
                               {bookedTimesForSelectedDate.size}/{activeBookingProfile.maxDailyBookings} booked on {selectedDate}
                             </span>
                           </div>
@@ -908,7 +1067,7 @@ export function PublicCalendarPage({
                                     }}
                                     className={`h-10 rounded-[10px] border font-mono text-[12px] font-medium flex items-center justify-center gap-1 transition-colors ${
                                       isBooked
-                                        ? 'bg-[#F2F4F7] text-[#868E9C] border-[#E5E7EB] line-through cursor-not-allowed'
+                                        ? 'bg-[#F2F4F7] text-[#6B7280] border-[#E5E7EB] line-through cursor-not-allowed'
                                         : isSelected
                                         ? 'bg-[#2563EB] text-white border-[#2563EB] cursor-pointer'
                                         : 'bg-white text-[#111315] border-[#E5E7EB] hover:border-[#111315] cursor-pointer'
@@ -1021,7 +1180,7 @@ export function PublicCalendarPage({
                         </div>
 
                         {activeBookingProfile.cancellationPolicy && (
-                          <p className="text-[12px] text-[#868E9C]">
+                          <p className="text-[12px] text-[#6B7280]">
                             Policy: {activeBookingProfile.cancellationPolicy}
                           </p>
                         )}
@@ -1031,7 +1190,7 @@ export function PublicCalendarPage({
                             {submittingBooking ? 'Confirming slot...' : 'Confirm stand appointment'}
                           </Button>
                           {visitorSession && (
-                            <Button type="button" variant="ghost" size="sm" onClick={handleClearVisitorSession}>
+                            <Button type="button" variant="ghost" size="sm" onClick={() => { void confirmClearVisitorSession(); }}>
                               <RotateCcw className="w-3.5 h-3.5" />
                               Clear visitor session
                             </Button>
@@ -1061,22 +1220,22 @@ export function PublicCalendarPage({
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-[12px] bg-white border border-[#E5E7EB] text-[13px]">
                           <div>
-                            <span className="text-[11px] text-[#868E9C] block">Visitor</span>
+                            <span className="text-[12px] text-[#6B7280] block">Visitor</span>
                             <span className="font-medium text-[#111315]">{visitorSession.fullName}</span>
                           </div>
                           <div>
-                            <span className="text-[11px] text-[#868E9C] block">Company</span>
+                            <span className="text-[12px] text-[#6B7280] block">Company</span>
                             <span className="font-medium text-[#111315]">
                               {visitorSession.company}
                               {visitorSession.jobTitle ? ` · ${visitorSession.jobTitle}` : ''}
                             </span>
                           </div>
                           <div>
-                            <span className="text-[11px] text-[#868E9C] block">Email</span>
+                            <span className="text-[12px] text-[#6B7280] block">Email</span>
                             <span className="font-mono text-[12px] text-[#111315]">{visitorSession.email}</span>
                           </div>
                           <div>
-                            <label className="text-[11px] text-[#868E9C] block mb-0.5" htmlFor="qr-topic-return">
+                            <label className="text-[12px] text-[#6B7280] block mb-0.5" htmlFor="qr-topic-return">
                               Topic of interest
                             </label>
                             <select
@@ -1115,7 +1274,7 @@ export function PublicCalendarPage({
                             type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={handleClearVisitorSession}
+                            onClick={() => { void confirmClearVisitorSession(); }}
                           >
                             Clear session
                           </Button>
@@ -1282,7 +1441,7 @@ export function PublicCalendarPage({
                             <Mail className="w-3.5 h-3.5 text-[#2563EB]" />
                             <span>Confirmation email dispatched</span>
                           </div>
-                          <div className="text-[#868E9C] font-mono text-[11px]">
+                          <div className="text-[#6B7280] font-mono text-[12px]">
                             From: notifications@kapt.com · To: {confirmedAppointment.visitorEmail}
                           </div>
                           <p className="text-[#525866] leading-relaxed">
@@ -1309,7 +1468,7 @@ export function PublicCalendarPage({
                           <span className="text-[12px] font-semibold text-[#111315]">
                             Stand QR & Visitor Pass
                           </span>
-                          <span className="font-mono text-[11px] text-[#525866]">
+                          <span className="font-mono text-[12px] text-[#525866]">
                             Stand {activeBookingProfile.standNumber}
                           </span>
                         </div>
@@ -1357,7 +1516,7 @@ export function PublicCalendarPage({
             onChange={setViewMode}
             options={[
               { value: 'list', label: 'List view' },
-              { value: 'calendar', label: 'Calendar view' },
+              { value: 'calendar', label: 'By month' },
             ]}
           />
         </div>
@@ -1367,14 +1526,14 @@ export function PublicCalendarPage({
       <SurfaceCard padding="p-4">
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-[#868E9C] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#6B7280] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search exhibitions by name, city, venue, or industry..."
               aria-label="Search exhibitions"
-              className="w-full h-10 pl-10 pr-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#111315] placeholder:text-[#868E9C] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+              className="w-full h-10 pl-10 pr-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#111315] placeholder:text-[#6B7280] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
             />
           </div>
 
@@ -1400,14 +1559,63 @@ export function PublicCalendarPage({
               value={monthFilter}
               onChange={setMonthFilter}
             />
+            <select
+              aria-label="Sort exhibitions"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as 'date' | 'name' | 'country')}
+              className="h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px] font-medium text-[#111315] focus:outline-none focus:ring-2 focus:ring-[#111315]"
+            >
+              <option value="date">Sort: Date</option>
+              <option value="name">Sort: Name</option>
+              <option value="country">Sort: Country</option>
+            </select>
+          </div>
+          <div className="flex items-center gap-2 text-[13px] text-[#525866]">
+            <span>
+              {filteredExhibitions.length} exhibition{filteredExhibitions.length === 1 ? '' : 's'}
+            </span>
+            {activeFilterChips.map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={chip.clear}
+                className="inline-flex items-center gap-1 rounded-full border border-[#E5E7EB] bg-white px-2.5 py-0.5 text-[12px] font-medium text-[#525866] hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+              >
+                {chip.label}
+                <span aria-hidden="true">×</span>
+              </button>
+            ))}
+            {activeFilterChips.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setCountryFilter('All countries');
+                  setIndustryFilter('All industries');
+                  setMonthFilter('All dates');
+                }}
+                className="text-[12px] font-medium text-[#111315] hover:underline cursor-pointer"
+              >
+                Clear all filters
+              </button>
+            )}
           </div>
         </div>
       </SurfaceCard>
 
+      {copyNotice && (
+        <div
+          role="alert"
+          className="p-3 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#B91C1C]"
+        >
+          The link could not be copied to the clipboard. Copy it manually from the address bar.
+        </div>
+      )}
+
       {/* Loading State */}
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {[1, 2, 3].map((n) => (
+          {Array.from({ length: getSkeletonCount() }, (_, n) => (
             <SurfaceCard key={n} className="h-56 animate-pulse flex flex-col justify-between">
               <div className="space-y-3">
                 <div className="h-4 w-24 bg-[#F2F4F7] rounded" />
@@ -1420,7 +1628,7 @@ export function PublicCalendarPage({
         </div>
       ) : filteredExhibitions.length === 0 ? (
         <SurfaceCard className="py-12 text-center space-y-4">
-          <CalendarIcon className="w-8 h-8 text-[#868E9C] mx-auto" />
+          <CalendarIcon className="w-8 h-8 text-[#6B7280] mx-auto" />
           <div className="space-y-1">
             <h2 className="font-display text-[18px] font-semibold text-[#111315]">
               {exhibitions.length === 0
@@ -1429,7 +1637,7 @@ export function PublicCalendarPage({
             </h2>
             <p className="text-[14px] text-[#525866] max-w-md mx-auto">
               {exhibitions.length === 0
-                ? 'Organisers can submit exhibitions from their workspace, or Super Admin can populate the initial calendar.'
+                ? 'New exhibitions are added regularly.'
                 : 'Clear your search query or reset country, industry, and date filters.'}
             </p>
           </div>
@@ -1447,12 +1655,7 @@ export function PublicCalendarPage({
                 Reset filters
               </Button>
             )}
-            {exhibitions.length === 0 && isSuperAdmin && (
-              <Button variant="primary" disabled={actionBusy} onClick={handleSeedSamples}>
-                {actionBusy ? 'Loading exhibitions...' : 'Seed 5 sample exhibitions'}
-              </Button>
-            )}
-            {exhibitions.length === 0 && !isSuperAdmin && (
+            {exhibitions.length === 0 && (
               <Button variant="primary" onClick={onNavigateWorkspace}>
                 Submit an exhibition
               </Button>
@@ -1469,10 +1672,13 @@ export function PublicCalendarPage({
                 padding="p-5"
                 className="flex flex-col justify-between hover:border-[#111315]/25 transition-colors"
               >
-                <div>
+                <div
+                  onClick={() => setSelectedExhibition(ex)}
+                  className="cursor-pointer"
+                >
                   <div className="flex items-start justify-between gap-4 mb-4">
                     <div className="px-3 py-2 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/80 text-center min-w-[56px]">
-                      <div className="text-[10px] font-semibold text-[#525866] tracking-wide">
+                      <div className="text-[12px] font-semibold text-[#525866] tracking-wide">
                         {fmt.month}
                       </div>
                       <div className="font-display text-[20px] font-semibold text-[#111315] leading-tight tabular-nums">
@@ -1482,7 +1688,7 @@ export function PublicCalendarPage({
 
                     <div className="text-right text-[12px] text-[#525866]">
                       <div>{ex.industry}</div>
-                      <div className="text-[#868E9C] mt-0.5 tabular-nums">
+                      <div className="text-[#6B7280] mt-0.5 tabular-nums">
                         {ex.expectedExhibitors} exhibitors
                       </div>
                     </div>
@@ -1573,3 +1779,7 @@ export function PublicCalendarPage({
     </div>
   );
 }
+
+
+
+

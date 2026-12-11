@@ -1,3 +1,5 @@
+import { notify } from '../design-system/components/Feedback';
+import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Mail,
@@ -39,6 +41,7 @@ import {
   renewExhibitionNextEdition,
 } from '../firebase/phase5Service';
 import { useAuth } from '../firebase/authContext';
+import { useConfirm } from '../design-system/components/Feedback';
 import {
   Button,
   CardHeader,
@@ -78,6 +81,7 @@ export function OrganiserOperationsPanel({
   onNewExhibition: () => void;
 }) {
   const { user, profile, isSuperAdmin } = useAuth();
+  const confirm = useConfirm();
   const [selectedExId, setSelectedExId] = useState<string>(exhibitions[0]?.id ?? '');
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [batches, setBatches] = useState<LicenceBatch[]>([]);
@@ -151,6 +155,8 @@ export function OrganiserOperationsPanel({
       } else {
         setEngagementStats([]);
       }
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -173,7 +179,7 @@ export function OrganiserOperationsPanel({
   }, [csvText]);
 
   if (!user) return null;
-  const orgName = profile?.organisationName || exhibitions[0]?.organiserName || 'East Africa Aviation Forum';
+  const orgName = profile?.organisationName || exhibitions[0]?.organiserName || 'Organiser workspace';
 
   if (exhibitions.length === 0) {
     return (
@@ -182,7 +188,7 @@ export function OrganiserOperationsPanel({
           No exhibitions under this organiser workspace yet
         </h2>
         <p className="text-[14px] text-[#525866] max-w-md mx-auto">
-          Create your first exhibition or click "Seed data" in the top bar to load sample events, licences, and exhibitor invitations.
+          Create your first exhibition to see the invitations, licences and announcements workspace.
         </p>
         <div className="flex justify-center">
           <Button variant="primary" size="sm" onClick={onNewExhibition}>
@@ -225,7 +231,12 @@ export function OrganiserOperationsPanel({
 
   const handleBulkCsvSubmit = async () => {
     if (!selectedEx || parsedCsvRows.length === 0) return;
-    if (!window.confirm(`Send ${parsedCsvRows.length} exhibitor invitations for ${selectedEx.name}?`)) return;
+    const result = await confirm({
+      title: 'Send CSV invitations',
+      description: `Send ${parsedCsvRows.length} exhibitor invitations for ${selectedEx.name}?`,
+      confirmLabel: 'Send invitations',
+    });
+    if (!result.confirmed) return;
     setFeedback(null);
     const count = await bulkImportInvitations({
       exhibition: selectedEx,
@@ -255,7 +266,13 @@ export function OrganiserOperationsPanel({
   const handlePurchaseBatch = async () => {
     if (!selectedEx) return;
     setFeedback(null);
-    if (!window.confirm(`Issue an invoice for ${batchCount * 50} licences for ${selectedEx.name}? Gross value USD ${(batchCount * 5000).toLocaleString()}.`)) return;
+    const gross = batchCount * 5000;
+    const result = await confirm({
+      title: 'Issue licence invoice',
+      description: `Issue an invoice for ${batchCount * 50} licences for ${selectedEx.name}? Gross value USD ${gross.toLocaleString()}.`,
+      confirmLabel: 'Issue invoice',
+    });
+    if (!result.confirmed) return;
     await purchaseLicenceBatch({
       exhibition: selectedEx,
       organiserUid: user.uid,
@@ -663,7 +680,7 @@ export function OrganiserOperationsPanel({
                   rows={5}
                   value={csvText}
                   onChange={(e) => setCsvText(e.target.value)}
-                  placeholder={'AeroTech Africa,Grace Wanjiku,grace@aerotech.co.ke,B12\nSkyLogistics,David Osei,david@skylogistics.com,C04'}
+                  placeholder={'Company Name,Contact Name,contact@example.com,Stand\nExample Company,Example Person,example@example.com,C01'}
                   className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                 />
                 <div className="flex items-center justify-between">
@@ -772,7 +789,7 @@ export function OrganiserOperationsPanel({
                       <tr key={inv.id} className="h-[46px]">
                         <td className="py-2.5 pr-3">
                           <div className="font-medium text-[#111315]">{inv.companyName}</div>
-                          <div className="text-[12px] text-[#868E9C]">{inv.contactEmail}</div>
+                          <div className="text-[12px] text-[#6B7280]">{inv.contactEmail}</div>
                         </td>
                         <td className="py-2.5 px-3 text-[#525866]">{inv.standNumber || 'TBD'}</td>
                         <td className="py-2.5 px-3">
@@ -864,7 +881,7 @@ export function OrganiserOperationsPanel({
 
               <Button variant="primary" className="w-full" onClick={handlePurchaseBatch}>
                 <CreditCard className="w-4 h-4" />
-                Review licence order
+                Issue licence invoice
               </Button>
             </div>
           </SurfaceCard>
@@ -895,7 +912,7 @@ export function OrganiserOperationsPanel({
                       <tr key={b.id} className="h-[46px]">
                         <td className="py-2.5 pr-3">
                           <div className="font-mono font-medium text-[#111315]">{b.invoiceNumber}</div>
-                          <div className="text-[12px] text-[#868E9C]">{b.exhibitionName}</div>
+                          <div className="text-[12px] text-[#6B7280]">{b.exhibitionName}</div>
                         </td>
                         <td className="py-2.5 px-3 tabular-nums text-[#525866]">
                           {b.assignedCount} / {b.licenceQuantity}
@@ -1134,7 +1151,7 @@ export function OrganiserOperationsPanel({
               <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                 {totalInteractions.toLocaleString()}
               </div>
-              <div className="text-[11px] text-[#868E9C] mt-1 tabular-nums">
+              <div className="text-[12px] text-[#6B7280] mt-1 tabular-nums">
                 {totalQrScans.toLocaleString()} QR + {totalBookedMeetings.toLocaleString()} bookings
               </div>
             </SurfaceCard>
@@ -1144,7 +1161,7 @@ export function OrganiserOperationsPanel({
               <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                 {totalUniqueVisitors.toLocaleString()}
               </div>
-              <div className="text-[11px] text-[#868E9C] mt-1">
+              <div className="text-[12px] text-[#6B7280] mt-1">
                 Deduplicated per stand visit
               </div>
             </SurfaceCard>
@@ -1154,7 +1171,7 @@ export function OrganiserOperationsPanel({
               <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                 {totalBookedMeetings.toLocaleString()}
               </div>
-              <div className="text-[11px] text-[#868E9C] mt-1">
+              <div className="text-[12px] text-[#6B7280] mt-1">
                 Scheduled floor meetings
               </div>
             </SurfaceCard>
@@ -1164,7 +1181,7 @@ export function OrganiserOperationsPanel({
               <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                 {engagementStats.length}
               </div>
-              <div className="text-[11px] text-[#868E9C] mt-1 truncate">
+              <div className="text-[12px] text-[#6B7280] mt-1 truncate">
                 {selectedEx?.name}
               </div>
             </SurfaceCard>
@@ -1284,3 +1301,7 @@ export function OrganiserOperationsPanel({
     </div>
   );
 }
+
+
+
+

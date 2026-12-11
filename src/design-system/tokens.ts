@@ -59,10 +59,10 @@ export const KAPT_COLOR_TOKENS: ColorToken[] = [
   {
     name: 'Ink Muted',
     cssVar: '--kapt-ink-muted',
-    hex: '#868E9C',
+    hex: '#6B7280',
     allocation: '30% Surface & Ink',
     usage: 'Axis scales, metadata separators, and secondary helper captions.',
-    contrastNote: '3.3:1 on white; reserved for large/non-essential meta labels.',
+    contrastNote: '4.8:1 on white; reserved for large/non-essential meta labels.',
   },
   {
     name: 'Brand Amber',
@@ -266,3 +266,4 @@ export const KAPT_ROLES: KaptRoleSpec[] = [
     coreObjective: 'Manage KAPT Exclusives inventory, verify partners/organisers, and reconcile invoices.',
   },
 ];
+

@@ -1,3 +1,5 @@
+import { notify, useConfirm } from '../design-system/components/Feedback';
+import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ShoppingBag,
@@ -47,6 +49,7 @@ export function ExclusivesCatalogPanel({
   onOrderCompleted: () => Promise<void>;
 }) {
   const { user } = useAuth();
+  const confirm = useConfirm();
   const [products, setProducts] = useState<ExclusivesProduct[]>([]);
   const [activeOrders, setActiveOrders] = useState<RentalOrder[]>([]);
   const [myOrders, setMyOrders] = useState<RentalOrder[]>([]);
@@ -73,6 +76,8 @@ export function ExclusivesCatalogPanel({
       setProducts(prods);
       setActiveOrders(availOrders);
       setMyOrders(mine.filter((o) => o.workspaceId === workspace.id));
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -162,6 +167,13 @@ export function ExclusivesCatalogPanel({
 
   const handleCheckout = async () => {
     if (!user || !exhibition || cart.length === 0) return;
+    const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+    const result = await confirm({
+      title: 'Confirm rental checkout',
+      description: `Confirm ordering ${itemCount} rental item${itemCount === 1 ? '' : 's'}? A 20% deposit totalling $${depositAmount.toLocaleString()} will be invoiced; balance settles against your exhibition ledger.`,
+      confirmLabel: 'Confirm order',
+    });
+    if (!result.confirmed) return;
     setSubmitting(true);
     try {
       await placeRentalOrder({
@@ -180,6 +192,8 @@ export function ExclusivesCatalogPanel({
       );
       await loadData();
       await onOrderCompleted();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -238,7 +252,7 @@ export function ExclusivesCatalogPanel({
                     <span className="font-mono text-[18px] font-semibold text-[#111315] tabular-nums">
                       ${bundlePrice.toLocaleString()}
                     </span>
-                    <span className="text-[11px] text-[#868E9C] ml-1.5">/ event</span>
+                    <span className="text-[12px] text-[#6B7280] ml-1.5">/ event</span>
                   </div>
                   <Button
                     variant="secondary"
@@ -270,7 +284,7 @@ export function ExclusivesCatalogPanel({
               </p>
             </div>
             <div className="relative w-full sm:w-56">
-              <Search className="w-3.5 h-3.5 text-[#868E9C] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -322,7 +336,7 @@ export function ExclusivesCatalogPanel({
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <span className="text-[11px] font-medium text-[#525866]">
+                        <span className="text-[12px] font-medium text-[#525866]">
                           {product.category}
                         </span>
                         <SemanticStatus
@@ -336,7 +350,7 @@ export function ExclusivesCatalogPanel({
                       <p className="text-[12px] text-[#525866] mt-1 leading-relaxed">
                         {product.description}
                       </p>
-                      <div className="text-[11px] font-mono text-[#868E9C] mt-2">
+                      <div className="text-[12px] font-mono text-[#6B7280] mt-2">
                         {product.dimensions}
                       </div>
                     </div>
@@ -346,7 +360,7 @@ export function ExclusivesCatalogPanel({
                         <span className="font-mono text-[17px] font-semibold text-[#111315] tabular-nums">
                           ${product.rentalPrice.toLocaleString()}
                         </span>
-                        <span className="text-[11px] text-[#868E9C] ml-1">/ event</span>
+                        <span className="text-[12px] text-[#6B7280] ml-1">/ event</span>
                       </div>
                       <Button
                         variant="primary"
@@ -380,7 +394,7 @@ export function ExclusivesCatalogPanel({
           )}
 
           {cart.length === 0 ? (
-            <div className="py-8 text-center text-[13px] text-[#868E9C] space-y-2">
+            <div className="py-8 text-center text-[13px] text-[#6B7280] space-y-2">
               <ShoppingBag className="w-6 h-6 mx-auto" />
               <div>Add furniture, electronics, or a turnkey package to reserve inventory.</div>
             </div>
@@ -397,7 +411,7 @@ export function ExclusivesCatalogPanel({
                   <div key={entry.product.id} className="py-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-medium text-[#111315] truncate">{entry.product.name}</div>
-                      <div className="font-mono text-[11px] text-[#525866] tabular-nums">
+                      <div className="font-mono text-[12px] text-[#525866] tabular-nums">
                         ${entry.product.rentalPrice.toLocaleString()} × {entry.quantity}
                       </div>
                     </div>
@@ -425,7 +439,7 @@ export function ExclusivesCatalogPanel({
                         type="button"
                         aria-label="Remove item"
                         onClick={() => adjustQty(entry.product.id, -entry.quantity)}
-                        className="w-7 h-7 rounded-[8px] flex items-center justify-center text-[#868E9C] hover:text-[#DC2626] cursor-pointer"
+                        className="w-7 h-7 rounded-[8px] flex items-center justify-center text-[#6B7280] hover:text-[#DC2626] cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -491,13 +505,13 @@ export function ExclusivesCatalogPanel({
                     {ord.packageName && (
                       <span className="text-[12px] text-[#525866]">· {ord.packageName}</span>
                     )}
-                    <span className="text-[12px] text-[#868E9C] tabular-nums">
+                    <span className="text-[12px] text-[#6B7280] tabular-nums">
                       · Stand {ord.standNumber} · {ord.startDate} → {ord.endDate}
                     </span>
                   </div>
                   <div className="text-[13px] text-[#525866]">{ord.itemSummary}</div>
                   {ord.conditionNotes && (
-                    <div className="text-[12px] text-[#868E9C]">Condition: {ord.conditionNotes}</div>
+                    <div className="text-[12px] text-[#6B7280]">Condition: {ord.conditionNotes}</div>
                   )}
                 </div>
 
@@ -506,7 +520,7 @@ export function ExclusivesCatalogPanel({
                     <div className="font-mono font-semibold text-[#111315] tabular-nums">
                       ${ord.totalAmount.toLocaleString()}
                     </div>
-                    <div className="text-[11px] text-[#868E9C] tabular-nums">
+                    <div className="text-[12px] text-[#6B7280] tabular-nums">
                       incl. ${ord.depositAmount.toLocaleString()} deposit
                     </div>
                   </div>
@@ -538,3 +552,7 @@ export function ExclusivesCatalogPanel({
     </div>
   );
 }
+
+
+
+

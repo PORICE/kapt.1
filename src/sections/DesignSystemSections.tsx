@@ -106,7 +106,7 @@ export function FoundationsSection() {
                 style={{ backgroundColor: token.hex }}
                 className="h-20 w-full rounded-[12px] border border-black/5 mb-3.5 flex items-end justify-end p-2.5"
               >
-                <span className="inline-flex items-center gap-1 bg-white/95 backdrop-blur-sm text-[#111315] text-[11px] font-mono font-medium px-2 py-1 rounded-[6px] shadow-xs">
+                <span className="inline-flex items-center gap-1 bg-white/95 backdrop-blur-sm text-[#111315] text-[12px] font-mono font-medium px-2 py-1 rounded-[6px] shadow-xs">
                   {isCopied ? (
                     <>
                       <Check className="w-3 h-3 text-[#16A34A]" />
@@ -125,11 +125,11 @@ export function FoundationsSection() {
                 <span className="font-display text-[15px] font-semibold text-[#111315]">
                   {token.name}
                 </span>
-                <span className="text-[11px] text-[#868E9C]">{token.allocation}</span>
+                <span className="text-[12px] text-[#6B7280]">{token.allocation}</span>
               </div>
-              <div className="font-mono text-[11px] text-[#525866] mt-0.5">{token.cssVar}</div>
+              <div className="font-mono text-[12px] text-[#525866] mt-0.5">{token.cssVar}</div>
               <p className="text-[12px] text-[#525866] mt-2 leading-relaxed">{token.usage}</p>
-              <p className="text-[11px] text-[#868E9C] mt-1.5">{token.contrastNote}</p>
+              <p className="text-[12px] text-[#6B7280] mt-1.5">{token.contrastNote}</p>
             </button>
           );
         })}
@@ -168,7 +168,7 @@ export function TypographyAndSpatialSection() {
               {KAPT_TYPOGRAPHY_SCALE.map((item) => (
                 <div key={item.role} className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-[12px] text-[#868E9C]">
+                    <div className="text-[12px] text-[#6B7280]">
                       {item.role} · {item.fontFamily}
                     </div>
                     <div
@@ -248,16 +248,16 @@ export function TypographyAndSpatialSection() {
             />
             <div className="space-y-4">
               <div className="p-3.5 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/80">
-                <div className="text-[11px] font-medium text-[#DC2626] mb-1.5">
+                <div className="text-[12px] font-medium text-[#DC2626] mb-1.5">
                   Avoid: Static pill sandwiches & hue-only status dots
                 </div>
-                <div className="text-[12px] text-[#868E9C] line-through">
+                <div className="text-[12px] text-[#6B7280] line-through">
                   [Aviation] [Kenya] [Apr 14] · [● Active]
                 </div>
               </div>
 
               <div className="p-3.5 rounded-[12px] bg-white border border-[#E5E7EB]">
-                <div className="text-[11px] font-medium text-[#15803D] mb-1.5">
+                <div className="text-[12px] font-medium text-[#15803D] mb-1.5">
                   KAPT Standard: Clean unboxed metadata + semantic label
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -656,14 +656,14 @@ export function ComponentsAndTablesSection() {
             </div>
 
             <div className="relative mb-4">
-              <Search className="w-4 h-4 text-[#868E9C] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#6B7280] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter leads by contact or company..."
                 aria-label="Filter leads by contact or company"
-                className="w-full h-9 pl-9 pr-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#111315] placeholder:text-[#868E9C] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                className="w-full h-9 pl-9 pr-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#111315] placeholder:text-[#6B7280] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
               />
             </div>
 
@@ -690,7 +690,7 @@ export function ComponentsAndTablesSection() {
                       <tr key={lead.name} className="h-[44px] hover:bg-[#F9FAFB] transition-colors">
                         <td className="py-2.5 pr-4">
                           <div className="font-medium text-[#111315]">{lead.name}</div>
-                          <div className="text-[12px] text-[#868E9C]">{lead.company}</div>
+                          <div className="text-[12px] text-[#6B7280]">{lead.company}</div>
                         </td>
                         <td className="py-2.5 px-3 text-[#525866] whitespace-nowrap">{lead.source}</td>
                         <td className="py-2.5 px-3 text-[#525866] whitespace-nowrap">{lead.owner}</td>
@@ -721,3 +721,5 @@ export function ComponentsAndTablesSection() {
     </section>
   );
 }
+
+

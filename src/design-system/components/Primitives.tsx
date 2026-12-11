@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, AlertTriangle, Clock, XCircle, ChevronDown } from 'lucide-react';
+import { Check, AlertTriangle, Clock, XCircle, ChevronDown, Loader2, RefreshCw } from 'lucide-react';
 
 export function KaptLogo({
   variant = 'default',
@@ -195,25 +195,54 @@ export function SegmentedTabs<T extends string>({
   options,
   value,
   onChange,
+  ariaLabel = 'View options',
+  className = '',
 }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
+  ariaLabel?: string;
+  className?: string;
 }) {
+  const buttonsRef = React.useRef<(HTMLButtonElement | null)[]>([]);
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const lastIndex = options.length - 1;
+    let nextIndex = -1;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      nextIndex = index === lastIndex ? 0 : index + 1;
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      nextIndex = index === 0 ? lastIndex : index - 1;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = lastIndex;
+    }
+    if (nextIndex >= 0) {
+      event.preventDefault();
+      onChange(options[nextIndex].value);
+      buttonsRef.current[nextIndex]?.focus();
+    }
+  };
+
   return (
     <div
-      role="tablist"
-      className="inline-flex items-center gap-1 p-1 bg-[#F2F4F7] rounded-[12px] border border-[#E5E7EB]/60"
+      role="group"
+      aria-label={ariaLabel}
+      className={`inline-flex items-center gap-1 p-1 bg-[#F2F4F7] rounded-[12px] border border-[#E5E7EB]/60 ${className}`}
     >
-      {options.map((opt) => {
+      {options.map((opt, index) => {
         const active = opt.value === value;
         return (
           <button
             key={opt.value}
-            role="tab"
-            aria-selected={active}
+            ref={(node) => {
+              buttonsRef.current[index] = node;
+            }}
             type="button"
+            aria-pressed={active}
             onClick={() => onChange(opt.value)}
+            onKeyDown={(event) => handleKeyDown(event, index)}
             className={`px-3.5 py-1.5 rounded-[8px] text-[13px] font-medium whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
               active
                 ? 'bg-white text-[#111315] shadow-[0_1px_2px_rgba(17,19,21,0.06)]'
@@ -306,3 +335,160 @@ export function SemanticStatus({
     </span>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* Forms                                                              */
+/* ------------------------------------------------------------------ */
+
+/** Props to spread on the control inside a <Field>. */
+export function fieldControlProps(
+  id: string,
+  options: { hint?: string; error?: string } = {}
+) {
+  const describedBy = [
+    options.hint ? `${id}-hint` : null,
+    options.error ? `${id}-error` : null,
+  ].filter(Boolean);
+  return {
+    'aria-describedby': describedBy.length ? describedBy.join(' ') : undefined,
+    'aria-invalid': options.error ? true : undefined,
+  } as const;
+}
+
+export function Field({
+  id,
+  label,
+  hint,
+  error,
+  required,
+  children,
+  className = '',
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  error?: string;
+  required?: boolean;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      <label
+        htmlFor={id}
+        className="mb-1 block text-[12px] font-medium text-[#525866]"
+      >
+        {label}
+        {required && (
+          <span aria-hidden="true" className="ml-0.5 text-[#DC2626]">
+            *
+          </span>
+        )}
+      </label>
+      {children}
+      {hint && !error && (
+        <p id={`${id}-hint`} className="mt-1 text-[12px] text-[#525866]">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p
+          id={`${id}-error`}
+          role="alert"
+          className="mt-1 text-[12px] font-medium text-[#DC2626]"
+        >
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Async states                                                       */
+/* ------------------------------------------------------------------ */
+
+export function Skeleton({ className = '' }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`animate-pulse rounded-[10px] bg-[#ECEEF2] ${className}`}
+    />
+  );
+}
+
+export function LoadingState({
+  label = 'Loading…',
+  className = '',
+}: {
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`flex items-center justify-center gap-2 py-10 text-[13px] text-[#525866] ${className}`}
+    >
+      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+      <span>{label}</span>
+    </div>
+  );
+}
+
+export function EmptyState({
+  icon,
+  title,
+  description,
+  action,
+  className = '',
+}: {
+  icon?: React.ReactNode;
+  title: string;
+  description?: string;
+  action?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`flex flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-[#E5E7EB] bg-[#F9FAFB] px-6 py-10 text-center ${className}`}
+    >
+      {icon && <div className="text-[#525866]">{icon}</div>}
+      <h3 className="font-display text-[16px] font-semibold text-[#111315]">{title}</h3>
+      {description && (
+        <p className="max-w-md text-[13px] leading-relaxed text-[#525866]">{description}</p>
+      )}
+      {action && <div className="pt-2">{action}</div>}
+    </div>
+  );
+}
+
+export function ErrorState({
+  title = 'Something went wrong',
+  description = 'We could not load this section. Please try again.',
+  onRetry,
+  className = '',
+}: {
+  title?: string;
+  description?: string;
+  onRetry?: () => void;
+  className?: string;
+}) {
+  return (
+    <div
+      role="alert"
+      className={`flex flex-col items-center justify-center gap-2 rounded-[14px] border border-[#FECACA] bg-[#FEF2F2] px-6 py-10 text-center ${className}`}
+    >
+      <AlertTriangle className="h-5 w-5 text-[#DC2626]" aria-hidden="true" />
+      <h3 className="font-display text-[16px] font-semibold text-[#111315]">{title}</h3>
+      <p className="max-w-md text-[13px] leading-relaxed text-[#525866]">{description}</p>
+      {onRetry && (
+        <Button variant="secondary" size="sm" onClick={onRetry} className="mt-2">
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          Try again
+        </Button>
+      )}
+    </div>
+  );
+}
+

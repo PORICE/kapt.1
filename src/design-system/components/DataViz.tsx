@@ -30,7 +30,7 @@ export function HatchedFunnelChart({
         <h3 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
           {title}
         </h3>
-        <span className="text-[12px] text-[#868E9C] tabular-nums">
+        <span className="text-[12px] text-[#6B7280] tabular-nums">
           Click stage to inspect
         </span>
       </div>
@@ -49,7 +49,7 @@ export function HatchedFunnelChart({
               >
                 <div
                   className={`text-[12px] truncate transition-colors ${
-                    isActive ? 'text-[#111315] font-medium' : 'text-[#868E9C] group-hover:text-[#525866]'
+                    isActive ? 'text-[#111315] font-medium' : 'text-[#6B7280] group-hover:text-[#525866]'
                   }`}
                 >
                   {stage.label}
@@ -156,7 +156,7 @@ export function HatchedBreakdownCard({
           <h3 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
             {title}
           </h3>
-          <MoreHorizontal className="w-4 h-4 text-[#868E9C]" aria-hidden="true" />
+          <MoreHorizontal className="w-4 h-4 text-[#6B7280]" aria-hidden="true" />
         </div>
 
         <div className="flex items-baseline gap-3 mb-6">
@@ -272,7 +272,7 @@ export function DotMatrixActivityChart({
                     />
                   );
                 })}
-                <span className="text-[10px] text-[#868E9C] mt-1">{col.label}</span>
+                <span className="text-[12px] text-[#6B7280] mt-1">{col.label}</span>
               </div>
             );
           })}
@@ -334,7 +334,7 @@ export function SteppedAreaChart({
           <circle cx={peakPoint.x} cy={peakPoint.y} r="4" fill="#DB2777" stroke="#FFFFFF" strokeWidth="2" />
         </svg>
 
-        <div className="flex items-center justify-between text-[11px] text-[#868E9C] mt-1 px-1">
+        <div className="flex items-center justify-between text-[12px] text-[#6B7280] mt-1 px-1">
           {points.map((p) => (
             <span key={p.label}>{p.label}</span>
           ))}
@@ -413,3 +413,5 @@ export function AtmosphericInsightCard({ slides }: { slides: InsightSlide[] }) {
     </div>
   );
 }
+
+
