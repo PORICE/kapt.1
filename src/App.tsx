@@ -442,7 +442,28 @@ function KaptAppShell() {
       <header className="w-full bg-white/95 backdrop-blur-md border-b border-[#E5E7EB]/80 sticky top-0 z-30">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
           {inRoleDashboard && <button aria-label="Open navigation" aria-haspopup="dialog" className="rounded-lg border p-2 md:hidden" onClick={() => drawer.current?.showModal()}><Menu size={18} aria-hidden="true" /></button>}
-          {inRoleDashboard ? <span className="hidden md:block text-sm font-semibold">{roleNavItems.find(item => item.active)?.label}</span> : <a
+          {inRoleDashboard ? <nav aria-label="Breadcrumb" className="hidden md:block">
+            <ol className="flex items-center gap-1.5 text-[13px] text-[#525866]">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (effectiveRole === 'super_admin') setAdminTab('overview');
+                    else if (effectiveRole === 'organiser') setOrganiserTab('overview');
+                    else if (effectiveRole === 'exhibitor') setExhibitorTab('overview');
+                    else if (effectiveRole === 'partner') setPartnerTab('overview');
+                  }}
+                  className="rounded-[6px] hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+                >
+                  {roleLabel}
+                </button>
+              </li>
+              <li aria-hidden="true" className="text-[#525866]">/</li>
+              <li aria-current="page" className="font-semibold text-[#111315]">
+                {roleNavItems.find(item => item.active)?.label}
+              </li>
+            </ol>
+          </nav> : <a
             href="#top"
             onClick={handleLogoClick}
             className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] rounded-lg shrink-0"
