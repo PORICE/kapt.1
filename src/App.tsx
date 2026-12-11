@@ -242,11 +242,9 @@ function KaptAppShell() {
     }
     const nextRole = value as DemoRole;
     // Selecting a demo role switches to demo mode so the product chrome
-    // that is demo-only is visible.
+    // that is demo-only is visible; returning to My account exits it.
     setVisitorTarget(null);
-    if (nextRole !== 'default') {
-      setDemoMode(true);
-    }
+    setDemoMode(nextRole !== 'default');
     setDemoRole(nextRole);
     window.location.hash = 'top';
 
@@ -482,25 +480,38 @@ function KaptAppShell() {
                 Sign in
               </Button>
             ) : (
-              <AccountMenu
-                name={user.displayName || user.email || 'KAPT user'}
-                email={user.email ?? undefined}
-                organisationName={profile?.organisationName}
-                roleLabel={roleLabel}
-                isSuperAdmin={isSuperAdmin}
-                demoMode={demoMode}
-                onToggleDemoMode={handleToggleDemoMode}
-                roleOptions={ROLE_SWITCHER_OPTIONS}
-                demoRole={demoRole}
-                onRoleChange={handleRoleSelectChange}
-                onSeedDemo={handleSeedAllRoles}
-                seeding={seeding}
-                seedDone={seedDone}
-                onOpenCalendar={() => setActivePage('calendar')}
-                onOpenDashboard={() => setActivePage(inRoleDashboard ? (effectiveRole === 'super_admin' ? 'admin' : 'workspace') : 'calendar')}
-                onOpenDesignSystem={() => setActivePage('design-system')}
-                onSignOut={signOutUser}
-              />
+              <>
+                {isSuperAdmin && (
+                  <select
+                    aria-label="Switch role view"
+                    value={activePage === 'design-system' ? 'design-system' : demoRole}
+                    onChange={(event) => handleRoleSelectChange(event.target.value)}
+                    className="h-8 px-2.5 rounded-[9px] border border-[#E5E7EB] bg-[#F6F7F9] text-[12px] font-medium text-[#111315] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+                  >
+                    {ROLE_SWITCHER_OPTIONS.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <AccountMenu
+                  name={user.displayName || user.email || 'KAPT user'}
+                  email={user.email ?? undefined}
+                  organisationName={profile?.organisationName}
+                  roleLabel={roleLabel}
+                  isSuperAdmin={isSuperAdmin}
+                  demoMode={demoMode}
+                  onToggleDemoMode={handleToggleDemoMode}
+                  onSeedDemo={handleSeedAllRoles}
+                  seeding={seeding}
+                  seedDone={seedDone}
+                  onOpenCalendar={() => setActivePage('calendar')}
+                  onOpenDashboard={() => setActivePage(inRoleDashboard ? (effectiveRole === 'super_admin' ? 'admin' : 'workspace') : 'calendar')}
+                  onOpenDesignSystem={() => setActivePage('design-system')}
+                  onSignOut={signOutUser}
+                />
+              </>
             )}
           </div>
         </div>

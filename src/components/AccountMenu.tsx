@@ -18,9 +18,6 @@ interface AccountMenuProps {
   isSuperAdmin: boolean;
   demoMode: boolean;
   onToggleDemoMode: () => void;
-  roleOptions: { id: string; label: string }[];
-  demoRole: string;
-  onRoleChange: (value: string) => void;
   onSeedDemo: () => void;
   seeding: boolean;
   seedDone: boolean;
@@ -45,9 +42,6 @@ export function AccountMenu({
   isSuperAdmin,
   demoMode,
   onToggleDemoMode,
-  roleOptions,
-  demoRole,
-  onRoleChange,
   onSeedDemo,
   seeding,
   seedDone,
@@ -180,29 +174,11 @@ export function AccountMenu({
 
               {demoMode && (
                 <div className="mx-1 mb-1 mt-1.5 rounded-[12px] border border-[#E5E7EB] bg-[#F9FAFB] p-2.5">
-                  <label
-                    htmlFor="account-demo-role"
-                    className="mb-1 block text-[12px] font-medium uppercase tracking-wide text-[#525866]"
-                  >
-                    Preview role
-                  </label>
-                  <select
-                    id="account-demo-role"
-                    value={demoRole}
-                    onChange={(event) => onRoleChange(event.target.value)}
-                    className="h-9 w-full rounded-[8px] border border-[#E5E7EB] bg-white px-2 text-[12px] font-medium text-[#111315] focus:outline-none focus:ring-2 focus:ring-[#111315]"
-                  >
-                    {roleOptions.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
                   <button
                     type="button"
                     disabled={seeding}
                     onClick={onSeedDemo}
-                    className="mt-2 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px] font-medium text-[#111315] hover:bg-[#F6F7F9] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+                    className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px] font-medium text-[#111315] hover:bg-[#F6F7F9] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
                   >
                     {seedDone ? (
                       <>

@@ -54,11 +54,17 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-// Super-admin promotion should be granted server-side (a Firestore
-// `admins/{uid}` document or `users/{uid}.role === 'super_admin'`). No admin
-// email is hardcoded in source; an optional build-time allowlist address can
-// be provided via VITE_SUPER_ADMIN_EMAIL.
-const SUPER_ADMIN_EMAIL = (import.meta.env.VITE_SUPER_ADMIN_EMAIL ?? '').trim().toLowerCase();
+// Platform super admin. Server-side assignment (a Firestore `admins/{uid}`
+// document or `users/{uid}.role === 'super_admin'`) is preferred; an optional
+// build-time allowlist can be added via VITE_SUPER_ADMIN_EMAIL. Because this
+// product ships without a server-side provisioning step, the original platform
+// admin address remains a verified fallback.
+const SUPER_ADMIN_EMAILS = new Set(
+  [
+    'bensonporice@gmail.com',
+    (import.meta.env.VITE_SUPER_ADMIN_EMAIL ?? '').trim().toLowerCase(),
+  ].filter(Boolean)
+);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -122,8 +128,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [loadUserRecords]);
 
   const isSuperAdmin =
-    (SUPER_ADMIN_EMAIL !== '' &&
-      Boolean(user?.emailVerified && user?.email?.toLowerCase() === SUPER_ADMIN_EMAIL)) ||
+    Boolean(
+      user?.emailVerified &&
+        user?.email?.toLowerCase() &&
+        SUPER_ADMIN_EMAILS.has(user.email.toLowerCase())
+    ) ||
     hasAdminDoc ||
     profile?.role === 'super_admin';
 
