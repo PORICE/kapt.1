@@ -44,6 +44,7 @@ import {
 } from '../firebase/phase4Service';
 import { useAuth } from '../firebase/authContext';
 import { QrCodeSvg } from '../components/QrCodeSvg';
+import { MonthGridCalendar } from '../components/MonthGridCalendar';
 import {
   Button,
   SegmentedTabs,
@@ -398,16 +399,46 @@ export function PublicCalendarPage({
     activeFilterChips.push({ id: 'month', label: monthFilter, clear: () => setMonthFilter('All dates') });
   }
 
-  const groupedByMonth = useMemo(() => {
-    const map = new Map<string, Exhibition[]>();
-    for (const ex of filteredExhibitions) {
-      const key = ex.startDate.slice(0, 7);
-      const existing = map.get(key) ?? [];
-      existing.push(ex);
-      map.set(key, existing);
-    }
-    return Array.from(map.entries());
-  }, [filteredExhibitions]);
+  /** Month currently displayed in the month-grid calendar (`YYYY-MM`). */
+  const [calendarMonthKey, setCalendarMonthKey] = useState(() => {
+    const saved = readInitialFilterParam('calendarMonth', '');
+    return /^\d{4}-\d{2}$/.test(saved) ? saved : '';
+  });
+
+  const effectiveCalendarMonthKey =
+    monthFilter !== 'All dates' && /^\d{4}-\d{2}$/.test(monthFilter)
+      ? monthFilter
+      : calendarMonthKey || new Date().toISOString().slice(0, 7);
+
+  // Initialise the calendar month from the first matching exhibition.
+  useEffect(() => {
+    if (calendarMonthKey) return;
+    if (monthFilter !== 'All dates' && /^\d{4}-\d{2}$/.test(monthFilter)) return;
+    const firstMonth = filteredExhibitions[0]?.startDate.slice(0, 7);
+    setCalendarMonthKey(firstMonth ?? new Date().toISOString().slice(0, 7));
+  }, [calendarMonthKey, filteredExhibitions, monthFilter]);
+
+  /** Month-grid events: all public filters *except* the month restriction;
+      the grid itself chooses which month to render. */
+  const calendarPool = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return exhibitions.filter((ex) => {
+      const matchesSearch =
+        !q ||
+        ex.name.toLowerCase().includes(q) ||
+        ex.city.toLowerCase().includes(q) ||
+        ex.venue.toLowerCase().includes(q) ||
+        ex.industry.toLowerCase().includes(q);
+      const matchesCountry = countryFilter === 'All countries' || ex.country === countryFilter;
+      const matchesIndustry = industryFilter === 'All industries' || ex.industry === industryFilter;
+      return matchesSearch && matchesCountry && matchesIndustry;
+    });
+  }, [exhibitions, searchQuery, countryFilter, industryFilter]);
+
+  const handleCalendarMonthChange = (key: string) => {
+    setCalendarMonthKey(key);
+    if (monthFilter !== 'All dates') setMonthFilter(key);
+  };
 
   const bookedTimesForSelectedDate = useMemo(() => {
     return new Set(
@@ -1594,7 +1625,7 @@ export function PublicCalendarPage({
             <ToolbarDropdown
               icon={<CalendarIcon className="w-3.5 h-3.5" />}
               label="Filter by month"
-              options={months}
+              options={months.includes(monthFilter) || monthFilter === 'All dates' ? months : [...months, monthFilter].sort()}
               value={monthFilter}
               onChange={setMonthFilter}
             />
@@ -1763,57 +1794,13 @@ export function PublicCalendarPage({
           })}
         </div>
       ) : (
-        /* Calendar grouped view (WEB-07) */
-        <div className="space-y-6">
-          {groupedByMonth.map(([monthKey, items]) => (
-            <SurfaceCard key={monthKey}>
-              <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#F2F4F7]">
-                <h2 className="font-display text-[17px] font-semibold text-[#111315] font-mono tabular-nums">
-                  {new Date(monthKey + '-01T00:00:00Z').toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' })}
-                </h2>
-                <span className="text-[12px] text-[#525866] tabular-nums">
-                  {items.length} {items.length === 1 ? 'exhibition' : 'exhibitions'}
-                </span>
-              </div>
-              <div className="divide-y divide-[#F2F4F7]">
-                {items.map((ex) => (
-                  <div
-                    key={ex.id}
-                    className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-4 min-w-0">
-                      <span className="font-mono text-[13px] font-medium text-[#111315] tabular-nums shrink-0">
-                        {formatMonthDay(ex.startDate).full} – {formatMonthDay(ex.endDate).full}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-[14px] font-semibold text-[#111315] truncate">
-                          {ex.name}
-                        </div>
-                        <div className="text-[12px] text-[#525866] truncate">
-                          {ex.city}, {ex.country} · {ex.industry} · {ex.organiserName}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-4 shrink-0">
-                      <span className="inline-flex items-center gap-1 text-[12px] text-[#525866] tabular-nums">
-                        <Users className="w-3.5 h-3.5" />
-                        {ex.expectedExhibitors}
-                      </span>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => openExhibition(ex)}
-                      >
-                        Exhibition details
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </SurfaceCard>
-          ))}
-        </div>
+        /* True month-grid calendar view */
+        <MonthGridCalendar
+          exhibitions={calendarPool}
+          monthKey={effectiveCalendarMonthKey}
+          onMonthKeyChange={handleCalendarMonthChange}
+          onOpenExhibition={openExhibition}
+        />
       )}
     </div>
   );
