@@ -47,6 +47,7 @@ import { QrCodeSvg } from '../components/QrCodeSvg';
 import { MonthGridCalendar } from '../components/MonthGridCalendar';
 import {
   Button,
+  Drawer,
   SegmentedTabs,
   SemanticStatus,
   SurfaceCard,
@@ -153,6 +154,9 @@ export function PublicCalendarPage({
   const [copyNotice, setCopyNotice] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
+  /** Exhibition awaiting review + terms + payment confirmation for $100 activation. */
+  const [activationReview, setActivationReview] = useState<Exhibition | null>(null);
+  const [activationConsent, setActivationConsent] = useState(false);
   const [standInput, setStandInput] = useState('');
 
   // Phase 4: Zero-account Visitor Engagement & Appointment Engine state
@@ -502,13 +506,16 @@ export function PublicCalendarPage({
       onTriggerOnboarding();
       return;
     }
-    const result = await confirm({
-      title: 'Activate exhibitor workspace',
-      description: `Activate a USD 100 exhibitor workspace for ${profile.organisationName} at ${ex.name}?`,
-      confirmLabel: 'Activate workspace',
-      tone: 'danger',
-    });
-    if (!result.confirmed) return;
+    // Review + terms + payment step before activation, not a one-tap commit.
+    setActivationConsent(false);
+    setActivationReview(ex);
+  };
+
+  const handleConfirmActivation = async () => {
+    if (!activationReview || !user || !profile) return;
+    if (!activationConsent) return;
+    const ex = activationReview;
+    setActivationReview(null);
     setActionBusy(true);
     setActionMessage(null);
     try {
@@ -1560,6 +1567,151 @@ export function PublicCalendarPage({
             </div>
           )}
         </SurfaceCard>
+
+        {/* Review + terms + payment before $100 workspace activation */}
+        <Drawer
+          open={activationReview !== null}
+          onClose={() => setActivationReview(null)}
+          title="Review & activate workspace"
+          ariaLabel="Review and activate exhibitor workspace"
+          widthClass="w-[min(94vw,560px)]"
+        >
+          {activationReview && (
+            <div className="h-full space-y-5 overflow-y-auto p-6 text-[13px]">
+              <div>
+                <p className="text-[12px] font-semibold uppercase tracking-wide text-[#525866]">
+                  Exhibitor workspace activation
+                </p>
+                <h2 className="font-display text-[20px] font-semibold text-[#111315] mt-1">
+                  Review &amp; activate
+                </h2>
+              </div>
+
+              <dl className="divide-y divide-[#F2F4F7] rounded-[12px] border border-[#E5E7EB]">
+                <div className="flex items-start justify-between gap-4 px-4 py-3">
+                  <dt className="text-[#525866]">Exhibition</dt>
+                  <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
+                    {activationReview.name}
+                  </dd>
+                </div>
+                <div className="flex items-start justify-between gap-4 px-4 py-3">
+                  <dt className="text-[#525866]">Dates</dt>
+                  <dd className="max-w-[60%] text-right font-medium text-[#111315]">
+                    {formatMonthDay(activationReview.startDate).full} –{' '}
+                    {formatMonthDay(activationReview.endDate).full}
+                  </dd>
+                </div>
+                <div className="flex items-start justify-between gap-4 px-4 py-3">
+                  <dt className="text-[#525866]">Venue</dt>
+                  <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
+                    {activationReview.venue}, {activationReview.city}, {activationReview.country}
+                  </dd>
+                </div>
+                <div className="flex items-start justify-between gap-4 px-4 py-3">
+                  <dt className="text-[#525866]">Organiser</dt>
+                  <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
+                    {activationReview.organiserName}
+                  </dd>
+                </div>
+                <div className="flex items-start justify-between gap-4 px-4 py-3">
+                  <dt className="text-[#525866]">Your organisation</dt>
+                  <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
+                    {profile?.organisationName || 'Your organisation'}
+                  </dd>
+                </div>
+                <div className="flex items-start justify-between gap-4 px-4 py-3">
+                  <dt className="text-[#525866]">Stand number</dt>
+                  <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
+                    {standInput || 'Pending allocation'}
+                  </dd>
+                </div>
+                <div className="flex items-start justify-between gap-4 px-4 py-3">
+                  <dt className="text-[#525866]">Price</dt>
+                  <dd className="text-right font-semibold text-[#111315]">USD 100 per event</dd>
+                </div>
+              </dl>
+
+              <section>
+                <h3 className="font-display text-[15px] font-semibold text-[#111315] mb-2">
+                  What&rsquo;s included
+                </h3>
+                <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  {[
+                    'Stand preparation checklist + readiness tracking',
+                    'Budget, expenses, and invoices register',
+                    'Stand construction, exclusives & rental requests',
+                    'Service directory quote requests',
+                    'Team + documents workspace',
+                    'Appointment booking + stand QR check-in',
+                    'Lead capture, CSV import/export, and reports',
+                    'ROI reporting + post-show window',
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-2 text-[12px] text-[#525866]">
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#16A34A]" aria-hidden="true" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              <section
+                role="note"
+                className="rounded-[12px] border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-[12px] leading-relaxed text-[#B45309]"
+              >
+                <strong className="font-semibold">Payment &amp; terms.</strong> The commercial term is{' '}
+                <strong className="font-semibold">USD 100 per exhibition workspace</strong>.{' '}
+                <strong className="font-semibold">No card payment is collected on this screen</strong>; payment,
+                invoicing, refunds, cancellation, taxes, and KAPT/organiser revenue share follow the KAPT commercial
+                terms. Workspace access is created once you confirm; billing status is tracked separately, not
+                represented as already paid here. Licence share / commission terms apply per exhibition. Review
+                applicable Terms of Service, Privacy Policy, invoice instructions, cancellation policy, and legal
+                approvals before committing.
+              </section>
+
+              <details className="rounded-[12px] border border-[#E5E7EB] bg-[#F9FAFB] p-3">
+                <summary className="cursor-pointer text-[12px] font-semibold text-[#111315]">
+                  Key terms summary
+                </summary>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-[12px] text-[#525866]">
+                  <li>One USD 100 workspace per exhibition per exhibitor, unless otherwise confirmed in writing.</li>
+                  <li>KAPT and organiser share arrangements follow published licence terms.</li>
+                  <li>Rentals, stand construction, services, and exclusives are separate ordered items with their own terms.</li>
+                  <li>Appointment/QR shares only the details a visitor chooses to share with this exhibitor.</li>
+                  <li>Cancellation, refunds, invoicing timing, taxes, and dispute resolution are confirmed on invoices or a separate order confirmation.</li>
+                </ul>
+              </details>
+
+              <div className="pt-1">
+                <label className="flex items-start gap-2.5 text-[13px] text-[#525866]">
+                  <input
+                    type="checkbox"
+                    checked={activationConsent}
+                    onChange={(event) => setActivationConsent(event.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-[#E5E7EB]"
+                  />
+                  <span>
+                    I have reviewed the price, inclusions, payment/invoicing terms, cancellation, privacy, and
+                    commercial terms, and agree to proceed.
+                  </span>
+                </label>
+              </div>
+
+              <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+                <Button type="button" variant="secondary" onClick={() => setActivationReview(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={!activationConsent || actionBusy}
+                  onClick={() => { void handleConfirmActivation(); }}
+                >
+                  {actionBusy ? 'Activating…' : 'Activate workspace'}
+                </Button>
+              </div>
+            </div>
+          )}
+        </Drawer>
       </div>
     );
   }
