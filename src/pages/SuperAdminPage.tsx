@@ -1,4 +1,4 @@
-import { notify } from '../design-system/components/Feedback';
+import { notify, useConfirm } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, ShieldCheck, XCircle, Mail, ArrowRight, Download } from 'lucide-react';
@@ -132,6 +132,7 @@ export function SuperAdminPage({
   refreshNonce?: number;
 }) {
   const { user, isSuperAdmin } = useAuth();
+  const confirm = useConfirm();
   const [exhibitions, setExhibitions] = useState<Exhibition[]>([]);
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [orgs, setOrgs] = useState<Organisation[]>([]);
@@ -284,7 +285,8 @@ export function SuperAdminPage({
   const handleExhibitionUpdate = async (
     ex: Exhibition,
     status: ExhibitionStatus,
-    partnershipVerified: boolean
+    partnershipVerified: boolean,
+    reason?: string
   ) => {
     setBusyId(ex.id);
     try {
@@ -294,6 +296,7 @@ export function SuperAdminPage({
         partnershipVerified,
         actorUid: user.uid,
         actorName: user.displayName || user.email || 'Super Admin',
+        reason,
       });
       await loadAll();
     } catch (err) {
@@ -303,7 +306,11 @@ export function SuperAdminPage({
     }
   };
 
-  const handleVerifyUser = async (targetUid: string, status: 'verified' | 'rejected') => {
+  const handleVerifyUser = async (
+    targetUid: string,
+    status: 'verified' | 'rejected',
+    reason?: string
+  ) => {
     setBusyId(targetUid);
     try {
       await verifyUserAccount({
@@ -311,6 +318,7 @@ export function SuperAdminPage({
         verificationStatus: status,
         actorUid: user.uid,
         actorName: user.displayName || user.email || 'Super Admin',
+        reason,
       });
       await loadAll();
     } catch (err) {
@@ -320,7 +328,11 @@ export function SuperAdminPage({
     }
   };
 
-  const handleInvoiceStatus = async (batch: LicenceBatch, nextStatus: InvoicePaymentStatus) => {
+  const handleInvoiceStatus = async (
+    batch: LicenceBatch,
+    nextStatus: InvoicePaymentStatus,
+    reason?: string
+  ) => {
     setBusyId(batch.id);
     try {
       await updateLicenceBatchPaymentStatus({
@@ -328,6 +340,7 @@ export function SuperAdminPage({
         paymentStatus: nextStatus,
         actorUid: user.uid,
         actorName: user.displayName || user.email || 'Super Admin',
+        reason,
       });
       await loadAll();
     } catch (err) {
@@ -635,13 +648,42 @@ export function SuperAdminPage({
                           aria-label={`Status for ${ex.name}`}
                           disabled={busyId === ex.id}
                           value={ex.status}
-                          onChange={(e) =>
-                            handleExhibitionUpdate(
+                          onChange={async (e) => {
+                            const select = e.currentTarget;
+                            const nextStatus = e.target.value as ExhibitionStatus;
+                            if (nextStatus === ex.status) return;
+                            const destructive =
+                              nextStatus === 'Closed' ||
+                              nextStatus === 'Archived' ||
+                              nextStatus === 'Cancelled';
+                            const result = await confirm({
+                              title: destructive
+                                ? `Move ${ex.name} to ${nextStatus}?`
+                                : `Change ${ex.name} to ${nextStatus}?`,
+                              description: destructive
+                                ? `${ex.name} will be marked ${nextStatus}. Exhibitors may lose access to booking and workspace editing. This change is recorded in the audit log.${
+                                    ex.status === 'Live' ? ' The exhibition is currently Live.' : ''
+                                  }`
+                                : `${ex.name} will move from ${ex.status} to ${nextStatus}. This change is recorded in the audit log.`,
+                              confirmLabel: `Set ${nextStatus}`,
+                              tone: destructive ? 'danger' : 'primary',
+                              requireReason: destructive,
+                              reasonLabel: 'Reason for status change (required)',
+                              reasonPlaceholder:
+                                'e.g. Organiser requested postponement pending venue confirmation',
+                            });
+                            if (!result.confirmed) {
+                              // Restore the controlled select if the operator cancelled.
+                              select.value = ex.status;
+                              return;
+                            }
+                            await handleExhibitionUpdate(
                               ex,
-                              e.target.value as ExhibitionStatus,
-                              ex.partnershipVerified
-                            )
-                          }
+                              nextStatus,
+                              ex.partnershipVerified,
+                              result.reason
+                            );
+                          }}
                           className="h-8 px-2.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px] font-medium text-[#111315]"
                         >
                           {ALL_EVENT_STATUSES.map((st) => (
@@ -656,9 +698,30 @@ export function SuperAdminPage({
                           variant={ex.partnershipVerified ? 'secondary' : 'primary'}
                           size="sm"
                           disabled={busyId === ex.id}
-                          onClick={() =>
-                            handleExhibitionUpdate(ex, ex.status, !ex.partnershipVerified)
-                          }
+                          onClick={async () => {
+                            const nextVerified = !ex.partnershipVerified;
+                            const result = await confirm({
+                              title: nextVerified
+                                ? `Verify ${ex.name} as a KAPT partner?`
+                                : `Remove verified-partner status from ${ex.name}?`,
+                              description: nextVerified
+                                ? 'The verified-partner badge becomes visible on the public exhibition calendar and the organiser can activate commercial features.'
+                                : 'The public verified-partner badge is removed and partnership claims are no longer verified. The audit log keeps the reason.',
+                              confirmLabel: nextVerified ? 'Verify partner' : 'Remove verification',
+                              tone: nextVerified ? 'primary' : 'danger',
+                              requireReason: !nextVerified,
+                              reasonLabel: 'Reason for removing verification (required)',
+                              reasonPlaceholder:
+                                'e.g. Partnership agreement expired; pending renewed contract',
+                            });
+                            if (!result.confirmed) return;
+                            await handleExhibitionUpdate(
+                              ex,
+                              ex.status,
+                              nextVerified,
+                              result.reason
+                            );
+                          }}
                         >
                           {ex.partnershipVerified ? 'Verified partner' : 'Verify partner'}
                         </Button>
@@ -717,7 +780,14 @@ export function SuperAdminPage({
                             variant="secondary"
                             size="sm"
                             disabled={busyId === u.uid || u.verificationStatus === 'verified'}
-                            onClick={() => handleVerifyUser(u.uid, 'verified')}
+                            onClick={async () => {
+                              const result = await confirm({
+                                title: `Verify ${u.displayName}?`,
+                                description: `Grant verified status to ${u.organisationName} (${u.role}). Verified accounts can activate commercial workspace features.`,
+                                confirmLabel: 'Verify account',
+                              });
+                              if (result.confirmed) await handleVerifyUser(u.uid, 'verified');
+                            }}
                           >
                             <Check className="w-3.5 h-3.5 text-[#16A34A]" />
                             Verify
@@ -726,7 +796,21 @@ export function SuperAdminPage({
                             variant="ghost"
                             size="sm"
                             disabled={busyId === u.uid || u.verificationStatus === 'rejected'}
-                            onClick={() => handleVerifyUser(u.uid, 'rejected')}
+                            onClick={async () => {
+                              const result = await confirm({
+                                title: `Reject ${u.displayName}?`,
+                                description: `${u.organisationName} (${u.role}) will be marked rejected and cannot activate commercial features until re-verified. The reason is recorded in the audit log.`,
+                                confirmLabel: 'Reject account',
+                                tone: 'danger',
+                                requireReason: true,
+                                reasonLabel: 'Reason for rejection (required)',
+                                reasonPlaceholder:
+                                  'e.g. Organisation documents could not be verified',
+                              });
+                              if (result.confirmed) {
+                                await handleVerifyUser(u.uid, 'rejected', result.reason);
+                              }
+                            }}
                           >
                             <XCircle className="w-3.5 h-3.5 text-[#DC2626]" />
                             Reject
@@ -826,9 +910,35 @@ export function SuperAdminPage({
                             aria-label={`Payment status for ${b.invoiceNumber}`}
                             disabled={busyId === b.id}
                             value={b.paymentStatus}
-                            onChange={(e) =>
-                              handleInvoiceStatus(b, e.target.value as InvoicePaymentStatus)
-                            }
+                            onChange={async (e) => {
+                              const select = e.currentTarget;
+                              const nextStatus = e.target.value as InvoicePaymentStatus;
+                              if (nextStatus === b.paymentStatus) return;
+                              const financial =
+                                nextStatus === 'Paid' || nextStatus === 'Cancelled';
+                              const result = await confirm({
+                                title: `Mark ${b.invoiceNumber} ${nextStatus}?`,
+                                description:
+                                  nextStatus === 'Paid'
+                                    ? `Record the $${b.kaptShareAmount.toLocaleString()} KAPT share for ${b.exhibitionName} as received. Only do this after the bank transfer clears; a receipt is logged for the organiser.`
+                                    : nextStatus === 'Cancelled'
+                                    ? `Cancelling stops collection of ${b.invoiceNumber}. Financial records and the audit history are preserved.`
+                                    : `${b.invoiceNumber} will change from ${b.paymentStatus} to ${nextStatus}.`,
+                                confirmLabel: `Mark ${nextStatus}`,
+                                tone: nextStatus === 'Cancelled' ? 'danger' : 'primary',
+                                requireReason: financial,
+                                reasonLabel: 'Reason for payment status change (required)',
+                                reasonPlaceholder:
+                                  nextStatus === 'Paid'
+                                    ? 'e.g. Bank transfer received, reference KAPT-88213'
+                                    : 'e.g. Invoice superseded by a revised licence batch',
+                              });
+                              if (!result.confirmed) {
+                                select.value = b.paymentStatus;
+                                return;
+                              }
+                              await handleInvoiceStatus(b, nextStatus, result.reason);
+                            }}
                             className="h-8 px-2.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px] font-medium text-[#111315]"
                           >
                             {INVOICE_STATUSES.map((st) => (
@@ -917,15 +1027,43 @@ export function SuperAdminPage({
                         disabled={busyId === ord.id || ord.status === 'Closed'}
                         value={ord.status}
                         onChange={async (e) => {
+                          const select = e.currentTarget;
+                          const nextStatus = e.target.value as RentalOrderStatus;
+                          if (nextStatus === ord.status) return;
+                          const destructive =
+                            nextStatus === 'Cancelled' || nextStatus === 'Closed';
+                          const result = await confirm({
+                            title:
+                              nextStatus === 'Cancelled'
+                                ? `Cancel rental order ${ord.orderNumber}?`
+                                : nextStatus === 'Closed'
+                                ? `Close rental order ${ord.orderNumber}?`
+                                : `Set ${ord.orderNumber} to ${nextStatus}?`,
+                            description: destructive
+                              ? `The ${ord.itemSummary} order for ${ord.companyName} (stand ${ord.standNumber}) will be marked ${nextStatus}. Saved inspection notes are kept and the change is recorded in the audit log.`
+                              : `${ord.orderNumber} will move from ${ord.status} to ${nextStatus}.`,
+                            confirmLabel:
+                              nextStatus === 'Cancelled' ? 'Cancel order' : `Set ${nextStatus}`,
+                            tone: nextStatus === 'Cancelled' ? 'danger' : 'primary',
+                            requireReason: destructive,
+                            reasonLabel: 'Reason for order status change (required)',
+                            reasonPlaceholder:
+                              'e.g. Exhibitor withdrew order; equipment recalled before dispatch',
+                          });
+                          if (!result.confirmed) {
+                            select.value = ord.status;
+                            return;
+                          }
                           setBusyId(ord.id);
                           try {
                             await updateRentalOrderStatus({
                               order: ord,
-                              status: e.target.value as RentalOrderStatus,
+                              status: nextStatus,
                               conditionNotes: conditionNotesMap[ord.id] ?? ord.conditionNotes,
                               actorUid: user.uid,
                               actorName: user.displayName || 'Super Admin',
                               isAdminAction: true,
+                              reason: result.reason,
                             });
                             await loadAll();
                           } catch (err) {
@@ -1028,11 +1166,34 @@ export function SuperAdminPage({
                           value={prod.inventoryStatus}
                           disabled={busyId === prod.id}
                           onChange={async (e) => {
+                            const select = e.currentTarget;
+                            const nextStatus = e.target.value as ExclusivesInventoryStatus;
+                            if (nextStatus === prod.inventoryStatus) return;
+                            const destructive =
+                              nextStatus === 'Retired' || nextStatus === 'Damaged';
+                            const result = await confirm({
+                              title: destructive
+                                ? `Mark ${prod.name} ${nextStatus}?`
+                                : `Set ${prod.name} to ${nextStatus}?`,
+                              description: destructive
+                                ? `${prod.name} will be unavailable for new rental orders as ${nextStatus}. Existing confirmed orders are unaffected and the change is recorded in the audit log.`
+                                : `${prod.name} inventory status will change from ${prod.inventoryStatus} to ${nextStatus}.`,
+                              confirmLabel: `Set ${nextStatus}`,
+                              tone: nextStatus === 'Retired' ? 'danger' : 'primary',
+                              requireReason: destructive,
+                              reasonLabel: 'Reason for inventory change (required)',
+                              reasonPlaceholder:
+                                'e.g. Unit damaged in transit; written off by operations',
+                            });
+                            if (!result.confirmed) {
+                              select.value = prod.inventoryStatus;
+                              return;
+                            }
                             setBusyId(prod.id);
                             try {
                               await upsertExclusivesProduct({
                                 ...prod,
-                                inventoryStatus: e.target.value as ExclusivesInventoryStatus,
+                                inventoryStatus: nextStatus,
                                 actorUid: user.uid,
                                 actorName: user.displayName || 'Super Admin',
                               });
@@ -1101,13 +1262,40 @@ export function SuperAdminPage({
                           disabled={busyId === c.id}
                           value={c.paymentStatus}
                           onChange={async (e) => {
+                            const select = e.currentTarget;
+                            const nextStatus = e.target.value as CommissionPaymentStatus;
+                            if (nextStatus === c.paymentStatus) return;
+                            const needsReason =
+                              nextStatus === 'Paid' || nextStatus === 'Disputed';
+                            const result = await confirm({
+                              title: `Mark commission ${c.invoiceNumber} ${nextStatus}?`,
+                              description:
+                                nextStatus === 'Paid'
+                                  ? `Record the $${c.commissionAmount.toLocaleString()} commission from ${c.partnerName} as received. Only do this after the transfer clears.`
+                                  : nextStatus === 'Disputed'
+                                  ? `Flag ${c.invoiceNumber} as disputed. Commission collection pauses pending resolution and the reason is recorded in the audit log.`
+                                  : `${c.invoiceNumber} will change from ${c.paymentStatus} to ${nextStatus}.`,
+                              confirmLabel: `Mark ${nextStatus}`,
+                              tone: nextStatus === 'Disputed' ? 'danger' : 'primary',
+                              requireReason: needsReason,
+                              reasonLabel: 'Reason for commission status change (required)',
+                              reasonPlaceholder:
+                                nextStatus === 'Paid'
+                                  ? 'e.g. Partner transfer received, reference PB-4402'
+                                  : 'e.g. Partner disputes contract value; reconciliation open',
+                            });
+                            if (!result.confirmed) {
+                              select.value = c.paymentStatus;
+                              return;
+                            }
                             setBusyId(c.id);
                             try {
                               await updateCommissionPaymentStatus({
                                 commission: c,
-                                paymentStatus: e.target.value as CommissionPaymentStatus,
+                                paymentStatus: nextStatus,
                                 actorUid: user.uid,
                                 actorName: user.displayName || 'Super Admin',
+                                reason: result.reason,
                               });
                               await loadAll();
                             } catch (err) {

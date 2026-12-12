@@ -284,6 +284,8 @@ export async function updateExhibitionByAdmin(params: {
   partnershipVerified: boolean;
   actorUid: string;
   actorName: string;
+  /** Operator-supplied justification, recorded in the audit trail. */
+  reason?: string;
 }): Promise<void> {
   const id = sanitizeId(params.exhibitionId);
   try {
@@ -299,7 +301,9 @@ export async function updateExhibitionByAdmin(params: {
       action: `Exhibition set to ${params.status}`,
       targetType: 'exhibition',
       targetId: id,
-      details: `partnershipVerified=${String(params.partnershipVerified)}`,
+      details: `partnershipVerified=${String(params.partnershipVerified)}${
+        params.reason ? ` · Reason: ${params.reason}` : ''
+      }`,
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `exhibitions/${id}`);
@@ -430,6 +434,8 @@ export async function verifyUserAccount(params: {
   verificationStatus: VerificationStatus;
   actorUid: string;
   actorName: string;
+  /** Operator-supplied justification, recorded in the audit trail. */
+  reason?: string;
 }): Promise<void> {
   const uid = sanitizeId(params.targetUid);
   try {
@@ -444,7 +450,9 @@ export async function verifyUserAccount(params: {
       action: `User verification ${params.verificationStatus}`,
       targetType: 'user',
       targetId: uid,
-      details: `Set verificationStatus to ${params.verificationStatus}`,
+      details: `Set verificationStatus to ${params.verificationStatus}${
+        params.reason ? ` · Reason: ${params.reason}` : ''
+      }`,
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);

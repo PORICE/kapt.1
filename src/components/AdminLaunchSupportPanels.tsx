@@ -549,6 +549,12 @@ export function AdminLaunchReadinessPanel({
                         size="sm"
                         disabled={busyId === `rep-${ex.id}`}
                         onClick={async () => {
+                          const result = await confirm({
+                            title: `Open the 5-day reporting window for ${ex.name}?`,
+                            description: `Exhibitors with active workspaces are notified and get 5 days to export reports before editing is locked. ${activeCount} active workspace(s) will be affected.`,
+                            confirmLabel: 'Open reporting',
+                          });
+                          if (!result.confirmed) return;
                           setBusyId(`rep-${ex.id}`);
                           try {
                             await runExhibitionReportingTransitionAdmin({
@@ -580,9 +586,13 @@ export function AdminLaunchReadinessPanel({
                         onClick={async () => {
                           const result = await confirm({
                             title: 'Close exhibition',
-                            description: `Close ${ex.name} and archive eligible workspaces? This exhibition has ${activeCount} active workspaces.`,
+                            description: `Close ${ex.name} and lock ${activeCount} active workspace(s) to read-only archive? Financial, rental, and contractual records are preserved. The reason is recorded in the audit log.`,
                             confirmLabel: 'Close exhibition',
                             tone: 'danger',
+                            requireReason: true,
+                            reasonLabel: 'Reason for closing (required)',
+                            reasonPlaceholder:
+                              'e.g. Reporting window elapsed; final reconciliation complete',
                           });
                           if (!result.confirmed) return;
                           setBusyId(`exp-${ex.id}`);
@@ -592,6 +602,7 @@ export function AdminLaunchReadinessPanel({
                               workspaces,
                               actorUid,
                               actorName,
+                              reason: result.reason,
                             });
                             setFeedback(
                               `Closed ${ex.name} and locked ${count} workspace(s) to read-only archive while preserving financial & rental records.`

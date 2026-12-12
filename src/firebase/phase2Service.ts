@@ -367,6 +367,8 @@ export async function updateLicenceBatchPaymentStatus(params: {
   paymentStatus: InvoicePaymentStatus;
   actorUid: string;
   actorName: string;
+  /** Operator-supplied justification, recorded in the audit trail. */
+  reason?: string;
 }): Promise<void> {
   const id = sanitizeId(params.batch.id);
   try {
@@ -381,7 +383,9 @@ export async function updateLicenceBatchPaymentStatus(params: {
       action: `Invoice ${params.batch.invoiceNumber} marked ${params.paymentStatus}`,
       targetType: 'licenceBatch',
       targetId: id,
-      details: `${params.batch.exhibitionName} · $${params.batch.kaptShareAmount.toLocaleString()} KAPT share`,
+      details: `${params.batch.exhibitionName} · $${params.batch.kaptShareAmount.toLocaleString()} KAPT share${
+        params.reason ? ` · Reason: ${params.reason}` : ''
+      }`,
     });
 
     if (params.paymentStatus === 'Paid') {

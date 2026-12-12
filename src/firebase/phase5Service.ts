@@ -1016,6 +1016,8 @@ export async function runExhibitionReportingTransitionAdmin(params: {
   workspaces: ExhibitorWorkspace[];
   actorUid: string;
   actorName: string;
+  /** Operator-supplied justification, recorded in the audit trail. */
+  reason?: string;
 }): Promise<void> {
   const id = sanitizeId(params.exhibition.id);
   try {
@@ -1043,7 +1045,9 @@ export async function runExhibitionReportingTransitionAdmin(params: {
       action: `Opened 5-day reporting period for ${params.exhibition.name}`,
       targetType: 'exhibition',
       targetId: id,
-      details: `${linkedWs.length} workspace(s) notified via notifications@kapt.com`,
+      details: `${linkedWs.length} workspace(s) notified via notifications@kapt.com${
+        params.reason ? ` · Reason: ${params.reason}` : ''
+      }`,
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `exhibitions/${id}`);
@@ -1055,6 +1059,8 @@ export async function expireOverdueWorkspacesAdmin(params: {
   workspaces: ExhibitorWorkspace[];
   actorUid: string;
   actorName: string;
+  /** Operator-supplied justification, recorded in the audit trail. */
+  reason?: string;
 }): Promise<number> {
   const id = sanitizeId(params.exhibition.id);
   const targets = params.workspaces.filter(
@@ -1092,7 +1098,9 @@ export async function expireOverdueWorkspacesAdmin(params: {
       action: `Expired ${targets.length} workspace(s) & closed exhibition`,
       targetType: 'exhibition',
       targetId: id,
-      details: `Preserved financial, rental, and contractual records per §16.5.`,
+      details: `Preserved financial, rental, and contractual records per §16.5.${
+        params.reason ? ` · Reason: ${params.reason}` : ''
+      }`,
     });
 
     return targets.length;

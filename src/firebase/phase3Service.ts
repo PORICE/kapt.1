@@ -461,6 +461,8 @@ export async function updateRentalOrderStatus(params: {
   actorUid: string;
   actorName: string;
   isAdminAction: boolean;
+  /** Operator-supplied justification, recorded in the audit trail. */
+  reason?: string;
 }): Promise<void> {
   const id = sanitizeId(params.order.id);
   try {
@@ -478,7 +480,9 @@ export async function updateRentalOrderStatus(params: {
         action: `Rental order ${params.order.orderNumber} set to ${params.status}`,
         targetType: 'rentalOrder',
         targetId: id,
-        details: params.conditionNotes || `${params.order.companyName} · Stand ${params.order.standNumber}`,
+        details: `${params.conditionNotes || `${params.order.companyName} · Stand ${params.order.standNumber}`}${
+          params.reason ? ` · Reason: ${params.reason}` : ''
+        }`,
       });
     } else {
       await updateDoc(doc(db, 'rentalOrders', id), {
@@ -918,6 +922,8 @@ export async function updateCommissionPaymentStatus(params: {
   paymentStatus: CommissionPaymentStatus;
   actorUid: string;
   actorName: string;
+  /** Operator-supplied justification, recorded in the audit trail. */
+  reason?: string;
 }): Promise<void> {
   try {
     await updateDoc(doc(db, 'commissions', params.commission.id), {
@@ -930,7 +936,9 @@ export async function updateCommissionPaymentStatus(params: {
       action: `Commission ${params.commission.invoiceNumber} marked ${params.paymentStatus}`,
       targetType: 'commission',
       targetId: params.commission.id,
-      details: `${params.commission.partnerName} · $${params.commission.commissionAmount.toLocaleString()}`,
+      details: `${params.commission.partnerName} · $${params.commission.commissionAmount.toLocaleString()}${
+        params.reason ? ` · Reason: ${params.reason}` : ''
+      }`,
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `commissions/${params.commission.id}`);

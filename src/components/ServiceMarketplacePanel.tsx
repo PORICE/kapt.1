@@ -1,4 +1,4 @@
-import { notify } from '../design-system/components/Feedback';
+import { notify, useConfirm } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -158,6 +158,7 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest }: {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string>();
   const { busy, notice, run, showError } = useMarketplaceWrite();
+  const confirm = useConfirm();
 
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   async function sendRequest(event: FormEvent<HTMLFormElement>, listing: ServiceListing) {
@@ -241,11 +242,21 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest }: {
       <SurfaceCard>
         <CardHeader title="My quote requests" />
         <QuoteRequestList feed={requests} empty="You have no quote requests for this exhibition." action={canRequest ? (request) => (
-          <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run(
-            () => withdrawServiceQuoteRequest(request.id),
-            'Quote request withdrawn.',
-            'Could not withdraw the request. Its status may have changed.',
-          )}>Withdraw request</Button>
+          <Button size="sm" variant="secondary" disabled={busy} onClick={async () => {
+            const result = await confirm({
+              title: 'Withdraw quote request',
+              description:
+                'The provider will see this request as withdrawn and can no longer quote. You can send a new request later.',
+              confirmLabel: 'Withdraw request',
+              tone: 'danger',
+            });
+            if (!result.confirmed) return;
+            void run(
+              () => withdrawServiceQuoteRequest(request.id),
+              'Quote request withdrawn.',
+              'Could not withdraw the request. Its status may have changed.',
+            );
+          }}>Withdraw request</Button>
         ) : undefined} />
       </SurfaceCard>
     </div>
