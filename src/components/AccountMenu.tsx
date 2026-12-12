@@ -18,6 +18,9 @@ interface AccountMenuProps {
   isSuperAdmin: boolean;
   demoMode: boolean;
   onToggleDemoMode: () => void;
+  roleOptions: { id: string; label: string }[];
+  demoRoleValue: string;
+  onRoleChange: (value: string) => void;
   onSeedDemo: () => void;
   seeding: boolean;
   seedDone: boolean;
@@ -42,6 +45,9 @@ export function AccountMenu({
   isSuperAdmin,
   demoMode,
   onToggleDemoMode,
+  roleOptions,
+  demoRoleValue,
+  onRoleChange,
   onSeedDemo,
   seeding,
   seedDone,
@@ -147,6 +153,28 @@ export function AccountMenu({
 
           {isSuperAdmin && (
             <div className="border-t border-[#F2F4F7] px-1 pb-1 pt-2">
+              {/* On narrow screens the role switcher lives here instead of
+                  crowding the header; on desktop it stays in the top bar. */}
+              <div className="md:hidden mb-1.5 px-1">
+                <label
+                  htmlFor="account-mobile-role"
+                  className="mb-1 block text-[12px] font-medium uppercase tracking-wide text-[#525866]"
+                >
+                  Switch role view
+                </label>
+                <select
+                  id="account-mobile-role"
+                  value={demoRoleValue}
+                  onChange={(event) => onRoleChange(event.target.value)}
+                  className="h-9 w-full rounded-[8px] border border-[#E5E7EB] bg-white px-2 text-[12px] font-medium text-[#111315] focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                >
+                  {roleOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <button
                 role="menuitemcheckbox"
                 type="button"

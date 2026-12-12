@@ -366,11 +366,20 @@ function KaptAppShell() {
   };
 
   function sidebarContents(compact: boolean, mobile: boolean) {
-    const groups = effectiveRole === 'exhibitor' ? [
+    const exhibitorDesktopGroups = [
       ['', ['overview']], ['Prepare', ['tasks', 'budget', 'team', 'documents']],
       ['Source services', ['exclusives', 'builders', 'services']], ['Run the event', ['connect', 'leads']],
       ['Report', ['reports']],
-    ] as const : [['', roleNavItems.map(item => item.id)]] as const;
+    ] as const;
+    // On phones, fit all 11 modules without scrolling past groups:
+    // primary exhibitor work + a single "More" section.
+    const exhibitorMobileGroups = [
+      ['', ['overview', 'tasks', 'connect', 'leads', 'reports']],
+      ['More', ['budget', 'team', 'documents', 'exclusives', 'builders', 'services']],
+    ] as const;
+    const groups = effectiveRole === 'exhibitor'
+      ? (mobile ? exhibitorMobileGroups : exhibitorDesktopGroups)
+      : [['', roleNavItems.map(item => item.id)]] as const;
     return <React.Fragment>
       <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#E5E7EB] px-4">
         {compact ? <LayoutDashboard size={21} aria-hidden="true" /> : <KaptLogo variant={activePage === 'admin' ? 'admin' : 'default'} />}
@@ -378,9 +387,8 @@ function KaptAppShell() {
       </div>
       <nav aria-label="Dashboard modules" className="flex-1 overflow-y-auto p-2">
         {!compact && <p className="px-3 py-4 text-xs font-semibold text-[#525866] capitalize">{effectiveRole === 'super_admin' ? 'Super Admin' : effectiveRole} workspace</p>}
-        {groups.map(([label, ids]) => <div key={label} className="mb-2">
-          {label && !compact && <p className="px-3 py-1.5 text-xs text-[#525866]">{label}</p>}
-          {ids.map(id => {
+        {groups.map(([label, ids]) => {
+          const renderItems = ids.map(id => {
             const item = roleNavItems.find(entry => entry.id === id);
             if (!item) return null;
             const Icon = moduleIcons[id] ?? FileText;
@@ -389,8 +397,25 @@ function KaptAppShell() {
               className={`mb-1 flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${compact ? 'justify-center' : ''} ${item.active ? 'bg-[#111315] font-semibold text-white' : 'text-[#525866] hover:bg-[#F6F7F9]'}`}>
               <Icon size={17} aria-hidden="true" />{!compact && item.label}
             </button>;
-          })}
-        </div>)}
+          });
+
+          // On mobile, render "More" as a collapsible disclosure instead of
+          // another always-open section, to keep the drawer scannable.
+          if (mobile && label === 'More') {
+            const anyActive = ids.some(id => roleNavItems.find(entry => entry.id === id)?.active);
+            return <details key={label} className="mb-2" open={anyActive}>
+              <summary className="flex cursor-pointer items-center rounded-xl px-3 py-1.5 text-xs font-semibold text-[#525866] hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]">
+                More
+              </summary>
+              {renderItems}
+            </details>;
+          }
+
+          return <div key={label} className="mb-2">
+            {label && !compact && <p className="px-3 py-1.5 text-xs text-[#525866]">{label}</p>}
+            {renderItems}
+          </div>;
+        })}
       </nav>
       {!mobile && <button aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(!compact)}
         className="flex min-h-12 items-center justify-center gap-2 border-t border-[#E5E7EB] text-xs text-[#525866]">
@@ -507,7 +532,7 @@ function KaptAppShell() {
                     aria-label="Switch role view"
                     value={activePage === 'design-system' ? 'design-system' : demoRole}
                     onChange={(event) => handleRoleSelectChange(event.target.value)}
-                    className="h-8 px-2.5 rounded-[9px] border border-[#E5E7EB] bg-[#F6F7F9] text-[12px] font-medium text-[#111315] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+                    className="hidden md:inline-block h-8 px-2.5 rounded-[9px] border border-[#E5E7EB] bg-[#F6F7F9] text-[12px] font-medium text-[#111315] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
                   >
                     {ROLE_SWITCHER_OPTIONS.map((option) => (
                       <option key={option.id} value={option.id}>
@@ -524,6 +549,9 @@ function KaptAppShell() {
                   isSuperAdmin={isSuperAdmin}
                   demoMode={demoMode}
                   onToggleDemoMode={handleToggleDemoMode}
+                  roleOptions={ROLE_SWITCHER_OPTIONS}
+                  demoRoleValue={activePage === 'design-system' ? 'design-system' : demoRole}
+                  onRoleChange={handleRoleSelectChange}
                   onSeedDemo={handleSeedAllRoles}
                   seeding={seeding}
                   seedDone={seedDone}
