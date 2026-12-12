@@ -31,7 +31,7 @@ const ROLE_SWITCHER_OPTIONS: { id: DemoRole | 'design-system'; label: string }[]
   { id: 'partner', label: 'Partner demo' },
   { id: 'visitor', label: 'Visitor calendar' },
   { id: 'default', label: 'My account' },
-  { id: 'design-system', label: 'Design system' },
+  { id: 'design-system', label: 'Design system reference' },
 ];
 
 const ORGANISER_NAV: { id: OrganiserTab; label: string }[] = [
@@ -346,7 +346,7 @@ function KaptAppShell() {
             ? [
                 {
                   id: 'design-system',
-                  label: 'Design System',
+                  label: 'Design system reference',
                   active: activePage === 'design-system',
                   onClick: () => setActivePage('design-system'),
                 },
@@ -644,6 +644,39 @@ function KaptAppShell() {
 
         {activePage === 'design-system' && (
           <div className="space-y-16">
+            <section
+              aria-labelledby="design-system-reference-title"
+              className="rounded-[20px] border border-[#E5E7EB] bg-white p-6 shadow-[0_1px_2px_rgba(17,19,21,0.03)] sm:p-8"
+            >
+              <p className="text-[12px] font-semibold uppercase tracking-wide text-[#525866]">
+                Reference only · not production
+              </p>
+              <h1
+                id="design-system-reference-title"
+                className="font-display text-[28px] font-semibold tracking-[-0.025em] text-[#111315] mt-1"
+              >
+                Design system reference
+              </h1>
+              <p className="mt-2 max-w-3xl text-[14px] leading-relaxed text-[#525866]">
+                This page documents KAPT’s tokens, components, data visualisation, and role blueprints
+                for product teams. It is <strong className="font-semibold text-[#111315]">not</strong> a
+                production workspace, customer-data view, or operational dashboard. Example names, KPIs,
+                counts, statuses, dates, and chart data are{' '}
+                <strong className="font-semibold text-[#111315]">illustrative sample content</strong>;
+                embedded controls demonstrate component behaviour only.
+              </p>
+              <div className="mt-3.5 flex flex-wrap gap-2">
+                <span className="rounded-full border border-[#E5E7EB] bg-[#F6F7F9] px-2.5 py-0.5 text-[12px] font-medium text-[#525866]">
+                  Sample data
+                </span>
+                <span className="rounded-full border border-[#E5E7EB] bg-[#F6F7F9] px-2.5 py-0.5 text-[12px] font-medium text-[#525866]">
+                  No production writes
+                </span>
+                <span className="rounded-full border border-[#E5E7EB] bg-[#F6F7F9] px-2.5 py-0.5 text-[12px] font-medium text-[#525866]">
+                  Reference only
+                </span>
+              </div>
+            </section>
             <FoundationsSection />
             <TypographyAndSpatialSection />
             <SignatureDataVizSection />
