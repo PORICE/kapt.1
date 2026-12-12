@@ -38,6 +38,15 @@ import {
   SurfaceCard,
 } from '../design-system/components/Primitives';
 import { useConfirm } from '../design-system/components/Feedback';
+import {
+  SupportComposer,
+  SupportSlaBadge,
+  SupportThread,
+  supportSlaState,
+  supportThreadMessages,
+  supportTimeMillis,
+} from './SupportConversation';
+import { formatRelative } from '../utils/format';
 
 // ---------------------------------------------------------------------------
 // Super Admin Support Queue (§20 & ADM-13)
@@ -134,10 +143,13 @@ export function AdminSupportPanel({
 
   const openCount = tickets.filter((t) => t.status === 'Open').length;
   const urgentCount = tickets.filter((t) => t.priority === 'Urgent' && t.status !== 'Resolved').length;
+  const slaBreachedCount = tickets.filter(
+    (t) => t.status !== 'Resolved' && supportSlaState(t)?.tone === 'danger'
+  ).length;
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Total support tickets</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1">
@@ -154,6 +166,12 @@ export function AdminSupportPanel({
           <div className="text-[12px] text-[#525866]">Urgent live requests</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#B42318] mt-1">
             {urgentCount}
+          </div>
+        </SurfaceCard>
+        <SurfaceCard padding="p-4">
+          <div className="text-[12px] text-[#525866]">SLA breached</div>
+          <div className="font-display text-[28px] font-semibold tabular-nums text-[#B42318] mt-1">
+            {slaBreachedCount}
           </div>
         </SurfaceCard>
       </div>
@@ -229,6 +247,13 @@ export function AdminSupportPanel({
                     {t.requesterName} ({t.requesterRole}) · {t.category} ·{' '}
                     {t.exhibitionName || 'Platform'}
                   </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <SupportSlaBadge ticket={t} />
+                    <span className="text-[12px] text-[#6B7280]">
+                      {supportThreadMessages(t).length} message
+                      {supportThreadMessages(t).length === 1 ? '' : 's'}
+                    </span>
+                  </div>
                 </button>
               ))}
             </div>
@@ -238,7 +263,7 @@ export function AdminSupportPanel({
         <SurfaceCard className="lg:col-span-5 space-y-4">
           <CardHeader
             title="Ticket triage & resolution"
-            subtitle="Assign specialist teams and send resolution notices via hello@kapt.com."
+            subtitle="Reply in the conversation, assign specialist teams, and record the outcome. Notices are written to the in-app log — no external email is sent."
           />
 
           {!selected ? (
@@ -247,80 +272,113 @@ export function AdminSupportPanel({
               <div>Select a support ticket to inspect details and respond.</div>
             </div>
           ) : (
-            <form onSubmit={handleSaveTicket} className="space-y-4">
+            <div className="space-y-4">
               <div className="p-3.5 rounded-[12px] bg-[#F6F7F9] space-y-1.5">
-                <div className="font-mono text-[12px] text-[#6B7280]">{selected.id}</div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-mono text-[12px] text-[#6B7280]">{selected.id}</div>
+                  <SupportSlaBadge ticket={selected} />
+                </div>
                 <div className="text-[14px] font-semibold text-[#111315]">{selected.subject}</div>
                 <div className="text-[12px] text-[#525866]">
-                  From {selected.requesterName} · {selected.requesterEmail}
+                  From {selected.requesterName} ({selected.requesterRole}) · {selected.requesterEmail}
                 </div>
-                <p className="text-[13px] text-[#111315] pt-1 leading-relaxed">
-                  {selected.description}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-status">
-                    Status
-                  </label>
-                  <select
-                    id="adm-tkt-status"
-                    value={editStatus}
-                    onChange={(e) => setEditStatus(e.target.value as SupportTicketStatus)}
-                    className="w-full h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
-                  >
-                    <option value="Open">Open</option>
-                    <option value="In progress">In progress</option>
-                    <option value="Resolved">Resolved</option>
-                  </select>
+                <div className="text-[12px] text-[#525866]">
+                  {selected.category} · {selected.assignedTeam || 'Support Desk'} ·{' '}
+                  {selected.exhibitionName || 'Platform'}
                 </div>
-                <div>
-                  <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-prio">
-                    Priority
-                  </label>
-                  <select
-                    id="adm-tkt-prio"
-                    value={editPriority}
-                    onChange={(e) => setEditPriority(e.target.value as SupportTicketPriority)}
-                    className="w-full h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
-                  >
-                    <option value="Normal">Normal</option>
-                    <option value="Urgent">Urgent</option>
-                  </select>
+                <div className="text-[12px] text-[#6B7280]">
+                  Opened {formatRelative(supportTimeMillis(selected.createdAt) ?? Date.now())}
                 </div>
               </div>
 
               <div>
-                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-team">
-                  Assigned KAPT permission group / team
-                </label>
-                <input
-                  id="adm-tkt-team"
-                  value={editTeam}
-                  onChange={(e) => setEditTeam(e.target.value)}
-                  className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                <div className="text-[13px] font-semibold text-[#111315]">Conversation</div>
+                <div className="mt-2 max-h-[320px] overflow-y-auto pr-1">
+                  <SupportThread ticket={selected} />
+                </div>
+              </div>
+
+              <div className="border-t border-[#F2F4F7] pt-3">
+                <SupportComposer
+                  ticket={selected}
+                  authorRole="kapt"
+                  authorUid={actorUid}
+                  authorName={actorName}
+                  onSent={onMutated}
                 />
               </div>
 
-              <div>
-                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-notes">
-                  Resolution notes
-                </label>
-                <textarea
-                  id="adm-tkt-notes"
-                  rows={3}
-                  value={editNotes}
-                  onChange={(e) => setEditNotes(e.target.value)}
-                  placeholder="Document actions taken and customer response..."
-                  className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
-                />
-              </div>
+              <form
+                onSubmit={handleSaveTicket}
+                className="space-y-4 border-t border-[#F2F4F7] pt-4"
+              >
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-status">
+                      Status
+                    </label>
+                    <select
+                      id="adm-tkt-status"
+                      value={editStatus}
+                      onChange={(e) => setEditStatus(e.target.value as SupportTicketStatus)}
+                      className="w-full h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                    >
+                      <option value="Open">Open</option>
+                      <option value="In progress">In progress</option>
+                      <option value="Resolved">Resolved</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-prio">
+                      Priority
+                    </label>
+                    <select
+                      id="adm-tkt-prio"
+                      value={editPriority}
+                      onChange={(e) => setEditPriority(e.target.value as SupportTicketPriority)}
+                      className="w-full h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                    >
+                      <option value="Normal">Normal</option>
+                      <option value="Urgent">Urgent</option>
+                    </select>
+                  </div>
+                </div>
 
-              <Button type="submit" variant="primary" className="w-full" disabled={saving}>
-                {saving ? 'Updating ticket...' : 'Update support ticket'}
-              </Button>
-            </form>
+                <div>
+                  <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-team">
+                    Assigned KAPT permission group / team
+                  </label>
+                  <input
+                    id="adm-tkt-team"
+                    value={editTeam}
+                    onChange={(e) => setEditTeam(e.target.value)}
+                    className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-notes">
+                    Resolution summary
+                  </label>
+                  <textarea
+                    id="adm-tkt-notes"
+                    rows={3}
+                    value={editNotes}
+                    onChange={(e) => setEditNotes(e.target.value)}
+                    placeholder="Summarise the outcome. This is added to the conversation when the ticket is marked Resolved."
+                    className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                  />
+                  <p className="mt-1 text-[12px] text-[#6B7280]">
+                    Resolving with a summary posts it to the customer thread and logs a notice in-app
+                    (no external email is sent).
+                  </p>
+                </div>
+
+                <Button type="submit" variant="primary" className="w-full" disabled={saving}>
+                  {saving ? 'Updating ticket…' : 'Update support ticket'}
+                </Button>
+              </form>
+            </div>
           )}
         </SurfaceCard>
       </div>

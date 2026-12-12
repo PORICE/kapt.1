@@ -682,6 +682,33 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     // Phase 5: Centralised Customer Support
     // -------------------------------------------------------------------------
+    function isValidSupportAttachment(data) {
+      return data is map &&
+        data.keys().hasAll(['name', 'type', 'size', 'dataUrl']) &&
+        data.keys().hasOnly(['name', 'type', 'size', 'dataUrl']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.type is string && data.type.size() >= 1 && data.type.size() <= 120 &&
+        data.size is int && data.size >= 0 && data.size <= 122880 &&
+        data.dataUrl is string && data.dataUrl.size() >= 0 && data.dataUrl.size() <= 200000;
+    }
+
+    function isValidSupportMessage(message, authorUid, authorRole) {
+      return message is map &&
+        message.keys().hasAll(['id', 'authorUid', 'authorName', 'authorRole', 'body', 'createdAt']) &&
+        message.keys().hasOnly(['id', 'authorUid', 'authorName', 'authorRole', 'body', 'attachments', 'createdAt']) &&
+        message.id is string && message.id.size() >= 1 && message.id.size() <= 128 &&
+        message.authorUid is string && message.authorUid == authorUid &&
+        message.authorName is string && message.authorName.size() >= 1 && message.authorName.size() <= 100 &&
+        message.authorRole == authorRole &&
+        message.body is string && message.body.size() >= 1 && message.body.size() <= 2000 &&
+        (!('attachments' in message) || (message.attachments is list && message.attachments.size() <= 2)) &&
+        message.createdAt is string && message.createdAt.size() >= 1 && message.createdAt.size() <= 40;
+    }
+
+    function isValidSupportMessageList(messages) {
+      return messages is list && messages.size() <= 200;
+    }
+
     function isValidSupportTicket(data, ticketId) {
       return data.keys().hasAll([
         'id', 'requesterUid', 'requesterName', 'requesterEmail', 'requesterRole',
@@ -690,7 +717,8 @@ service cloud.firestore {
       data.keys().hasOnly([
         'id', 'requesterUid', 'requesterName', 'requesterEmail', 'requesterRole',
         'category', 'priority', 'subject', 'description', 'exhibitionName', 'workspaceId',
-        'status', 'assignedTeam', 'resolutionNotes', 'createdAt', 'updatedAt'
+        'status', 'assignedTeam', 'resolutionNotes', 'messages', 'firstResponseAt', 'resolvedAt',
+        'createdAt', 'updatedAt'
       ]) &&
       data.id is string && data.id == ticketId && isValidId(data.id) &&
       data.requesterUid is string && isValidId(data.requesterUid) &&
@@ -709,6 +737,9 @@ service cloud.firestore {
       data.status in ['Open', 'In progress', 'Resolved'] &&
       (!('assignedTeam' in data) || (data.assignedTeam is string && data.assignedTeam.size() <= 80)) &&
       (!('resolutionNotes' in data) || (data.resolutionNotes is string && data.resolutionNotes.size() <= 600)) &&
+      (!('messages' in data) || isValidSupportMessageList(data.messages)) &&
+      (!('firstResponseAt' in data) || data.firstResponseAt is timestamp) &&
+      (!('resolvedAt' in data) || data.resolvedAt is timestamp) &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
     }
@@ -1766,21 +1797,27 @@ service cloud.firestore {
       allow create: if isVerifiedUser() &&
         isValidId(ticketId) &&
         isValidSupportTicket(incoming(), ticketId) &&
-        incoming().requesterUid == request.auth.uid &&
-        incoming().status == 'Open' &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        (isAdmin() || incoming().requesterUid == request.auth.uid);
       allow update: if isVerifiedUser() &&
         isValidId(ticketId) &&
         isValidSupportTicket(incoming(), ticketId) &&
-        isAdmin() &&
         incoming().id == existing().id &&
         incoming().requesterUid == existing().requesterUid &&
         incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'status', 'priority', 'assignedTeam', 'resolutionNotes', 'updatedAt'
-        ]);
+        (
+          isAdmin() &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'priority', 'assignedTeam', 'resolutionNotes',
+            'messages', 'firstResponseAt', 'resolvedAt', 'updatedAt'
+          ])
+          ||
+          (
+            existing().requesterUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'messages', 'firstResponseAt', 'resolvedAt', 'updatedAt'
+            ])
+          )
+        );
       allow delete: if false;
     }
   }

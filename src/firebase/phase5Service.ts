@@ -1,5 +1,8 @@
 import {
+  arrayUnion,
   collection,
+  deleteField,
+  Timestamp,
   doc,
   getDocs,
   limit,
@@ -61,6 +64,37 @@ export const SUPPORT_TICKET_CATEGORIES: SupportTicketCategory[] = [
 export type SupportTicketPriority = 'Normal' | 'Urgent';
 export type SupportTicketStatus = 'Open' | 'In progress' | 'Resolved';
 
+/** Attachments are stored inline with the ticket (there is no external file host). */
+export interface SupportAttachment {
+  name: string;
+  type: string;
+  size: number;
+  dataUrl: string;
+}
+
+export interface SupportMessage {
+  id: string;
+  authorUid: string;
+  authorName: string;
+  authorRole: 'customer' | 'kapt';
+  body: string;
+  attachments?: SupportAttachment[];
+  /** ISO timestamp; kept as a string so it can live inside a Firestore array. */
+  createdAt: string;
+}
+
+export const SUPPORT_ATTACHMENT_MAX_BYTES = 120 * 1024;
+export const SUPPORT_ATTACHMENT_MAX_COUNT = 2;
+
+/** First-response and resolution targets, in hours from ticket creation. */
+export const SUPPORT_SLA_HOURS: Record<
+  SupportTicketPriority,
+  { firstResponse: number; resolution: number }
+> = {
+  Urgent: { firstResponse: 1, resolution: 8 },
+  Normal: { firstResponse: 8, resolution: 48 },
+};
+
 export interface SupportTicket {
   id: string;
   requesterUid: string;
@@ -76,6 +110,10 @@ export interface SupportTicket {
   status: SupportTicketStatus;
   assignedTeam?: string;
   resolutionNotes?: string;
+  /** Conversation thread. Legacy tickets may not have one yet. */
+  messages?: SupportMessage[];
+  firstResponseAt?: unknown;
+  resolvedAt?: unknown;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -830,8 +868,8 @@ export async function renewExhibitionNextEdition(params: {
       status: params.asAdmin ? 'Upcoming' : 'Pending verification',
       partnershipVerified: Boolean(params.asAdmin),
       primaryColor: params.exhibition.primaryColor || '#111315',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
     });
 
     await appendAuditLog({
@@ -862,9 +900,21 @@ export async function createSupportTicket(params: {
   description: string;
   exhibitionName?: string;
   workspaceId?: string;
+  attachments?: SupportAttachment[];
 }): Promise<string> {
   const id = sanitizeId(`tkt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
   const assignedTeam = defaultTeamForCategory(params.category);
+  const initialMessage: SupportMessage = {
+    id: `${id}-m1`,
+    authorUid: sanitizeId(params.requesterUid),
+    authorName: clamp(params.requesterName || 'KAPT User', 100),
+    authorRole: 'customer',
+    body: clamp(params.description, 1000),
+    ...(params.attachments?.length
+      ? { attachments: params.attachments.slice(0, SUPPORT_ATTACHMENT_MAX_COUNT) }
+      : {}),
+    createdAt: new Date().toISOString(),
+  };
 
   try {
     await setDoc(doc(db, 'supportTickets', id), {
@@ -882,8 +932,9 @@ export async function createSupportTicket(params: {
       status: 'Open',
       assignedTeam,
       resolutionNotes: '',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+      messages: [initialMessage],
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
     });
 
     await logCentralEmail({
@@ -946,13 +997,47 @@ export async function updateSupportTicketAdmin(params: {
   actorName: string;
 }): Promise<void> {
   try {
-    await updateDoc(doc(db, 'supportTickets', params.ticket.id), {
+    const note = clamp(params.resolutionNotes, 600);
+    const lastKaptMessage = [...(params.ticket.messages ?? [])]
+      .reverse()
+      .find((message) => message.authorRole === 'kapt');
+    const shouldAppendNote =
+      params.status === 'Resolved' && note.length > 0 && lastKaptMessage?.body !== note;
+
+    const updates: Record<string, unknown> = {
       status: params.status,
       priority: params.priority,
       assignedTeam: clamp(params.assignedTeam || 'Customer Support Desk', 80),
-      resolutionNotes: clamp(params.resolutionNotes, 600),
-      updatedAt: serverTimestamp(),
-    });
+      resolutionNotes: note,
+      updatedAt: Timestamp.now(),
+    };
+
+    if (shouldAppendNote) {
+      updates.messages = arrayUnion({
+        id: `msg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        authorUid: 'kapt-support',
+        authorName: clamp(params.actorName || 'KAPT Support', 100),
+        authorRole: 'kapt',
+        body: note,
+        createdAt: new Date().toISOString(),
+      } satisfies SupportMessage);
+    }
+
+    if (params.status === 'Resolved' && params.ticket.status !== 'Resolved') {
+      updates.resolvedAt = Timestamp.now();
+    } else if (params.status !== 'Resolved' && params.ticket.status === 'Resolved') {
+      // Reopened ticket: drop the resolvedAt timestamp entirely.
+      updates.resolvedAt = deleteField();
+    }
+
+    if (
+      !params.ticket.firstResponseAt &&
+      (note.length > 0 || params.status !== 'Open')
+    ) {
+      updates.firstResponseAt = Timestamp.now();
+    }
+
+    await updateDoc(doc(db, 'supportTickets', params.ticket.id), updates);
 
     if (params.status === 'Resolved') {
       await logCentralEmail({
@@ -976,6 +1061,92 @@ export async function updateSupportTicketAdmin(params: {
       targetType: 'supportTicket',
       targetId: params.ticket.id,
       details: `${params.assignedTeam} · ${params.priority}`,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `supportTickets/${params.ticket.id}`);
+  }
+}
+
+/**
+ * Append a conversation reply and keep the ticket lifecycle in step:
+ * - a customer reply reopens a resolved ticket;
+ * - the first KAPT reply stamps the first-response SLA;
+ * - an open ticket moves to "In progress" on a KAPT reply.
+ */
+export async function replySupportTicket(params: {
+  ticket: SupportTicket;
+  authorUid: string;
+  authorName: string;
+  authorRole: 'customer' | 'kapt';
+  body: string;
+  attachments?: SupportAttachment[];
+  actorUid: string;
+  actorName: string;
+}): Promise<void> {
+  const body = clamp(params.body, 2000);
+  const attachments = (params.attachments ?? []).slice(0, SUPPORT_ATTACHMENT_MAX_COUNT);
+  if (!body && attachments.length === 0) return;
+
+  const message: SupportMessage = {
+    id: `msg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    authorUid: params.authorRole === 'kapt' ? 'kapt-support' : sanitizeId(params.authorUid),
+    authorName: clamp(
+      params.authorName || (params.authorRole === 'kapt' ? 'KAPT Support' : 'KAPT User'),
+      100
+    ),
+    authorRole: params.authorRole,
+    body,
+    ...(attachments.length ? { attachments } : {}),
+    createdAt: new Date().toISOString(),
+  };
+
+  const isKapt = params.authorRole === 'kapt';
+
+  try {
+    const updates: Record<string, unknown> = {
+      messages: arrayUnion(message),
+      updatedAt: Timestamp.now(),
+    };
+
+    if (isKapt) {
+      if (!params.ticket.firstResponseAt) {
+        updates.firstResponseAt = Timestamp.now();
+      }
+      if (params.ticket.status === 'Open') {
+        updates.status = 'In progress';
+      }
+    } else if (params.ticket.status === 'Resolved') {
+      updates.status = 'Open';
+      // Reopened ticket: drop the resolvedAt timestamp entirely.
+      updates.resolvedAt = deleteField();
+    }
+
+    await updateDoc(doc(db, 'supportTickets', params.ticket.id), updates);
+
+    if (isKapt) {
+      await logCentralEmail({
+        senderIdentity: 'hello@kapt.com',
+        recipientEmail: params.ticket.requesterEmail,
+        recipientName: params.ticket.requesterName,
+        subject: `Support reply on ${params.ticket.id}: ${params.ticket.subject}`,
+        bodyPreview: body
+          ? clamp(body, 240)
+          : `${attachments.length} attachment(s) added to the conversation.`,
+        triggerEvent: 'Support ticket reply',
+        exhibitionName: params.ticket.exhibitionName,
+        actorUid: params.actorUid,
+      });
+    }
+
+    await appendAuditLog({
+      actorUid: params.actorUid,
+      actorName: params.actorName,
+      action: `Reply added to ticket ${params.ticket.id}`,
+      targetType: 'supportTicket',
+      targetId: params.ticket.id,
+      details: `${isKapt ? 'KAPT Support' : 'Customer'} · ${
+        body ? clamp(body, 120) : `${attachments.length} attachment(s)`
+      }`,
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `supportTickets/${params.ticket.id}`);
@@ -1444,6 +1615,8 @@ export async function seedPhase5DemoData(params: {
   const email = clamp((params.email || 'bensonporice@gmail.com').toLowerCase(), 120);
 
   const batch = writeBatch(db);
+  const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+  const hoursAgoTs = (hours: number) => Timestamp.fromDate(new Date(Date.now() - hours * 3_600_000));
 
   const tickets: Omit<SupportTicket, 'createdAt' | 'updatedAt'>[] = [
     {
@@ -1462,6 +1635,33 @@ export async function seedPhase5DemoData(params: {
       status: 'In progress',
       assignedTeam: 'KAPT Exclusives Ops',
       resolutionNotes: 'Coordinated with Hall 2 floor manager; power drop scheduled 13 April 10:00.',
+      firstResponseAt: hoursAgoTs(1.5),
+      messages: [
+        {
+          id: 'tkt-demo-rigging-power-m1',
+          authorUid: uid,
+          authorName: name,
+          authorRole: 'customer',
+          body: 'KAPT Exclusives order KEX-2027-4410 includes the dual-group espresso bar. Confirming KICC Hall 2 build-up electrician drop before 13 April 14:00 EAT.',
+          createdAt: hoursAgo(3),
+        },
+        {
+          id: 'tkt-demo-rigging-power-m2',
+          authorUid: 'kapt-support',
+          authorName: 'KAPT Exclusives Ops',
+          authorRole: 'kapt',
+          body: 'We have reserved the Hall 2 power drop and asked the floor manager to confirm the 10:00 slot. We will post the electrician contact here once assigned.',
+          createdAt: hoursAgo(1.5),
+        },
+        {
+          id: 'tkt-demo-rigging-power-m3',
+          authorUid: uid,
+          authorName: name,
+          authorRole: 'customer',
+          body: 'Thanks — 10:00 works. Please confirm whether the 32A line is included or billed separately.',
+          createdAt: hoursAgo(0.5),
+        },
+      ],
     },
     {
       id: 'tkt-demo-licence-invoice',
@@ -1478,6 +1678,26 @@ export async function seedPhase5DemoData(params: {
       status: 'Resolved',
       assignedTeam: 'Billing & Reconciliation',
       resolutionNotes: 'Settled in full ($4,000 KAPT / $1,000 Organiser share).',
+      firstResponseAt: hoursAgoTs(46),
+      resolvedAt: hoursAgoTs(45),
+      messages: [
+        {
+          id: 'tkt-demo-licence-invoice-m1',
+          authorUid: uid,
+          authorName: 'East Africa Aviation Forum',
+          authorRole: 'customer',
+          body: 'Requesting final remittance confirmation for our 50-exhibitor licence batch prior to opening week.',
+          createdAt: hoursAgo(47),
+        },
+        {
+          id: 'tkt-demo-licence-invoice-m2',
+          authorUid: 'kapt-support',
+          authorName: 'Billing & Reconciliation',
+          authorRole: 'kapt',
+          body: 'Settled in full ($4,000 KAPT / $1,000 Organiser share). The remittance advice is attached to the invoice record in the Billing tab.',
+          createdAt: hoursAgo(45),
+        },
+      ],
     },
     {
       id: 'tkt-demo-qr-signage',
@@ -1494,14 +1714,24 @@ export async function seedPhase5DemoData(params: {
       status: 'Open',
       assignedTeam: 'Partner Marketplace Ops',
       resolutionNotes: '',
+      messages: [
+        {
+          id: 'tkt-demo-qr-signage-m1',
+          authorUid: uid,
+          authorName: 'Apex Exhibition Builds',
+          authorRole: 'customer',
+          body: 'Confirming 300dpi vector dimensions for integrating the exhibitor Stand Connect QR graphic onto the reception counter fascia.',
+          createdAt: hoursAgo(0.3),
+        },
+      ],
     },
   ];
 
   for (const t of tickets) {
     batch.set(doc(db, 'supportTickets', t.id), {
       ...t,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
     });
   }
 
