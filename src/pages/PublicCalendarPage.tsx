@@ -68,8 +68,15 @@ function getSkeletonCount(): number {
 async function copyTextToClipboard(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
+      // A pending permission prompt can leave writeText unresolved; bound the wait.
+      const write = navigator.clipboard.writeText(text).then(
+        () => true,
+        () => false
+      );
+      const timeout = new Promise<boolean>((resolve) => {
+        window.setTimeout(() => resolve(false), 1200);
+      });
+      if (await Promise.race([write, timeout])) return true;
     }
   } catch {
     // fall through to the legacy path
@@ -152,6 +159,7 @@ export function PublicCalendarPage({
   const [selectedExhibition, setSelectedExhibition] = useState<Exhibition | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyNotice, setCopyNotice] = useState(false);
+  const [copiedBookingRef, setCopiedBookingRef] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   /** Exhibition awaiting review + terms + payment confirmation for $100 activation. */
@@ -184,6 +192,10 @@ export function PublicCalendarPage({
   const [editingSession, setEditingSession] = useState(false);
   const [submittingBooking, setSubmittingBooking] = useState(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
+  /** Wizard step for appointment booking. */
+  const [bookingStep, setBookingStep] = useState<'datetime' | 'details' | 'review'>('datetime');
+  const [bookingConsent, setBookingConsent] = useState(false);
+  const [bookingFieldErrors, setBookingFieldErrors] = useState<Record<string, string>>({});
   const [confirmedAppointment, setConfirmedAppointment] = useState<Appointment | null>(null);
   const [qrCheckInDone, setQrCheckInDone] = useState<{
     companyName: string;
@@ -546,6 +558,59 @@ export function PublicCalendarPage({
     }
   };
 
+  // ------------------------------------------------------------------
+  // Booking wizard helpers
+  // ------------------------------------------------------------------
+  const timeZoneName = typeof window !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : '';
+
+  const isEmailValid = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+
+  const validateBookingDetails = (): Record<string, string> => {
+    const errs: Record<string, string> = {};
+    if (visitorName.trim().length < 2) errs.visitorName = 'Enter your full name.';
+    if (!isEmailValid(visitorEmail)) errs.visitorEmail = 'Enter a valid work email.';
+    if (!visitorCompany.trim()) errs.visitorCompany = 'Enter your company / organisation.';
+    if (!bookingConsent) errs.consent = 'Please consent to share your details with this exhibitor.';
+    return errs;
+  };
+
+  const detailsValid =
+    visitorName.trim().length >= 2 && isEmailValid(visitorEmail) && visitorCompany.trim().length > 0;
+
+  const advanceBooking = () => {
+    if (bookingStep === 'datetime') {
+      if (!selectedDate || !selectedTime) {
+        setBookingError('Please select an available date and time slot.');
+        return;
+      }
+      if (bookedTimesForSelectedDate.has(selectedTime)) {
+        setBookingError('That slot has just been booked. Please pick another time.');
+        return;
+      }
+      setBookingStep('details');
+      setBookingError(null);
+      return;
+    }
+    if (bookingStep === 'details') {
+      const errs = validateBookingDetails();
+      setBookingFieldErrors(errs);
+      if (Object.keys(errs).length > 0) {
+        setBookingError('Please correct the highlighted fields.');
+        return;
+      }
+      setBookingStep('review');
+      setBookingError(null);
+    }
+  };
+
+  // Reset the wizard when switching exhibitor stand.
+  useEffect(() => {
+    setBookingStep('datetime');
+    setBookingConsent(false);
+    setBookingFieldErrors({});
+    setBookingError(null);
+  }, [activeBookingProfile?.workspaceId]);
+
   const handleBookAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedExhibition || !activeBookingProfile) return;
@@ -561,10 +626,13 @@ export function PublicCalendarPage({
       setBookingError('Daily booking capacity reached for this date. Please select another exhibition day.');
       return;
     }
-    if (!visitorName.trim() || !visitorEmail.trim() || !visitorCompany.trim()) {
-      setBookingError('Full name, work email, and company are required.');
+    const fieldErrs = validateBookingDetails();
+    if (Object.keys(fieldErrs).length > 0) {
+      setBookingFieldErrors(fieldErrs);
+      setBookingError('Please correct the highlighted fields.');
       return;
     }
+    setBookingFieldErrors({});
 
     setSubmittingBooking(true);
     setBookingError(null);
@@ -605,6 +673,11 @@ export function PublicCalendarPage({
       setConfirmedAppointment(apt);
       setSelectedTime('');
       setVisitorNotes('');
+      // Reset the wizard so a visitor can book another stand without re-entering details.
+      setBookingStep('datetime');
+      setBookingConsent(false);
+      setBookingFieldErrors({});
+      setBookingError(null);
 
       const freshSlots = await listBookedSlotsForWorkspace(activeBookingProfile.workspaceId);
       setBookedSlots(freshSlots);
@@ -1082,198 +1155,446 @@ export function PublicCalendarPage({
                     )}
 
                     {engagementMode === 'book' ? (
-                      <form onSubmit={handleBookAppointment} className="space-y-5">
-                        {/* Date & Slot Picker */}
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[12px] font-medium text-[#525866]">
-                              1. Select exhibition date
-                            </span>
-                            <span className="text-[12px] text-[#6B7280] tabular-nums">
-                              {activeBookingProfile.durationMinutes} min · {activeBookingProfile.bufferMinutes} min buffer
-                            </span>
-                          </div>
-                          <div className="flex flex-wrap gap-2">
-                            {activeBookingProfile.availableDates.map((d) => (
-                              <button
-                                key={d}
-                                type="button"
-                                onClick={() => {
-                                  setSelectedDate(d);
-                                  setSelectedTime('');
-                                  setBookingError(null);
-                                }}
-                                className={`h-9 px-3.5 rounded-[10px] border font-mono text-[12px] font-medium transition-colors cursor-pointer ${
-                                  selectedDate === d
-                                    ? 'bg-[#111315] text-white border-[#111315]'
-                                    : 'bg-white text-[#111315] border-[#E5E7EB] hover:border-[#111315]/40'
-                                }`}
-                              >
-                                {d}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
+                      <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (bookingStep === 'review') { void handleBookAppointment(e); } else { advanceBooking(); }
+                          }}
+                          className="space-y-5"
+                          noValidate
+                        >
+                          {/* Wizard progress */}
+                          <ol aria-label="Booking progress" className="flex items-center gap-3 text-[12px]">
+                            {[
+                              { id: 'datetime', label: 'Date & time', n: 1 },
+                              { id: 'details', label: 'Your details', n: 2 },
+                              { id: 'review', label: 'Review', n: 3 },
+                            ].map((s, index) => {
+                              const active = bookingStep === s.id;
+                              const complete = index < (bookingStep === 'datetime' ? 0 : bookingStep === 'details' ? 1 : 2);
+                              return (
+                                <React.Fragment key={s.id}>
+                                  {index > 0 && <span aria-hidden="true" className="h-px w-6 bg-[#E5E7EB]" />}
+                                  <li className={`flex items-center gap-2 ${active ? 'text-[#111315]' : 'text-[#525866]'}`}>
+                                    <span
+                                      aria-current={active ? 'step' : undefined}
+                                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full border text-[12px] font-semibold ${
+                                        active
+                                          ? 'border-[#111315] bg-[#111315] text-white'
+                                          : complete
+                                          ? 'border-[#111315] text-[#111315]'
+                                          : 'border-[#E5E7EB]'
+                                      }`}
+                                    >
+                                      {s.n}
+                                    </span>
+                                    <span className="font-medium">{s.label}</span>
+                                  </li>
+                                </React.Fragment>
+                              );
+                            })}
+                          </ol>
 
-                        <div className="space-y-2.5">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[12px] font-medium text-[#525866]">
-                              2. Select open meeting time
-                            </span>
-                            <span className="text-[12px] text-[#6B7280] tabular-nums">
-                              {bookedTimesForSelectedDate.size}/{activeBookingProfile.maxDailyBookings} booked on {selectedDate}
-                            </span>
-                          </div>
-                          {dailyCapReached ? (
-                            <div className="p-3 rounded-[10px] bg-[#FFFBEB] border border-[#FDE68A] text-[13px] text-[#B45309]">
-                              Daily booking limit reached for {selectedDate}. Select another exhibition date above.
-                            </div>
-                          ) : (
-                            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                              {activeBookingProfile.timeSlots.map((slot) => {
-                                const isBooked = bookedTimesForSelectedDate.has(slot);
-                                const isSelected = selectedTime === slot;
-                                return (
-                                  <button
-                                    key={slot}
-                                    type="button"
-                                    disabled={isBooked}
-                                    onClick={() => {
-                                      setSelectedTime(slot);
-                                      setBookingError(null);
-                                    }}
-                                    className={`h-10 rounded-[10px] border font-mono text-[12px] font-medium flex items-center justify-center gap-1 transition-colors ${
-                                      isBooked
-                                        ? 'bg-[#F2F4F7] text-[#6B7280] border-[#E5E7EB] line-through cursor-not-allowed'
-                                        : isSelected
-                                        ? 'bg-[#2563EB] text-white border-[#2563EB] cursor-pointer'
-                                        : 'bg-white text-[#111315] border-[#E5E7EB] hover:border-[#111315] cursor-pointer'
-                                    }`}
-                                  >
-                                    <Clock className="w-3 h-3" />
-                                    <span>{isBooked ? `${slot} Taken` : slot}</span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-[#F2F4F7]">
-                          <div>
-                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-name">
-                              Full name *
-                            </label>
-                            <input
-                              id="vis-name"
-                              required
-                              minLength={2}
-                              value={visitorName}
-                              onChange={(e) => setVisitorName(e.target.value)}
-                              placeholder="Dr. Grace Muthoni"
-                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-email">
-                              Work email *
-                            </label>
-                            <input
-                              id="vis-email"
-                              type="email"
-                              required
-                              value={visitorEmail}
-                              onChange={(e) => setVisitorEmail(e.target.value)}
-                              placeholder="name@company.com"
-                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-company">
-                              Company / organisation *
-                            </label>
-                            <input
-                              id="vis-company"
-                              required
-                              value={visitorCompany}
-                              onChange={(e) => setVisitorCompany(e.target.value)}
-                              placeholder="Kenya Regional Carriers"
-                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-role">
-                              Job title
-                            </label>
-                            <input
-                              id="vis-role"
-                              value={visitorJobTitle}
-                              onChange={(e) => setVisitorJobTitle(e.target.value)}
-                              placeholder="VP Fleet Engineering"
-                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-phone">
-                              Phone (optional)
-                            </label>
-                            <input
-                              id="vis-phone"
-                              value={visitorPhone}
-                              onChange={(e) => setVisitorPhone(e.target.value)}
-                              placeholder="+254 712 000 000"
-                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-rep">
-                              Exhibitor representative
-                            </label>
-                            <select
-                              id="vis-rep"
-                              value={selectedRep}
-                              onChange={(e) => setSelectedRep(e.target.value)}
-                              className="w-full h-10 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                          {bookingError && (
+                            <div
+                              role="alert"
+                              className="p-3 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#B91C1C]"
                             >
-                              {activeBookingProfile.representatives.map((rep) => (
-                                <option key={rep} value={rep}>
-                                  {rep}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                          <div className="sm:col-span-2">
-                            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-notes">
-                              Meeting topic / requirements (optional)
-                            </label>
-                            <input
-                              id="vis-notes"
-                              value={visitorNotes}
-                              onChange={(e) => setVisitorNotes(e.target.value)}
-                              placeholder="Avionics upgrade RFQ, technical specification briefing..."
-                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
-                            />
-                          </div>
-                        </div>
-
-                        {activeBookingProfile.cancellationPolicy && (
-                          <p className="text-[12px] text-[#6B7280]">
-                            Policy: {activeBookingProfile.cancellationPolicy}
-                          </p>
-                        )}
-
-                        <div className="flex flex-wrap items-center gap-3">
-                          <Button type="submit" variant="primary" disabled={submittingBooking || dailyCapReached}>
-                            {submittingBooking ? 'Confirming slot...' : 'Confirm stand appointment'}
-                          </Button>
-                          {visitorSession && (
-                            <Button type="button" variant="ghost" size="sm" onClick={() => { void confirmClearVisitorSession(); }}>
-                              <RotateCcw className="w-3.5 h-3.5" />
-                              Clear visitor session
-                            </Button>
+                              {bookingError}
+                            </div>
                           )}
-                        </div>
-                      </form>
+
+                          {/* Persistent summary */}
+                          <section
+                            aria-label="Booking summary"
+                            className="rounded-[12px] border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 text-[12px] space-y-1.5"
+                          >
+                            <h3 className="mb-1.5 font-display text-[14px] font-semibold text-[#111315]">
+                              Booking summary
+                            </h3>
+                            <div className="flex items-center justify-between gap-3">
+                              <span className="text-[#525866]">Date &amp; time</span>
+                              <span className="max-w-[60%] break-words text-right font-mono text-[#111315]">
+                                {selectedDate && selectedTime
+                                  ? `${selectedDate} ${selectedTime}`
+                                  : 'Not selected'}{' '}
+                                {timeZoneName}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-3">
+                              <span className="text-[#525866]">Exhibitor</span>
+                              <span className="max-w-[60%] truncate text-right font-medium text-[#111315]">
+                                {activeBookingProfile.companyName} · Stand {activeBookingProfile.standNumber}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-3">
+                              <span className="text-[#525866]">Duration</span>
+                              <span className="text-right font-mono text-[#111315]">
+                                {activeBookingProfile.durationMinutes} min
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-3">
+                              <span className="text-[#525866]">Visitor</span>
+                              <span className="max-w-[60%] truncate text-right font-medium text-[#111315]">
+                                {visitorName.trim() || 'Not entered'}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-3">
+                              <span className="text-[#525866]">Consent</span>
+                              <span className="text-right font-medium text-[#111315]">
+                                {bookingConsent ? 'Given' : 'Not given'}
+                              </span>
+                            </div>
+                          </section>
+
+                          {bookingStep === 'datetime' && (
+                            <>
+                              {/* Date & Slot Picker */}
+                              <div className="space-y-3">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-[12px] font-medium text-[#525866]">
+                                    Select exhibition date
+                                  </span>
+                                  <span className="text-[12px] text-[#6B7280] tabular-nums">
+                                    {activeBookingProfile.durationMinutes} min · {activeBookingProfile.bufferMinutes} min buffer
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                  {activeBookingProfile.availableDates.map((d) => (
+                                    <button
+                                      key={d}
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedDate(d);
+                                        setSelectedTime('');
+                                        setBookingError(null);
+                                      }}
+                                      className={`h-9 px-3.5 rounded-[10px] border font-mono text-[12px] font-medium transition-colors cursor-pointer ${
+                                        selectedDate === d
+                                          ? 'bg-[#111315] text-white border-[#111315]'
+                                          : 'bg-white text-[#111315] border-[#E5E7EB] hover:border-[#111315]/40'
+                                      }`}
+                                    >
+                                      {d}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+
+                              <div className="space-y-2.5">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-[12px] font-medium text-[#525866]">
+                                    Select open meeting time
+                                  </span>
+                                  <span className="text-[12px] text-[#6B7280] tabular-nums">
+                                    {bookedTimesForSelectedDate.size}/{activeBookingProfile.maxDailyBookings} booked on {selectedDate}
+                                  </span>
+                                </div>
+                                {/* Timezone */}
+                                <p className="text-[12px] text-[#525866]">
+                                  Times shown in <span className="font-mono font-medium text-[#111315]">{timeZoneName}</span>
+                                  {timeZoneName ? ' (your device timezone)' : ''}; slots are in exhibitor local time as listed. Confirm timezone
+                                  before booking if travelling.
+                                </p>
+                                {dailyCapReached ? (
+                                  <div className="p-3 rounded-[10px] bg-[#FFFBEB] border border-[#FDE68A] text-[13px] text-[#B45309]">
+                                    Daily booking limit reached for {selectedDate}. Select another exhibition date above.
+                                  </div>
+                                ) : (
+                                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                                    {activeBookingProfile.timeSlots.map((slot) => {
+                                      const isBooked = bookedTimesForSelectedDate.has(slot);
+                                      const isSelected = selectedTime === slot;
+                                      return (
+                                        <button
+                                          key={slot}
+                                          type="button"
+                                          disabled={isBooked}
+                                          aria-label={`${slot} ${isBooked ? 'taken' : 'available'} ${timeZoneName}`}
+                                          onClick={() => {
+                                            setSelectedTime(slot);
+                                            setBookingError(null);
+                                          }}
+                                          className={`min-h-10 rounded-[10px] border font-mono text-[12px] font-medium flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                                            isBooked
+                                              ? 'bg-[#F2F4F7] text-[#6B7280] border-[#E5E7EB] line-through cursor-not-allowed'
+                                              : isSelected
+                                              ? 'bg-[#2563EB] text-white border-[#2563EB] cursor-pointer'
+                                              : 'bg-white text-[#111315] border-[#E5E7EB] hover:border-[#111315] cursor-pointer'
+                                          }`}
+                                        >
+                                          <span className="inline-flex items-center gap-1">
+                                            <Clock className="w-3 h-3" />
+                                            <span>{isBooked ? `${slot} Taken` : slot}</span>
+                                          </span>
+                                          {!isBooked && timeZoneName && (
+                                            <span className="text-[12px] font-normal leading-none">{timeZoneName}</span>
+                                          )}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+                            </>
+                          )}
+
+                          {bookingStep === 'details' && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-[#F2F4F7]">
+                              <div>
+                                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-name">
+                                  Full name *
+                                </label>
+                                <input
+                                  id="vis-name"
+                                  value={visitorName}
+                                  onChange={(e) => setVisitorName(e.target.value)}
+                                  placeholder="Dr. Grace Muthoni"
+                                  aria-invalid={bookingFieldErrors.visitorName ? true : undefined}
+                                  aria-describedby={bookingFieldErrors.visitorName ? 'vis-name-error' : undefined}
+                                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                                />
+                                {bookingFieldErrors.visitorName && (
+                                  <p id="vis-name-error" role="alert" className="mt-1 text-[12px] font-medium text-[#DC2626]">
+                                    {bookingFieldErrors.visitorName}
+                                  </p>
+                                )}
+                              </div>
+                              <div>
+                                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-email">
+                                  Work email *
+                                </label>
+                                <input
+                                  id="vis-email"
+                                  type="email"
+                                  value={visitorEmail}
+                                  onChange={(e) => setVisitorEmail(e.target.value)}
+                                  placeholder="name@company.com"
+                                  aria-invalid={bookingFieldErrors.visitorEmail ? true : undefined}
+                                  aria-describedby={bookingFieldErrors.visitorEmail ? 'vis-email-error' : undefined}
+                                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                                />
+                                {bookingFieldErrors.visitorEmail && (
+                                  <p id="vis-email-error" role="alert" className="mt-1 text-[12px] font-medium text-[#DC2626]">
+                                    {bookingFieldErrors.visitorEmail}
+                                  </p>
+                                )}
+                              </div>
+                              <div>
+                                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-company">
+                                  Company / organisation *
+                                </label>
+                                <input
+                                  id="vis-company"
+                                  value={visitorCompany}
+                                  onChange={(e) => setVisitorCompany(e.target.value)}
+                                  placeholder="Kenya Regional Carriers"
+                                  aria-invalid={bookingFieldErrors.visitorCompany ? true : undefined}
+                                  aria-describedby={bookingFieldErrors.visitorCompany ? 'vis-company-error' : undefined}
+                                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                                />
+                                {bookingFieldErrors.visitorCompany && (
+                                  <p id="vis-company-error" role="alert" className="mt-1 text-[12px] font-medium text-[#DC2626]">
+                                    {bookingFieldErrors.visitorCompany}
+                                  </p>
+                                )}
+                              </div>
+                              <div>
+                                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-role">
+                                  Job title
+                                </label>
+                                <input
+                                  id="vis-role"
+                                  value={visitorJobTitle}
+                                  onChange={(e) => setVisitorJobTitle(e.target.value)}
+                                  placeholder="VP Fleet Engineering"
+                                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-phone">
+                                  Phone (optional)
+                                </label>
+                                <input
+                                  id="vis-phone"
+                                  value={visitorPhone}
+                                  onChange={(e) => setVisitorPhone(e.target.value)}
+                                  placeholder="+254 712 000 000"
+                                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-rep">
+                                  Exhibitor representative
+                                </label>
+                                <select
+                                  id="vis-rep"
+                                  value={selectedRep}
+                                  onChange={(e) => setSelectedRep(e.target.value)}
+                                  className="w-full h-10 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                                >
+                                  {activeBookingProfile.representatives.map((rep) => (
+                                    <option key={rep} value={rep}>
+                                      {rep}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div className="sm:col-span-2">
+                                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="vis-notes">
+                                  Meeting topic / requirements (optional)
+                                </label>
+                                <input
+                                  id="vis-notes"
+                                  value={visitorNotes}
+                                  onChange={(e) => setVisitorNotes(e.target.value)}
+                                  placeholder="Avionics upgrade RFQ, technical specification briefing..."
+                                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                                />
+                              </div>
+
+                              <div className="sm:col-span-2 pt-1">
+                                <div className="flex items-start gap-2.5">
+                                  <input
+                                    id="vis-consent"
+                                    type="checkbox"
+                                    checked={bookingConsent}
+                                    onChange={(e) => setBookingConsent(e.target.checked)}
+                                    className="mt-0.5 h-4 w-4 rounded border-[#E5E7EB]"
+                                  />
+                                  <label htmlFor="vis-consent" className="cursor-pointer text-[13px] text-[#525866]">
+                                    I consent to sharing my details listed above with{' '}
+                                    <strong className="font-semibold text-[#111315]">
+                                      {activeBookingProfile.companyName}
+                                    </strong>{' '}
+                                    (stand {activeBookingProfile.standNumber}) so they can hold my meeting and respond
+                                    to my requirements. A confirmation copy is sent to my email. See KAPT Privacy
+                                    Policy.
+                                  </label>
+                                </div>
+                                {bookingFieldErrors.consent && (
+                                  <p role="alert" className="mt-1.5 text-[12px] font-medium text-[#DC2626]">
+                                    {bookingFieldErrors.consent}
+                                  </p>
+                                )}
+                                <p className="mt-2 text-[12px] leading-relaxed text-[#525866]">
+                                  <strong className="font-semibold text-[#111315]">
+                                    What the exhibitor receives:
+                                  </strong>{' '}
+                                  your name, work email, company, job title, phone (if provided), meeting topic,
+                                  selected appointment slot, which stand/meeting rep, and attendance/confirmation
+                                  status. Nothing is shared with other exhibitors. Withdrawal/retention follows KAPT
+                                  Privacy Policy; contact the exhibitor or KAPT to correct/delete eligible details.
+                                </p>
+                              </div>
+                            </div>
+                          )}
+
+                          {bookingStep === 'review' && (
+                            <div className="space-y-4 pt-2 border-t border-[#F2F4F7]">
+                              <h3 className="font-display text-[16px] font-semibold text-[#111315]">
+                                Confirm your appointment
+                              </h3>
+                              <dl className="divide-y divide-[#F2F4F7] rounded-[12px] border border-[#E5E7EB]">
+                                <div className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
+                                  <dt className="text-[#525866]">Date &amp; time</dt>
+                                  <dd className="max-w-[60%] text-right font-mono font-medium text-[#111315]">
+                                    {selectedDate} {selectedTime} {timeZoneName}
+                                  </dd>
+                                </div>
+                                <div className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
+                                  <dt className="text-[#525866]">Exhibitor / stand</dt>
+                                  <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
+                                    {activeBookingProfile.companyName} · Stand {activeBookingProfile.standNumber}
+                                  </dd>
+                                </div>
+                                <div className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
+                                  <dt className="text-[#525866]">Meeting rep + location</dt>
+                                  <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
+                                    {selectedRep || activeBookingProfile.representatives[0] || 'Stand Lead'} ·{' '}
+                                    {activeBookingProfile.meetingLocation}
+                                  </dd>
+                                </div>
+                                <div className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
+                                  <dt className="text-[#525866]">Visitor</dt>
+                                  <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
+                                    {visitorName.trim()} · {visitorEmail.trim()}
+                                  </dd>
+                                </div>
+                                <div className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
+                                  <dt className="text-[#525866]">Company</dt>
+                                  <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
+                                    {visitorCompany.trim()}
+                                    {visitorJobTitle.trim() ? ` · ${visitorJobTitle.trim()}` : ''}
+                                  </dd>
+                                </div>
+                                {visitorPhone.trim() && (
+                                  <div className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
+                                    <dt className="text-[#525866]">Phone</dt>
+                                    <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
+                                      {visitorPhone.trim()}
+                                    </dd>
+                                  </div>
+                                )}
+                                {visitorNotes.trim() && (
+                                  <div className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
+                                    <dt className="text-[#525866]">Topic</dt>
+                                    <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
+                                      {visitorNotes.trim()}
+                                    </dd>
+                                  </div>
+                                )}
+                              </dl>
+
+                              <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F9FAFB] p-3 text-[12px] leading-relaxed text-[#525866]">
+                                <strong className="font-semibold text-[#111315]">Consent confirmed.</strong>{' '}
+                                {activeBookingProfile.companyName} will receive your details listed above to run this
+                                meeting; a confirmation is emailed to {visitorEmail.trim() || 'your email'}.{' '}
+                                {activeBookingProfile.cancellationPolicy && (
+                                  <>
+                                    {' '}
+                                    <strong className="font-semibold text-[#111315]">Policy:</strong>{' '}
+                                    {activeBookingProfile.cancellationPolicy}
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                            <div className="flex items-center gap-2">
+                              {bookingStep !== 'datetime' ? (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  onClick={() => { setBookingStep(bookingStep === 'review' ? 'details' : 'datetime'); setBookingError(null); }}
+                                >
+                                  Back
+                                </Button>
+                              ) : null}
+                              {visitorSession && (
+                                <Button type="button" variant="ghost" size="sm" onClick={() => { void confirmClearVisitorSession(); }}>
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  Clear visitor session
+                                </Button>
+                              )}
+                            </div>
+                            {bookingStep !== 'review' ? (
+                              <Button
+                                type="button"
+                                variant="primary"
+                                disabled={bookingStep === 'datetime' ? !selectedDate || !selectedTime || dailyCapReached : !detailsValid || !bookingConsent}
+                                onClick={advanceBooking}
+                              >
+                                {bookingStep === 'datetime' ? 'Continue to details' : 'Review appointment'}
+                              </Button>
+                            ) : (
+                              <Button type="submit" variant="primary" disabled={submittingBooking || !detailsValid || !bookingConsent || dailyCapReached}>
+                                {submittingBooking ? 'Confirming slot...' : 'Confirm stand appointment'}
+                              </Button>
+                            )}
+                          </div>
+                        </form>
                     ) : !activeBookingProfile.qrEnabled ? (
                       <div className="p-6 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#525866]">
                         Stand QR check-in is currently paused by this exhibitor. Use the Book appointment tab to schedule a meeting.
@@ -1480,9 +1801,41 @@ export function PublicCalendarPage({
                       <div className="rounded-[16px] border border-[#BBF7D0] bg-[#F0FDF4]/60 p-5 space-y-4">
                         <div className="flex items-center justify-between gap-2">
                           <SemanticStatus tone="success" label="Appointment confirmed" />
-                          <span className="font-mono text-[13px] font-semibold text-[#111315]">
-                            {confirmedAppointment.passCode}
+                          <span className="font-mono text-[12px] font-medium tabular-nums text-[#111315]">
+                            {confirmedAppointment.slotDate} · {confirmedAppointment.slotTime}
                           </span>
+                        </div>
+
+                        {/* Booking reference + confirmation */}
+                        <div className="flex items-center justify-between gap-3 rounded-[10px] border border-[#BBF7D0] bg-white p-3 text-[12px]">
+                          <div className="min-w-0">
+                            <div className="font-medium text-[#525866]">Booking reference</div>
+                            <div className="font-mono text-[14px] font-semibold text-[#111315] break-all">
+                              {confirmedAppointment.passCode}
+                            </div>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={async () => {
+                              const ok = await Promise.race([
+                                copyTextToClipboard(confirmedAppointment.passCode),
+                                new Promise<boolean>((resolve) =>
+                                  window.setTimeout(() => resolve(false), 1500)
+                                ),
+                              ]);
+                              if (ok) {
+                                setCopiedBookingRef(true);
+                                window.setTimeout(() => setCopiedBookingRef(false), 2000);
+                              } else {
+                                setCopyNotice(true);
+                              }
+                            }}
+                          >
+                            {copiedBookingRef ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                            {copiedBookingRef ? 'Copied' : 'Copy'}
+                          </Button>
                         </div>
 
                         <div className="flex items-center gap-4">
@@ -1516,13 +1869,17 @@ export function PublicCalendarPage({
                         <div className="p-3.5 rounded-[12px] bg-white border border-[#E5E7EB] space-y-1.5 text-[12px]">
                           <div className="flex items-center gap-1.5 font-medium text-[#111315]">
                             <Mail className="w-3.5 h-3.5 text-[#2563EB]" />
-                            <span>Confirmation email dispatched</span>
+                            <span>Confirmation email (preview)</span>
                           </div>
                           <div className="text-[#6B7280] font-mono text-[12px]">
                             From: notifications@kapt.com · To: {confirmedAppointment.visitorEmail}
                           </div>
                           <p className="text-[#525866] leading-relaxed">
                             Your meeting at Stand {confirmedAppointment.standNumber} ({confirmedAppointment.meetingLocation}) with {confirmedAppointment.assignedRep} is confirmed. Pass code: {confirmedAppointment.passCode}.
+                          </p>
+                          <p className="border-t border-[#F2F4F7] pt-1.5 text-[#6B7280] leading-relaxed">
+                            Demo build: this confirmation is written to the in-app notification log. No external
+                            email is sent until a mail provider is connected.
                           </p>
                         </div>
                       </div>
@@ -1830,7 +2187,7 @@ export function PublicCalendarPage({
           role="alert"
           className="p-3 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#B91C1C]"
         >
-          The link could not be copied to the clipboard. Copy it manually from the address bar.
+          Could not copy automatically. Select the text and copy it manually.
         </div>
       )}
 
