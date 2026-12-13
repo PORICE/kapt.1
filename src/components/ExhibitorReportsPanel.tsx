@@ -1,3 +1,6 @@
+import { CountUp } from '@/components/motion/CountUp'
+import { Button as UiButton } from '@/components/ui/button'
+import { Input } from '@/components/ui/input';
 import React, { useMemo, useState } from 'react';
 import {
   Archive,
@@ -210,7 +213,7 @@ export function ExhibitorReportsPanel({
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Total leads</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-            {metrics.totalLeads}
+            <CountUp>{metrics.totalLeads}</CountUp>
           </div>
           <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
             {metrics.hotLeads} Hot · {metrics.warmLeads} Warm
@@ -220,7 +223,7 @@ export function ExhibitorReportsPanel({
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Qualified leads</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-            {formatNumber(metrics.qualifiedLeads)}
+            <CountUp>{formatNumber(metrics.qualifiedLeads)}</CountUp>
           </div>
           <div className="text-[12px] text-[#15803D] font-medium mt-1 tabular-nums">
             {formatPercent(metrics.qualificationRate, 1)} qualification rate
@@ -230,7 +233,7 @@ export function ExhibitorReportsPanel({
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Appointments</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-            {formatNumber(metrics.totalAppointments)}
+            <CountUp>{formatNumber(metrics.totalAppointments)}</CountUp>
           </div>
           <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
             {formatNumber(metrics.completedMeetings)} checked in / done
@@ -240,7 +243,7 @@ export function ExhibitorReportsPanel({
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Expenditure</div>
           <div className="font-display text-[24px] font-semibold tabular-nums text-[#111315] mt-2">
-            {formatMoney(metrics.exhibitionExpenditure)}
+            <CountUp>{formatMoney(metrics.exhibitionExpenditure)}</CountUp>
           </div>
           <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
             Actual paid {formatMoney(metrics.actualExpenditure)}
@@ -250,7 +253,7 @@ export function ExhibitorReportsPanel({
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Estimated pipeline</div>
           <div className="font-display text-[24px] font-semibold tabular-nums text-[#111315] mt-2">
-            {formatMoney(metrics.pipelineValue)}
+            <CountUp>{formatMoney(metrics.pipelineValue)}</CountUp>
           </div>
           <div className="text-[13px] text-[#B45309] mt-1">
             Projected opportunity only
@@ -260,7 +263,7 @@ export function ExhibitorReportsPanel({
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Cost per lead</div>
           <div className="font-display text-[24px] font-semibold tabular-nums text-[#111315] mt-2">
-            {formatMoney(metrics.costPerLead)}
+            <CountUp>{formatMoney(metrics.costPerLead)}</CountUp>
           </div>
           <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
             Spend ÷ {formatPlural(metrics.totalLeads, 'lead')}
@@ -328,7 +331,7 @@ export function ExhibitorReportsPanel({
             <div className="p-3.5 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70">
               <div className="text-[#525866]">Cost per qualified lead</div>
               <div className="font-display text-[20px] font-semibold text-[#111315] tabular-nums mt-1">
-                {formatMoney(metrics.costPerQualifiedLead)}
+                <CountUp>{formatMoney(metrics.costPerQualifiedLead)}</CountUp>
               </div>
               <div className="text-[12px] text-[#5B6270] mt-0.5">
                 Expenditure ÷ {formatPlural(metrics.qualifiedLeads, 'qualified lead')}
@@ -338,7 +341,7 @@ export function ExhibitorReportsPanel({
             <div className="p-3.5 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70">
               <div className="text-[#525866]">Cost per completed meeting</div>
               <div className="font-display text-[20px] font-semibold text-[#111315] tabular-nums mt-1">
-                {formatMoney(metrics.costPerMeeting)}
+                <CountUp>{formatMoney(metrics.costPerMeeting)}</CountUp>
               </div>
               <div className="text-[12px] text-[#5B6270] mt-0.5">
                 Expenditure ÷ {formatPlural(metrics.completedMeetings, 'completed meeting')}
@@ -348,7 +351,7 @@ export function ExhibitorReportsPanel({
             <div className="p-3.5 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70">
               <div className="text-[#525866]">Budget utilisation</div>
               <div className="font-display text-[20px] font-semibold text-[#111315] tabular-nums mt-1">
-                {formatPercent(metrics.budgetUtilisation, 1)}
+                <CountUp>{formatPercent(metrics.budgetUtilisation, 1)}</CountUp>
               </div>
               <div className="text-[12px] text-[#5B6270] mt-0.5">
                 Actual {formatMoney(metrics.actualExpenditure)} ÷ {formatMoney(metrics.plannedBudget)} cap
@@ -384,7 +387,7 @@ export function ExhibitorReportsPanel({
               >
                 Attributed gross profit from confirmed deals ($)
               </label>
-              <input
+              <Input
                 id="rep-gross-profit"
                 type="number"
                 min={0}
@@ -420,7 +423,7 @@ export function ExhibitorReportsPanel({
           />
 
           <div className="space-y-2.5">
-            <button
+            <UiButton variant="plain" size="custom"
               type="button"
               onClick={() => {
                 downloadTextFile(`kapt-leads-${slug}.csv`, buildLeadsCsvString(leads));
@@ -438,9 +441,9 @@ export function ExhibitorReportsPanel({
                 </div>
               </div>
               <Download className="w-4 h-4 text-[#525866]" />
-            </button>
+            </UiButton>
 
-            <button
+            <UiButton variant="plain" size="custom"
               type="button"
               onClick={() => {
                 downloadTextFile(
@@ -463,9 +466,9 @@ export function ExhibitorReportsPanel({
                 </div>
               </div>
               <Download className="w-4 h-4 text-[#525866]" />
-            </button>
+            </UiButton>
 
-            <button
+            <UiButton variant="plain" size="custom"
               type="button"
               onClick={() => {
                 downloadTextFile(`kapt-expenses-${slug}.csv`, buildExpensesCsvString(expenses));
@@ -485,9 +488,9 @@ export function ExhibitorReportsPanel({
                 </div>
               </div>
               <Download className="w-4 h-4 text-[#525866]" />
-            </button>
+            </UiButton>
 
-            <button
+            <UiButton variant="plain" size="custom"
               type="button"
               onClick={() => {
                 downloadConsolidatedExhibitionZip({
@@ -514,12 +517,10 @@ export function ExhibitorReportsPanel({
                 </div>
               </div>
               <Download className="w-4 h-4 text-white" />
-            </button>
+            </UiButton>
           </div>
         </SurfaceCard>
       </div>
     </div>
   );
 }
-
-

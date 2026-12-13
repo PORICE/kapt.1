@@ -1,3 +1,5 @@
+import { useSlide } from '@/components/motion/useSlide'
+import { Button as UiButton } from '@/components/ui/button'
 import React, { useMemo } from 'react';
 import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { Exhibition } from '../firebase/kaptService';
@@ -35,6 +37,7 @@ export function MonthGridCalendar({
     ? monthKey
     : toMonthKey();
   const [year, month] = safeKey.split('-').map(Number);
+  const slide = useSlide<HTMLDivElement>(year * 12 + month)
 
   const firstWeekday = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7; // Monday start
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -82,30 +85,30 @@ export function MonthGridCalendar({
     <div className="rounded-[16px] border border-[#E5E7EB] bg-white p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1.5">
-          <button
+          <UiButton variant="ghost" size="icon"
             type="button"
             aria-label="Previous month"
             onClick={() => onMonthKeyChange(shiftMonthKey(safeKey, -1))}
             className="inline-flex h-11 w-11 items-center justify-center rounded-[8px] border border-[#E5E7EB] bg-white text-[#525866] hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button
+          </UiButton>
+          <UiButton variant="ghost" size="icon"
             type="button"
             aria-label="Next month"
             onClick={() => onMonthKeyChange(shiftMonthKey(safeKey, 1))}
             className="inline-flex h-11 w-11 items-center justify-center rounded-[8px] border border-[#E5E7EB] bg-white text-[#525866] hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button
+          </UiButton>
+          <UiButton variant="outline" size="sm"
             type="button"
             onClick={() => onMonthKeyChange(toMonthKey())}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-[8px] border border-[#E5E7EB] bg-white px-3 text-[12px] font-medium text-[#111315] hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Today
-          </button>
+          </UiButton>
         </div>
         <h2 className="font-display text-[17px] font-semibold text-[#111315]" aria-live="polite">
           {formatMonthName(safeKey)}
@@ -122,10 +125,10 @@ export function MonthGridCalendar({
               {cell.date === todayIso && ' · Today'}
             </h3>
             {eventsByDate.get(cell.date)?.map(ex => (
-              <button key={ex.id} type="button" className="block min-h-11 w-full rounded-xl bg-[#F2F4F7] p-3 text-left text-sm font-medium [overflow-wrap:anywhere] hover:bg-[#E5E7EB] focus-visible:ring-2" onClick={() => onOpenExhibition(ex)}>
+              <UiButton variant="plain" size="custom" key={ex.id} type="button" className="block min-h-11 w-full rounded-xl bg-[#F2F4F7] p-3 text-left text-sm font-medium [overflow-wrap:anywhere] hover:bg-[#E5E7EB] focus-visible:ring-2" onClick={() => onOpenExhibition(ex)}>
                 {ex.name}
                 <span className="block font-normal text-[#525866]">{ex.city}, {ex.country}</span>
-              </button>
+              </UiButton>
             ))}
           </section>;
         })}
@@ -143,7 +146,7 @@ export function MonthGridCalendar({
             ))}
           </div>
           <div
-            role="grid"
+            ref={slide} role="grid"
             aria-label={`Exhibitions in ${formatMonthName(safeKey)}`}
             className="grid grid-cols-7 gap-px rounded-b-[12px] bg-[#E5E7EB]"
           >
@@ -166,7 +169,7 @@ export function MonthGridCalendar({
                   </div>
                   <div className="space-y-1">
                     {(eventsByDate.get(cell.date) ?? []).slice(0, 3).map((ex) => (
-                      <button
+                      <UiButton variant="plain" size="custom"
                         key={ex.id}
                         type="button"
                         title={`${ex.name} · ${ex.city}, ${ex.country}`}
@@ -174,10 +177,10 @@ export function MonthGridCalendar({
                         className="block w-full truncate rounded-[4px] border border-[#E5E7EB] bg-[#F2F4F7] px-1.5 py-1.5 text-left text-[12px] font-medium text-[#111315] transition-colors hover:border-[#111315]/40 hover:bg-[#E5E7EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
                       >
                         {ex.name}
-                      </button>
+                      </UiButton>
                     ))}
                     {(eventsByDate.get(cell.date) ?? []).length > 3 && (
-                      <button
+                      <UiButton variant="plain" size="custom"
                         type="button"
                         onClick={() => {
                           const first = (eventsByDate.get(cell.date) ?? [])[3];
@@ -186,7 +189,7 @@ export function MonthGridCalendar({
                         className="block w-full truncate rounded-[4px] px-1.5 py-1.5 text-left text-[12px] font-medium text-[#525866] hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
                       >
                         +{(eventsByDate.get(cell.date) ?? []).length - 3} more
-                      </button>
+                      </UiButton>
                     )}
                   </div>
                 </div>

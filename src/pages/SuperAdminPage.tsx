@@ -1,3 +1,7 @@
+import { MovingRow } from '@/components/motion/MovingRow'
+import { CountUp } from '@/components/motion/CountUp'
+import { Button as UiButton } from '@/components/ui/button'
+import { Input } from '@/components/ui/input';
 import { notify, useConfirm } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -479,7 +483,7 @@ export function SuperAdminPage({
                 <SurfaceCard padding="p-5">
                   <div className="text-[12px] text-[#525866]">Total exhibitions</div>
                   <div className="font-display text-[30px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    {formatNumber(exhibitions.length)}
+                    <CountUp>{formatNumber(exhibitions.length)}</CountUp>
                   </div>
                   <div className="text-[12px] text-[#5B6270] mt-1.5 tabular-nums">
                     {formatNumber(verifiedPartnerships)} official partners · {formatNumber(orgs.length)} orgs
@@ -489,7 +493,7 @@ export function SuperAdminPage({
                 <SurfaceCard padding="p-5">
                   <div className="text-[12px] text-[#525866]">Exclusives & Builds</div>
                   <div className="font-display text-[30px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    {formatNumber(rentalOrders.length + projects.length)}
+                    <CountUp>{formatNumber(rentalOrders.length + projects.length)}</CountUp>
                   </div>
                   <div className="text-[12px] text-[#5B6270] mt-1.5 tabular-nums">
                     {formatNumber(rentalOrders.length)} rentals · {formatNumber(projects.length)} stand builds
@@ -499,7 +503,7 @@ export function SuperAdminPage({
                 <SurfaceCard padding="p-5">
                   <div className="text-[12px] text-[#525866]">Action queue</div>
                   <div className="font-display text-[30px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    {formatNumber(pendingAccounts.length + pendingExhibitions.length + unpaidBatches.length)}
+                    <CountUp>{formatNumber(pendingAccounts.length + pendingExhibitions.length + unpaidBatches.length)}</CountUp>
                   </div>
                   <div className="text-[12px] text-[#5B6270] mt-1.5 tabular-nums">
                     {formatNumber(pendingAccounts.length)} accounts · {formatNumber(unpaidBatches.length)} open invoices
@@ -891,9 +895,11 @@ export function SuperAdminPage({
                         .filter((log) => log.targetType === 'exhibition' && log.targetId === ex.id)
                         .slice(0, 8)
                         .map((log) => (
-                          <li key={log.id}>
-                            {formatTimestamp(log.createdAt)} — {log.action} · {log.actorName}
-                          </li>
+                          <MovingRow as="li" key={log.id}>
+                            <li>
+                              {formatTimestamp(log.createdAt)} — {log.action} · {log.actorName}
+                            </li>
+                          </MovingRow>
                         ))}
                       {auditLogs.filter((log) => log.targetType === 'exhibition' && log.targetId === ex.id)
                         .length === 0 && <li>No recorded changes yet.</li>}
@@ -1287,9 +1293,11 @@ export function SuperAdminPage({
                         .filter((log) => log.targetType === 'user' && log.targetId === u.uid)
                         .slice(0, 8)
                         .map((log) => (
-                          <li key={log.id}>
-                            {formatTimestamp(log.createdAt)} — {log.action} · {log.actorName}
-                          </li>
+                          <MovingRow as="li" key={log.id}>
+                            <li>
+                              {formatTimestamp(log.createdAt)} — {log.action} · {log.actorName}
+                            </li>
+                          </MovingRow>
                         ))}
                       {auditLogs.filter((log) => log.targetType === 'user' && log.targetId === u.uid)
                         .length === 0 && <li>No recorded changes yet.</li>}
@@ -1376,9 +1384,11 @@ export function SuperAdminPage({
                         </p>
                         <ul className="mt-2 space-y-0.5 text-[13px]">
                           {rows.slice(0, 8).map((row) => (
-                            <li key={row.id}>
-                              {row.invoiceNumber} — {row.exhibitionName} ({row.paymentStatus})
-                            </li>
+                            <MovingRow as="li" key={row.id}>
+                              <li>
+                                {row.invoiceNumber} — {row.exhibitionName} ({row.paymentStatus})
+                              </li>
+                            </MovingRow>
                           ))}
                           {rows.length > 8 && <li>…and {rows.length - 8} more</li>}
                         </ul>
@@ -1566,9 +1576,11 @@ export function SuperAdminPage({
                         .filter((log) => log.targetType === 'licenceBatch' && log.targetId === b.id)
                         .slice(0, 8)
                         .map((log) => (
-                          <li key={log.id}>
-                            {formatTimestamp(log.createdAt)} — {log.action} · {log.actorName}
-                          </li>
+                          <MovingRow as="li" key={log.id}>
+                            <li>
+                              {formatTimestamp(log.createdAt)} — {log.action} · {log.actorName}
+                            </li>
+                          </MovingRow>
                         ))}
                       {auditLogs.filter((log) => log.targetType === 'licenceBatch' && log.targetId === b.id)
                         .length === 0 && <li>No recorded changes yet.</li>}
@@ -1593,40 +1605,100 @@ export function SuperAdminPage({
             ) : (
               <div className="divide-y divide-[#F2F4F7] text-[13px]">
                 {rentalOrders.map((ord) => (
-                  <div
-                    key={ord.id}
-                    className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-                  >
-                    <div className="space-y-1">
-                      <div className="font-semibold text-[#111315]">
-                        {ord.orderNumber} · {ord.companyName} (Stand {ord.standNumber})
+                  <MovingRow as="div" key={ord.id}>
+                    <div
+                      className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                    >
+                      <div className="space-y-1">
+                        <div className="font-semibold text-[#111315]">
+                          {ord.orderNumber} · {ord.companyName} (Stand {ord.standNumber})
+                        </div>
+                        <div className="text-[12px] text-[#525866]">
+                          {ord.exhibitionName} ({formatDateRange(ord.startDate, ord.endDate)}) · {ord.itemSummary}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <Input
+                            value={conditionNotesMap[ord.id] ?? ord.conditionNotes ?? ''}
+                            onChange={(e) =>
+                              setConditionNotesMap((prev) => ({ ...prev, [ord.id]: e.target.value }))
+                            }
+                            placeholder="Inspection / delivery notes..."
+                            className="min-h-11 w-64 px-3 rounded-[8px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                          />
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={busyId === ord.id}
+                            onClick={async () => {
+                              setBusyId(ord.id);
+                              try {
+                                await updateRentalOrderStatus({
+                                  order: ord,
+                                  status: ord.status,
+                                  conditionNotes: conditionNotesMap[ord.id] ?? ord.conditionNotes ?? '',
+                                  actorUid: user.uid,
+                                  actorName: user.displayName || 'Super Admin',
+                                  isAdminAction: true,
+                                });
+                                await loadAll();
+                              } catch (err) {
+                                notify.error(getErrorMessage(err));
+                              } finally {
+                                setBusyId(null);
+                              }
+                            }}
+                          >
+                            Save note
+                          </Button>
+                        </div>
                       </div>
-                      <div className="text-[12px] text-[#525866]">
-                        {ord.exhibitionName} ({formatDateRange(ord.startDate, ord.endDate)}) · {ord.itemSummary}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <input
-                          value={conditionNotesMap[ord.id] ?? ord.conditionNotes ?? ''}
-                          onChange={(e) =>
-                            setConditionNotesMap((prev) => ({ ...prev, [ord.id]: e.target.value }))
-                          }
-                          placeholder="Inspection / delivery notes..."
-                          className="min-h-11 w-64 px-3 rounded-[8px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
-                        />
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          disabled={busyId === ord.id}
-                          onClick={async () => {
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className="font-mono font-semibold text-[#111315] tabular-nums">
+                          {formatMoney(ord.subtotal)}
+                        </span>
+                        <select
+                          aria-label={`Order status for ${ord.orderNumber}`}
+                          disabled={busyId === ord.id || ord.status === 'Closed'}
+                          value={ord.status}
+                          onChange={async (e) => {
+                            const select = e.currentTarget;
+                            const nextStatus = e.target.value as RentalOrderStatus;
+                            if (nextStatus === ord.status) return;
+                            const destructive =
+                              nextStatus === 'Cancelled' || nextStatus === 'Closed';
+                            const result = await confirm({
+                              title:
+                                nextStatus === 'Cancelled'
+                                  ? `Cancel rental order ${ord.orderNumber}?`
+                                  : nextStatus === 'Closed'
+                                  ? `Close rental order ${ord.orderNumber}?`
+                                  : `Set ${ord.orderNumber} to ${nextStatus}?`,
+                              description: destructive
+                                ? `The ${ord.itemSummary} order for ${ord.companyName} (stand ${ord.standNumber}) will be marked ${nextStatus}. Saved inspection notes are kept and the change is recorded in the audit log.`
+                                : `${ord.orderNumber} will move from ${ord.status} to ${nextStatus}.`,
+                              confirmLabel:
+                                nextStatus === 'Cancelled' ? 'Cancel order' : `Set ${nextStatus}`,
+                              tone: nextStatus === 'Cancelled' ? 'danger' : 'primary',
+                              requireReason: destructive,
+                              reasonLabel: 'Reason for order status change (required)',
+                              reasonPlaceholder:
+                                'e.g. Exhibitor withdrew order; equipment recalled before dispatch',
+                            });
+                            if (!result.confirmed) {
+                              select.value = ord.status;
+                              return;
+                            }
                             setBusyId(ord.id);
                             try {
                               await updateRentalOrderStatus({
                                 order: ord,
-                                status: ord.status,
-                                conditionNotes: conditionNotesMap[ord.id] ?? ord.conditionNotes ?? '',
+                                status: nextStatus,
+                                conditionNotes: conditionNotesMap[ord.id] ?? ord.conditionNotes,
                                 actorUid: user.uid,
                                 actorName: user.displayName || 'Super Admin',
                                 isAdminAction: true,
+                                reason: result.reason,
                               });
                               await loadAll();
                             } catch (err) {
@@ -1635,76 +1707,17 @@ export function SuperAdminPage({
                               setBusyId(null);
                             }
                           }}
+                          className="min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
                         >
-                          Save note
-                        </Button>
+                          {RENTAL_ORDER_STATUSES.map((st) => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     </div>
-
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className="font-mono font-semibold text-[#111315] tabular-nums">
-                        {formatMoney(ord.subtotal)}
-                      </span>
-                      <select
-                        aria-label={`Order status for ${ord.orderNumber}`}
-                        disabled={busyId === ord.id || ord.status === 'Closed'}
-                        value={ord.status}
-                        onChange={async (e) => {
-                          const select = e.currentTarget;
-                          const nextStatus = e.target.value as RentalOrderStatus;
-                          if (nextStatus === ord.status) return;
-                          const destructive =
-                            nextStatus === 'Cancelled' || nextStatus === 'Closed';
-                          const result = await confirm({
-                            title:
-                              nextStatus === 'Cancelled'
-                                ? `Cancel rental order ${ord.orderNumber}?`
-                                : nextStatus === 'Closed'
-                                ? `Close rental order ${ord.orderNumber}?`
-                                : `Set ${ord.orderNumber} to ${nextStatus}?`,
-                            description: destructive
-                              ? `The ${ord.itemSummary} order for ${ord.companyName} (stand ${ord.standNumber}) will be marked ${nextStatus}. Saved inspection notes are kept and the change is recorded in the audit log.`
-                              : `${ord.orderNumber} will move from ${ord.status} to ${nextStatus}.`,
-                            confirmLabel:
-                              nextStatus === 'Cancelled' ? 'Cancel order' : `Set ${nextStatus}`,
-                            tone: nextStatus === 'Cancelled' ? 'danger' : 'primary',
-                            requireReason: destructive,
-                            reasonLabel: 'Reason for order status change (required)',
-                            reasonPlaceholder:
-                              'e.g. Exhibitor withdrew order; equipment recalled before dispatch',
-                          });
-                          if (!result.confirmed) {
-                            select.value = ord.status;
-                            return;
-                          }
-                          setBusyId(ord.id);
-                          try {
-                            await updateRentalOrderStatus({
-                              order: ord,
-                              status: nextStatus,
-                              conditionNotes: conditionNotesMap[ord.id] ?? ord.conditionNotes,
-                              actorUid: user.uid,
-                              actorName: user.displayName || 'Super Admin',
-                              isAdminAction: true,
-                              reason: result.reason,
-                            });
-                            await loadAll();
-                          } catch (err) {
-                            notify.error(getErrorMessage(err));
-                          } finally {
-                            setBusyId(null);
-                          }
-                        }}
-                        className="min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
-                      >
-                        {RENTAL_ORDER_STATUSES.map((st) => (
-                          <option key={st} value={st}>
-                            {st}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+                  </MovingRow>
                 ))}
               </div>
             )}
@@ -1717,7 +1730,7 @@ export function SuperAdminPage({
             />
 
             <form onSubmit={handleAddSku} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-              <input
+              <Input
                 required
                 value={skuName}
                 onChange={(e) => setSkuName(e.target.value)}
@@ -1735,13 +1748,13 @@ export function SuperAdminPage({
                   </option>
                 ))}
               </select>
-              <input
+              <Input
                 value={skuDim}
                 onChange={(e) => setSkuDim(e.target.value)}
                 placeholder="Dimensions"
                 className="sm:col-span-2 h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[12px]"
               />
-              <input
+              <Input
                 type="number"
                 min={1}
                 value={skuPrice}
@@ -1749,7 +1762,7 @@ export function SuperAdminPage({
                 placeholder="$ Price"
                 className="sm:col-span-1 h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
               />
-              <input
+              <Input
                 type="number"
                 min={1}
                 value={skuStock}
@@ -1757,7 +1770,7 @@ export function SuperAdminPage({
                 placeholder="Stock"
                 className="sm:col-span-1 h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
               />
-              <Button type="submit" variant="primary" size="sm" className="sm:col-span-2" disabled={busyId === 'add-sku'}>
+              <Button data-magnetic="" type="submit" variant="primary" size="sm" className="sm:col-span-2" disabled={busyId === 'add-sku'}>
                 Add SKU
               </Button>
             </form>
@@ -1774,69 +1787,71 @@ export function SuperAdminPage({
                 </thead>
                 <tbody className="divide-y divide-[#F2F4F7]">
                   {products.map((prod) => (
-                    <tr key={prod.id} className="h-[46px]">
-                      <td className="py-2.5 pr-3">
-                        <div className="font-medium text-[#111315]">{prod.name}</div>
-                        <div className="text-[12px] text-[#5B6270]">
-                          {prod.category} · {prod.dimensions}
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-3 font-mono tabular-nums">${prod.rentalPrice}</td>
-                      <td className="py-2.5 px-3 font-mono tabular-nums">{prod.totalStock} units</td>
-                      <td className="py-2.5 pl-3 text-right">
-                        <select
-                          aria-label={`Inventory status for ${prod.name}`}
-                          value={prod.inventoryStatus}
-                          disabled={busyId === prod.id}
-                          onChange={async (e) => {
-                            const select = e.currentTarget;
-                            const nextStatus = e.target.value as ExclusivesInventoryStatus;
-                            if (nextStatus === prod.inventoryStatus) return;
-                            const destructive =
-                              nextStatus === 'Retired' || nextStatus === 'Damaged';
-                            const result = await confirm({
-                              title: destructive
-                                ? `Mark ${prod.name} ${nextStatus}?`
-                                : `Set ${prod.name} to ${nextStatus}?`,
-                              description: destructive
-                                ? `${prod.name} will be unavailable for new rental orders as ${nextStatus}. Existing confirmed orders are unaffected and the change is recorded in the audit log.`
-                                : `${prod.name} inventory status will change from ${prod.inventoryStatus} to ${nextStatus}.`,
-                              confirmLabel: `Set ${nextStatus}`,
-                              tone: nextStatus === 'Retired' ? 'danger' : 'primary',
-                              requireReason: destructive,
-                              reasonLabel: 'Reason for inventory change (required)',
-                              reasonPlaceholder:
-                                'e.g. Unit damaged in transit; written off by operations',
-                            });
-                            if (!result.confirmed) {
-                              select.value = prod.inventoryStatus;
-                              return;
-                            }
-                            setBusyId(prod.id);
-                            try {
-                              await upsertExclusivesProduct({
-                                ...prod,
-                                inventoryStatus: nextStatus,
-                                actorUid: user.uid,
-                                actorName: user.displayName || 'Super Admin',
+                    <MovingRow as="tr" key={prod.id}>
+                      <tr className="h-[46px]">
+                        <td className="py-2.5 pr-3">
+                          <div className="font-medium text-[#111315]">{prod.name}</div>
+                          <div className="text-[12px] text-[#5B6270]">
+                            {prod.category} · {prod.dimensions}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 font-mono tabular-nums">${prod.rentalPrice}</td>
+                        <td className="py-2.5 px-3 font-mono tabular-nums">{prod.totalStock} units</td>
+                        <td className="py-2.5 pl-3 text-right">
+                          <select
+                            aria-label={`Inventory status for ${prod.name}`}
+                            value={prod.inventoryStatus}
+                            disabled={busyId === prod.id}
+                            onChange={async (e) => {
+                              const select = e.currentTarget;
+                              const nextStatus = e.target.value as ExclusivesInventoryStatus;
+                              if (nextStatus === prod.inventoryStatus) return;
+                              const destructive =
+                                nextStatus === 'Retired' || nextStatus === 'Damaged';
+                              const result = await confirm({
+                                title: destructive
+                                  ? `Mark ${prod.name} ${nextStatus}?`
+                                  : `Set ${prod.name} to ${nextStatus}?`,
+                                description: destructive
+                                  ? `${prod.name} will be unavailable for new rental orders as ${nextStatus}. Existing confirmed orders are unaffected and the change is recorded in the audit log.`
+                                  : `${prod.name} inventory status will change from ${prod.inventoryStatus} to ${nextStatus}.`,
+                                confirmLabel: `Set ${nextStatus}`,
+                                tone: nextStatus === 'Retired' ? 'danger' : 'primary',
+                                requireReason: destructive,
+                                reasonLabel: 'Reason for inventory change (required)',
+                                reasonPlaceholder:
+                                  'e.g. Unit damaged in transit; written off by operations',
                               });
-                              await loadAll();
-                            } catch (err) {
-                              notify.error(getErrorMessage(err));
-                            } finally {
-                              setBusyId(null);
-                            }
-                          }}
-                          className="min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
-                        >
-                          {PRODUCT_INVENTORY_STATUSES.map((st) => (
-                            <option key={st} value={st}>
-                              {st}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                    </tr>
+                              if (!result.confirmed) {
+                                select.value = prod.inventoryStatus;
+                                return;
+                              }
+                              setBusyId(prod.id);
+                              try {
+                                await upsertExclusivesProduct({
+                                  ...prod,
+                                  inventoryStatus: nextStatus,
+                                  actorUid: user.uid,
+                                  actorName: user.displayName || 'Super Admin',
+                                });
+                                await loadAll();
+                              } catch (err) {
+                                notify.error(getErrorMessage(err));
+                              } finally {
+                                setBusyId(null);
+                              }
+                            }}
+                            className="min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
+                          >
+                            {PRODUCT_INVENTORY_STATUSES.map((st) => (
+                              <option key={st} value={st}>
+                                {st}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                      </tr>
+                    </MovingRow>
                   ))}
                 </tbody>
               </table>
@@ -1867,76 +1882,78 @@ export function SuperAdminPage({
                 </thead>
                 <tbody className="divide-y divide-[#F2F4F7]">
                   {commissions.map((c) => (
-                    <tr key={c.id} className="h-[52px]">
-                      <td className="py-3 pr-4">
-                        <div className="font-mono font-medium text-[#111315]">{c.invoiceNumber}</div>
-                        <div className="text-[12px] text-[#5B6270]">{c.exhibitionName}</div>
-                      </td>
-                      <td className="py-3 px-3 text-[#525866]">{c.partnerName}</td>
-                      <td className="py-3 px-3 text-right font-mono tabular-nums text-[#525866]">
-                        {formatMoney(c.contractValue)}
-                      </td>
-                      <td className="py-3 px-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
-                        {formatMoney(c.commissionAmount)}
-                      </td>
-                      <td className="py-3 pl-3 text-right">
-                        <select
-                          aria-label={`Commission status for ${c.invoiceNumber}`}
-                          disabled={busyId === c.id}
-                          value={c.paymentStatus}
-                          onChange={async (e) => {
-                            const select = e.currentTarget;
-                            const nextStatus = e.target.value as CommissionPaymentStatus;
-                            if (nextStatus === c.paymentStatus) return;
-                            const needsReason =
-                              nextStatus === 'Paid' || nextStatus === 'Disputed';
-                            const result = await confirm({
-                              title: `Mark commission ${c.invoiceNumber} ${nextStatus}?`,
-                              description:
-                                nextStatus === 'Paid'
-                                  ? `Record the ${formatMoney(c.commissionAmount)} commission from ${c.partnerName} as received. Only do this after the transfer clears.`
-                                  : nextStatus === 'Disputed'
-                                  ? `Flag ${c.invoiceNumber} as disputed. Commission collection pauses pending resolution and the reason is recorded in the audit log.`
-                                  : `${c.invoiceNumber} will change from ${c.paymentStatus} to ${nextStatus}.`,
-                              confirmLabel: `Mark ${nextStatus}`,
-                              tone: nextStatus === 'Disputed' ? 'danger' : 'primary',
-                              requireReason: needsReason,
-                              reasonLabel: 'Reason for commission status change (required)',
-                              reasonPlaceholder:
-                                nextStatus === 'Paid'
-                                  ? 'e.g. Partner transfer received, reference PB-4402'
-                                  : 'e.g. Partner disputes contract value; reconciliation open',
-                            });
-                            if (!result.confirmed) {
-                              select.value = c.paymentStatus;
-                              return;
-                            }
-                            setBusyId(c.id);
-                            try {
-                              await updateCommissionPaymentStatus({
-                                commission: c,
-                                paymentStatus: nextStatus,
-                                actorUid: user.uid,
-                                actorName: user.displayName || 'Super Admin',
-                                reason: result.reason,
+                    <MovingRow as="tr" key={c.id}>
+                      <tr className="h-[52px]">
+                        <td className="py-3 pr-4">
+                          <div className="font-mono font-medium text-[#111315]">{c.invoiceNumber}</div>
+                          <div className="text-[12px] text-[#5B6270]">{c.exhibitionName}</div>
+                        </td>
+                        <td className="py-3 px-3 text-[#525866]">{c.partnerName}</td>
+                        <td className="py-3 px-3 text-right font-mono tabular-nums text-[#525866]">
+                          {formatMoney(c.contractValue)}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
+                          {formatMoney(c.commissionAmount)}
+                        </td>
+                        <td className="py-3 pl-3 text-right">
+                          <select
+                            aria-label={`Commission status for ${c.invoiceNumber}`}
+                            disabled={busyId === c.id}
+                            value={c.paymentStatus}
+                            onChange={async (e) => {
+                              const select = e.currentTarget;
+                              const nextStatus = e.target.value as CommissionPaymentStatus;
+                              if (nextStatus === c.paymentStatus) return;
+                              const needsReason =
+                                nextStatus === 'Paid' || nextStatus === 'Disputed';
+                              const result = await confirm({
+                                title: `Mark commission ${c.invoiceNumber} ${nextStatus}?`,
+                                description:
+                                  nextStatus === 'Paid'
+                                    ? `Record the ${formatMoney(c.commissionAmount)} commission from ${c.partnerName} as received. Only do this after the transfer clears.`
+                                    : nextStatus === 'Disputed'
+                                    ? `Flag ${c.invoiceNumber} as disputed. Commission collection pauses pending resolution and the reason is recorded in the audit log.`
+                                    : `${c.invoiceNumber} will change from ${c.paymentStatus} to ${nextStatus}.`,
+                                confirmLabel: `Mark ${nextStatus}`,
+                                tone: nextStatus === 'Disputed' ? 'danger' : 'primary',
+                                requireReason: needsReason,
+                                reasonLabel: 'Reason for commission status change (required)',
+                                reasonPlaceholder:
+                                  nextStatus === 'Paid'
+                                    ? 'e.g. Partner transfer received, reference PB-4402'
+                                    : 'e.g. Partner disputes contract value; reconciliation open',
                               });
-                              await loadAll();
-                            } catch (err) {
-                              notify.error(getErrorMessage(err));
-                            } finally {
-                              setBusyId(null);
-                            }
-                          }}
-                          className="min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
-                        >
-                          {COMMISSION_STATUSES.map((st) => (
-                            <option key={st} value={st}>
-                              {st}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                    </tr>
+                              if (!result.confirmed) {
+                                select.value = c.paymentStatus;
+                                return;
+                              }
+                              setBusyId(c.id);
+                              try {
+                                await updateCommissionPaymentStatus({
+                                  commission: c,
+                                  paymentStatus: nextStatus,
+                                  actorUid: user.uid,
+                                  actorName: user.displayName || 'Super Admin',
+                                  reason: result.reason,
+                                });
+                                await loadAll();
+                              } catch (err) {
+                                notify.error(getErrorMessage(err));
+                              } finally {
+                                setBusyId(null);
+                              }
+                            }}
+                            className="min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
+                          >
+                            {COMMISSION_STATUSES.map((st) => (
+                              <option key={st} value={st}>
+                                {st}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                      </tr>
+                    </MovingRow>
                   ))}
                 </tbody>
               </table>
@@ -1957,20 +1974,21 @@ export function SuperAdminPage({
             ) : (
               <div className="divide-y divide-[#F2F4F7] text-[13px]">
                 {notifications.map((mail) => (
-                  <button
-                    key={mail.id}
-                    type="button"
-                    onClick={() => setSelectedMail(mail)}
-                    className="w-full text-left py-3 px-2 -mx-2 rounded-[10px] hover:bg-[#F6F7F9] flex items-start justify-between gap-4 cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-medium text-[#111315] truncate">{mail.subject}</div>
-                      <div className="text-[12px] text-[#525866] truncate mt-0.5">
-                        From {mail.senderIdentity} → {mail.recipientEmail} · {mail.triggerEvent}
+                  <MovingRow as="UiButton" key={mail.id}>
+                    <UiButton variant="plain" size="custom"
+                      type="button"
+                      onClick={() => setSelectedMail(mail)}
+                      className="w-full text-left py-3 px-2 -mx-2 rounded-[10px] hover:bg-[#F6F7F9] flex items-start justify-between gap-4 cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-medium text-[#111315] truncate">{mail.subject}</div>
+                        <div className="text-[12px] text-[#525866] truncate mt-0.5">
+                          From {mail.senderIdentity} → {mail.recipientEmail} · {mail.triggerEvent}
+                        </div>
                       </div>
-                    </div>
-                    <SemanticStatus tone="success" label={mail.status} />
-                  </button>
+                      <SemanticStatus tone="success" label={mail.status} />
+                    </UiButton>
+                  </MovingRow>
                 ))}
               </div>
             )}
@@ -2135,7 +2153,3 @@ export function SuperAdminPage({
     </div>
   );
 }
-
-
-
-

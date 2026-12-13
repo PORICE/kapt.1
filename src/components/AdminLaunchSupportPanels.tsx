@@ -1,3 +1,8 @@
+import { MovingRow } from '@/components/motion/MovingRow'
+import { CountUp } from '@/components/motion/CountUp'
+import { Button as UiButton } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -153,25 +158,25 @@ export function AdminSupportPanel({
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Total support tickets</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1">
-            {formatNumber(tickets.length)}
+            <CountUp>{formatNumber(tickets.length)}</CountUp>
           </div>
         </SurfaceCard>
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Open queue</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1">
-            {openCount}
+            <CountUp>{openCount}</CountUp>
           </div>
         </SurfaceCard>
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Urgent live requests</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#B42318] mt-1">
-            {urgentCount}
+            <CountUp>{urgentCount}</CountUp>
           </div>
         </SurfaceCard>
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">SLA breached</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#B42318] mt-1">
-            {slaBreachedCount}
+            <CountUp>{slaBreachedCount}</CountUp>
           </div>
         </SurfaceCard>
       </div>
@@ -217,44 +222,45 @@ export function AdminSupportPanel({
           ) : (
             <div className="divide-y divide-[#F2F4F7]">
               {filtered.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setSelectedId(t.id)}
-                  className={`w-full text-left py-3.5 px-3 -mx-3 rounded-[12px] transition-colors cursor-pointer ${
-                    selected?.id === t.id ? 'bg-[#F6F7F9]' : 'hover:bg-[#F6F7F9]/60'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="font-medium text-[13px] text-[#111315] truncate">
-                      {t.subject}
+                <MovingRow as="UiButton" key={t.id}>
+                  <UiButton variant="plain" size="custom"
+                    type="button"
+                    onClick={() => setSelectedId(t.id)}
+                    className={`w-full text-left py-3.5 px-3 -mx-3 rounded-[12px] transition-colors cursor-pointer ${
+                      selected?.id === t.id ? 'bg-[#F6F7F9]' : 'hover:bg-[#F6F7F9]/60'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="font-medium text-[13px] text-[#111315] truncate">
+                        {t.subject}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {t.priority === 'Urgent' && <SemanticStatus tone="danger" label="Urgent" />}
+                        <SemanticStatus
+                          tone={
+                            t.status === 'Resolved'
+                              ? 'success'
+                              : t.status === 'In progress'
+                              ? 'info'
+                              : 'warning'
+                          }
+                          label={t.status}
+                        />
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {t.priority === 'Urgent' && <SemanticStatus tone="danger" label="Urgent" />}
-                      <SemanticStatus
-                        tone={
-                          t.status === 'Resolved'
-                            ? 'success'
-                            : t.status === 'In progress'
-                            ? 'info'
-                            : 'warning'
-                        }
-                        label={t.status}
-                      />
+                    <div className="text-[12px] text-[#525866] mt-1">
+                      {t.requesterName} ({t.requesterRole}) · {t.category} ·{' '}
+                      {t.exhibitionName || 'Platform'}
                     </div>
-                  </div>
-                  <div className="text-[12px] text-[#525866] mt-1">
-                    {t.requesterName} ({t.requesterRole}) · {t.category} ·{' '}
-                    {t.exhibitionName || 'Platform'}
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <SupportSlaBadge ticket={t} />
-                    <span className="text-[12px] text-[#5B6270]">
-                      {supportThreadMessages(t).length} message
-                      {supportThreadMessages(t).length === 1 ? '' : 's'}
-                    </span>
-                  </div>
-                </button>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <SupportSlaBadge ticket={t} />
+                      <span className="text-[12px] text-[#5B6270]">
+                        {supportThreadMessages(t).length} message
+                        {supportThreadMessages(t).length === 1 ? '' : 's'}
+                      </span>
+                    </div>
+                  </UiButton>
+                </MovingRow>
               ))}
             </div>
           )}
@@ -348,7 +354,7 @@ export function AdminSupportPanel({
                   <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-team">
                     Assigned KAPT permission group / team
                   </label>
-                  <input
+                  <Input
                     id="adm-tkt-team"
                     value={editTeam}
                     onChange={(e) => setEditTeam(e.target.value)}
@@ -360,7 +366,7 @@ export function AdminSupportPanel({
                   <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-notes">
                     Resolution summary
                   </label>
-                  <textarea
+                  <Textarea
                     id="adm-tkt-notes"
                     rows={3}
                     value={editNotes}
@@ -374,7 +380,7 @@ export function AdminSupportPanel({
                   </p>
                 </div>
 
-                <Button type="submit" variant="primary" className="w-full" disabled={saving}>
+                <Button type="submit" variant="primary" className="w-full" loading={saving}>
                   {saving ? 'Updating ticket…' : 'Update support ticket'}
                 </Button>
               </form>
@@ -528,41 +534,43 @@ export function AdminLaunchReadinessPanel({
           ) : (
             <div className="divide-y divide-[#F2F4F7] text-[13px]">
               {unpaidBatches.map((b) => (
-                <div key={b.id} className="py-3 flex items-center justify-between gap-3">
-                  <div>
-                    <div className="font-medium text-[#111315]">
-                      {b.invoiceNumber} · {b.organiserName}
+                <MovingRow as="div" key={b.id}>
+                  <div className="py-3 flex items-center justify-between gap-3">
+                    <div>
+                      <div className="font-medium text-[#111315]">
+                        {b.invoiceNumber} · {b.organiserName}
+                      </div>
+                      <div className="text-[12px] text-[#525866]">
+                        {b.exhibitionName} · Due {formatDate(b.paymentDeadline)} ·{' '}
+                        {formatMoney(b.kaptShareAmount)} KAPT share
+                      </div>
                     </div>
-                    <div className="text-[12px] text-[#525866]">
-                      {b.exhibitionName} · Due {formatDate(b.paymentDeadline)} ·{' '}
-                      {formatMoney(b.kaptShareAmount)} KAPT share
-                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={busyId === b.id}
+                      onClick={async () => {
+                        setBusyId(b.id);
+                        try {
+                          await sendLicencePaymentReminderAdmin({
+                            batch: b,
+                            actorUid,
+                            actorName,
+                          });
+                          setFeedback(`Sent billing@kapt.com payment reminder for ${b.invoiceNumber}.`);
+                          await onMutated();
+                        } catch (err) {
+                          notify.error(getErrorMessage(err));
+                        } finally {
+                          setBusyId(null);
+                        }
+                      }}
+                    >
+                      <Mail className="w-3.5 h-3.5" />
+                      Remind
+                    </Button>
                   </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={busyId === b.id}
-                    onClick={async () => {
-                      setBusyId(b.id);
-                      try {
-                        await sendLicencePaymentReminderAdmin({
-                          batch: b,
-                          actorUid,
-                          actorName,
-                        });
-                        setFeedback(`Sent billing@kapt.com payment reminder for ${b.invoiceNumber}.`);
-                        await onMutated();
-                      } catch (err) {
-                        notify.error(getErrorMessage(err));
-                      } finally {
-                        setBusyId(null);
-                      }
-                    }}
-                  >
-                    <Mail className="w-3.5 h-3.5" />
-                    Remind
-                  </Button>
-                </div>
+                </MovingRow>
               ))}
             </div>
           )}
@@ -581,106 +589,107 @@ export function AdminLaunchReadinessPanel({
               const activeCount = linked.filter((w) => w.licenceStatus === 'active').length;
               const expiredCount = linked.filter((w) => w.licenceStatus === 'expired').length;
               return (
-                <div
-                  key={ex.id}
-                  className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-                >
-                  <div>
-                    <div className="font-medium text-[#111315]">{ex.name}</div>
-                    <div className="text-[12px] text-[#525866] tabular-nums">
-                      Ends {formatDate(ex.endDate)} · {formatNumber(activeCount)} active /{' '}
-                      {formatPlural(expiredCount, 'expired workspace')}
+                <MovingRow as="div" key={ex.id}>
+                  <div
+                    className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                  >
+                    <div>
+                      <div className="font-medium text-[#111315]">{ex.name}</div>
+                      <div className="text-[12px] text-[#525866] tabular-nums">
+                        Ends {formatDate(ex.endDate)} · {formatNumber(activeCount)} active /{' '}
+                        {formatPlural(expiredCount, 'expired workspace')}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <SemanticStatus
+                        tone={
+                          ex.status === 'Closed'
+                            ? 'neutral'
+                            : ex.status === 'Reporting'
+                            ? 'warning'
+                            : 'info'
+                        }
+                        label={ex.status}
+                      />
+                      {ex.status !== 'Reporting' && ex.status !== 'Closed' && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={busyId === `rep-${ex.id}`}
+                          onClick={async () => {
+                            const result = await confirm({
+                              title: `Open the 5-day reporting window for ${ex.name}?`,
+                              description: `Exhibitors with active workspaces are notified and get 5 days to export reports before editing is locked. ${formatPlural(activeCount, 'active workspace')} will be affected.`,
+                              confirmLabel: 'Open reporting',
+                            });
+                            if (!result.confirmed) return;
+                            setBusyId(`rep-${ex.id}`);
+                            try {
+                              await runExhibitionReportingTransitionAdmin({
+                                exhibition: ex,
+                                workspaces,
+                                actorUid,
+                                actorName,
+                              });
+                              setFeedback(
+                                `Transitioned ${ex.name} to 5-day Reporting and notified exhibitors.`
+                              );
+                              await onMutated();
+                            } catch (err) {
+                              notify.error(getErrorMessage(err));
+                            } finally {
+                              setBusyId(null);
+                            }
+                          }}
+                        >
+                          <Clock className="w-3.5 h-3.5" />
+                          Open reporting
+                        </Button>
+                      )}
+                      {ex.status !== 'Closed' && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={busyId === `exp-${ex.id}`}
+                          onClick={async () => {
+                            const result = await confirm({
+                              title: 'Close exhibition',
+                              description: `Close ${ex.name} and lock ${formatPlural(activeCount, 'active workspace')} to read-only archive? Financial, rental, and contractual records are preserved. The reason is recorded in the audit log.`,
+                              confirmLabel: 'Close exhibition',
+                              tone: 'danger',
+                              requireReason: true,
+                              reasonLabel: 'Reason for closing (required)',
+                              reasonPlaceholder:
+                                'e.g. Reporting window elapsed; final reconciliation complete',
+                            });
+                            if (!result.confirmed) return;
+                            setBusyId(`exp-${ex.id}`);
+                            try {
+                              const count = await expireOverdueWorkspacesAdmin({
+                                exhibition: ex,
+                                workspaces,
+                                actorUid,
+                                actorName,
+                                reason: result.reason,
+                              });
+                              setFeedback(
+                                `Closed ${ex.name} and locked ${formatPlural(count, 'workspace')} to read-only archive while preserving financial & rental records.`
+                              );
+                              await onMutated();
+                            } catch (err) {
+                              notify.error(getErrorMessage(err));
+                            } finally {
+                              setBusyId(null);
+                            }
+                          }}
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                          Close exhibition
+                        </Button>
+                      )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <SemanticStatus
-                      tone={
-                        ex.status === 'Closed'
-                          ? 'neutral'
-                          : ex.status === 'Reporting'
-                          ? 'warning'
-                          : 'info'
-                      }
-                      label={ex.status}
-                    />
-                    {ex.status !== 'Reporting' && ex.status !== 'Closed' && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={busyId === `rep-${ex.id}`}
-                        onClick={async () => {
-                          const result = await confirm({
-                            title: `Open the 5-day reporting window for ${ex.name}?`,
-                            description: `Exhibitors with active workspaces are notified and get 5 days to export reports before editing is locked. ${formatPlural(activeCount, 'active workspace')} will be affected.`,
-                            confirmLabel: 'Open reporting',
-                          });
-                          if (!result.confirmed) return;
-                          setBusyId(`rep-${ex.id}`);
-                          try {
-                            await runExhibitionReportingTransitionAdmin({
-                              exhibition: ex,
-                              workspaces,
-                              actorUid,
-                              actorName,
-                            });
-                            setFeedback(
-                              `Transitioned ${ex.name} to 5-day Reporting and notified exhibitors.`
-                            );
-                            await onMutated();
-                          } catch (err) {
-                            notify.error(getErrorMessage(err));
-                          } finally {
-                            setBusyId(null);
-                          }
-                        }}
-                      >
-                        <Clock className="w-3.5 h-3.5" />
-                        Open reporting
-                      </Button>
-                    )}
-                    {ex.status !== 'Closed' && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={busyId === `exp-${ex.id}`}
-                        onClick={async () => {
-                          const result = await confirm({
-                            title: 'Close exhibition',
-                            description: `Close ${ex.name} and lock ${formatPlural(activeCount, 'active workspace')} to read-only archive? Financial, rental, and contractual records are preserved. The reason is recorded in the audit log.`,
-                            confirmLabel: 'Close exhibition',
-                            tone: 'danger',
-                            requireReason: true,
-                            reasonLabel: 'Reason for closing (required)',
-                            reasonPlaceholder:
-                              'e.g. Reporting window elapsed; final reconciliation complete',
-                          });
-                          if (!result.confirmed) return;
-                          setBusyId(`exp-${ex.id}`);
-                          try {
-                            const count = await expireOverdueWorkspacesAdmin({
-                              exhibition: ex,
-                              workspaces,
-                              actorUid,
-                              actorName,
-                              reason: result.reason,
-                            });
-                            setFeedback(
-                              `Closed ${ex.name} and locked ${formatPlural(count, 'workspace')} to read-only archive while preserving financial & rental records.`
-                            );
-                            await onMutated();
-                          } catch (err) {
-                            notify.error(getErrorMessage(err));
-                          } finally {
-                            setBusyId(null);
-                          }
-                        }}
-                      >
-                        <Lock className="w-3.5 h-3.5" />
-                        Close exhibition
-                      </Button>
-                    )}
-                  </div>
-                </div>
+                </MovingRow>
               );
             })}
           </div>
@@ -724,17 +733,19 @@ export function AdminLaunchReadinessPanel({
                 </div>
                 <div className="space-y-2">
                   {items.map((item) => (
-                    <div key={item.id} className="flex items-start gap-2 text-[12px]">
-                      {item.passed ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A] mt-0.5 shrink-0" />
-                      ) : (
-                        <ShieldAlert className="w-3.5 h-3.5 text-[#C96A09] mt-0.5 shrink-0" />
-                      )}
-                      <div>
-                        <div className="font-medium text-[#111315]">{item.title}</div>
-                        <div className="text-[12px] text-[#5B6270]">{item.evidence}</div>
+                    <MovingRow as="div" key={item.id}>
+                      <div className="flex items-start gap-2 text-[12px]">
+                        {item.passed ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A] mt-0.5 shrink-0" />
+                        ) : (
+                          <ShieldAlert className="w-3.5 h-3.5 text-[#C96A09] mt-0.5 shrink-0" />
+                        )}
+                        <div>
+                          <div className="font-medium text-[#111315]">{item.title}</div>
+                          <div className="text-[12px] text-[#5B6270]">{item.evidence}</div>
+                        </div>
                       </div>
-                    </div>
+                    </MovingRow>
                   ))}
                 </div>
               </div>
@@ -745,7 +756,3 @@ export function AdminLaunchReadinessPanel({
     </div>
   );
 }
-
-
-
-

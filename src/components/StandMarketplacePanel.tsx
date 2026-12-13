@@ -1,3 +1,6 @@
+import { MovingRow } from '@/components/motion/MovingRow'
+import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import { formatMoney, formatMoneyCode, formatPlural } from '../utils/format';
@@ -146,12 +149,12 @@ export function StandMarketplacePanel({
             title="Submit stand design brief (RFQ)"
             subtitle="Verified KAPT stand builders review your dimensions and respond with binding quotations."
           />
-          <form onSubmit={handleSubmitBrief} className="space-y-4">
+          <form data-reveal="" onSubmit={handleSubmitBrief} className="space-y-4">
             <div>
               <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="rfq-dim">
                 Stand dimensions & configuration
               </label>
-              <input
+              <Input
                 id="rfq-dim"
                 required
                 value={dimensions}
@@ -164,7 +167,7 @@ export function StandMarketplacePanel({
               <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="rfq-budget">
                 Target budget range
               </label>
-              <input
+              <Input
                 id="rfq-budget"
                 required
                 value={budgetRange}
@@ -177,7 +180,7 @@ export function StandMarketplacePanel({
               <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="rfq-pref">
                 Design, structural & AV requirements
               </label>
-              <textarea
+              <Textarea
                 id="rfq-pref"
                 required
                 minLength={6}
@@ -188,7 +191,7 @@ export function StandMarketplacePanel({
                 className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
               />
             </div>
-            <Button type="submit" variant="primary" className="w-full" disabled={submitting}>
+            <Button type="submit" variant="primary" className="w-full" loading={submitting}>
               <Send className="w-4 h-4" />
               {submitting ? 'Broadcasting brief...' : 'Publish stand brief to builders'}
             </Button>
@@ -205,22 +208,23 @@ export function StandMarketplacePanel({
               />
               <div className="divide-y divide-[#F2F4F7] text-[13px]">
                 {projects.map((proj) => (
-                  <div
-                    key={proj.id}
-                    className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div>
-                      <div className="font-semibold text-[#111315]">
-                        {proj.partnerName} · {proj.exhibitionName}
+                  <MovingRow as="div" key={proj.id}>
+                    <div
+                      className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div>
+                        <div className="font-semibold text-[#111315]">
+                          {proj.partnerName} · {proj.exhibitionName}
+                        </div>
+                        <div className="text-[12px] text-[#525866] mt-0.5 tabular-nums">
+                          Contract {formatMoney(proj.contractValue)} · Builder net{' '}
+                          {formatMoney(proj.builderNetProceeds)} · KAPT commission (10%){' '}
+                          {formatMoney(proj.commissionAmount)}
+                        </div>
                       </div>
-                      <div className="text-[12px] text-[#525866] mt-0.5 tabular-nums">
-                        Contract {formatMoney(proj.contractValue)} · Builder net{' '}
-                        {formatMoney(proj.builderNetProceeds)} · KAPT commission (10%){' '}
-                        {formatMoney(proj.commissionAmount)}
-                      </div>
+                      <SemanticStatus tone="success" label={proj.stage} />
                     </div>
-                    <SemanticStatus tone="success" label={proj.stage} />
-                  </div>
+                  </MovingRow>
                 ))}
               </div>
             </SurfaceCard>
@@ -242,93 +246,93 @@ export function StandMarketplacePanel({
                 {briefs.map((brief) => {
                   const briefQuotes = quotations.filter((q) => q.briefId === brief.id);
                   return (
-                    <div
-                      key={brief.id}
-                      className="rounded-[16px] border border-[#E5E7EB] p-4 space-y-4 bg-[#F6F7F9]/50"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <div className="font-display text-[16px] font-semibold text-[#111315]">
-                            {brief.exhibitionName} · {brief.standDimensions}
+                    <MovingRow as="div" key={brief.id}>
+                      <div
+                        className="rounded-[16px] border border-[#E5E7EB] p-4 space-y-4 bg-[#F6F7F9]/50"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <div className="font-display text-[16px] font-semibold text-[#111315]">
+                              {brief.exhibitionName} · {brief.standDimensions}
+                            </div>
+                            <div className="text-[12px] text-[#525866] mt-0.5">
+                              Budget {brief.budgetRange} · {brief.designPreferences}
+                            </div>
                           </div>
-                          <div className="text-[12px] text-[#525866] mt-0.5">
-                            Budget {brief.budgetRange} · {brief.designPreferences}
-                          </div>
+                          <SemanticStatus
+                            tone={
+                              brief.status === 'Awarded'
+                                ? 'success'
+                                : brief.status === 'Quoted'
+                                ? 'warning'
+                                : 'neutral'
+                            }
+                            label={brief.status}
+                          />
                         </div>
-                        <SemanticStatus
-                          tone={
-                            brief.status === 'Awarded'
-                              ? 'success'
-                              : brief.status === 'Quoted'
-                              ? 'warning'
-                              : 'neutral'
-                          }
-                          label={brief.status}
-                        />
-                      </div>
 
-                      {briefQuotes.length === 0 ? (
-                        <div className="rounded-[12px] bg-white border border-[#E5E7EB]/80 p-4 text-[12px] text-[#525866]">
-                          Awaiting quotations from verified stand builders. Partners can submit a quote against this brief in their dashboard.
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                          {briefQuotes.map((q) => {
-                            const isAccepted = q.status === 'Accepted';
-                            return (
-                              <div
-                                key={q.id}
-                                className={`rounded-[14px] border p-3.5 bg-white flex flex-col justify-between gap-3 ${
-                                  isAccepted ? 'border-[#16A34A]' : 'border-[#E5E7EB]'
-                                }`}
-                              >
-                                <div>
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="text-[13px] font-semibold text-[#111315]">
-                                      {q.partnerName}
-                                    </span>
-                                    <SemanticStatus
-                                      tone={
-                                        q.status === 'Accepted'
-                                          ? 'success'
-                                          : q.status === 'Declined'
-                                          ? 'neutral'
-                                          : 'warning'
-                                      }
-                                      label={q.status}
-                                    />
+                        {briefQuotes.length === 0 ? (
+                          <div className="rounded-[12px] bg-white border border-[#E5E7EB]/80 p-4 text-[12px] text-[#525866]">
+                            Awaiting quotations from verified stand builders. Partners can submit a quote against this brief in their dashboard.
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            {briefQuotes.map((q) => {
+                              const isAccepted = q.status === 'Accepted';
+                              return (
+                                <MovingRow as="div" key={q.id}><div
+                                  className={`rounded-[14px] border p-3.5 bg-white flex flex-col justify-between gap-3 ${
+                                    isAccepted ? 'border-[#16A34A]' : 'border-[#E5E7EB]'
+                                  }`}
+                                >
+                                  <div>
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="text-[13px] font-semibold text-[#111315]">
+                                        {q.partnerName}
+                                      </span>
+                                      <SemanticStatus
+                                        tone={
+                                          q.status === 'Accepted'
+                                            ? 'success'
+                                            : q.status === 'Declined'
+                                            ? 'neutral'
+                                            : 'warning'
+                                        }
+                                        label={q.status}
+                                      />
+                                    </div>
+                                    <div className="font-mono text-[22px] font-semibold text-[#111315] tabular-nums mt-2">
+                                      {formatMoney(q.amount)}
+                                    </div>
+                                    <div className="text-[12px] font-mono text-[#5B6270] tabular-nums">
+                                      {formatPlural(q.deliveryDays, 'day')} turnaround
+                                    </div>
+                                    <p className="text-[13px] text-[#525866] mt-2 leading-relaxed">
+                                      {q.scopeSummary}
+                                    </p>
                                   </div>
-                                  <div className="font-mono text-[22px] font-semibold text-[#111315] tabular-nums mt-2">
-                                    {formatMoney(q.amount)}
-                                  </div>
-                                  <div className="text-[12px] font-mono text-[#5B6270] tabular-nums">
-                                    {formatPlural(q.deliveryDays, 'day')} turnaround
-                                  </div>
-                                  <p className="text-[13px] text-[#525866] mt-2 leading-relaxed">
-                                    {q.scopeSummary}
-                                  </p>
+
+                                  {brief.status !== 'Awarded' && (
+                                    <Button
+                                      variant="primary"
+                                      size="sm"
+                                      className="w-full"
+                                      disabled={busyId === q.id}
+                                      onClick={() => {
+                                        void handleAwardQuote(brief, q, briefQuotes);
+                                      }}
+                                    >
+                                      <Hammer className="w-3.5 h-3.5" />
+                                      {busyId === q.id ? 'Confirming...' : 'Award contract'}
+                                    </Button>
+                                  )}
                                 </div>
-
-                                {brief.status !== 'Awarded' && (
-                                  <Button
-                                    variant="primary"
-                                    size="sm"
-                                    className="w-full"
-                                    disabled={busyId === q.id}
-                                    onClick={() => {
-                                      void handleAwardQuote(brief, q, briefQuotes);
-                                    }}
-                                  >
-                                    <Hammer className="w-3.5 h-3.5" />
-                                    {busyId === q.id ? 'Confirming...' : 'Award contract'}
-                                  </Button>
-                                )}
-                              </div>
+                    </MovingRow>
                             );
                           })}
                         </div>
                       )}
-                    </div>
+                    </div></MovingRow>
                   );
                 })}
               </div>
@@ -350,33 +354,34 @@ export function StandMarketplacePanel({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {partners.map((p) => (
-              <div
-                key={p.id}
-                className="rounded-[16px] border border-[#E5E7EB] p-4 space-y-2.5 bg-white"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="font-display text-[15px] font-semibold text-[#111315]">
-                    {p.companyName}
+              <MovingRow as="div" key={p.id}>
+                <div
+                  className="rounded-[16px] border border-[#E5E7EB] p-4 space-y-2.5 bg-white"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="font-display text-[15px] font-semibold text-[#111315]">
+                      {p.companyName}
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-[12px] font-mono text-[#111315] tabular-nums">
+                      <Star className="w-3.5 h-3.5 text-[#D97706] fill-[#D97706]" />
+                      {p.rating.toFixed(1)}
+                    </span>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-[12px] font-mono text-[#111315] tabular-nums">
-                    <Star className="w-3.5 h-3.5 text-[#D97706] fill-[#D97706]" />
-                    {p.rating.toFixed(1)}
-                  </span>
+                  <div className="text-[12px] text-[#525866] flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 shrink-0" />
+                    <span>{p.serviceLocations}</span>
+                  </div>
+                  <div className="text-[12px] text-[#111315] font-medium">{p.capabilities}</div>
+                  <p className="text-[13px] text-[#525866] leading-relaxed">{p.portfolioHighlight}</p>
+                  <div className="pt-2 border-t border-[#F2F4F7] flex items-center justify-between text-[12px] text-[#5B6270] tabular-nums">
+                    <span className="inline-flex items-center gap-1 text-[#15803D] font-medium">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      Verified Partner
+                    </span>
+                    <span>{p.completedProjects} completed builds</span>
+                  </div>
                 </div>
-                <div className="text-[12px] text-[#525866] flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 shrink-0" />
-                  <span>{p.serviceLocations}</span>
-                </div>
-                <div className="text-[12px] text-[#111315] font-medium">{p.capabilities}</div>
-                <p className="text-[13px] text-[#525866] leading-relaxed">{p.portfolioHighlight}</p>
-                <div className="pt-2 border-t border-[#F2F4F7] flex items-center justify-between text-[12px] text-[#5B6270] tabular-nums">
-                  <span className="inline-flex items-center gap-1 text-[#15803D] font-medium">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    Verified Partner
-                  </span>
-                  <span>{p.completedProjects} completed builds</span>
-                </div>
-              </div>
+              </MovingRow>
             ))}
           </div>
         )}
@@ -384,7 +389,3 @@ export function StandMarketplacePanel({
     </div>
   );
 }
-
-
-
-

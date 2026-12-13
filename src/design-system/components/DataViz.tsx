@@ -1,3 +1,6 @@
+import { useSlide } from '@/components/motion/useSlide'
+import { CountUp } from '@/components/motion/CountUp'
+import { Button as UiButton } from '@/components/ui/button'
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { SurfaceCard } from './Primitives';
@@ -42,16 +45,15 @@ export function ChartDataTable({
 
   return (
     <div className="mt-3">
-      <button
+      <UiButton variant="outline" size="sm"
         type="button"
         onClick={() => setExpanded((value) => !value)}
         aria-expanded={expanded}
         aria-controls={tableId}
-        className="inline-flex min-h-11 items-center rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-1 text-[13px] font-medium text-[#1D4ED8] transition-colors hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1"
       >
         {expanded ? 'Hide data table' : 'Show data table'}
         <span className="sr-only"> for {caption}</span>
-      </button>
+      </UiButton>
 
       <div id={tableId} className={expanded ? 'mt-2 overflow-x-auto' : 'sr-only'}>
         <table className="w-full border-collapse text-left text-[13px]">
@@ -153,7 +155,7 @@ export function HatchedFunnelChart({
                     isActive ? 'text-[#111315]' : 'text-[#525866] group-hover:text-[#111315]'
                   }`}
                 >
-                  {stage.valueLabel}
+                  <CountUp>{stage.valueLabel}</CountUp>
                 </div>
               </button>
             );
@@ -281,7 +283,7 @@ export function HatchedBreakdownCard({
 
         <div className="flex items-baseline gap-3 mb-6">
           <span className="font-display text-[clamp(1.5rem,4vw,2.25rem)] break-words font-semibold tracking-[-0.03em] text-[#111315] tabular-nums leading-none">
-            {heroAmount}
+            <CountUp>{heroAmount}</CountUp>
           </span>
           <span className="inline-flex items-center gap-1 text-[13px] font-medium text-[#15803D] tabular-nums">
             <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -380,15 +382,15 @@ export function DotMatrixActivityChart({
         </span>
       </div>
 
-      <div className="flex items-end justify-between gap-4 mt-2">
+      <div className="flex flex-wrap items-end justify-between gap-4 mt-2">
         <div>
           <div className="font-display text-[32px] font-semibold tracking-[-0.03em] text-[#111315] tabular-nums leading-none">
-            {heroValue}
+            <CountUp>{heroValue}</CountUp>
           </div>
           <div className="text-[13px] text-[#525866] mt-2 tabular-nums">{comparisonText}</div>
         </div>
 
-        <div className="flex items-end gap-2.5 pt-2" role="group" aria-labelledby={headingId}>
+        <div className="flex min-w-0 max-w-full items-end gap-1 overflow-x-auto pt-2 sm:gap-2.5" role="group" aria-labelledby={headingId}>
           {columns.map((col) => {
             const isHighlighted = activeLabel ? activeLabel === col.label : col.isPeak;
             return (
@@ -559,11 +561,14 @@ export function AtmosphericInsightCard({
   const [paused, setPaused] = useState(false);
   const headingId = useId();
   const current = slides[index] ?? slides[0];
+  const direction = useRef(1)
+  const slide = useSlide<HTMLDivElement>(index, direction)
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!autoAdvanceMs || paused || slides.length < 2) return;
     timerRef.current = window.setTimeout(() => {
+      direction.current = 1
       setIndex((value) => (value + 1) % slides.length);
     }, autoAdvanceMs);
     return () => {
@@ -573,10 +578,13 @@ export function AtmosphericInsightCard({
 
   if (!current) return null;
 
-  const goTo = (next: number) => setIndex((next + slides.length) % slides.length);
+  const goTo = (next: number) => {
+    direction.current = Math.sign(next - index)
+    setIndex((next + slides.length) % slides.length)
+  }
 
   return (
-    <div className="relative rounded-[20px] overflow-hidden kapt-insight-surface p-6 text-white flex flex-col justify-between min-h-[220px] shadow-[0_2px_10px_rgba(17,19,21,0.08)]">
+    <div className="relative rounded-[20px] overflow-hidden kapt-insight-surface p-6 text-white flex flex-col justify-between min-h-[220px] shadow-[0_2px_10px_rgba(17,19,21,0.08)]" data-spotlight="">
       {/* Subtle geometric architectural beam matching screenshot bottom-right */}
       <svg
         aria-hidden="true"
@@ -599,9 +607,9 @@ export function AtmosphericInsightCard({
         </span>
       </div>
 
-      <div className="relative z-10 my-4">
+      <div ref={slide} className="relative z-10 my-4">
         <div className="font-display text-[40px] font-semibold tracking-[-0.03em] leading-none tabular-nums">
-          {current.metric}
+          <CountUp>{current.metric}</CountUp>
         </div>
         <p className="font-display text-[15px] font-medium text-white mt-3 leading-snug">{current.headline}</p>
         <p className="text-[13px] text-white/80 mt-1.5 leading-relaxed">{current.detail}</p>
@@ -612,27 +620,27 @@ export function AtmosphericInsightCard({
 
       <div className="relative z-10 flex items-center justify-between gap-3 pt-2">
         <div className="flex items-center gap-2">
-          <button
+          <UiButton variant="plain" size="custom"
             type="button"
             onClick={() => goTo(index - 1)}
             aria-label="Previous insight"
             className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-white/35 text-white/90 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
           >
             <span aria-hidden="true">←</span>
-          </button>
-          <button
+          </UiButton>
+          <UiButton variant="plain" size="custom"
             type="button"
             onClick={() => goTo(index + 1)}
             aria-label="Next insight"
             className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-white/35 text-white/90 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
           >
             <span aria-hidden="true">→</span>
-          </button>
+          </UiButton>
         </div>
 
         <div className="grid grid-cols-3 gap-2 pt-2" role="group" aria-label={`${slides.length} insights`}>
           {slides.map((s, idx) => (
-            <button
+            <UiButton variant="plain" size="custom"
               key={s.headline}
               type="button"
               aria-label={`View insight ${idx + 1} of ${slides.length}: ${s.headline}`}
@@ -646,19 +654,19 @@ export function AtmosphericInsightCard({
                   idx === index ? 'bg-white' : 'bg-white/30 hover:bg-white/55'
                 }`}
               />
-            </button>
+            </UiButton>
           ))}
         </div>
 
         {autoAdvanceMs ? (
-          <button
+          <UiButton variant="plain" size="custom"
             type="button"
             onClick={() => setPaused((value) => !value)}
             aria-pressed={paused}
             className="inline-flex min-h-[44px] items-center rounded-[10px] border border-white/35 px-3 text-[13px] font-medium text-white/90 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
           >
             {paused ? 'Resume rotation' : 'Pause rotation'}
-          </button>
+          </UiButton>
         ) : null}
       </div>
     </div>

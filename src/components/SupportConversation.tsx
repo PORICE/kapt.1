@@ -1,3 +1,5 @@
+import { Button as UiButton } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea';
 import React, { useId, useState } from 'react';
 import { Paperclip, Send, X } from 'lucide-react';
 import { notify } from '../design-system/components/Feedback';
@@ -254,14 +256,14 @@ export function SupportAttachmentPicker({
             >
               <Paperclip className="w-3 h-3 shrink-0" aria-hidden="true" />
               <span className="max-w-[160px] truncate">{file.name}</span>
-              <button
+              <UiButton variant="ghost" size="icon"
                 type="button"
                 aria-label={`Remove ${file.name}`}
                 onClick={() => onChange(value.filter((_, i) => i !== index))}
                 className="text-[#5B6270] hover:text-[#DC2626] cursor-pointer"
               >
                 <X className="w-3 h-3" aria-hidden="true" />
-              </button>
+              </UiButton>
             </li>
           ))}
         </ul>
@@ -427,7 +429,7 @@ export function SupportComposer({
         <label htmlFor={`${id}-body`} className="mb-1 block text-[13px] font-medium text-[#525866]">
           {isKapt ? 'Reply to customer' : 'Add a reply'}
         </label>
-        <textarea
+        <Textarea
           id={`${id}-body`}
           rows={3}
           maxLength={2000}

@@ -1,3 +1,7 @@
+import { Button as UiButton } from '@/components/ui/button'
+import { lazy, Suspense } from 'react'
+const FunnelComparison = lazy(() => import('../components/FunnelComparison'))
+import { Input } from '@/components/ui/input';
 import React, { useState } from 'react';
 import {
   Check,
@@ -96,7 +100,7 @@ export function FoundationsSection() {
         {visibleTokens.map((token) => {
           const isCopied = copiedHex === token.hex;
           return (
-            <button
+            <UiButton variant="plain" size="custom"
               key={token.cssVar}
               type="button"
               onClick={() => handleCopy(token.hex)}
@@ -130,7 +134,7 @@ export function FoundationsSection() {
               <div className="font-mono text-[12px] text-[#525866] mt-0.5">{token.cssVar}</div>
               <p className="text-[13px] text-[#525866] mt-2 leading-relaxed">{token.usage}</p>
               <p className="text-[13px] text-[#5B6270] mt-1.5">{token.contrastNote}</p>
-            </button>
+            </UiButton>
           );
         })}
       </div>
@@ -199,7 +203,7 @@ export function TypographyAndSpatialSection() {
             <label htmlFor="live-type-tester" className="block text-[13px] font-medium text-[#525866] mb-2">
               Live display headline preview (Plus Jakarta Sans · text-wrap: balance)
             </label>
-            <input
+            <Input
               id="live-type-tester"
               type="text"
               value={sampleHeadline}
@@ -400,7 +404,7 @@ export function SignatureDataVizSection() {
         />
       </div>
 
-      {/* Exact 2-row bento proportion from screenshot, adapted to KAPT */}
+      <Suspense fallback={<div className="h-[320px]" role="status">Loading chart…</div>}><FunnelComparison stages={funnelStages} /></Suspense>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         <div className="lg:col-span-8">
           <HatchedFunnelChart
@@ -658,7 +662,7 @@ export function ComponentsAndTablesSection() {
 
             <div className="relative mb-4">
               <Search className="w-4 h-4 text-[#5B6270] absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
+              <Input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}

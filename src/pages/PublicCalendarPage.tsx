@@ -1,3 +1,8 @@
+import { CountUp } from '@/components/motion/CountUp'
+import { MovingRow } from '@/components/motion/MovingRow'
+import { useSlide } from '@/components/motion/useSlide'
+import { Button as UiButton } from '@/components/ui/button'
+import { Input } from '@/components/ui/input';
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import {
@@ -189,6 +194,7 @@ export function PublicCalendarPage({
   const [bookingError, setBookingError] = useState<string | null>(null);
   /** Wizard step for appointment booking. */
   const [bookingStep, setBookingStep] = useState<'datetime' | 'details' | 'review'>('datetime');
+  const slide = useSlide<HTMLFormElement>(['datetime', 'details', 'review'].indexOf(bookingStep))
   const [bookingConsent, setBookingConsent] = useState(false);
   const [bookingFieldErrors, setBookingFieldErrors] = useState<Record<string, string>>({});
   const [confirmedAppointment, setConfirmedAppointment] = useState<Appointment | null>(null);
@@ -828,7 +834,7 @@ export function PublicCalendarPage({
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between gap-4">
-          <button
+          <UiButton variant="plain" size="custom"
             type="button"
             onClick={() => {
               closeExhibitionDetail();
@@ -840,7 +846,7 @@ export function PublicCalendarPage({
           >
             <ArrowLeft className="w-4 h-4" />
             Back to exhibition calendar
-          </button>
+          </UiButton>
 
           <Button
             variant="secondary"
@@ -967,7 +973,7 @@ export function PublicCalendarPage({
                 <label className="block text-[13px] font-medium text-[#525866]" htmlFor="stand-num-input">
                   Stand number (optional)
                 </label>
-                <input
+                <Input
                   id="stand-num-input"
                   type="text"
                   value={standInput}
@@ -989,7 +995,7 @@ export function PublicCalendarPage({
                 variant="primary"
                 className="w-full"
                 disabled={actionBusy}
-                onClick={() => handleJoinAsExhibitor(selectedExhibition)}
+                data-magnetic="" onClick={() => handleJoinAsExhibitor(selectedExhibition)}
               >
                 {!user
                   ? 'Sign in to access exhibitor workspace'
@@ -1068,7 +1074,7 @@ export function PublicCalendarPage({
                     const selected = bp.workspaceId === activeBookingProfile?.workspaceId;
                     const alreadyCheckedIn = visitorSession?.sharedWorkspaceIds.includes(bp.workspaceId);
                     return (
-                      <button
+                      <UiButton variant="plain" size="custom"
                         key={bp.workspaceId}
                         type="button"
                         onClick={() => setActiveProfileId(bp.workspaceId)}
@@ -1095,7 +1101,7 @@ export function PublicCalendarPage({
                             <span className="text-[#15803D] font-medium">Details shared</span>
                           )}
                         </div>
-                      </button>
+                      </UiButton>
                     );
                   })}
                 </div>
@@ -1150,7 +1156,7 @@ export function PublicCalendarPage({
                     )}
 
                     {engagementMode === 'book' ? (
-                      <form
+                      <form ref={slide}
                           onSubmit={(e) => {
                             e.preventDefault();
                             if (bookingStep === 'review') { void handleBookAppointment(e); } else { advanceBooking(); }
@@ -1256,7 +1262,7 @@ export function PublicCalendarPage({
                                 </div>
                                 <div className="flex flex-wrap gap-2">
                                   {activeBookingProfile.availableDates.map((d) => (
-                                    <button
+                                    <UiButton variant="plain" size="custom"
                                       key={d}
                                       type="button"
                                       onClick={() => {
@@ -1271,7 +1277,7 @@ export function PublicCalendarPage({
                                       }`}
                                     >
                                       {formatDate(d)}
-                                    </button>
+                                    </UiButton>
                                   ))}
                                 </div>
                               </div>
@@ -1302,7 +1308,7 @@ export function PublicCalendarPage({
                                       const isBooked = bookedTimesForSelectedDate.has(slot);
                                       const isSelected = selectedTime === slot;
                                       return (
-                                        <button
+                                        <UiButton variant="plain" size="custom"
                                           key={slot}
                                           type="button"
                                           disabled={isBooked}
@@ -1326,7 +1332,7 @@ export function PublicCalendarPage({
                                           {!isBooked && timeZoneName && (
                                             <span className="text-[12px] font-normal leading-none">{timeZoneName}</span>
                                           )}
-                                        </button>
+                                        </UiButton>
                                       );
                                     })}
                                   </div>
@@ -1341,7 +1347,7 @@ export function PublicCalendarPage({
                                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="vis-name">
                                   Full name *
                                 </label>
-                                <input
+                                <Input
                                   id="vis-name"
                                   value={visitorName}
                                   onChange={(e) => setVisitorName(e.target.value)}
@@ -1360,7 +1366,7 @@ export function PublicCalendarPage({
                                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="vis-email">
                                   Work email *
                                 </label>
-                                <input
+                                <Input
                                   id="vis-email"
                                   type="email"
                                   value={visitorEmail}
@@ -1380,7 +1386,7 @@ export function PublicCalendarPage({
                                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="vis-company">
                                   Company / organisation *
                                 </label>
-                                <input
+                                <Input
                                   id="vis-company"
                                   value={visitorCompany}
                                   onChange={(e) => setVisitorCompany(e.target.value)}
@@ -1399,7 +1405,7 @@ export function PublicCalendarPage({
                                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="vis-role">
                                   Job title
                                 </label>
-                                <input
+                                <Input
                                   id="vis-role"
                                   value={visitorJobTitle}
                                   onChange={(e) => setVisitorJobTitle(e.target.value)}
@@ -1411,7 +1417,7 @@ export function PublicCalendarPage({
                                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="vis-phone">
                                   Phone (optional)
                                 </label>
-                                <input
+                                <Input
                                   id="vis-phone"
                                   value={visitorPhone}
                                   onChange={(e) => setVisitorPhone(e.target.value)}
@@ -1440,7 +1446,7 @@ export function PublicCalendarPage({
                                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="vis-notes">
                                   Meeting topic / requirements (optional)
                                 </label>
-                                <input
+                                <Input
                                   id="vis-notes"
                                   value={visitorNotes}
                                   onChange={(e) => setVisitorNotes(e.target.value)}
@@ -1682,7 +1688,7 @@ export function PublicCalendarPage({
                             <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="qr-name">
                               Full name *
                             </label>
-                            <input
+                            <Input
                               id="qr-name"
                               required
                               minLength={2}
@@ -1696,7 +1702,7 @@ export function PublicCalendarPage({
                             <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="qr-email">
                               Work email *
                             </label>
-                            <input
+                            <Input
                               id="qr-email"
                               type="email"
                               required
@@ -1710,7 +1716,7 @@ export function PublicCalendarPage({
                             <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="qr-company">
                               Company *
                             </label>
-                            <input
+                            <Input
                               id="qr-company"
                               required
                               value={visitorCompany}
@@ -1723,7 +1729,7 @@ export function PublicCalendarPage({
                             <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="qr-role">
                               Job title
                             </label>
-                            <input
+                            <Input
                               id="qr-role"
                               value={visitorJobTitle}
                               onChange={(e) => setVisitorJobTitle(e.target.value)}
@@ -1735,7 +1741,7 @@ export function PublicCalendarPage({
                             <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="qr-phone">
                               Phone
                             </label>
-                            <input
+                            <Input
                               id="qr-phone"
                               value={visitorPhone}
                               onChange={(e) => setVisitorPhone(e.target.value)}
@@ -1777,7 +1783,7 @@ export function PublicCalendarPage({
                         </label>
 
                         <div className="flex flex-wrap items-center gap-3">
-                          <Button type="submit" variant="primary" disabled={submittingBooking}>
+                          <Button type="submit" variant="primary" loading={submittingBooking}>
                             <QrCode className="w-4 h-4" />
                             {submittingBooking ? 'Recording check-in...' : 'Check in & share details'}
                           </Button>
@@ -2102,7 +2108,7 @@ export function PublicCalendarPage({
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-[#5B6270] absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
+            <Input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -2147,10 +2153,10 @@ export function PublicCalendarPage({
           </div>
           <div className="flex items-center gap-2 text-[13px] text-[#525866]">
             <span>
-              {formatPlural(filteredExhibitions.length, 'exhibition')}
+              <CountUp>{formatPlural(filteredExhibitions.length, 'exhibition')}</CountUp>
             </span>
             {activeFilterChips.map((chip) => (
-              <button
+              <UiButton variant="outline" size="sm"
                 key={chip.id}
                 type="button"
                 onClick={chip.clear}
@@ -2158,10 +2164,10 @@ export function PublicCalendarPage({
               >
                 {chip.label}
                 <span aria-hidden="true">×</span>
-              </button>
+              </UiButton>
             ))}
             {activeFilterChips.length > 0 && (
-              <button
+              <UiButton variant="plain" size="custom"
                 type="button"
                 onClick={() => {
                   setSearchQuery('');
@@ -2172,7 +2178,7 @@ export function PublicCalendarPage({
                 className="text-[12px] font-medium text-[#111315] hover:underline cursor-pointer"
               >
                 Clear all filters
-              </button>
+              </UiButton>
             )}
           </div>
         </div>
@@ -2242,59 +2248,60 @@ export function PublicCalendarPage({
           {filteredExhibitions.map((ex) => {
             const fmt = formatMonthBadge(ex.startDate);
             return (
-              <SurfaceCard
-                key={ex.id}
-                padding="p-5"
-                className="flex flex-col justify-between hover:border-[#111315]/25 transition-colors"
-              >
-                <div
-                  onClick={() => openExhibition(ex)}
-                  className="cursor-pointer"
+              <MovingRow as="SurfaceCard" key={ex.id}>
+                <SurfaceCard
+                  padding="p-5"
+                  className="flex flex-col justify-between hover:border-[#111315]/25 transition-colors"
                 >
-                  <div className="flex items-start justify-between gap-4 mb-4">
-                    <div className="px-3 py-2 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/80 text-center min-w-[56px]">
-                      <div className="text-[12px] font-semibold text-[#525866] tracking-wide">
-                        {fmt.month}
-                      </div>
-                      <div className="font-display text-[20px] font-semibold text-[#111315] leading-tight tabular-nums">
-                        {fmt.day}
-                      </div>
-                    </div>
-
-                    <div className="text-right text-[12px] text-[#525866]">
-                      <div>{ex.industry}</div>
-                      <div className="text-[#5B6270] mt-0.5 tabular-nums">
-                        {formatNumber(ex.expectedExhibitors)} exhibitors
-                      </div>
-                    </div>
-                  </div>
-
-                  <h2 className="font-display text-[18px] font-semibold text-[#111315] leading-snug">
-                    {ex.name}
-                  </h2>
-
-                  <div className="text-[13px] text-[#525866] mt-2">
-                    <span>{ex.city}, {ex.country}</span>
-                    <span aria-hidden="true" className="mx-1.5">·</span>
-                    <span>{ex.venue}</span>
-                  </div>
-                </div>
-
-                <div className="mt-5 pt-4 border-t border-[#F2F4F7] flex items-center justify-between gap-2">
-                  <SemanticStatus
-                    tone={ex.partnershipVerified ? 'success' : 'neutral'}
-                    label={ex.partnershipVerified ? 'Official Partner' : ex.status}
-                  />
-                  <button
-                    type="button"
+                  <div
                     onClick={() => openExhibition(ex)}
-                    className="inline-flex min-h-11 items-center gap-1 text-[13px] font-medium text-[#111315] hover:underline cursor-pointer"
+                    className="cursor-pointer"
                   >
-                    Exhibition details
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </SurfaceCard>
+                    <div className="flex items-start justify-between gap-4 mb-4">
+                      <div className="px-3 py-2 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/80 text-center min-w-[56px]">
+                        <div className="text-[12px] font-semibold text-[#525866] tracking-wide">
+                          {fmt.month}
+                        </div>
+                        <div className="font-display text-[20px] font-semibold text-[#111315] leading-tight tabular-nums">
+                          {fmt.day}
+                        </div>
+                      </div>
+
+                      <div className="text-right text-[12px] text-[#525866]">
+                        <div>{ex.industry}</div>
+                        <div className="text-[#5B6270] mt-0.5 tabular-nums">
+                          {formatNumber(ex.expectedExhibitors)} exhibitors
+                        </div>
+                      </div>
+                    </div>
+
+                    <h2 className="font-display text-[18px] font-semibold text-[#111315] leading-snug">
+                      {ex.name}
+                    </h2>
+
+                    <div className="text-[13px] text-[#525866] mt-2">
+                      <span>{ex.city}, {ex.country}</span>
+                      <span aria-hidden="true" className="mx-1.5">·</span>
+                      <span>{ex.venue}</span>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 pt-4 border-t border-[#F2F4F7] flex items-center justify-between gap-2">
+                    <SemanticStatus
+                      tone={ex.partnershipVerified ? 'success' : 'neutral'}
+                      label={ex.partnershipVerified ? 'Official Partner' : ex.status}
+                    />
+                    <UiButton variant="outline" size="sm"
+                      type="button"
+                      onClick={() => openExhibition(ex)}
+                      className="inline-flex min-h-11 items-center gap-1 text-[13px] font-medium text-[#111315] hover:underline cursor-pointer"
+                    >
+                      Exhibition details
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </UiButton>
+                  </div>
+                </SurfaceCard>
+              </MovingRow>
             );
           })}
         </div>
@@ -2310,7 +2317,3 @@ export function PublicCalendarPage({
     </div>
   );
 }
-
-
-
-

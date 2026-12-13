@@ -1,3 +1,8 @@
+import { useSlide } from '@/components/motion/useSlide'
+import { Button as UiButton } from '@/components/ui/button'
+import { RadioGroup } from '@/components/ui/radio-group'
+import { RadioGroup as Radio } from 'radix-ui'
+import { Input } from '@/components/ui/input';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Building2, Briefcase, Wrench, Compass, ArrowRight, ArrowLeft, Check } from 'lucide-react';
 import { useAuth, UserRole } from '../firebase/authContext';
@@ -281,10 +286,11 @@ export function OnboardingView({
   };
 
   const stepNumber = step === 'role' ? 1 : step === 'details' ? 2 : 3;
+  const slide = useSlide<HTMLDivElement>(stepNumber)
   const selectedRoleTitle = roles.find((r) => r.id === selectedRole)?.title ?? 'Visitor';
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div ref={slide} className="max-w-4xl mx-auto space-y-6">
       <div>
         <p className="text-[13px] font-medium text-[#525866]">Welcome to KAPT · Guided Role Onboarding</p>
         <h1 className="font-display text-[32px] font-semibold tracking-[-0.025em] text-[#111315] mt-1">
@@ -334,14 +340,11 @@ export function OnboardingView({
       {step === 'role' && (
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <RadioGroup aria-label="Account role" className="gap-4 md:col-span-2 md:grid-cols-2" value={selectedRole ?? ''} onValueChange={value => setSelectedRole(value as SelectableRole)}>
             {roles.map((r) => {
               const active = selectedRole === r.id;
               return (
-                <button
-                  key={r.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSelectedRole(r.id)}
+                <Radio.Item key={r.id} value={r.id}
                   className={`text-left p-6 rounded-[20px] border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
                     active
                       ? 'bg-[#FFFBEB] border-[#111315] ring-1 ring-[#111315]'
@@ -354,10 +357,10 @@ export function OnboardingView({
                   </div>
                   <div className="font-display text-[17px] font-semibold text-[#111315]">{r.title}{active && <span className="ml-2 text-sm font-medium">✓ Selected</span>}</div>
                   <p className="text-base text-[#525866] mt-1.5 leading-relaxed">{r.subtitle}</p>
-                </button>
+                </Radio.Item>
               );
             })}
-
+            </RadioGroup>
             {/* Visitor path is deliberately distinct from a selectable role. */}
             <div className="md:col-span-2 rounded-[20px] border border-dashed border-[#E5E7EB] bg-[#F9FAFB] p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
@@ -405,7 +408,7 @@ export function OnboardingView({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field id="onb-name" label="Contact person" required error={fieldErrors.displayName}>
-                <input
+                <Input
                   id="onb-name"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
@@ -415,7 +418,7 @@ export function OnboardingView({
               </Field>
 
               <Field id="onb-org" label="Organisation / company name" required error={fieldErrors.organisationName}>
-                <input
+                <Input
                   id="onb-org"
                   value={organisationName}
                   onChange={(e) => setOrganisationName(e.target.value)}
@@ -445,7 +448,7 @@ export function OnboardingView({
               </Field>
 
               <Field id="onb-phone" label="Telephone number (optional)" error={fieldErrors.phone}>
-                <input
+                <Input
                   id="onb-phone"
                   type="tel"
                   value={phone}
@@ -458,7 +461,7 @@ export function OnboardingView({
 
               <div className={selectedRole === 'partner' ? '' : 'sm:col-span-2'}>
                 <Field id="onb-web" label="Official website (optional)" error={fieldErrors.website}>
-                  <input
+                  <Input
                     id="onb-web"
                     type="url"
                     value={website}
@@ -472,7 +475,7 @@ export function OnboardingView({
 
               {selectedRole === 'partner' && (
                 <Field id="onb-loc" label="Service locations (optional)">
-                  <input
+                  <Input
                     id="onb-loc"
                     value={serviceLocations}
                     onChange={(e) => setServiceLocations(e.target.value)}
@@ -496,21 +499,21 @@ export function OnboardingView({
                   <label htmlFor="onb-consent" className="cursor-pointer">
                     I have read and accept the
                   </label>{' '}
-                  <button
+                  <UiButton variant="plain" size="custom"
                     type="button"
                     onClick={() => setLegalView('terms')}
                     className="font-medium text-[#111315] underline underline-offset-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-1"
                   >
                     Terms of Service (version {legalDocs.terms.version})
-                  </button>{' '}
+                  </UiButton>{' '}
                   and{' '}
-                  <button
+                  <UiButton variant="plain" size="custom"
                     type="button"
                     onClick={() => setLegalView('privacy')}
                     className="font-medium text-[#111315] underline underline-offset-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-1"
                   >
                     Privacy Policy (version {legalDocs.privacy.version})
-                  </button>
+                  </UiButton>
                   , and consent to KAPT storing my contact and organisation details. The acceptance is recorded on
                   your account with a server timestamp.
                 </span>
@@ -582,7 +585,7 @@ export function OnboardingView({
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 Back
               </Button>
-              <Button type="submit" variant="primary" disabled={saving}>
+              <Button type="submit" variant="primary" loading={saving}>
                 {saving
                   ? 'Creating account...'
                   : selectedRole === 'exhibitor'

@@ -1,3 +1,15 @@
+import { Indicator } from '@/components/motion/Indicator'
+import { Button as UiButton } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Badge } from '@/components/ui/badge'
+import { Alert } from '@/components/ui/alert'
+import { Skeleton as Placeholder } from '@/components/ui/skeleton'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '@/components/ui/select'
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
+import { Command, CommandInput, CommandList, CommandItem, CommandEmpty } from '@/components/ui/command'
+import { FieldLabel } from '@/components/ui/field';
 import React from 'react';
 import { Info, Check, AlertTriangle, Clock, XCircle, ChevronDown, Loader2, RefreshCw } from 'lucide-react';
 
@@ -80,7 +92,7 @@ export function KaptTopBar({
           {navItems.map((item) => {
             const isActive = item.id === activeId;
             return (
-              <button
+              <UiButton variant="plain" size="custom"
                 key={item.id}
                 type="button"
                 onClick={() => onSelect(item.id)}
@@ -91,7 +103,7 @@ export function KaptTopBar({
                 }`}
               >
                 {item.label}
-              </button>
+              </UiButton>
             );
           })}
         </nav>
@@ -107,6 +119,7 @@ export function KaptTopBar({
 }
 
 export function SurfaceCard({
+  ref, style,
   children,
   className = '',
   padding = 'p-4 sm:p-6',
@@ -114,13 +127,15 @@ export function SurfaceCard({
   children: React.ReactNode;
   className?: string;
   padding?: string;
+  ref?: React.Ref<HTMLDivElement>;
+  style?: React.CSSProperties;
 }) {
   return (
-    <div
-      className={`kapt-card bg-white rounded-[16px] sm:rounded-[20px] border border-[#E5E7EB]/85 shadow-[0_1px_2px_rgba(17,19,21,0.04)] ${padding} ${className}`}
+    <Card ref={ref} style={style}
+      className={`kapt-card block gap-0 overflow-visible ring-0 bg-card rounded-[16px] sm:rounded-[20px] border border-[#E5E7EB]/85 shadow-[0_1px_2px_rgba(17,19,21,0.04)] ${padding} ${className}`}
     >
       {children}
-    </div>
+    </Card>
   );
 }
 
@@ -148,53 +163,14 @@ export function CardHeader({
   );
 }
 
-export function Button({
-  children,
-  variant = 'primary',
-  size = 'md',
-  onClick,
-  type = 'button',
-  className = '',
-  disabled = false,
-  ...rest
-}: Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'type'> & {
-  children: React.ReactNode;
-  variant?: 'primary' | 'danger' | 'secondary' | 'ghost' | 'accent';
-  size?: 'sm' | 'md';
-  onClick?: () => void;
-  type?: 'button' | 'submit';
-  className?: string;
-  disabled?: boolean;
-}) {
-  // 44px minimum height keeps every button a comfortable touch target (P1-15).
-  // `sm` keeps the compact horizontal padding used in dense toolbars and tables.
-  const sizeClass =
-    size === 'sm'
-      ? 'min-h-11 min-w-11 px-3.5 text-sm'
-      : 'min-h-11 min-w-11 px-5 text-sm';
+import { Button as ActionButton } from '@/components/ui/button'
 
-  const variantClass =
-    variant === 'danger'
-      ? 'border border-[#B42318] bg-white text-[#B42318] hover:bg-[#FEE4E2]'
-      : variant === 'primary'
-      ? 'bg-[#111315] text-white hover:bg-[#26292E] shadow-[0_1px_2px_rgba(17,19,21,0.12)]'
-      : variant === 'accent'
-      ? 'bg-[#B45309] text-white hover:bg-[#92400E] shadow-[0_1px_2px_rgba(201,106,9,0.2)]'
-      : variant === 'secondary'
-      ? 'bg-white text-[#111315] border border-[#E5E7EB] hover:bg-[#F6F7F9]'
-      : 'bg-transparent text-[#525866] hover:text-[#111315] hover:bg-[#F2F4F7]';
-
-  return (
-    <button
-      type={type}
-      disabled={disabled}
-      onClick={onClick}
-      {...rest}
-      className={`inline-flex items-center justify-center gap-2 rounded-[10px] font-medium max-w-full whitespace-normal transition-colors duration-150 cursor-pointer disabled:bg-[#F2F4F7] disabled:text-[#525866] disabled:shadow-none disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-2 ${sizeClass} ${variantClass} ${className}`}
-    >
-      {children}
-    </button>
-  );
+// Legacy colours map to the new variants while existing screens migrate.
+type ButtonProps = Omit<React.ComponentProps<typeof ActionButton>, 'variant'> & {
+  variant?: React.ComponentProps<typeof ActionButton>['variant'] | 'primary'
+}
+export function Button({ variant, ...props }: ButtonProps) {
+  return <ActionButton variant={variant === 'primary' ? 'default' : variant === 'secondary' ? 'outline' : variant} {...props} />
 }
 
 export function SegmentedTabs<T extends string>({
@@ -210,57 +186,20 @@ export function SegmentedTabs<T extends string>({
   ariaLabel?: string;
   className?: string;
 }) {
-  const buttonsRef = React.useRef<(HTMLButtonElement | null)[]>([]);
-
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const lastIndex = options.length - 1;
-    let nextIndex = -1;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-      nextIndex = index === lastIndex ? 0 : index + 1;
-    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-      nextIndex = index === 0 ? lastIndex : index - 1;
-    } else if (event.key === 'Home') {
-      nextIndex = 0;
-    } else if (event.key === 'End') {
-      nextIndex = lastIndex;
-    }
-    if (nextIndex >= 0) {
-      event.preventDefault();
-      onChange(options[nextIndex].value);
-      buttonsRef.current[nextIndex]?.focus();
-    }
-  };
-
+  const group = React.useId()
   return (
-    <div
-      role="group"
-      aria-label={ariaLabel}
-      className={`inline-flex items-center gap-1 p-1 bg-[#F2F4F7] rounded-[12px] border border-[#E5E7EB]/60 ${className}`}
-    >
-      {options.map((opt, index) => {
-        const active = opt.value === value;
-        return (
-          <button
-            key={opt.value}
-            ref={(node) => {
-              buttonsRef.current[index] = node;
-            }}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onChange(opt.value)}
-            onKeyDown={(event) => handleKeyDown(event, index)}
-            className={`inline-flex min-h-11 items-center px-3.5 rounded-[8px] text-[13px] font-medium whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
-              active
-                ? 'bg-white text-[#111315] shadow-[0_1px_2px_rgba(17,19,21,0.06)]'
-                : 'text-[#525866] hover:text-[#111315]'
-            }`}
-          >
-            {opt.label}
-          </button>
-        );
-      })}
-    </div>
-  );
+    <ToggleGroup type="single" value={value} aria-label={ariaLabel} spacing={1}
+      onValueChange={next => { if (next) onChange(next as T) }}
+      className={`max-w-full flex-wrap rounded-xl border border-border bg-muted p-1 ${className}`}>
+      {options.map(opt => (
+        <ToggleGroupItem key={opt.value} value={opt.value}
+          className="h-auto min-h-11 whitespace-normal rounded-lg px-3.5 text-[13px] font-medium text-muted-foreground hover:text-foreground relative isolate data-[state=on]:bg-transparent data-[state=on]:text-foreground">
+          {value === opt.value && <Indicator group={group} className="bg-card shadow-xs" />}
+          {opt.label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
 }
 
 export function ToolbarDropdown({
@@ -276,28 +215,41 @@ export function ToolbarDropdown({
   value: string;
   onChange: (v: string) => void;
 }) {
+  const [open, setOpen] = React.useState(false)
+  const name = label ?? 'Filter option'
+  const trigger = 'inline-flex min-h-11 max-w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring'
+  const choices = Array.from(new Set(options.filter(Boolean)))
+  if (choices.length > 8 || name.toLowerCase().includes('country')) {
+    return (
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <UiButton variant="plain" size="custom" type="button" aria-label={`${name}: ${value}`} className={trigger}>
+            {icon}<span className="truncate">{value}</span><ChevronDown size={16} aria-hidden />
+          </UiButton>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-[min(90vw,320px)] rounded-xl p-1">
+          <Command label={name}>
+            <CommandInput placeholder={name} aria-label={name} />
+            <CommandList className="max-h-[min(320px,50dvh)]">
+              <CommandEmpty>No matches</CommandEmpty>
+              {choices.map(option => <CommandItem key={option} value={option} className="min-h-11"
+                onSelect={() => { onChange(option); setOpen(false) }}>
+                {option}{option === value && <Check className="ml-auto size-4" aria-hidden />}
+              </CommandItem>)}
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+    )
+  }
   return (
-    <div className="relative inline-flex items-center">
-      {icon && (
-        <span className="pointer-events-none absolute left-3 text-[#525866]">
-          {icon}
-        </span>
-      )}
-      <select
-        aria-label={label ?? 'Filter option'}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={`min-h-11 ${icon ? 'pl-8' : 'pl-3'} pr-8 bg-white border border-[#E5E7EB] rounded-[10px] text-[13px] font-medium text-[#111315] appearance-none cursor-pointer hover:bg-[#F9FAFB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]`}
-      >
-        {options.map((opt) => (
-          <option key={opt} value={opt}>
-            {opt}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none w-3.5 h-3.5 text-[#525866] absolute right-2.5" />
-    </div>
-  );
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger aria-label={name} className={trigger}>{icon}<SelectValue /></SelectTrigger>
+      <SelectContent position="popper" className="max-h-[min(320px,60dvh)]">
+        {choices.map(option => <SelectItem key={option} value={option} className="min-h-11">{option}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  )
 }
 
 export type SemanticTone = 'success' | 'warning' | 'danger' | 'neutral' | 'info';
@@ -335,10 +287,7 @@ export function SemanticStatus({
   const { color, icon } = config[tone];
 
   return (
-    <span className={`inline-flex items-center gap-1.5 text-[13px] font-medium rounded-lg px-2 py-1 max-w-full break-words ${color}`}>
-      {icon}
-      <span>{label}</span>
-    </span>
+    <Badge variant="outline" className={`h-auto max-w-full gap-1.5 whitespace-normal break-words rounded-lg border-transparent px-2 py-1 text-[13px] ${color}`}>{icon}<span>{label}</span></Badge>
   );
 }
 
@@ -380,7 +329,7 @@ export function Field({
 }) {
   return (
     <div className={className}>
-      <label
+      <FieldLabel
         htmlFor={id}
         className="mb-1.5 block text-sm font-medium text-[#525866]"
       >
@@ -390,7 +339,7 @@ export function Field({
             *
           </span>
         )}
-      </label>
+      </FieldLabel>
       {children}
       {hint && !error && (
         <p id={`${id}-hint`} className="mt-1 text-[13px] text-[#525866]">
@@ -416,7 +365,7 @@ export function Field({
 
 export function Skeleton({ className = '' }: { className?: string }) {
   return (
-    <div
+    <Placeholder
       aria-hidden="true"
       className={`animate-pulse rounded-[10px] bg-[#ECEEF2] ${className}`}
     />
@@ -481,7 +430,7 @@ export function ErrorState({
   className?: string;
 }) {
   return (
-    <div
+    <Alert
       role="alert"
       className={`flex flex-col items-center justify-center gap-2 rounded-[14px] border border-[#FECACA] bg-[#FEF2F2] px-6 py-10 text-center ${className}`}
     >
@@ -494,7 +443,7 @@ export function ErrorState({
           Try again
         </Button>
       )}
-    </div>
+    </Alert>
   );
 }
 
@@ -518,30 +467,18 @@ export function Drawer({
   ariaLabel?: string;
   widthClass?: string;
 }) {
-  const ref = React.useRef<HTMLDialogElement>(null);
-
-  React.useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
-
+  const opener = React.useRef<HTMLElement | null>(null)
   return (
-    <dialog
-      ref={ref}
-      aria-label={ariaLabel ?? title}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      onClose={onClose}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-      className={`kapt-drawer fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none rounded-none border-0 border-l border-[#E5E7EB] bg-white p-0 backdrop:bg-black/35 ${widthClass}`}
-    >
-      {open && children}
-    </dialog>
-  );
+    <Sheet open={open} onOpenChange={next => { if (!next) onClose() }}>
+      <SheetContent showCloseButton={false} aria-describedby={undefined}
+        className={`kapt-drawer block h-dvh overflow-y-auto bg-card p-0 max-sm:w-full ${widthClass}`}
+        onOpenAutoFocus={() => { opener.current = document.activeElement as HTMLElement }}
+        onCloseAutoFocus={event => {
+          if (opener.current?.isConnected) { event.preventDefault(); opener.current.focus() }
+        }}>
+        <SheetTitle className="sr-only">{ariaLabel ?? title ?? 'Details'}</SheetTitle>
+        {children}
+      </SheetContent>
+    </Sheet>
+  )
 }

@@ -1,3 +1,8 @@
+import { MovingRow } from '@/components/motion/MovingRow'
+import { CountUp } from '@/components/motion/CountUp'
+import { Button as UiButton } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import { formatDate } from '../utils/format';
@@ -304,7 +309,7 @@ export function ExhibitorConnectPanel({
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Upcoming meetings</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-            {scheduledCount}
+            <CountUp>{scheduledCount}</CountUp>
           </div>
           <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
             {profile.durationMinutes} min slots
@@ -314,7 +319,7 @@ export function ExhibitorConnectPanel({
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Checked in & completed</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-            {checkedInCount}
+            <CountUp>{checkedInCount}</CountUp>
           </div>
           <div className="text-[12px] text-[#5B6270] mt-1">
             Recorded on stand
@@ -348,13 +353,13 @@ export function ExhibitorConnectPanel({
       {savedBanner && (
         <div className="p-3 rounded-[12px] bg-[#DCFCE7] text-[#15803D] text-[13px] font-medium flex items-center justify-between">
           <span>{savedBanner}</span>
-          <button
+          <UiButton variant="plain" size="custom"
             type="button"
             onClick={() => setSavedBanner('')}
             className="text-[12px] underline cursor-pointer"
           >
             Dismiss
-          </button>
+          </UiButton>
         </div>
       )}
 
@@ -409,13 +414,13 @@ export function ExhibitorConnectPanel({
                 size="sm"
                 onClick={() => setShowManualForm((v) => !v)}
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus data-open={showManualForm} className="kapt-plus w-3.5 h-3.5" />
                 {showManualForm ? 'Close' : 'Add meeting'}
               </Button>
             </div>
 
             {showSettingsForm && (
-              <form onSubmit={handleSaveSettings} className="pt-4 border-t border-[#F2F4F7] space-y-3.5">
+              <form data-reveal="" onSubmit={handleSaveSettings} className="pt-4 border-t border-[#F2F4F7] space-y-3.5">
                 <div className="grid grid-cols-2 gap-3">
                   <label className="flex items-center gap-2 text-[13px] font-medium text-[#111315] cursor-pointer">
                     <input
@@ -442,7 +447,7 @@ export function ExhibitorConnectPanel({
                     <label className="block text-[13px] font-medium text-[#525866] mb-1">
                       Stand number
                     </label>
-                    <input
+                    <Input
                       required
                       value={standNumber}
                       onChange={(e) => setStandNumber(e.target.value)}
@@ -471,7 +476,7 @@ export function ExhibitorConnectPanel({
                     <label className="block text-[13px] font-medium text-[#525866] mb-1">
                       Buffer (mins)
                     </label>
-                    <input
+                    <Input
                       type="number"
                       min={0}
                       max={60}
@@ -484,7 +489,7 @@ export function ExhibitorConnectPanel({
                     <label className="block text-[13px] font-medium text-[#525866] mb-1">
                       Max daily bookings
                     </label>
-                    <input
+                    <Input
                       type="number"
                       min={1}
                       max={100}
@@ -499,7 +504,7 @@ export function ExhibitorConnectPanel({
                   <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Meeting location
                   </label>
-                  <input
+                  <Input
                     required
                     value={meetingLocation}
                     onChange={(e) => setMeetingLocation(e.target.value)}
@@ -511,7 +516,7 @@ export function ExhibitorConnectPanel({
                   <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Available dates (comma-separated YYYY-MM-DD)
                   </label>
-                  <input
+                  <Input
                     value={datesCsv}
                     onChange={(e) => setDatesCsv(e.target.value)}
                     className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
@@ -522,7 +527,7 @@ export function ExhibitorConnectPanel({
                   <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Time slots (comma-separated HH:MM)
                   </label>
-                  <input
+                  <Input
                     value={slotsCsv}
                     onChange={(e) => setSlotsCsv(e.target.value)}
                     className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
@@ -533,7 +538,7 @@ export function ExhibitorConnectPanel({
                   <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Assigned representatives (comma-separated)
                   </label>
-                  <input
+                  <Input
                     value={repsCsv}
                     onChange={(e) => setRepsCsv(e.target.value)}
                     className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
@@ -544,7 +549,7 @@ export function ExhibitorConnectPanel({
                   <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Public booking headline
                   </label>
-                  <input
+                  <Input
                     value={tagline}
                     onChange={(e) => setTagline(e.target.value)}
                     className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
@@ -555,14 +560,14 @@ export function ExhibitorConnectPanel({
                   <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Cancellation policy note
                   </label>
-                  <input
+                  <Input
                     value={cancellationPolicy}
                     onChange={(e) => setCancellationPolicy(e.target.value)}
                     className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                   />
                 </div>
 
-                <Button type="submit" variant="primary" size="sm" disabled={savingSettings} className="w-full">
+                <Button type="submit" variant="primary" size="sm" loading={savingSettings} className="w-full">
                   <Save className="w-3.5 h-3.5" />
                   {savingSettings ? 'Saving settings...' : 'Save availability & QR settings'}
                 </Button>
@@ -570,7 +575,7 @@ export function ExhibitorConnectPanel({
             )}
 
             {showManualForm && (
-              <form onSubmit={handleManualBook} className="pt-4 border-t border-[#F2F4F7] space-y-3">
+              <form data-reveal="" onSubmit={handleManualBook} className="pt-4 border-t border-[#F2F4F7] space-y-3">
                 <div className="text-[13px] font-semibold text-[#111315]">
                   Schedule internal appointment
                 </div>
@@ -607,7 +612,7 @@ export function ExhibitorConnectPanel({
                   </select>
                 </div>
 
-                <input
+                <Input
                   required
                   minLength={2}
                   value={manName}
@@ -616,7 +621,7 @@ export function ExhibitorConnectPanel({
                   className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                 />
                 <div className="grid grid-cols-2 gap-2.5">
-                  <input
+                  <Input
                     required
                     type="email"
                     value={manEmail}
@@ -624,7 +629,7 @@ export function ExhibitorConnectPanel({
                     placeholder="Work email"
                     className="h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                   />
-                  <input
+                  <Input
                     required
                     value={manCompany}
                     onChange={(e) => setManCompany(e.target.value)}
@@ -643,13 +648,13 @@ export function ExhibitorConnectPanel({
                     </option>
                   ))}
                 </select>
-                <input
+                <Input
                   value={manNotes}
                   onChange={(e) => setManNotes(e.target.value)}
                   placeholder="Agenda or preparation notes"
                   className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                 />
-                <Button type="submit" variant="primary" size="sm" disabled={bookingBusy} className="w-full">
+                <Button type="submit" variant="primary" size="sm" loading={bookingBusy} className="w-full">
                   {bookingBusy ? 'Booking slot...' : 'Confirm & lock time slot'}
                 </Button>
               </form>
@@ -709,160 +714,162 @@ export function ExhibitorConnectPanel({
                 {filteredAppointments.map((apt) => {
                   const isSelected = selectedAptId === apt.id;
                   return (
-                    <div
-                      key={apt.id}
-                      className={`py-3.5 px-3 -mx-3 rounded-[12px] transition-colors ${
-                        isSelected ? 'bg-[#F6F7F9]' : 'hover:bg-[#F9FAFB]'
-                      }`}
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedAptId(isSelected ? null : apt.id)}
-                          className="text-left min-w-0 flex-1 cursor-pointer"
-                        >
-                          <div className="flex items-center gap-2.5 flex-wrap">
-                            <span className="font-mono text-[12px] font-semibold text-[#111315] tabular-nums">
-                              {formatDate(apt.slotDate)} · {apt.slotTime}
-                            </span>
-                            <span className="font-mono text-[12px] text-[#525866]">
-                              {apt.passCode}
-                            </span>
-                            <SemanticStatus
-                              tone={
-                                apt.status === 'Completed' || apt.status === 'Checked in'
-                                  ? 'success'
-                                  : apt.status === 'Cancelled'
-                                  ? 'danger'
-                                  : apt.status === 'Rescheduled'
-                                  ? 'info'
-                                  : 'warning'
-                              }
-                              label={apt.status}
-                            />
-                          </div>
-                          <div className="text-[14px] font-semibold text-[#111315] mt-1">
-                            {apt.visitorName} · {apt.visitorCompany}
-                          </div>
-                          <div className="text-[12px] text-[#525866] mt-0.5">
-                            Rep: {apt.assignedRep} · {apt.visitorEmail}
-                          </div>
-                          {apt.notes && (
-                            <p className="text-[13px] text-[#525866] mt-1 line-clamp-1">
-                              Note: {apt.notes}
-                            </p>
-                          )}
-                        </button>
-
-                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                          {apt.status === 'Scheduled' || apt.status === 'Rescheduled' ? (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => handleStatusChange(apt, 'Checked in')}
-                            >
-                              <UserCheck className="w-3.5 h-3.5" />
-                              Check in
-                            </Button>
-                          ) : null}
-                          {apt.status === 'Checked in' && (
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              onClick={() => handleStatusChange(apt, 'Completed')}
-                            >
-                              Complete
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => downloadAppointmentIcs(apt)}
+                    <MovingRow as="div" key={apt.id}>
+                      <div
+                        className={`py-3.5 px-3 -mx-3 rounded-[12px] transition-colors ${
+                          isSelected ? 'bg-[#F6F7F9]' : 'hover:bg-[#F9FAFB]'
+                        }`}
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <UiButton variant="plain" size="custom"
+                            type="button"
+                            onClick={() => setSelectedAptId(isSelected ? null : apt.id)}
+                            className="text-left min-w-0 flex-1 cursor-pointer"
                           >
-                            <Download className="w-3.5 h-3.5" />
-                            .ics
-                          </Button>
-                          {apt.status !== 'Cancelled' && apt.status !== 'Completed' && (
+                            <div className="flex items-center gap-2.5 flex-wrap">
+                              <span className="font-mono text-[12px] font-semibold text-[#111315] tabular-nums">
+                                {formatDate(apt.slotDate)} · {apt.slotTime}
+                              </span>
+                              <span className="font-mono text-[12px] text-[#525866]">
+                                {apt.passCode}
+                              </span>
+                              <SemanticStatus
+                                tone={
+                                  apt.status === 'Completed' || apt.status === 'Checked in'
+                                    ? 'success'
+                                    : apt.status === 'Cancelled'
+                                    ? 'danger'
+                                    : apt.status === 'Rescheduled'
+                                    ? 'info'
+                                    : 'warning'
+                                }
+                                label={apt.status}
+                              />
+                            </div>
+                            <div className="text-[14px] font-semibold text-[#111315] mt-1">
+                              {apt.visitorName} · {apt.visitorCompany}
+                            </div>
+                            <div className="text-[12px] text-[#525866] mt-0.5">
+                              Rep: {apt.assignedRep} · {apt.visitorEmail}
+                            </div>
+                            {apt.notes && (
+                              <p className="text-[13px] text-[#525866] mt-1 line-clamp-1">
+                                Note: {apt.notes}
+                              </p>
+                            )}
+                          </UiButton>
+
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            {apt.status === 'Scheduled' || apt.status === 'Rescheduled' ? (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => handleStatusChange(apt, 'Checked in')}
+                              >
+                                <UserCheck className="w-3.5 h-3.5" />
+                                Check in
+                              </Button>
+                            ) : null}
+                            {apt.status === 'Checked in' && (
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                onClick={() => handleStatusChange(apt, 'Completed')}
+                              >
+                                Complete
+                              </Button>
+                            )}
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => handleStatusChange(apt, 'Cancelled')}
+                              onClick={() => downloadAppointmentIcs(apt)}
                             >
-                              <XCircle className="w-3.5 h-3.5 text-[#DC2626]" />
+                              <Download className="w-3.5 h-3.5" />
+                              .ics
                             </Button>
-                          )}
+                            {apt.status !== 'Cancelled' && apt.status !== 'Completed' && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Cancel appointment with ${apt.visitorName}`}
+                                onClick={() => handleStatusChange(apt, 'Cancelled')}
+                              >
+                                <XCircle className="w-3.5 h-3.5 text-[#DC2626]" />
+                              </Button>
+                            )}
+                          </div>
                         </div>
+
+                        {isSelected && (
+                          <form data-reveal=""
+                            onSubmit={handleSaveAppointmentChanges}
+                            className="mt-3 pt-3 border-t border-[#E5E7EB] space-y-3"
+                          >
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              <div>
+                                <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                                  Reschedule date
+                                </label>
+                                <select
+                                  value={rescheduleDate}
+                                  onChange={(e) => setRescheduleDate(e.target.value)}
+                                  className="w-full h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
+                                >
+                                  {profile.availableDates.map((d) => (
+                                    <option key={d} value={d}>
+                                      {d}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                                  Reschedule slot
+                                </label>
+                                <select
+                                  value={rescheduleTime}
+                                  onChange={(e) => setRescheduleTime(e.target.value)}
+                                  className="w-full h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
+                                >
+                                  {profile.timeSlots.map((t) => (
+                                    <option key={t} value={t}>
+                                      {t}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                                Post-meeting notes
+                              </label>
+                              <Textarea
+                                rows={2}
+                                value={editNotes}
+                                onChange={(e) => setEditNotes(e.target.value)}
+                                placeholder="Capture discussion outcome, agreed next steps, or technical specs..."
+                                className="w-full p-2.5 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                              />
+                            </div>
+
+                            <div className="flex justify-end gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setSelectedAptId(null)}
+                              >
+                                Close
+                              </Button>
+                              <Button type="submit" variant="primary" size="sm">
+                                <Save className="w-3.5 h-3.5" />
+                                Save appointment
+                              </Button>
+                            </div>
+                          </form>
+                        )}
                       </div>
-
-                      {isSelected && (
-                        <form
-                          onSubmit={handleSaveAppointmentChanges}
-                          className="mt-3 pt-3 border-t border-[#E5E7EB] space-y-3"
-                        >
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <div>
-                              <label className="block text-[13px] font-medium text-[#525866] mb-1">
-                                Reschedule date
-                              </label>
-                              <select
-                                value={rescheduleDate}
-                                onChange={(e) => setRescheduleDate(e.target.value)}
-                                className="w-full h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
-                              >
-                                {profile.availableDates.map((d) => (
-                                  <option key={d} value={d}>
-                                    {d}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                            <div>
-                              <label className="block text-[13px] font-medium text-[#525866] mb-1">
-                                Reschedule slot
-                              </label>
-                              <select
-                                value={rescheduleTime}
-                                onChange={(e) => setRescheduleTime(e.target.value)}
-                                className="w-full h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
-                              >
-                                {profile.timeSlots.map((t) => (
-                                  <option key={t} value={t}>
-                                    {t}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          </div>
-
-                          <div>
-                            <label className="block text-[13px] font-medium text-[#525866] mb-1">
-                              Post-meeting notes
-                            </label>
-                            <textarea
-                              rows={2}
-                              value={editNotes}
-                              onChange={(e) => setEditNotes(e.target.value)}
-                              placeholder="Capture discussion outcome, agreed next steps, or technical specs..."
-                              className="w-full p-2.5 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
-                            />
-                          </div>
-
-                          <div className="flex justify-end gap-2">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setSelectedAptId(null)}
-                            >
-                              Close
-                            </Button>
-                            <Button type="submit" variant="primary" size="sm">
-                              <Save className="w-3.5 h-3.5" />
-                              Save appointment
-                            </Button>
-                          </div>
-                        </form>
-                      )}
-                    </div>
+                    </MovingRow>
                   );
                 })}
               </div>
@@ -873,7 +880,3 @@ export function ExhibitorConnectPanel({
     </div>
   );
 }
-
-
-
-

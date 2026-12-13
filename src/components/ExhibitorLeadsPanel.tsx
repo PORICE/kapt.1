@@ -1,3 +1,8 @@
+import { MovingRow } from '@/components/motion/MovingRow'
+import { CountUp } from '@/components/motion/CountUp'
+import { Button as UiButton } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import { formatDate, formatMoney, formatNumber, formatPlural } from '../utils/format';
@@ -304,7 +309,7 @@ export function ExhibitorLeadsPanel({
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Total leads</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-            {stats.total}
+            <CountUp>{stats.total}</CountUp>
           </div>
           <div className="text-[12px] text-[#5B6270] mt-1">
             Isolated to Stand {workspace.standNumber || 'TBD'}
@@ -314,7 +319,7 @@ export function ExhibitorLeadsPanel({
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Hot leads</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-            {formatNumber(stats.hotCount)}
+            <CountUp>{formatNumber(stats.hotCount)}</CountUp>
           </div>
           <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
             {formatMoney(stats.hotValue)} priority value
@@ -324,7 +329,7 @@ export function ExhibitorLeadsPanel({
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Stand QR & bookings</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-            {formatNumber(stats.qrOrBookingCount)}
+            <CountUp>{formatNumber(stats.qrOrBookingCount)}</CountUp>
           </div>
           <div className="text-[12px] text-[#5B6270] mt-1">
             {formatNumber(stats.qrCount)} QR · {formatNumber(stats.bookedCount)} booked
@@ -334,7 +339,7 @@ export function ExhibitorLeadsPanel({
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Est. Pipeline</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-            {formatMoney(stats.pipeline)}
+            <CountUp>{formatMoney(stats.pipeline)}</CountUp>
           </div>
           <div className="text-[12px] text-[#5B6270] mt-1">
             100% private to {workspace.companyName}
@@ -387,18 +392,18 @@ export function ExhibitorLeadsPanel({
       {bannerMsg && (
         <div className="p-3 rounded-[12px] bg-[#DCFCE7] text-[#15803D] text-[13px] font-medium flex items-center justify-between">
           <span>{bannerMsg}</span>
-          <button type="button" onClick={() => setBannerMsg('')} className="text-[12px] underline cursor-pointer">
+          <UiButton variant="plain" size="custom" type="button" onClick={() => setBannerMsg('')} className="text-[12px] underline cursor-pointer">
             Dismiss
-          </button>
+          </UiButton>
         </div>
       )}
 
       {errorMsg && (
         <div className="p-3 rounded-[12px] bg-[#FEE2E2] text-[#DC2626] text-[13px] font-medium flex items-center justify-between">
           <span>{errorMsg}</span>
-          <button type="button" onClick={() => setErrorMsg('')} className="text-[12px] underline cursor-pointer">
+          <UiButton variant="plain" size="custom" type="button" onClick={() => setErrorMsg('')} className="text-[12px] underline cursor-pointer">
             Dismiss
-          </button>
+          </UiButton>
         </div>
       )}
 
@@ -408,7 +413,7 @@ export function ExhibitorLeadsPanel({
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-[#5B6270] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
+              <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search contacts or companies..."
@@ -479,8 +484,8 @@ export function ExhibitorLeadsPanel({
         </div>
 
         {showAddForm && (
-          <form onSubmit={handleCreateManualLead} className="pt-4 border-t border-[#F2F4F7] grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-            <input
+          <form data-reveal="" onSubmit={handleCreateManualLead} className="pt-4 border-t border-[#F2F4F7] grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <Input
               required
               minLength={2}
               value={manName}
@@ -488,7 +493,7 @@ export function ExhibitorLeadsPanel({
               placeholder="Full name"
               className="sm:col-span-3 h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
             />
-            <input
+            <Input
               required
               type="email"
               value={manEmail}
@@ -496,7 +501,7 @@ export function ExhibitorLeadsPanel({
               placeholder="Work email"
               className="sm:col-span-3 h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
             />
-            <input
+            <Input
               required
               value={manCompany}
               onChange={(e) => setManCompany(e.target.value)}
@@ -513,19 +518,19 @@ export function ExhibitorLeadsPanel({
               <option value="Cold">Cold priority</option>
             </select>
 
-            <input
+            <Input
               value={manJobTitle}
               onChange={(e) => setManJobTitle(e.target.value)}
               placeholder="Job title"
               className="sm:col-span-3 h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
             />
-            <input
+            <Input
               value={manCategory}
               onChange={(e) => setManCategory(e.target.value)}
               placeholder="Interest area"
               className="sm:col-span-3 h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
             />
-            <input
+            <Input
               type="number"
               min={0}
               value={manValue}
@@ -533,13 +538,13 @@ export function ExhibitorLeadsPanel({
               placeholder="Est. value ($)"
               className="sm:col-span-2 h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px]"
             />
-            <input
+            <Input
               value={manNotes}
               onChange={(e) => setManNotes(e.target.value)}
               placeholder="Conversation notes..."
               className="sm:col-span-2 h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
             />
-            <Button type="submit" variant="primary" size="sm" disabled={savingLead} className="sm:col-span-2">
+            <Button type="submit" variant="primary" size="sm" loading={savingLead} className="sm:col-span-2">
               <UserPlus className="w-3.5 h-3.5" />
               {savingLead ? 'Saving...' : 'Save lead'}
             </Button>
@@ -547,12 +552,12 @@ export function ExhibitorLeadsPanel({
         )}
 
         {showCsvForm && (
-          <form onSubmit={handleImportCsv} className="pt-4 border-t border-[#F2F4F7] space-y-3">
+          <form data-reveal="" onSubmit={handleImportCsv} className="pt-4 border-t border-[#F2F4F7] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-[12px] text-[#525866]">
                 Paste CSV rows (<span className="font-mono">Name, Email, Company, Job Title, Rating, Value</span>). Duplicate emails are automatically skipped.
               </div>
-              <button
+              <UiButton variant="plain" size="custom"
                 type="button"
                 onClick={() =>
                   setCsvText(
@@ -562,9 +567,9 @@ export function ExhibitorLeadsPanel({
                 className="text-[12px] font-medium text-[#1D4ED8] hover:underline cursor-pointer"
               >
                 Load sample CSV
-              </button>
+              </UiButton>
             </div>
-            <textarea
+            <Textarea
               rows={3}
               value={csvText}
               onChange={(e) => setCsvText(e.target.value)}
@@ -575,7 +580,7 @@ export function ExhibitorLeadsPanel({
               <Button variant="ghost" size="sm" onClick={() => setShowCsvForm(false)}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" size="sm" disabled={importingCsv}>
+              <Button type="submit" variant="primary" size="sm" loading={importingCsv}>
                 {importingCsv ? 'Importing...' : 'Import contacts'}
               </Button>
             </div>
@@ -600,45 +605,46 @@ export function ExhibitorLeadsPanel({
               {filteredLeads.map((lead) => {
                 const active = selectedLead?.id === lead.id;
                 return (
-                  <button
-                    key={lead.id}
-                    type="button"
-                    onClick={() => setSelectedLeadId(lead.id)}
-                    className={`w-full py-3.5 px-3 -mx-3 rounded-[12px] text-left flex items-center justify-between gap-4 cursor-pointer transition-colors ${
-                      active ? 'bg-[#F6F7F9]' : 'hover:bg-[#F9FAFB]'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-[14px] font-semibold text-[#111315] truncate">
-                          {lead.fullName}
-                        </span>
-                        <SemanticStatus
-                          tone={
-                            lead.rating === 'Hot'
-                              ? 'danger'
-                              : lead.rating === 'Warm'
-                              ? 'warning'
-                              : 'neutral'
-                          }
-                          label={lead.rating}
-                        />
+                  <MovingRow as="UiButton" key={lead.id}>
+                    <UiButton variant="plain" size="custom"
+                      type="button"
+                      onClick={() => setSelectedLeadId(lead.id)}
+                      className={`w-full py-3.5 px-3 -mx-3 rounded-[12px] text-left flex items-center justify-between gap-4 cursor-pointer transition-colors ${
+                        active ? 'bg-[#F6F7F9]' : 'hover:bg-[#F9FAFB]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-[14px] font-semibold text-[#111315] truncate">
+                            {lead.fullName}
+                          </span>
+                          <SemanticStatus
+                            tone={
+                              lead.rating === 'Hot'
+                                ? 'danger'
+                                : lead.rating === 'Warm'
+                                ? 'warning'
+                                : 'neutral'
+                            }
+                            label={lead.rating}
+                          />
+                        </div>
+                        <div className="text-[12px] text-[#525866] truncate mt-0.5">
+                          {lead.company}
+                          {lead.jobTitle ? ` · ${lead.jobTitle}` : ''} · {lead.source}
+                        </div>
                       </div>
-                      <div className="text-[12px] text-[#525866] truncate mt-0.5">
-                        {lead.company}
-                        {lead.jobTitle ? ` · ${lead.jobTitle}` : ''} · {lead.source}
-                      </div>
-                    </div>
 
-                    <div className="text-right shrink-0">
-                      <div className="font-mono text-[13px] font-semibold text-[#111315] tabular-nums">
-                        {formatMoney(lead.estimatedValue || 0)}
+                      <div className="text-right shrink-0">
+                        <div className="font-mono text-[13px] font-semibold text-[#111315] tabular-nums">
+                          {formatMoney(lead.estimatedValue || 0)}
+                        </div>
+                        <div className="font-mono text-[12px] text-[#5B6270] tabular-nums">
+                          {formatDate(lead.captureDay)}
+                        </div>
                       </div>
-                      <div className="font-mono text-[12px] text-[#5B6270] tabular-nums">
-                        {formatDate(lead.captureDay)}
-                      </div>
-                    </div>
-                  </button>
+                    </UiButton>
+                  </MovingRow>
                 );
               })}
             </div>
@@ -712,7 +718,7 @@ export function ExhibitorLeadsPanel({
                   <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Est. deal value ($)
                   </label>
-                  <input
+                  <Input
                     type="number"
                     min={0}
                     value={editValue}
@@ -727,7 +733,7 @@ export function ExhibitorLeadsPanel({
                   <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Interest category
                   </label>
-                  <input
+                  <Input
                     value={editCategory}
                     onChange={(e) => setEditCategory(e.target.value)}
                     className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
@@ -737,7 +743,7 @@ export function ExhibitorLeadsPanel({
                   <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Assigned owner
                   </label>
-                  <input
+                  <Input
                     value={editAssignee}
                     onChange={(e) => setEditAssignee(e.target.value)}
                     className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
@@ -749,7 +755,7 @@ export function ExhibitorLeadsPanel({
                 <label className="block text-[13px] font-medium text-[#525866] mb-1">
                   Follow-up date
                 </label>
-                <input
+                <Input
                   type="date"
                   value={editFollowUp}
                   onChange={(e) => setEditFollowUp(e.target.value)}
@@ -761,7 +767,7 @@ export function ExhibitorLeadsPanel({
                 <label className="block text-[13px] font-medium text-[#525866] mb-1">
                   Qualification notes
                 </label>
-                <textarea
+                <Textarea
                   rows={3}
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
@@ -769,7 +775,7 @@ export function ExhibitorLeadsPanel({
                 />
               </div>
 
-              <Button type="submit" variant="primary" size="sm" disabled={updatingDetail} className="w-full">
+              <Button type="submit" variant="primary" size="sm" loading={updatingDetail} className="w-full">
                 <Save className="w-3.5 h-3.5" />
                 {updatingDetail ? 'Saving qualification...' : 'Save qualification'}
               </Button>
@@ -780,7 +786,3 @@ export function ExhibitorLeadsPanel({
     </div>
   );
 }
-
-
-
-

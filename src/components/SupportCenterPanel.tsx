@@ -1,3 +1,7 @@
+import { MovingRow } from '@/components/motion/MovingRow'
+import { Button as UiButton } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -185,7 +189,7 @@ export function SupportCenterPanel({
         <div className="space-y-3">
           <div className="relative">
             <Search className="w-4 h-4 text-[#5B6270] absolute left-3 top-2.5" aria-hidden="true" />
-            <input
+            <Input
               value={faqQuery}
               onChange={(e) => setFaqQuery(e.target.value)}
               placeholder="Search help articles (e.g. ZIP export, 80/20 billing, QR, rentals)…"
@@ -208,14 +212,15 @@ export function SupportCenterPanel({
           ) : (
             <div className="grid grid-cols-1 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
               {filteredFaqs.map((faq) => (
-                <div
-                  key={faq.id}
-                  className="p-3 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70 space-y-1"
-                >
-                  <div className="text-[12px] font-medium text-[#2563EB]">{faq.category}</div>
-                  <div className="text-[12px] font-semibold text-[#111315]">{faq.question}</div>
-                  <p className="text-[13px] text-[#525866] leading-relaxed">{faq.answer}</p>
-                </div>
+                <MovingRow as="div" key={faq.id}>
+                  <div
+                    className="p-3 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70 space-y-1"
+                  >
+                    <div className="text-[12px] font-medium text-[#2563EB]">{faq.category}</div>
+                    <div className="text-[12px] font-semibold text-[#111315]">{faq.question}</div>
+                    <p className="text-[13px] text-[#525866] leading-relaxed">{faq.answer}</p>
+                  </div>
+                </MovingRow>
               ))}
             </div>
           )}
@@ -271,7 +276,7 @@ export function SupportCenterPanel({
             <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="sup-subj">
               Subject
             </label>
-            <input
+            <Input
               id="sup-subj"
               maxLength={140}
               value={subject}
@@ -286,7 +291,7 @@ export function SupportCenterPanel({
             <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="sup-desc">
               Details
             </label>
-            <textarea
+            <Textarea
               id="sup-desc"
               rows={4}
               maxLength={1000}
@@ -315,7 +320,7 @@ export function SupportCenterPanel({
             <span className="text-[12px] text-[#5B6270]">
               Routed automatically to the specialist team · receipts are logged in-app.
             </span>
-            <Button type="submit" variant="primary" size="sm" disabled={submitting}>
+            <Button type="submit" variant="primary" size="sm" loading={submitting}>
               <Send className="w-3.5 h-3.5" aria-hidden="true" />
               {submitting ? 'Submitting…' : 'Submit request'}
             </Button>
@@ -358,13 +363,13 @@ export function SupportCenterPanel({
             />
           ) : selectedTicket ? (
             <div className="space-y-3">
-              <button
+              <UiButton variant="plain" size="custom"
                 type="button"
                 onClick={() => setSelectedTicketId('')}
                 className="text-[12px] font-medium text-[#1D4ED8] hover:underline cursor-pointer"
               >
                 ← All tickets
-              </button>
+              </UiButton>
 
               <div className="rounded-[12px] border border-[#E5E7EB] bg-[#F6F7F9] p-3 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -413,43 +418,44 @@ export function SupportCenterPanel({
           ) : (
             <div className="divide-y divide-[#F2F4F7]">
               {sortedTickets.map((ticket) => (
-                <button
-                  key={ticket.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedTicketId(ticket.id);
-                  }}
-                  className="w-full text-left py-3.5 px-2 -mx-2 rounded-[10px] transition-colors hover:bg-[#F6F7F9] cursor-pointer"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-medium text-[13px] text-[#111315] truncate">
-                        {ticket.subject}
+                <MovingRow as="UiButton" key={ticket.id}>
+                  <UiButton variant="plain" size="custom"
+                    type="button"
+                    onClick={() => {
+                      setSelectedTicketId(ticket.id);
+                    }}
+                    className="w-full text-left py-3.5 px-2 -mx-2 rounded-[10px] transition-colors hover:bg-[#F6F7F9] cursor-pointer"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-medium text-[13px] text-[#111315] truncate">
+                          {ticket.subject}
+                        </div>
+                        <div className="text-[12px] text-[#525866] mt-0.5">
+                          {ticket.category} · {ticket.assignedTeam || 'Support Desk'}
+                        </div>
+                        <div className="mt-1">
+                          <SupportSlaBadge ticket={ticket} />
+                        </div>
                       </div>
-                      <div className="text-[12px] text-[#525866] mt-0.5">
-                        {ticket.category} · {ticket.assignedTeam || 'Support Desk'}
-                      </div>
-                      <div className="mt-1">
-                        <SupportSlaBadge ticket={ticket} />
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        {ticket.priority === 'Urgent' && (
+                          <SemanticStatus tone="danger" label="Urgent" />
+                        )}
+                        <SemanticStatus
+                          tone={
+                            ticket.status === 'Resolved'
+                              ? 'success'
+                              : ticket.status === 'In progress'
+                              ? 'info'
+                              : 'warning'
+                          }
+                          label={ticket.status}
+                        />
                       </div>
                     </div>
-                    <div className="flex flex-col items-end gap-1 shrink-0">
-                      {ticket.priority === 'Urgent' && (
-                        <SemanticStatus tone="danger" label="Urgent" />
-                      )}
-                      <SemanticStatus
-                        tone={
-                          ticket.status === 'Resolved'
-                            ? 'success'
-                            : ticket.status === 'In progress'
-                            ? 'info'
-                            : 'warning'
-                        }
-                        label={ticket.status}
-                      />
-                    </div>
-                  </div>
-                </button>
+                  </UiButton>
+                </MovingRow>
               ))}
             </div>
           )}

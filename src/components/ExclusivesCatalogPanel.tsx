@@ -1,3 +1,7 @@
+import { AnimatePresence } from 'motion/react'
+import { MovingRow } from '@/components/motion/MovingRow'
+import { Button as UiButton } from '@/components/ui/button'
+import { Input } from '@/components/ui/input';
 import { notify, useConfirm } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import { formatDateRange, formatMoney, formatNumber, formatPercent, formatPlural } from '../utils/format';
@@ -232,40 +236,41 @@ export function ExclusivesCatalogPanel({
               pkgItems.every((p) => (availabilityMap.get(p.id) ?? 0) >= 1);
 
             return (
-              <div
-                key={pkg.id}
-                className="rounded-[16px] border border-[#E5E7EB] bg-[#F6F7F9] p-4 flex flex-col justify-between gap-3"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-display text-[15px] font-semibold text-[#111315]">
-                      {pkg.name}
-                    </span>
-                    <span className="font-mono text-[12px] font-semibold text-[#15803D]">
-                      Save {formatPercent(pkg.bundleDiscountPct)}
-                    </span>
-                  </div>
-                  <p className="text-[13px] text-[#525866] mt-1.5 leading-relaxed">{pkg.subtitle}</p>
-                </div>
-
-                <div className="flex items-center justify-between pt-3 border-t border-[#E5E7EB]/80">
+              <MovingRow as="div" key={pkg.id}>
+                <div
+                  className="rounded-[16px] border border-[#E5E7EB] bg-[#F6F7F9] p-4 flex flex-col justify-between gap-3"
+                >
                   <div>
-                    <span className="font-mono text-[18px] font-semibold text-[#111315] tabular-nums">
-                      {formatMoney(bundlePrice)}
-                    </span>
-                    <span className="text-[12px] text-[#5B6270] ml-1.5">/ event</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-display text-[15px] font-semibold text-[#111315]">
+                        {pkg.name}
+                      </span>
+                      <span className="font-mono text-[12px] font-semibold text-[#15803D]">
+                        Save {formatPercent(pkg.bundleDiscountPct)}
+                      </span>
+                    </div>
+                    <p className="text-[13px] text-[#525866] mt-1.5 leading-relaxed">{pkg.subtitle}</p>
                   </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={!allInStock || loading}
-                    onClick={() => handleSelectPackage(pkg)}
-                  >
-                    <Package className="w-3.5 h-3.5" />
-                    Load bundle
-                  </Button>
+
+                  <div className="flex items-center justify-between pt-3 border-t border-[#E5E7EB]/80">
+                    <div>
+                      <span className="font-mono text-[18px] font-semibold text-[#111315] tabular-nums">
+                        {formatMoney(bundlePrice)}
+                      </span>
+                      <span className="text-[12px] text-[#5B6270] ml-1.5">/ event</span>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={!allInStock || loading}
+                      onClick={() => handleSelectPackage(pkg)}
+                    >
+                      <Package className="w-3.5 h-3.5" />
+                      Load bundle
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              </MovingRow>
             );
           })}
         </div>
@@ -286,7 +291,7 @@ export function ExclusivesCatalogPanel({
             </div>
             <div className="relative w-full sm:w-56">
               <Search className="w-3.5 h-3.5 text-[#5B6270] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
+              <Input
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search equipment..."
@@ -299,7 +304,7 @@ export function ExclusivesCatalogPanel({
             {(['All', ...EXCLUSIVES_CATEGORIES] as const).map((cat) => {
               const active = categoryFilter === cat;
               return (
-                <button
+                <UiButton variant="plain" size="custom"
                   key={cat}
                   type="button"
                   onClick={() => setCategoryFilter(cat)}
@@ -310,7 +315,7 @@ export function ExclusivesCatalogPanel({
                   }`}
                 >
                   {cat}
-                </button>
+                </UiButton>
               );
             })}
           </div>
@@ -331,49 +336,50 @@ export function ExclusivesCatalogPanel({
                 const remainingSelectable = Math.max(0, avail - inCartQty);
 
                 return (
-                  <div
-                    key={product.id}
-                    className="rounded-[16px] border border-[#E5E7EB] p-4 flex flex-col justify-between gap-3 bg-white"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-[12px] font-medium text-[#525866]">
-                          {product.category}
-                        </span>
-                        <SemanticStatus
-                          tone={avail > 2 ? 'success' : avail > 0 ? 'warning' : 'danger'}
-                          label={avail > 0 ? `${formatNumber(avail)} available` : 'Unavailable'}
-                        />
-                      </div>
-                      <h3 className="font-display text-[15px] font-semibold text-[#111315] mt-1.5">
-                        {product.name}
-                      </h3>
-                      <p className="text-[13px] text-[#525866] mt-1 leading-relaxed">
-                        {product.description}
-                      </p>
-                      <div className="text-[12px] font-mono text-[#5B6270] mt-2">
-                        {product.dimensions}
-                      </div>
-                    </div>
-
-                    <div className="pt-3 border-t border-[#F2F4F7] flex items-center justify-between gap-2">
+                  <MovingRow as="div" key={product.id}>
+                    <div
+                      className="rounded-[16px] border border-[#E5E7EB] p-4 flex flex-col justify-between gap-3 bg-white"
+                    >
                       <div>
-                        <span className="font-mono text-[17px] font-semibold text-[#111315] tabular-nums">
-                          {formatMoney(product.rentalPrice)}
-                        </span>
-                        <span className="text-[12px] text-[#5B6270] ml-1">/ event</span>
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-[12px] font-medium text-[#525866]">
+                            {product.category}
+                          </span>
+                          <SemanticStatus
+                            tone={avail > 2 ? 'success' : avail > 0 ? 'warning' : 'danger'}
+                            label={avail > 0 ? `${formatNumber(avail)} available` : 'Unavailable'}
+                          />
+                        </div>
+                        <h3 className="font-display text-[15px] font-semibold text-[#111315] mt-1.5">
+                          {product.name}
+                        </h3>
+                        <p className="text-[13px] text-[#525866] mt-1 leading-relaxed">
+                          {product.description}
+                        </p>
+                        <div className="text-[12px] font-mono text-[#5B6270] mt-2">
+                          {product.dimensions}
+                        </div>
                       </div>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        disabled={remainingSelectable <= 0}
-                        onClick={() => addToCart(product)}
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        {inCartQty > 0 ? `Add (${formatNumber(inCartQty)} in cart)` : 'Add'}
-                      </Button>
+
+                      <div className="pt-3 border-t border-[#F2F4F7] flex items-center justify-between gap-2">
+                        <div>
+                          <span className="font-mono text-[17px] font-semibold text-[#111315] tabular-nums">
+                            {formatMoney(product.rentalPrice)}
+                          </span>
+                          <span className="text-[12px] text-[#5B6270] ml-1">/ event</span>
+                        </div>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          disabled={remainingSelectable <= 0}
+                          onClick={() => addToCart(product)}
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          {inCartQty > 0 ? `Add (${formatNumber(inCartQty)} in cart)` : 'Add'}
+                        </Button>
+                      </div>
                     </div>
-                  </div>
+                  </MovingRow>
                 );
               })}
             </div>
@@ -394,13 +400,13 @@ export function ExclusivesCatalogPanel({
             </div>
           )}
 
-          {cart.length === 0 ? (
+          <AnimatePresence initial={false}>{cart.length === 0 ? (
             <div className="py-8 text-center text-[13px] text-[#5B6270] space-y-2">
               <ShoppingBag className="w-6 h-6 mx-auto" />
               <div>Add furniture, electronics, or a turnkey package to reserve inventory.</div>
             </div>
           ) : (
-            <>
+            <React.Fragment key="filled">
               {selectedPackageName && (
                 <div className="text-[12px] font-medium text-[#15803D] bg-[#F0FDF4] px-3 py-1.5 rounded-[8px]">
                   {selectedPackageName} applied (-{formatPercent(activePkgSpec?.bundleDiscountPct ?? 0)})
@@ -408,45 +414,47 @@ export function ExclusivesCatalogPanel({
               )}
 
               <div className="divide-y divide-[#F2F4F7] text-[13px]">
-                {cart.map((entry) => (
-                  <div key={entry.product.id} className="py-2.5 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-medium text-[#111315] truncate">{entry.product.name}</div>
-                      <div className="font-mono text-[12px] text-[#525866] tabular-nums">
-                        {formatMoney(entry.product.rentalPrice)} × {entry.quantity}
+                <AnimatePresence propagate initial={false}>{cart.map((entry) => (
+                  <MovingRow as="div" key={entry.product.id}>
+                    <div className="py-2.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-medium text-[#111315] truncate">{entry.product.name}</div>
+                        <div className="font-mono text-[12px] text-[#525866] tabular-nums">
+                          {formatMoney(entry.product.rentalPrice)} × {entry.quantity}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <UiButton variant="ghost" size="icon"
+                          type="button"
+                          aria-label="Decrease quantity"
+                          onClick={() => adjustQty(entry.product.id, -1)}
+                          className="h-11 w-11 rounded-[8px] border border-[#E5E7EB] flex items-center justify-center hover:bg-[#F6F7F9] cursor-pointer"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </UiButton>
+                        <span className="w-6 text-center font-mono text-[12px] tabular-nums">
+                          {entry.quantity}
+                        </span>
+                        <UiButton variant="ghost" size="icon"
+                          type="button"
+                          aria-label="Increase quantity"
+                          onClick={() => adjustQty(entry.product.id, 1)}
+                          className="h-11 w-11 rounded-[8px] border border-[#E5E7EB] flex items-center justify-center hover:bg-[#F6F7F9] cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </UiButton>
+                        <UiButton variant="ghost" size="icon"
+                          type="button"
+                          aria-label="Remove item"
+                          onClick={() => adjustQty(entry.product.id, -entry.quantity)}
+                          className="h-11 w-11 rounded-[8px] flex items-center justify-center text-[#5B6270] hover:text-[#DC2626] cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </UiButton>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        aria-label="Decrease quantity"
-                        onClick={() => adjustQty(entry.product.id, -1)}
-                        className="h-11 w-11 rounded-[8px] border border-[#E5E7EB] flex items-center justify-center hover:bg-[#F6F7F9] cursor-pointer"
-                      >
-                        <Minus className="w-3 h-3" />
-                      </button>
-                      <span className="w-6 text-center font-mono text-[12px] tabular-nums">
-                        {entry.quantity}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="Increase quantity"
-                        onClick={() => adjustQty(entry.product.id, 1)}
-                        className="h-11 w-11 rounded-[8px] border border-[#E5E7EB] flex items-center justify-center hover:bg-[#F6F7F9] cursor-pointer"
-                      >
-                        <Plus className="w-3 h-3" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Remove item"
-                        onClick={() => adjustQty(entry.product.id, -entry.quantity)}
-                        className="h-11 w-11 rounded-[8px] flex items-center justify-center text-[#5B6270] hover:text-[#DC2626] cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  </MovingRow>
+                ))}</AnimatePresence>
               </div>
 
               <div className="border-t border-[#E5E7EB] pt-4 space-y-2 text-[13px]">
@@ -478,8 +486,8 @@ export function ExclusivesCatalogPanel({
               >
                 {submitting ? 'Reserving equipment...' : 'Confirm rental order & sync budget'}
               </Button>
-            </>
-          )}
+            </React.Fragment>
+          )}</AnimatePresence>
         </SurfaceCard>
       </div>
 
@@ -496,56 +504,57 @@ export function ExclusivesCatalogPanel({
         ) : (
           <div className="divide-y divide-[#F2F4F7] text-[13px]">
             {myOrders.map((ord) => (
-              <div
-                key={ord.id}
-                className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono font-semibold text-[#111315]">{ord.orderNumber}</span>
-                    {ord.packageName && (
-                      <span className="text-[12px] text-[#525866]">· {ord.packageName}</span>
+              <MovingRow as="div" key={ord.id}>
+                <div
+                  className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-semibold text-[#111315]">{ord.orderNumber}</span>
+                      {ord.packageName && (
+                        <span className="text-[12px] text-[#525866]">· {ord.packageName}</span>
+                      )}
+                      <span className="text-[12px] text-[#5B6270] tabular-nums">
+                        · Stand {ord.standNumber} · {formatDateRange(ord.startDate, ord.endDate)}
+                      </span>
+                    </div>
+                    <div className="text-[13px] text-[#525866]">{ord.itemSummary}</div>
+                    {ord.conditionNotes && (
+                      <div className="text-[12px] text-[#5B6270]">Condition: {ord.conditionNotes}</div>
                     )}
-                    <span className="text-[12px] text-[#5B6270] tabular-nums">
-                      · Stand {ord.standNumber} · {formatDateRange(ord.startDate, ord.endDate)}
-                    </span>
                   </div>
-                  <div className="text-[13px] text-[#525866]">{ord.itemSummary}</div>
-                  {ord.conditionNotes && (
-                    <div className="text-[12px] text-[#5B6270]">Condition: {ord.conditionNotes}</div>
-                  )}
-                </div>
 
-                <div className="flex items-center gap-3 shrink-0">
-                  <div className="text-right">
-                    <div className="font-mono font-semibold text-[#111315] tabular-nums">
-                      {formatMoney(ord.totalAmount)}
+                  <div className="flex items-center gap-3 shrink-0">
+                    <div className="text-right">
+                      <div className="font-mono font-semibold text-[#111315] tabular-nums">
+                        {formatMoney(ord.totalAmount)}
+                      </div>
+                      <div className="text-[12px] text-[#5B6270] tabular-nums">
+                        incl. {formatMoney(ord.depositAmount)} deposit
+                      </div>
                     </div>
-                    <div className="text-[12px] text-[#5B6270] tabular-nums">
-                      incl. {formatMoney(ord.depositAmount)} deposit
-                    </div>
+                    <SemanticStatus
+                      tone={
+                        ord.status === 'In use' || ord.status === 'Delivered' || ord.status === 'Closed'
+                          ? 'success'
+                          : ord.status === 'Cancelled'
+                          ? 'danger'
+                          : 'warning'
+                      }
+                      label={ord.status}
+                    />
+                    {ord.status === 'Delivered' && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => handleConfirmDeliveryReceipt(ord)}
+                      >
+                        Confirm receipt
+                      </Button>
+                    )}
                   </div>
-                  <SemanticStatus
-                    tone={
-                      ord.status === 'In use' || ord.status === 'Delivered' || ord.status === 'Closed'
-                        ? 'success'
-                        : ord.status === 'Cancelled'
-                        ? 'danger'
-                        : 'warning'
-                    }
-                    label={ord.status}
-                  />
-                  {ord.status === 'Delivered' && (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => handleConfirmDeliveryReceipt(ord)}
-                    >
-                      Confirm receipt
-                    </Button>
-                  )}
                 </div>
-              </div>
+              </MovingRow>
             ))}
           </div>
         )}
@@ -553,7 +562,3 @@ export function ExclusivesCatalogPanel({
     </div>
   );
 }
-
-
-
-

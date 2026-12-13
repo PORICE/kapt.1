@@ -1,3 +1,8 @@
+import { MovingRow } from '@/components/motion/MovingRow'
+import { CountUp } from '@/components/motion/CountUp'
+import { ChoicePicker } from '@/components/ui/choice-picker'
+import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import {
@@ -200,7 +205,7 @@ export function OrganiserOperationsPanel({
           Create your first exhibition to see the invitations, licences and announcements workspace.
         </p>
         <div className="flex justify-center">
-          <Button variant="primary" size="sm" onClick={onNewExhibition}>
+          <Button variant="primary" size="sm" data-magnetic="" onClick={onNewExhibition}>
             <Plus className="w-4 h-4" />
             New exhibition
           </Button>
@@ -358,20 +363,9 @@ export function OrganiserOperationsPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            id="org-ex-select"
-            aria-label="Active exhibition"
-            value={selectedEx?.id || ''}
-            onChange={(e) => setSelectedExId(e.target.value)}
-            className="h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px] font-medium text-[#111315]"
-          >
-            {exhibitions.map((ex) => (
-              <option key={ex.id} value={ex.id}>
-                {ex.name}
-              </option>
-            ))}
-          </select>
-          <Button variant="primary" size="sm" onClick={onNewExhibition}>
+          <ChoicePicker id="org-ex-select" label="Active exhibition" value={selectedEx?.id ?? ''} onChange={setSelectedExId}
+            options={exhibitions.map(event => ({value:event.id,label:event.name}))} />
+          <Button variant="primary" size="sm" data-magnetic="" onClick={onNewExhibition}>
             <Plus className="w-3.5 h-3.5" />
             New exhibition
           </Button>
@@ -567,18 +561,20 @@ export function OrganiserOperationsPanel({
             ) : (
               <div className="divide-y divide-[#F2F4F7] text-[13px]">
                 {invitations.slice(0, 4).map((inv) => (
-                  <div key={inv.id} className="py-3 flex items-center justify-between gap-3">
-                    <div>
-                      <div className="font-medium text-[#111315]">{inv.companyName}</div>
-                      <div className="text-[12px] text-[#525866]">
-                        {inv.contactEmail} · Stand {inv.standNumber || 'TBD'}
+                  <MovingRow as="div" key={inv.id}>
+                    <div className="py-3 flex items-center justify-between gap-3">
+                      <div>
+                        <div className="font-medium text-[#111315]">{inv.companyName}</div>
+                        <div className="text-[12px] text-[#525866]">
+                          {inv.contactEmail} · Stand {inv.standNumber || 'TBD'}
+                        </div>
                       </div>
+                      <SemanticStatus
+                        tone={inv.status === 'accepted' ? 'success' : 'warning'}
+                        label={inv.status === 'accepted' ? 'Activated' : 'Invited'}
+                      />
                     </div>
-                    <SemanticStatus
-                      tone={inv.status === 'accepted' ? 'success' : 'warning'}
-                      label={inv.status === 'accepted' ? 'Activated' : 'Invited'}
-                    />
-                  </div>
+                  </MovingRow>
                 ))}
               </div>
             )}
@@ -593,7 +589,7 @@ export function OrganiserOperationsPanel({
             title="Managed exhibitions"
             subtitle="Track verification status, capacity, and dates across your portfolio."
             action={
-              <Button variant="primary" size="sm" onClick={onNewExhibition}>
+              <Button variant="primary" size="sm" data-magnetic="" onClick={onNewExhibition}>
                 <Plus className="w-3.5 h-3.5" />
                 Create exhibition
               </Button>
@@ -601,59 +597,60 @@ export function OrganiserOperationsPanel({
           />
           <div className="divide-y divide-[#F2F4F7]">
             {exhibitions.map((ex) => (
-              <div
-                key={ex.id}
-                className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div>
-                  <div className="text-[14px] font-semibold text-[#111315]">{ex.name}</div>
-                  <div className="text-[12px] text-[#525866] mt-0.5 tabular-nums">
-                    {formatDateRange(ex.startDate, ex.endDate)} · {ex.venue}, {ex.city}, {ex.country} ·{' '}
-                    {formatNumber(ex.expectedExhibitors)} expected
+              <MovingRow as="div" key={ex.id}>
+                <div
+                  className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="text-[14px] font-semibold text-[#111315]">{ex.name}</div>
+                    <div className="text-[12px] text-[#525866] mt-0.5 tabular-nums">
+                      {formatDateRange(ex.startDate, ex.endDate)} · {ex.venue}, {ex.city}, {ex.country} ·{' '}
+                      {formatNumber(ex.expectedExhibitors)} expected
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <SemanticStatus
+                      tone={
+                        ex.partnershipVerified
+                          ? 'success'
+                          : ex.status === 'Cancelled'
+                          ? 'danger'
+                          : 'warning'
+                      }
+                      label={ex.status}
+                    />
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={async () => {
+                        setFeedback(null);
+                        const newId = await renewExhibitionNextEdition({
+                          exhibition: ex,
+                          organiserUid: user.uid,
+                          actorName: orgName,
+                          asAdmin: isSuperAdmin,
+                        });
+                        setSelectedExId(newId);
+                        setFeedback(`Created next-year edition for ${ex.name} preserving branding and venue.`);
+                        await onExhibitionUpdated();
+                      }}
+                    >
+                      <CalendarPlus className="w-3.5 h-3.5" />
+                      Renew +1 yr
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedExId(ex.id);
+                        onTabChange('branding');
+                      }}
+                    >
+                      Configure
+                    </Button>
                   </div>
                 </div>
-                <div className="flex items-center gap-2.5">
-                  <SemanticStatus
-                    tone={
-                      ex.partnershipVerified
-                        ? 'success'
-                        : ex.status === 'Cancelled'
-                        ? 'danger'
-                        : 'warning'
-                    }
-                    label={ex.status}
-                  />
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={async () => {
-                      setFeedback(null);
-                      const newId = await renewExhibitionNextEdition({
-                        exhibition: ex,
-                        organiserUid: user.uid,
-                        actorName: orgName,
-                        asAdmin: isSuperAdmin,
-                      });
-                      setSelectedExId(newId);
-                      setFeedback(`Created next-year edition for ${ex.name} preserving branding and venue.`);
-                      await onExhibitionUpdated();
-                    }}
-                  >
-                    <CalendarPlus className="w-3.5 h-3.5" />
-                    Renew +1 yr
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setSelectedExId(ex.id);
-                      onTabChange('branding');
-                    }}
-                  >
-                    Configure
-                  </Button>
-                </div>
-              </div>
+              </MovingRow>
             ))}
           </div>
         </SurfaceCard>
@@ -686,7 +683,7 @@ export function OrganiserOperationsPanel({
                   aria-label="Upload exhibitor CSV"
                   className="block w-full text-[12px] text-[#525866] file:mr-3 file:py-1.5 file:px-3 file:rounded-[8px] file:border file:border-[#E5E7EB] file:bg-white file:text-[12px] file:font-medium file:text-[#111315]"
                 />
-                <textarea
+                <Textarea
                   rows={5}
                   value={csvText}
                   onChange={(e) => setCsvText(e.target.value)}
@@ -713,7 +710,7 @@ export function OrganiserOperationsPanel({
                   <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="inv-comp">
                     Exhibiting company
                   </label>
-                  <input
+                  <Input
                     id="inv-comp"
                     required
                     minLength={2}
@@ -728,7 +725,7 @@ export function OrganiserOperationsPanel({
                     <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="inv-cname">
                       Contact person
                     </label>
-                    <input
+                    <Input
                       id="inv-cname"
                       required
                       value={contactName}
@@ -741,7 +738,7 @@ export function OrganiserOperationsPanel({
                     <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="inv-stand">
                       Stand number
                     </label>
-                    <input
+                    <Input
                       id="inv-stand"
                       value={standNumber}
                       onChange={(e) => setStandNumber(e.target.value)}
@@ -754,7 +751,7 @@ export function OrganiserOperationsPanel({
                   <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="inv-email">
                     Business email
                   </label>
-                  <input
+                  <Input
                     id="inv-email"
                     type="email"
                     required
@@ -796,39 +793,41 @@ export function OrganiserOperationsPanel({
                   </thead>
                   <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
                     {invitations.map((inv) => (
-                      <tr key={inv.id} className="h-[46px]">
-                        <td className="py-2.5 pr-3">
-                          <div className="font-medium text-[#111315]">{inv.companyName}</div>
-                          <div className="text-[12px] text-[#5B6270]">{inv.contactEmail}</div>
-                        </td>
-                        <td className="py-2.5 px-3 text-[#525866]">{inv.standNumber || 'TBD'}</td>
-                        <td className="py-2.5 px-3">
-                          <SemanticStatus
-                            tone={inv.status === 'accepted' ? 'success' : 'warning'}
-                            label={
-                              inv.status === 'accepted'
-                                ? 'Activated'
-                                : `Sent (${formatNumber(inv.sentCount)}×)`
-                            }
-                          />
-                        </td>
-                        <td className="py-2.5 pl-3 text-right">
-                          {inv.status === 'sent' && (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={async () => {
-                                await resendInvitation(inv, user.uid);
-                                setFeedback(`Reminder resent to ${inv.contactEmail}.`);
-                                await loadOperations();
-                              }}
-                            >
-                              <RefreshCw className="w-3.5 h-3.5" />
-                              Resend
-                            </Button>
-                          )}
-                        </td>
-                      </tr>
+                      <MovingRow as="tr" key={inv.id}>
+                        <tr className="h-[46px]">
+                          <td className="py-2.5 pr-3">
+                            <div className="font-medium text-[#111315]">{inv.companyName}</div>
+                            <div className="text-[12px] text-[#5B6270]">{inv.contactEmail}</div>
+                          </td>
+                          <td className="py-2.5 px-3 text-[#525866]">{inv.standNumber || 'TBD'}</td>
+                          <td className="py-2.5 px-3">
+                            <SemanticStatus
+                              tone={inv.status === 'accepted' ? 'success' : 'warning'}
+                              label={
+                                inv.status === 'accepted'
+                                  ? 'Activated'
+                                  : `Sent (${formatNumber(inv.sentCount)}×)`
+                              }
+                            />
+                          </td>
+                          <td className="py-2.5 pl-3 text-right">
+                            {inv.status === 'sent' && (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={async () => {
+                                  await resendInvitation(inv, user.uid);
+                                  setFeedback(`Reminder resent to ${inv.contactEmail}.`);
+                                  await loadOperations();
+                                }}
+                              >
+                                <RefreshCw className="w-3.5 h-3.5" />
+                                Resend
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      </MovingRow>
                     ))}
                   </tbody>
                 </table>
@@ -851,7 +850,7 @@ export function OrganiserOperationsPanel({
                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="batch-qty">
                   Number of 50-licence batches
                 </label>
-                <input
+                <Input
                   id="batch-qty"
                   type="number"
                   min={1}
@@ -919,33 +918,35 @@ export function OrganiserOperationsPanel({
                   </thead>
                   <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
                     {batches.map((b) => (
-                      <tr key={b.id} className="h-[46px]">
-                        <td className="py-2.5 pr-3">
-                          <div className="font-mono font-medium text-[#111315]">{b.invoiceNumber}</div>
-                          <div className="text-[12px] text-[#5B6270]">{b.exhibitionName}</div>
-                        </td>
-                        <td className="py-2.5 px-3 tabular-nums text-[#525866]">
-                          {formatNumber(b.assignedCount)} / {formatNumber(b.licenceQuantity)}
-                        </td>
-                        <td className="py-2.5 px-3 font-mono text-[13px] text-[#525866] tabular-nums">
-                          {formatDate(b.paymentDeadline)}
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <SemanticStatus
-                            tone={
-                              b.paymentStatus === 'Paid'
-                                ? 'success'
-                                : b.paymentStatus === 'Overdue'
-                                ? 'danger'
-                                : 'warning'
-                            }
-                            label={b.paymentStatus}
-                          />
-                        </td>
-                        <td className="py-2.5 pl-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
-                          {formatMoney(b.kaptShareAmount)}
-                        </td>
-                      </tr>
+                      <MovingRow as="tr" key={b.id}>
+                        <tr className="h-[46px]">
+                          <td className="py-2.5 pr-3">
+                            <div className="font-mono font-medium text-[#111315]">{b.invoiceNumber}</div>
+                            <div className="text-[12px] text-[#5B6270]">{b.exhibitionName}</div>
+                          </td>
+                          <td className="py-2.5 px-3 tabular-nums text-[#525866]">
+                            {formatNumber(b.assignedCount)} / {formatNumber(b.licenceQuantity)}
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-[13px] text-[#525866] tabular-nums">
+                            {formatDate(b.paymentDeadline)}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <SemanticStatus
+                              tone={
+                                b.paymentStatus === 'Paid'
+                                  ? 'success'
+                                  : b.paymentStatus === 'Overdue'
+                                  ? 'danger'
+                                  : 'warning'
+                              }
+                              label={b.paymentStatus}
+                            />
+                          </td>
+                          <td className="py-2.5 pl-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
+                            {formatMoney(b.kaptShareAmount)}
+                          </td>
+                        </tr>
+                      </MovingRow>
                     ))}
                   </tbody>
                 </table>
@@ -983,7 +984,7 @@ export function OrganiserOperationsPanel({
                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="br-tag">
                   Portal subtitle
                 </label>
-                <input
+                <Input
                   id="br-tag"
                   value={tagline}
                   onChange={(e) => setTagline(e.target.value)}
@@ -994,7 +995,7 @@ export function OrganiserOperationsPanel({
                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="br-msg">
                   Exhibitor welcome message
                 </label>
-                <textarea
+                <Textarea
                   id="br-msg"
                   rows={3}
                   value={welcomeMsg}
@@ -1047,7 +1048,7 @@ export function OrganiserOperationsPanel({
                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="ann-title">
                   Headline
                 </label>
-                <input
+                <Input
                   id="ann-title"
                   required
                   minLength={2}
@@ -1061,7 +1062,7 @@ export function OrganiserOperationsPanel({
                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="ann-body">
                   Message
                 </label>
-                <textarea
+                <Textarea
                   id="ann-body"
                   rows={4}
                   required
@@ -1091,12 +1092,14 @@ export function OrganiserOperationsPanel({
             ) : (
               <div className="divide-y divide-[#F2F4F7]">
                 {announcements.map((a) => (
-                  <div key={a.id} className="py-3.5">
-                    <div className="font-display text-[15px] font-semibold text-[#111315]">
-                      {a.title}
+                  <MovingRow as="div" key={a.id}>
+                    <div className="py-3.5">
+                      <div className="font-display text-[15px] font-semibold text-[#111315]">
+                        {a.title}
+                      </div>
+                      <p className="text-[13px] text-[#525866] mt-1">{a.body}</p>
                     </div>
-                    <p className="text-[13px] text-[#525866] mt-1">{a.body}</p>
-                  </div>
+                  </MovingRow>
                 ))}
               </div>
             )}
@@ -1159,7 +1162,7 @@ export function OrganiserOperationsPanel({
             <SurfaceCard padding="p-4">
               <div className="text-[12px] text-[#525866]">Recorded visitor interactions</div>
               <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                {formatNumber(totalInteractions)}
+                <CountUp>{formatNumber(totalInteractions)}</CountUp>
               </div>
               <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
                 {formatNumber(totalQrScans)} QR + {formatNumber(totalBookedMeetings)} bookings
@@ -1169,7 +1172,7 @@ export function OrganiserOperationsPanel({
             <SurfaceCard padding="p-4">
               <div className="text-[12px] text-[#525866]">Unique recorded visitors</div>
               <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                {formatNumber(totalUniqueVisitors)}
+                <CountUp>{formatNumber(totalUniqueVisitors)}</CountUp>
               </div>
               <div className="text-[12px] text-[#5B6270] mt-1">
                 Deduplicated per stand visit
@@ -1179,7 +1182,7 @@ export function OrganiserOperationsPanel({
             <SurfaceCard padding="p-4">
               <div className="text-[12px] text-[#525866]">Appointments booked</div>
               <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                {formatNumber(totalBookedMeetings)}
+                <CountUp>{formatNumber(totalBookedMeetings)}</CountUp>
               </div>
               <div className="text-[12px] text-[#5B6270] mt-1">
                 Scheduled floor meetings
@@ -1189,7 +1192,7 @@ export function OrganiserOperationsPanel({
             <SurfaceCard padding="p-4">
               <div className="text-[12px] text-[#525866]">Active engaged stands</div>
               <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                {formatNumber(engagementStats.length)}
+                <CountUp>{formatNumber(engagementStats.length)}</CountUp>
               </div>
               <div className="text-[12px] text-[#5B6270] mt-1 truncate">
                 {selectedEx?.name}
@@ -1282,24 +1285,26 @@ export function OrganiserOperationsPanel({
                   </thead>
                   <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
                     {engagementStats.map((st) => (
-                      <tr key={st.id} className="h-[46px]">
-                        <td className="py-2.5 pr-3 font-mono font-semibold text-[#111315]">
-                          {st.standNumber}
-                        </td>
-                        <td className="py-2.5 px-3 font-medium text-[#111315]">{st.companyName}</td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#525866]">
-                          {formatNumber(st.uniqueVisitorsCount)}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#525866]">
-                          {formatNumber(st.qrScansCount)}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#525866]">
-                          {formatNumber(st.appointmentsCount)}
-                        </td>
-                        <td className="py-2.5 pl-3 text-right font-mono font-semibold tabular-nums text-[#111315]">
-                          {formatNumber(st.interactionsCount)}
-                        </td>
-                      </tr>
+                      <MovingRow as="tr" key={st.id}>
+                        <tr className="h-[46px]">
+                          <td className="py-2.5 pr-3 font-mono font-semibold text-[#111315]">
+                            {st.standNumber}
+                          </td>
+                          <td className="py-2.5 px-3 font-medium text-[#111315]">{st.companyName}</td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#525866]">
+                            {formatNumber(st.uniqueVisitorsCount)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#525866]">
+                            {formatNumber(st.qrScansCount)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#525866]">
+                            {formatNumber(st.appointmentsCount)}
+                          </td>
+                          <td className="py-2.5 pl-3 text-right font-mono font-semibold tabular-nums text-[#111315]">
+                            {formatNumber(st.interactionsCount)}
+                          </td>
+                        </tr>
+                      </MovingRow>
                     ))}
                   </tbody>
                 </table>
@@ -1311,7 +1316,3 @@ export function OrganiserOperationsPanel({
     </div>
   );
 }
-
-
-
-

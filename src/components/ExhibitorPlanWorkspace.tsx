@@ -1,3 +1,10 @@
+import { AnimatePresence } from 'motion/react'
+import { MovingRow } from '@/components/motion/MovingRow'
+import { CountUp } from '@/components/motion/CountUp'
+import { Button as UiButton } from '@/components/ui/button'
+import { Progress } from '@/components/ui/progress'
+import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { notify, useConfirm } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import {
@@ -548,7 +555,7 @@ export function ExhibitorPlanWorkspace({
             <BarChart3 className="w-3.5 h-3.5" />
             ROI report
           </Button>
-          <Button variant="secondary" size="sm" onClick={onOpenJoinExhibition}>
+          <Button variant="secondary" size="sm" data-magnetic="" onClick={onOpenJoinExhibition}>
             <Plus className="w-3.5 h-3.5" />
             Join exhibition
           </Button>
@@ -614,16 +621,11 @@ export function ExhibitorPlanWorkspace({
                   <div className="text-left md:text-right">
                     <div className="text-[12px] text-white/80">Readiness</div>
                     <div className="font-display text-[36px] font-semibold tabular-nums leading-none mt-1">
-                      {formatPercent(readiness)}
+                      <CountUp>{formatPercent(readiness)}</CountUp>
                     </div>
                   </div>
                   <div className="w-32">
-                    <div className="h-2.5 w-full bg-white/25 rounded-[6px] overflow-hidden">
-                      <div
-                        style={{ width: `${readiness}%` }}
-                        className="h-full bg-white rounded-[6px] transition-all duration-300"
-                      />
-                    </div>
+                    <Progress aria-label="Exhibition readiness" value={readiness} className="h-2 bg-white/25 [&>div]:bg-white" />
                   </div>
                 </div>
               </div>
@@ -637,7 +639,7 @@ export function ExhibitorPlanWorkspace({
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Checklist</div>
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    {formatNumber(completedTasksCount)}/{formatNumber(tasks.length)}
+                    <CountUp>{formatNumber(completedTasksCount)}</CountUp>/{formatNumber(tasks.length)}
                   </div>
                   <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
                     {formatPercent(readiness)} ready
@@ -647,7 +649,7 @@ export function ExhibitorPlanWorkspace({
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Committed</div>
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    {formatMoney(totalCommitted)}
+                    <CountUp>{formatMoney(totalCommitted)}</CountUp>
                   </div>
                   <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
                     of {formatMoney(plannedBudget)} cap
@@ -657,7 +659,7 @@ export function ExhibitorPlanWorkspace({
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Exclusives</div>
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    {formatNumber(workspaceRentals.length)}
+                    <CountUp>{formatNumber(workspaceRentals.length)}</CountUp>
                   </div>
                   <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
                     {formatMoney(exclusivesTotal)} rented
@@ -681,7 +683,7 @@ export function ExhibitorPlanWorkspace({
                   subtitle="Jump straight into rentals, stand quotations, or milestone verification."
                 />
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  <button
+                  <UiButton variant="plain" size="custom"
                     type="button"
                     onClick={() => onTabChange('exclusives')}
                     className="text-left p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9] hover:bg-white hover:border-[#111315]/30 transition-colors cursor-pointer space-y-2"
@@ -691,9 +693,9 @@ export function ExhibitorPlanWorkspace({
                     <div className="text-[12px] text-[#525866]">
                       Reserve KAPT Exclusives
                     </div>
-                  </button>
+                  </UiButton>
 
-                  <button
+                  <UiButton variant="plain" size="custom"
                     type="button"
                     onClick={() => onTabChange('builders')}
                     className="text-left p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9] hover:bg-white hover:border-[#111315]/30 transition-colors cursor-pointer space-y-2"
@@ -707,9 +709,9 @@ export function ExhibitorPlanWorkspace({
                         ? `${formatPlural(workspaceQuotes.length, 'proposal')} ready`
                         : 'Submit stand brief'}
                     </div>
-                  </button>
+                  </UiButton>
 
-                  <button
+                  <UiButton variant="plain" size="custom"
                     type="button"
                     onClick={() => onTabChange('connect')}
                     className="text-left p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9] hover:bg-white hover:border-[#111315]/30 transition-colors cursor-pointer space-y-2"
@@ -719,9 +721,9 @@ export function ExhibitorPlanWorkspace({
                     <div className="text-[12px] text-[#525866]">
                       {formatPlural(scheduledMeetingsCount, 'meeting')} scheduled
                     </div>
-                  </button>
+                  </UiButton>
 
-                  <button
+                  <UiButton variant="plain" size="custom"
                     type="button"
                     onClick={() => onTabChange('leads')}
                     className="text-left p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9] hover:bg-white hover:border-[#111315]/30 transition-colors cursor-pointer space-y-2"
@@ -731,7 +733,7 @@ export function ExhibitorPlanWorkspace({
                     <div className="text-[12px] text-[#525866]">
                       {formatNumber(leads.length)} captured · {formatNumber(hotLeadsCount)} Hot
                     </div>
-                  </button>
+                  </UiButton>
                 </div>
               </SurfaceCard>
             </div>
@@ -805,36 +807,37 @@ export function ExhibitorPlanWorkspace({
               ) : (
                 <div className="divide-y divide-[#F2F4F7]">
                   {tasks.slice(0, 5).map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => handleToggleTask(t)}
-                      className="w-full py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#F6F7F9]/70 px-2 -mx-2 rounded-[10px]"
-                    >
-                      <div className="flex items-start gap-3 min-w-0">
-                        {t.completed ? (
-                          <CheckSquare className="w-4 h-4 text-[#16A34A] mt-0.5 shrink-0" />
-                        ) : (
-                          <Square className="w-4 h-4 text-[#5B6270] mt-0.5 shrink-0" />
-                        )}
-                        <div className="min-w-0">
-                          <div
-                            className={`text-[13px] font-medium truncate ${
-                              t.completed ? 'line-through text-[#5B6270]' : 'text-[#111315]'
-                            }`}
-                          >
-                            {t.title}
-                          </div>
-                          <div className="text-[12px] text-[#525866]">
-                            {t.category} · Due {formatDate(t.dueDate)}
+                    <MovingRow as="UiButton" key={t.id}>
+                      <UiButton variant="plain" size="custom"
+                        type="button"
+                        onClick={() => handleToggleTask(t)}
+                        className="w-full py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#F6F7F9]/70 px-2 -mx-2 rounded-[10px]"
+                      >
+                        <div className="flex items-start gap-3 min-w-0">
+                          {t.completed ? (
+                            <CheckSquare className="w-4 h-4 text-[#16A34A] mt-0.5 shrink-0" />
+                          ) : (
+                            <Square className="w-4 h-4 text-[#5B6270] mt-0.5 shrink-0" />
+                          )}
+                          <div className="min-w-0">
+                            <div
+                              className={`text-[13px] font-medium truncate ${
+                                t.completed ? 'line-through text-[#5B6270]' : 'text-[#111315]'
+                              }`}
+                            >
+                              {t.title}
+                            </div>
+                            <div className="text-[12px] text-[#525866]">
+                              {t.category} · Due {formatDate(t.dueDate)}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      <SemanticStatus
-                        tone={t.completed ? 'success' : t.priority === 'High' ? 'warning' : 'neutral'}
-                        label={t.completed ? 'Done' : t.priority}
-                      />
-                    </button>
+                        <SemanticStatus
+                          tone={t.completed ? 'success' : t.priority === 'High' ? 'warning' : 'neutral'}
+                          label={t.completed ? 'Done' : t.priority}
+                        />
+                      </UiButton>
+                    </MovingRow>
                   ))}
                 </div>
               )}
@@ -861,7 +864,7 @@ export function ExhibitorPlanWorkspace({
             />
 
             <form onSubmit={handleCreateTask} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-              <input
+              <Input
                 required
                 minLength={2}
                 value={taskTitle}
@@ -870,13 +873,13 @@ export function ExhibitorPlanWorkspace({
                 aria-label="Task title"
                 className="sm:col-span-5 h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
               />
-              <input
+              <Input
                 value={taskCategory}
                 onChange={(e) => setTaskCategory(e.target.value)}
                 aria-label="Category"
                 className="sm:col-span-3 h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
               />
-              <input
+              <Input
                 type="date"
                 value={taskDueDate}
                 onChange={(e) => setTaskDueDate(e.target.value)}
@@ -889,50 +892,52 @@ export function ExhibitorPlanWorkspace({
               </Button>
             </form>
 
-            {tasks.length === 0 ? (
+            <AnimatePresence initial={false}>{tasks.length === 0 ? (
               <div className="py-8 text-center text-[13px] text-[#525866]">
                 No tasks added yet. Add a custom task above or load the 4-item starter checklist.
               </div>
             ) : (
-              <div className="divide-y divide-[#F2F4F7]">
-                {tasks.map((t) => (
-                  <div key={t.id} className="py-3 flex items-center justify-between gap-3">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleTask(t)}
-                      className="flex min-h-11 items-start gap-3 text-left cursor-pointer min-w-0 flex-1"
-                    >
-                      {t.completed ? (
-                        <CheckSquare className="w-4 h-4 text-[#16A34A] mt-0.5 shrink-0" />
-                      ) : (
-                        <Square className="w-4 h-4 text-[#5B6270] mt-0.5 shrink-0" />
-                      )}
-                      <div className="min-w-0">
-                        <div
-                          className={`text-[14px] font-medium ${
-                            t.completed ? 'line-through text-[#5B6270]' : 'text-[#111315]'
-                          }`}
-                        >
-                          {t.title}
+              <div key="filled" className="divide-y divide-[#F2F4F7]">
+                <AnimatePresence propagate initial={false}>{tasks.map((t) => (
+                  <MovingRow as="div" key={t.id}>
+                    <div className="py-3 flex items-center justify-between gap-3">
+                      <UiButton variant="plain" size="custom"
+                        type="button"
+                        onClick={() => handleToggleTask(t)}
+                        className="flex min-h-11 items-start gap-3 text-left cursor-pointer min-w-0 flex-1"
+                      >
+                        {t.completed ? (
+                          <CheckSquare className="w-4 h-4 text-[#16A34A] mt-0.5 shrink-0" />
+                        ) : (
+                          <Square className="w-4 h-4 text-[#5B6270] mt-0.5 shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <div
+                            className={`text-[14px] font-medium ${
+                              t.completed ? 'line-through text-[#5B6270]' : 'text-[#111315]'
+                            }`}
+                          >
+                            {t.title}
+                          </div>
+                          <div className="text-[12px] text-[#525866]">
+                            {t.category} · {t.assignee} · Due {formatDate(t.dueDate)}
+                          </div>
                         </div>
-                        <div className="text-[12px] text-[#525866]">
-                          {t.category} · {t.assignee} · Due {formatDate(t.dueDate)}
-                        </div>
-                      </div>
-                    </button>
+                      </UiButton>
 
-                    <button
-                      type="button"
-                      aria-label={`Delete task ${t.title}`}
-                      onClick={() => handleDeleteTask(t.id)}
-                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-[#5B6270] hover:bg-[#FEF2F2] hover:text-[#DC2626] cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))}
+                      <UiButton variant="ghost" size="icon"
+                        type="button"
+                        aria-label={`Delete task ${t.title}`}
+                        onClick={() => handleDeleteTask(t.id)}
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-[#5B6270] hover:bg-[#FEF2F2] hover:text-[#DC2626] cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </UiButton>
+                    </div>
+                  </MovingRow>
+                ))}</AnimatePresence>
               </div>
-            )}
+            )}</AnimatePresence>
           </SurfaceCard>
 
           <SurfaceCard className="lg:col-span-4 space-y-4">
@@ -940,7 +945,7 @@ export function ExhibitorPlanWorkspace({
               title="Internal team notes"
               subtitle="Private preparation notes visible only to your company workspace."
             />
-            <textarea
+            <Textarea
               rows={8}
               value={teamNotes}
               onChange={(e) => setTeamNotes(e.target.value)}
@@ -1015,7 +1020,7 @@ export function ExhibitorPlanWorkspace({
                 </span>
               </div>
               <div className="pt-2 flex items-center gap-2">
-                <input
+                <Input
                   type="number"
                   value={plannedBudget}
                   onChange={(e) => setPlannedBudget(Math.max(0, Number(e.target.value) || 0))}
@@ -1036,7 +1041,7 @@ export function ExhibitorPlanWorkspace({
             />
 
             <form onSubmit={handleCreateExpense} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-              <input
+              <Input
                 required
                 minLength={2}
                 value={expTitle}
@@ -1055,7 +1060,7 @@ export function ExhibitorPlanWorkspace({
                   </option>
                 ))}
               </select>
-              <input
+              <Input
                 type="number"
                 min={0}
                 value={expCommitted}
@@ -1073,12 +1078,12 @@ export function ExhibitorPlanWorkspace({
               </Button>
             </form>
 
-            {expenses.length === 0 ? (
+            <AnimatePresence initial={false}>{expenses.length === 0 ? (
               <div className="py-8 text-center text-[13px] text-[#525866]">
                 No expenses recorded yet. Log exhibition space or travel costs above.
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div key="filled" className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
@@ -1089,38 +1094,40 @@ export function ExhibitorPlanWorkspace({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
-                    {expenses.map((ex) => (
-                      <tr key={ex.id} className="h-[44px]">
-                        <td className="py-2.5 pr-3 font-medium text-[#111315]">{ex.title}</td>
-                        <td className="py-2.5 px-3 text-[#525866]">{ex.category}</td>
-                        <td className="py-2.5 px-3 text-right font-mono text-[#111315] tabular-nums">
-                          {formatMoney(ex.committedAmount)}
-                        </td>
-                        <td className="py-2.5 pl-3 text-right">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const result = await confirm({
-                                title: 'Remove expense',
-                                description: `Remove the expense “${ex.title}”? This cannot be undone.`,
-                                confirmLabel: 'Remove expense',
-                                tone: 'danger',
-                              });
-                              if (!result.confirmed) return;
-                              await deleteWorkspaceExpense(workspace.id, ex.id);
-                              await loadAll();
-                            }}
-                            className="p-1 text-[#5B6270] hover:text-[#DC2626] cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    <AnimatePresence propagate initial={false}>{expenses.map((ex) => (
+                      <MovingRow as="tr" key={ex.id}>
+                        <tr className="h-[44px]">
+                          <td className="py-2.5 pr-3 font-medium text-[#111315]">{ex.title}</td>
+                          <td className="py-2.5 px-3 text-[#525866]">{ex.category}</td>
+                          <td className="py-2.5 px-3 text-right font-mono text-[#111315] tabular-nums">
+                            {formatMoney(ex.committedAmount)}
+                          </td>
+                          <td className="py-2.5 pl-3 text-right">
+                            <UiButton variant="ghost" size="icon" aria-label={`Remove expense ${ex.title}`}
+                              type="button"
+                              onClick={async () => {
+                                const result = await confirm({
+                                  title: 'Remove expense',
+                                  description: `Remove the expense “${ex.title}”? This cannot be undone.`,
+                                  confirmLabel: 'Remove expense',
+                                  tone: 'danger',
+                                });
+                                if (!result.confirmed) return;
+                                await deleteWorkspaceExpense(workspace.id, ex.id);
+                                await loadAll();
+                              }}
+                              className="inline-flex size-11 items-center justify-center rounded-lg text-[#5B6270] hover:text-[#DC2626] cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </UiButton>
+                          </td>
+                        </tr>
+                      </MovingRow>
+                    ))}</AnimatePresence>
                   </tbody>
                 </table>
               </div>
-            )}
+            )}</AnimatePresence>
           </SurfaceCard>
         </div>
       ) : activeTab === 'team' ? (
@@ -1135,7 +1142,7 @@ export function ExhibitorPlanWorkspace({
                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="tm-name">
                   Full name
                 </label>
-                <input
+                <Input
                   id="tm-name"
                   required
                   minLength={2}
@@ -1148,7 +1155,7 @@ export function ExhibitorPlanWorkspace({
                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="tm-email">
                   Email address
                 </label>
-                <input
+                <Input
                   id="tm-email"
                   type="email"
                   required
@@ -1161,7 +1168,7 @@ export function ExhibitorPlanWorkspace({
                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="tm-role">
                   Exhibition role
                 </label>
-                <input
+                <Input
                   id="tm-role"
                   required
                   value={memberRole}
@@ -1188,18 +1195,20 @@ export function ExhibitorPlanWorkspace({
             ) : (
               <div className="divide-y divide-[#F2F4F7] text-[13px]">
                 {team.map((m) => (
-                  <div key={m.id} className="py-3 flex items-center justify-between">
-                    <div>
-                      <div className="font-medium text-[#111315]">{m.name}</div>
-                      <div className="text-[12px] text-[#525866]">
-                        {m.roleTitle} · {m.email}
+                  <MovingRow as="div" key={m.id}>
+                    <div className="py-3 flex items-center justify-between">
+                      <div>
+                        <div className="font-medium text-[#111315]">{m.name}</div>
+                        <div className="text-[12px] text-[#525866]">
+                          {m.roleTitle} · {m.email}
+                        </div>
                       </div>
+                      <SemanticStatus
+                        tone={m.status === 'active' ? 'success' : 'warning'}
+                        label={m.status}
+                      />
                     </div>
-                    <SemanticStatus
-                      tone={m.status === 'active' ? 'success' : 'warning'}
-                      label={m.status}
-                    />
-                  </div>
+                  </MovingRow>
                 ))}
               </div>
             )}
@@ -1270,7 +1279,7 @@ export function ExhibitorPlanWorkspace({
                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="doc-title">
                   Document title
                 </label>
-                <input
+                <Input
                   id="doc-title"
                   required
                   minLength={2}
@@ -1301,7 +1310,7 @@ export function ExhibitorPlanWorkspace({
                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="doc-url">
                   Document URL / Reference
                 </label>
-                <input
+                <Input
                   id="doc-url"
                   required
                   value={docUrl}
@@ -1329,31 +1338,33 @@ export function ExhibitorPlanWorkspace({
             ) : (
               <div className="divide-y divide-[#F2F4F7] text-[13px]">
                 {documents.map((d) => (
-                  <div key={d.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <div className="font-medium text-[#111315]">{d.title}</div>
-                      <div className="text-[12px] text-[#525866]">
-                        {d.category} · {d.referenceUrl}
+                  <MovingRow as="div" key={d.id}>
+                    <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <div className="font-medium text-[#111315]">{d.title}</div>
+                        <div className="text-[12px] text-[#525866]">
+                          {d.category} · {d.referenceUrl}
+                        </div>
                       </div>
+                      <select
+                        aria-label={`Approval status for ${d.title}`}
+                        value={d.approvalStatus}
+                        onChange={async (e) => {
+                          await updateDocumentApprovalStatus(
+                            workspace.id,
+                            d.id,
+                            e.target.value as WorkspaceDocument['approvalStatus']
+                          );
+                          await loadAll();
+                        }}
+                        className="min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
+                      >
+                        <option value="Draft">Draft</option>
+                        <option value="Submitted">Submitted</option>
+                        <option value="Approved">Approved</option>
+                      </select>
                     </div>
-                    <select
-                      aria-label={`Approval status for ${d.title}`}
-                      value={d.approvalStatus}
-                      onChange={async (e) => {
-                        await updateDocumentApprovalStatus(
-                          workspace.id,
-                          d.id,
-                          e.target.value as WorkspaceDocument['approvalStatus']
-                        );
-                        await loadAll();
-                      }}
-                      className="min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
-                    >
-                      <option value="Draft">Draft</option>
-                      <option value="Submitted">Submitted</option>
-                      <option value="Approved">Approved</option>
-                    </select>
-                  </div>
+                  </MovingRow>
                 ))}
               </div>
             )}
@@ -1363,7 +1374,3 @@ export function ExhibitorPlanWorkspace({
     </div>
   );
 }
-
-
-
-

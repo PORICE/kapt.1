@@ -1,3 +1,7 @@
+import { MovingRow } from '@/components/motion/MovingRow'
+import { CountUp } from '@/components/motion/CountUp'
+import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import { LockKeyhole } from 'lucide-react';
@@ -208,7 +212,7 @@ export function PartnerDashboardPanel({
             {{ overview: 'Overview', enquiries: 'Stand briefs', quotations: 'Stand quotations', projects: 'Projects', commissions: 'Commissions', profile: 'Profile' }[activeTab]}
           </h1>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <SemanticStatus
             tone={isVerifiedPartner ? 'success' : 'warning'}
             label={isVerifiedPartner ? 'Verified Stand Builder' : 'Pending verification'}
@@ -250,28 +254,28 @@ export function PartnerDashboardPanel({
                 <SurfaceCard padding="p-4" className="kapt-priority">
                   <div className="text-[13px] font-medium text-[#525866]">New stand briefs</div>
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    {formatNumber(briefs.length)}
+                    <CountUp>{formatNumber(briefs.length)}</CountUp>
                   </div>
                   <div className="text-[12px] text-[#5B6270] mt-1">Open RFQ briefs</div>
                 </SurfaceCard>
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Quotes sent</div>
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    {formatNumber(quotations.length)}
+                    <CountUp>{formatNumber(quotations.length)}</CountUp>
                   </div>
                   <div className="text-[12px] text-[#5B6270] mt-1">Active tenders</div>
                 </SurfaceCard>
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Active builds</div>
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    {formatNumber(projects.length)}
+                    <CountUp>{formatNumber(projects.length)}</CountUp>
                   </div>
                   <div className="text-[12px] text-[#15803D] mt-1">In progress</div>
                 </SurfaceCard>
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">10% KAPT fee</div>
                   <div className="font-display text-[26px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    {formatMoney(totalCommissionDue)}
+                    <CountUp>{formatMoney(totalCommissionDue)}</CountUp>
                   </div>
                   <div className="text-[12px] text-[#5B6270] mt-1">Success fee only</div>
                 </SurfaceCard>
@@ -338,27 +342,29 @@ export function PartnerDashboardPanel({
               ) : (
                 <div className="divide-y divide-[#F2F4F7] text-[13px]">
                   {briefs.slice(0, 4).map((b) => (
-                    <div key={b.id} className="py-3.5 flex items-center justify-between gap-4">
-                      <div className="min-w-0">
-                        <div className="font-semibold text-[#111315] truncate">
-                          {b.companyName} · {b.exhibitionName}
+                    <MovingRow as="div" key={b.id}>
+                      <div className="py-3.5 flex items-center justify-between gap-4">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-[#111315] truncate">
+                            {b.companyName} · {b.exhibitionName}
+                          </div>
+                          <div className="text-[12px] text-[#525866]">
+                            {b.standDimensions} · {b.budgetRange}
+                          </div>
                         </div>
-                        <div className="text-[12px] text-[#525866]">
-                          {b.standDimensions} · {b.budgetRange}
-                        </div>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          disabled={!activePartner || !isVerifiedPartner}
+                          onClick={() => {
+                            setSelectedBrief(b);
+                            onTabChange('enquiries');
+                          }}
+                        >
+                          Quote brief
+                        </Button>
                       </div>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        disabled={!activePartner || !isVerifiedPartner}
-                        onClick={() => {
-                          setSelectedBrief(b);
-                          onTabChange('enquiries');
-                        }}
-                      >
-                        Quote brief
-                      </Button>
-                    </div>
+                    </MovingRow>
                   ))}
                 </div>
               )}
@@ -404,29 +410,30 @@ export function PartnerDashboardPanel({
             ) : (
               <div className="divide-y divide-[#F2F4F7] text-[13px]">
                 {briefs.map((b) => (
-                  <div
-                    key={b.id}
-                    className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div className="space-y-1">
-                      <div className="font-semibold text-[#111315]">
-                        {b.companyName} · {b.exhibitionName}
-                      </div>
-                      <div className="text-[12px] text-[#525866]">
-                        {b.standDimensions} · Target {b.budgetRange}
-                      </div>
-                      <div className="text-[12px] text-[#5B6270]">{b.designPreferences}</div>
-                    </div>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      disabled={!activePartner || !isVerifiedPartner}
-                      onClick={() => setSelectedBrief(b)}
+                  <MovingRow as="div" key={b.id}>
+                    <div
+                      className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
-                      <Hammer className="w-3.5 h-3.5" />
-                      Quote brief
-                    </Button>
-                  </div>
+                      <div className="space-y-1">
+                        <div className="font-semibold text-[#111315]">
+                          {b.companyName} · {b.exhibitionName}
+                        </div>
+                        <div className="text-[12px] text-[#525866]">
+                          {b.standDimensions} · Target {b.budgetRange}
+                        </div>
+                        <div className="text-[12px] text-[#5B6270]">{b.designPreferences}</div>
+                      </div>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={!activePartner || !isVerifiedPartner}
+                        onClick={() => setSelectedBrief(b)}
+                      >
+                        <Hammer className="w-3.5 h-3.5" />
+                        Quote brief
+                      </Button>
+                    </div>
+                  </MovingRow>
                 ))}
               </div>
             )}
@@ -442,13 +449,13 @@ export function PartnerDashboardPanel({
               }
             />
             {selectedBrief ? (
-              <form onSubmit={handleSubmitQuote} className="space-y-4">
+              <form data-reveal="" onSubmit={handleSubmitQuote} className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="q-amt">
                       Contract amount (USD)
                     </label>
-                    <input
+                    <Input
                       id="q-amt"
                       type="number"
                       min={100}
@@ -463,7 +470,7 @@ export function PartnerDashboardPanel({
                     <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="q-days">
                       Turnaround (days)
                     </label>
-                    <input
+                    <Input
                       id="q-days"
                       type="number"
                       min={1}
@@ -479,7 +486,7 @@ export function PartnerDashboardPanel({
                   <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="q-scope">
                     Deliverables & scope summary
                   </label>
-                  <textarea
+                  <Textarea
                     id="q-scope"
                     rows={4}
                     required
@@ -540,30 +547,32 @@ export function PartnerDashboardPanel({
                 </thead>
                 <tbody className="divide-y divide-[#F2F4F7]">
                   {quotations.map((q) => (
-                    <tr key={q.id} className="h-[52px]">
-                      <td className="py-3 pr-4">
-                        <div className="font-medium text-[#111315]">{q.partnerName}</div>
-                        <div className="text-[12px] text-[#525866]">{q.scopeSummary}</div>
-                      </td>
-                      <td className="py-3 px-3 font-mono text-[13px] tabular-nums text-[#525866]">
-                        {formatPlural(q.deliveryDays, 'day')}
-                      </td>
-                      <td className="py-3 px-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
-                        {formatMoney(q.amount)}
-                      </td>
-                      <td className="py-3 pl-3 text-right">
-                        <SemanticStatus
-                          tone={
-                            q.status === 'Accepted'
-                              ? 'success'
-                              : q.status === 'Declined'
-                              ? 'danger'
-                              : 'warning'
-                          }
-                          label={q.status}
-                        />
-                      </td>
-                    </tr>
+                    <MovingRow as="tr" key={q.id}>
+                      <tr className="h-[52px]">
+                        <td className="py-3 pr-4">
+                          <div className="font-medium text-[#111315]">{q.partnerName}</div>
+                          <div className="text-[12px] text-[#525866]">{q.scopeSummary}</div>
+                        </td>
+                        <td className="py-3 px-3 font-mono text-[13px] tabular-nums text-[#525866]">
+                          {formatPlural(q.deliveryDays, 'day')}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
+                          {formatMoney(q.amount)}
+                        </td>
+                        <td className="py-3 pl-3 text-right">
+                          <SemanticStatus
+                            tone={
+                              q.status === 'Accepted'
+                                ? 'success'
+                                : q.status === 'Declined'
+                                ? 'danger'
+                                : 'warning'
+                            }
+                            label={q.status}
+                          />
+                        </td>
+                      </tr>
+                    </MovingRow>
                   ))}
                 </tbody>
               </table>
@@ -583,50 +592,51 @@ export function PartnerDashboardPanel({
           ) : (
             <div className="divide-y divide-[#F2F4F7] text-[13px]">
               {projects.map((p) => (
-                <div
-                  key={p.id}
-                  className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
-                >
-                  <div>
-                    <div className="font-semibold text-[#111315]">
-                      {p.exhibitorCompany} · {p.exhibitionName}
-                    </div>
-                    <div className="text-[12px] text-[#525866] mt-0.5 tabular-nums">
-                      Contract {formatMoney(p.contractValue)} · Net proceeds{' '}
-                      {formatMoney(p.builderNetProceeds)} · KAPT commission{' '}
-                      {formatMoney(p.commissionAmount)}
-                    </div>
-                  </div>
-
-                  <select
-                    aria-label={`Project stage for ${p.exhibitorCompany}`}
-                    disabled={busyId === p.id}
-                    value={p.stage}
-                    onChange={async (e) => {
-                      setBusyId(p.id);
-                      try {
-                        await updateProjectStage({
-                          project: p,
-                          stage: e.target.value as ProjectStage,
-                          actorUid: user.uid,
-                          actorName: user.displayName || p.partnerName,
-                        });
-                        await loadData();
-                      } catch (err) {
-                        notify.error(getErrorMessage(err));
-                      } finally {
-                        setBusyId(null);
-                      }
-                    }}
-                    className="min-h-11 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
+                <MovingRow as="div" key={p.id}>
+                  <div
+                    className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
                   >
-                    {PROJECT_STAGES.map((st) => (
-                      <option key={st} value={st}>
-                        {st}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                    <div>
+                      <div className="font-semibold text-[#111315]">
+                        {p.exhibitorCompany} · {p.exhibitionName}
+                      </div>
+                      <div className="text-[12px] text-[#525866] mt-0.5 tabular-nums">
+                        Contract {formatMoney(p.contractValue)} · Net proceeds{' '}
+                        {formatMoney(p.builderNetProceeds)} · KAPT commission{' '}
+                        {formatMoney(p.commissionAmount)}
+                      </div>
+                    </div>
+
+                    <select
+                      aria-label={`Project stage for ${p.exhibitorCompany}`}
+                      disabled={busyId === p.id}
+                      value={p.stage}
+                      onChange={async (e) => {
+                        setBusyId(p.id);
+                        try {
+                          await updateProjectStage({
+                            project: p,
+                            stage: e.target.value as ProjectStage,
+                            actorUid: user.uid,
+                            actorName: user.displayName || p.partnerName,
+                          });
+                          await loadData();
+                        } catch (err) {
+                          notify.error(getErrorMessage(err));
+                        } finally {
+                          setBusyId(null);
+                        }
+                      }}
+                      className="min-h-11 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
+                    >
+                      {PROJECT_STAGES.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </MovingRow>
               ))}
             </div>
           )}
@@ -654,33 +664,35 @@ export function PartnerDashboardPanel({
                 </thead>
                 <tbody className="divide-y divide-[#F2F4F7]">
                   {commissions.map((c) => (
-                    <tr key={c.id} className="h-[52px]">
-                      <td className="py-3 pr-4">
-                        <div className="font-mono font-medium text-[#111315] flex items-center gap-1.5">
-                          <Receipt className="w-3.5 h-3.5 text-[#525866]" />
-                          {c.invoiceNumber}
-                        </div>
-                        <div className="text-[12px] text-[#5B6270]">{c.exhibitionName}</div>
-                      </td>
-                      <td className="py-3 px-3 text-right font-mono tabular-nums text-[#525866]">
-                        {formatMoney(c.contractValue)}
-                      </td>
-                      <td className="py-3 px-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
-                        {formatMoney(c.commissionAmount)}
-                      </td>
-                      <td className="py-3 pl-3 text-right">
-                        <SemanticStatus
-                          tone={
-                            c.paymentStatus === 'Paid'
-                              ? 'success'
-                              : c.paymentStatus === 'Overdue' || c.paymentStatus === 'Disputed'
-                              ? 'danger'
-                              : 'warning'
-                          }
-                          label={c.paymentStatus}
-                        />
-                      </td>
-                    </tr>
+                    <MovingRow as="tr" key={c.id}>
+                      <tr className="h-[52px]">
+                        <td className="py-3 pr-4">
+                          <div className="font-mono font-medium text-[#111315] flex items-center gap-1.5">
+                            <Receipt className="w-3.5 h-3.5 text-[#525866]" />
+                            {c.invoiceNumber}
+                          </div>
+                          <div className="text-[12px] text-[#5B6270]">{c.exhibitionName}</div>
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono tabular-nums text-[#525866]">
+                          {formatMoney(c.contractValue)}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
+                          {formatMoney(c.commissionAmount)}
+                        </td>
+                        <td className="py-3 pl-3 text-right">
+                          <SemanticStatus
+                            tone={
+                              c.paymentStatus === 'Paid'
+                                ? 'success'
+                                : c.paymentStatus === 'Overdue' || c.paymentStatus === 'Disputed'
+                                ? 'danger'
+                                : 'warning'
+                            }
+                            label={c.paymentStatus}
+                          />
+                        </td>
+                      </tr>
+                    </MovingRow>
                   ))}
                 </tbody>
               </table>
@@ -698,7 +710,7 @@ export function PartnerDashboardPanel({
               <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="p-comp">
                 Company name
               </label>
-              <input
+              <Input
                 id="p-comp"
                 required
                 value={companyName}
@@ -710,7 +722,7 @@ export function PartnerDashboardPanel({
               <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="p-loc">
                 Service locations
               </label>
-              <input
+              <Input
                 id="p-loc"
                 required
                 value={locations}
@@ -722,7 +734,7 @@ export function PartnerDashboardPanel({
               <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="p-cap">
                 Core capabilities
               </label>
-              <input
+              <Input
                 id="p-cap"
                 required
                 value={capabilities}
@@ -734,7 +746,7 @@ export function PartnerDashboardPanel({
               <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="p-port">
                 Portfolio highlight
               </label>
-              <textarea
+              <Textarea
                 id="p-port"
                 rows={3}
                 required
@@ -758,7 +770,3 @@ export function PartnerDashboardPanel({
     </div>
   );
 }
-
-
-
-

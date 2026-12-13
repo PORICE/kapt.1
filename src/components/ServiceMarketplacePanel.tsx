@@ -1,3 +1,14 @@
+import { MovingRow } from '@/components/motion/MovingRow'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { ChoicePicker } from '@/components/ui/choice-picker'
+import { useId } from 'react'
+import { useForm } from 'react-hook-form'
+import { z } from 'zod'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Field } from '../design-system/components/Primitives'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { notify, useConfirm } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import { formatMoneyCode } from '../utils/format';
@@ -124,32 +135,66 @@ function QuoteRequestList({
       {(requests) => (
         <ul className="grid gap-4">
           {[...requests].sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0)).map((request) => (
-            <li key={request.id} className="min-w-0 space-y-4 rounded-[14px] border border-[#E5E7EB] p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h4 className="text-lg font-semibold text-[#111315]">{request.serviceTitle}</h4>
-                  <p className={mutedClass}>{request.providerName} · {request.companyName} · {request.exhibitionName}</p>
+            <MovingRow as="li" key={request.id}>
+              <li className="min-w-0 space-y-4 rounded-[14px] border border-[#E5E7EB] p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h4 className="text-lg font-semibold text-[#111315]">{request.serviceTitle}</h4>
+                    <p className={mutedClass}>{request.providerName} · {request.companyName} · {request.exhibitionName}</p>
+                  </div>
+                  <SemanticStatus
+                    tone={request.status === 'Quoted' ? 'success' : request.status === 'Requested' ? 'warning' : 'neutral'}
+                    label={request.status === 'Requested' ? 'Awaiting provider quote' : request.status === 'Quoted' ? (providerView ? 'Quote sent' : 'Quote received') : 'Withdrawn'}
+                  />
                 </div>
-                <SemanticStatus
-                  tone={request.status === 'Quoted' ? 'success' : request.status === 'Requested' ? 'warning' : 'neutral'}
-                  label={request.status === 'Requested' ? 'Awaiting provider quote' : request.status === 'Quoted' ? (providerView ? 'Quote sent' : 'Quote received') : 'Withdrawn'}
-                />
-              </div>
-              <p className="whitespace-pre-wrap break-words text-sm text-[#525866]">{request.details}</p>
-              {request.quote && (
-                <div className="rounded-xl bg-[#F6F7F9] p-3 text-sm">
-                  <p className={mutedClass}>Quoted amount</p>
-                  <p className="text-2xl font-semibold tabular-nums tracking-tight">{formatMoneyCode(request.quote.amount, request.quote.currency)}</p>
-                  <p className="mt-3 border-t border-[#E5E7EB] pt-3 whitespace-pre-wrap break-words text-[#525866]">{request.quote.terms}</p>
-                </div>
-              )}
-              {request.status === 'Requested' && action?.(request)}
-            </li>
+                <p className="whitespace-pre-wrap break-words text-sm text-[#525866]">{request.details}</p>
+                {request.quote && (
+                  <div className="rounded-xl bg-[#F6F7F9] p-3 text-sm">
+                    <p className={mutedClass}>Quoted amount</p>
+                    <p className="text-2xl font-semibold tabular-nums tracking-tight">{formatMoneyCode(request.quote.amount, request.quote.currency)}</p>
+                    <p className="mt-3 border-t border-[#E5E7EB] pt-3 whitespace-pre-wrap break-words text-[#525866]">{request.quote.terms}</p>
+                  </div>
+                )}
+                {request.status === 'Requested' && action?.(request)}
+              </li>
+            </MovingRow>
           ))}
         </ul>
       )}
     </FeedContents>
   );
+}
+
+const requestSchema = z.object({
+  details: z.string().trim().min(10, 'Describe your requirements in at least 10 characters.').max(2000)
+})
+
+function RequestEditor({ initial, onDraft, onSend, busy, onCancel }: {
+  initial: string
+  onDraft: (value: string) => void
+  onSend: (details: string) => Promise<void>
+  busy: boolean
+  onCancel: () => void
+}) {
+  const id = useId()
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<z.infer<typeof requestSchema>>({
+    defaultValues: { details: initial }, resolver: zodResolver(requestSchema)
+  })
+  const pending = busy || isSubmitting
+  return (
+    <form data-reveal="" className="space-y-4 rounded-[14px] bg-background p-4" noValidate onSubmit={handleSubmit(data => onSend(data.details))}>
+      <Field id={id} label="What do you need?" required hint="Enter 10 to 2,000 characters." error={errors.details?.message}>
+        <Textarea id={id} required minLength={10} maxLength={2000} rows={4} className={fieldClass}
+          {...register('details', {onChange: event => onDraft(event.target.value)})}
+          aria-invalid={!!errors.details} aria-describedby={id + (errors.details ? '-error' : '-hint')}
+          placeholder="Include dates, quantities, and any service requirements." />
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" type="submit" loading={pending}>{pending ? 'Sending…' : 'Send quote request'}</Button>
+        <Button size="sm" variant="secondary" disabled={pending} onClick={onCancel}>Cancel</Button>
+      </div>
+    </form>
+  )
 }
 
 export function ExhibitorServiceDirectory({ workspace, userId, canRequest }: {
@@ -168,9 +213,7 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest }: {
   const confirm = useConfirm();
 
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  async function sendRequest(event: FormEvent<HTMLFormElement>, listing: ServiceListing) {
-    event.preventDefault();
-    const details = String(new FormData(event.currentTarget).get('details')).trim();
+  async function sendRequest(details: string, listing: ServiceListing) {
     if (!canRequest) return;
     if (details.length < 10) {
       showError('Add at least 10 characters describing what you need.');
@@ -193,15 +236,19 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest }: {
         <div className="mb-5 grid gap-3 sm:grid-cols-[2fr_1fr]">
           <label className={labelClass}>
             Search services
-            <input disabled={listings.state !== 'ready'} type="search" className={fieldClass} value={search} onChange={(event) => setSearch(event.target.value)} />
+            <Input disabled={listings.state !== 'ready'} type="search" className={fieldClass} value={search} onChange={(event) => setSearch(event.target.value)} />
           </label>
-          <label className={labelClass}>
-            Category
-            <select disabled={listings.state !== 'ready'} className={fieldClass} value={category} onChange={(event) => setCategory(event.target.value)}>
-              <option value="">All categories</option>
-              <CategoryOptions />
-            </select>
-          </label>
+          <div className={labelClass}>
+            <label htmlFor="service-category-filter">Category</label>
+            <Select disabled={listings.state !== 'ready'} value={category || 'all-categories'}
+              onValueChange={value => setCategory(value === 'all-categories' ? '' : value)}>
+              <SelectTrigger className="min-h-11 w-full bg-card" id="service-category-filter"><SelectValue /></SelectTrigger>
+              <SelectContent position="popper" className="max-h-[min(60dvh,320px)]">
+                <SelectItem className="min-h-11" value="all-categories">All categories</SelectItem>
+                {Object.entries(SERVICE_CATEGORIES).map(([id, label]) => <SelectItem className="min-h-11" key={id} value={id}>{label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
         {!canRequest && <p className={`mb-4 ${mutedClass}`}>Quote requests require an active exhibition workspace.</p>}
         {notice}
@@ -217,30 +264,23 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest }: {
             return (
               <div className="mt-4 grid items-start gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))]">
                 {matches.map((listing) => (
-                  <article key={listing.id} className="min-w-0 space-y-4 rounded-2xl border border-[#E5E7EB] p-4">
-                    <p className={mutedClass}>{SERVICE_CATEGORIES[listing.category]} · {listing.location}</p>
-                    <div>
-                      <h4 className="text-lg font-semibold text-[#111315]">{listing.title}</h4>
-                      <p className={mutedClass}>{listing.providerName}</p>
-                    </div>
-                    <p className="whitespace-pre-wrap break-words text-sm text-[#525866]">{listing.description}</p>
-                    {canRequest && listing.providerUid !== userId && (selected === listing.id ? (
-                      <form className="space-y-4 rounded-[14px] bg-[#F6F7F9] p-4" onSubmit={(event) => void sendRequest(event, listing)}>
-                        <label className={labelClass}>
-                          <span>What do you need? <span aria-hidden="true" className="text-[#B42318]">*</span></span>
-                          <span className={mutedClass}>Enter 10 to 2,000 characters.</span>
-                          <textarea value={drafts[listing.id] ?? ''} onChange={event => setDrafts({ ...drafts, [listing.id]: event.target.value })} name="details" className={fieldClass} required minLength={10} maxLength={2000} rows={4}
-                            placeholder="Include dates, quantities, and any service requirements." />
-                        </label>
-                        <div className="flex flex-wrap gap-2">
-                          <Button size="sm" type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send quote request'}</Button>
-                          <Button size="sm" variant="secondary" disabled={busy} onClick={() => setSelected(undefined)}>Cancel</Button>
-                        </div>
-                      </form>
-                    ) : (
-                      <Button size="sm" variant="secondary" disabled={busy} onClick={() => setSelected(listing.id)}>Request a quote</Button>
-                    ))}
-                  </article>
+                  <MovingRow as="article" key={listing.id}>
+                    <article className="min-w-0 space-y-4 rounded-2xl border border-[#E5E7EB] p-4">
+                      <p className={mutedClass}>{SERVICE_CATEGORIES[listing.category]} · {listing.location}</p>
+                      <div>
+                        <h4 className="text-lg font-semibold text-[#111315]">{listing.title}</h4>
+                        <p className={mutedClass}>{listing.providerName}</p>
+                      </div>
+                      <p className="whitespace-pre-wrap break-words text-sm text-[#525866]">{listing.description}</p>
+                      {canRequest && listing.providerUid !== userId && (selected === listing.id ? (
+                        <RequestEditor key={listing.id} busy={busy} initial={drafts[listing.id] ?? ''}
+                          onDraft={value => setDrafts(current => ({...current,[listing.id]:value}))}
+                          onSend={details => sendRequest(details, listing)} onCancel={() => setSelected(undefined)} />
+                      ) : (
+                        <Button size="sm" variant="secondary" disabled={busy} data-magnetic="" onClick={() => setSelected(listing.id)}>Request a quote</Button>
+                      ))}
+                    </article>
+                  </MovingRow>
                 ))}
               </div>
             );
@@ -304,24 +344,24 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
       {notice}
       <QuoteRequestList providerView feed={requests} empty="No quote requests have been sent to your service listings." action={(request) => (
         selected === request.id ? (
-          <form className="max-w-xl space-y-4 rounded-[14px] bg-[#F6F7F9] p-4" onSubmit={(event) => void sendQuote(event, request)}>
+          <form data-reveal="" className="max-w-xl space-y-4 rounded-[14px] bg-[#F6F7F9] p-4" onSubmit={(event) => void sendQuote(event, request)}>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className={labelClass}><span>Quote amount <span aria-hidden="true" className="text-[#B42318]">*</span></span>
-                <input value={drafts[request.id]?.amount ?? ''} onChange={event => editDraft(request.id, 'amount', event.target.value)} name="amount" type="number" className={fieldClass} required min="0.01" max="1000000000" step="0.01" />
+                <Input value={drafts[request.id]?.amount ?? ''} onChange={event => editDraft(request.id, 'amount', event.target.value)} name="amount" type="number" className={fieldClass} required min="0.01" max="1000000000" step="0.01" />
               </label>
               <label className={labelClass}><span>Currency <span aria-hidden="true" className="text-[#B42318]">*</span></span>
-                <input value={drafts[request.id]?.currency ?? ''} onChange={event => editDraft(request.id, 'currency', event.target.value)} name="currency" className={fieldClass} required pattern="[A-Za-z]{3}" maxLength={3} placeholder="KES" />
+                <Input value={drafts[request.id]?.currency ?? ''} onChange={event => editDraft(request.id, 'currency', event.target.value)} name="currency" className={fieldClass} required pattern="[A-Za-z]{3}" maxLength={3} placeholder="KES" />
               </label>
             </div>
             <label className={labelClass}><span>Scope and terms <span aria-hidden="true" className="text-[#B42318]">*</span></span>
-              <textarea value={drafts[request.id]?.terms ?? ''} onChange={event => editDraft(request.id, 'terms', event.target.value)} name="terms" className={fieldClass} required minLength={10} maxLength={2000} rows={4} />
+              <Textarea value={drafts[request.id]?.terms ?? ''} onChange={event => editDraft(request.id, 'terms', event.target.value)} name="terms" className={fieldClass} required minLength={10} maxLength={2000} rows={4} />
             </label>
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" size="sm" disabled={busy}>{busy ? 'Sending…' : 'Send quote'}</Button>
+              <Button type="submit" size="sm" loading={busy}>{busy ? 'Sending…' : 'Send quote'}</Button>
               <Button size="sm" variant="secondary" disabled={busy} onClick={() => setSelected(undefined)}>Cancel</Button>
             </div>
           </form>
-        ) : <Button size="sm" disabled={busy} onClick={() => setSelected(request.id)}>Respond with quote</Button>
+        ) : <Button size="sm" disabled={busy} data-magnetic="" onClick={() => setSelected(request.id)}>Respond with quote</Button>
       )} />
     </SurfaceCard>
   );
@@ -335,10 +375,15 @@ export function AdminServiceMarketplace() {
   const providers = providerFeed.state === 'ready' ? providerFeed.records : [];
   const { busy, notice, run, showError } = useMarketplaceWrite();
 
+  const [providerUid, setProviderUid] = useState('');
   async function saveListing(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
+    if (!editing && !providers.some(provider => provider.uid === providerUid)) {
+      showError('Select a verified partner.');
+      return;
+    }
     const title = String(data.get('title')).trim();
     const providerName = String(data.get('providerName')).trim();
     const location = String(data.get('location')).trim();
@@ -358,6 +403,7 @@ export function AdminServiceMarketplace() {
       'Could not save the listing. Published listings require a verified provider.',
     )) {
       form.reset();
+      setProviderUid('');
       setEditing(undefined);
     }
   }
@@ -370,22 +416,18 @@ export function AdminServiceMarketplace() {
           {notice}
           <form key={editing?.id ?? 'new'} onSubmit={(event) => void saveListing(event)} className="space-y-3">
             <label className={labelClass}><span>Service title <span aria-hidden="true" className="text-[#B42318]">*</span></span>
-              <input name="title" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.title} />
+              <Input name="title" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.title} />
             </label>
             <label className={labelClass}><span>Provider name <span aria-hidden="true" className="text-[#B42318]">*</span></span>
-              <input name="providerName" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.providerName} />
+              <Input name="providerName" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.providerName} />
             </label>
             {!editing && (
-              <label className={labelClass}><span>Provider account <span aria-hidden="true" className="text-[#B42318]">*</span></span>
-                <select name="providerUid" className={fieldClass} required defaultValue="">
-                  <option value="">Select a verified partner</option>
-                  {providers.map((provider) => (
-                    <option key={provider.uid} value={provider.uid}>
-                      {provider.organisationName ? `${provider.organisationName} · ${provider.displayName}` : provider.displayName}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className={labelClass}>
+                <span>Provider account <span aria-hidden="true" className="text-[#B42318]">*</span></span>
+                <input type="hidden" name="providerUid" value={providerUid} />
+                <ChoicePicker label="Select a verified partner" value={providerUid} onChange={setProviderUid}
+                  options={providers.map(provider => ({ value: provider.uid, label: [provider.organisationName, provider.displayName].filter(Boolean).join(' · ') }))} />
+              </div>
             )}
             {!editing && providerFeed.state === 'loading' && <p role="status" className={mutedClass}>Loading provider accounts…</p>}
             {!editing && providerFeed.state === 'error' && <p role="alert" className="text-sm text-[#B42318]">Could not load provider accounts.</p>}
@@ -396,16 +438,16 @@ export function AdminServiceMarketplace() {
               <select name="category" className={fieldClass} defaultValue={editing?.category}><CategoryOptions /></select>
             </label>
             <label className={labelClass}><span>Service location <span aria-hidden="true" className="text-[#B42318]">*</span></span>
-              <input name="location" className={fieldClass} required minLength={2} maxLength={160} defaultValue={editing?.location} />
+              <Input name="location" className={fieldClass} required minLength={2} maxLength={160} defaultValue={editing?.location} />
             </label>
             <label className={labelClass}><span>Description <span aria-hidden="true" className="text-[#B42318]">*</span></span>
-              <textarea name="description" className={fieldClass} required minLength={10} maxLength={1000} rows={4} defaultValue={editing?.description} />
+              <Textarea name="description" className={fieldClass} required minLength={10} maxLength={1000} rows={4} defaultValue={editing?.description} />
             </label>
             <label className="flex items-center gap-2 text-sm">
-              <input name="active" type="checkbox" defaultChecked={editing?.active ?? true} /> Published in the directory
+              <Checkbox className="size-5" name="active" value="on" defaultChecked={editing?.active ?? true} /> Published in the directory
             </label>
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" size="sm" disabled={busy || (!editing && !providers.length)}>Save listing</Button>
+              <Button type="submit" size="sm" loading={busy} disabled={!editing && !providers.length}>Save listing</Button>
               {editing && <Button size="sm" variant="secondary" disabled={busy} onClick={() => setEditing(undefined)}>Cancel edit</Button>}
             </div>
           </form>
@@ -416,14 +458,16 @@ export function AdminServiceMarketplace() {
             {(records) => (
               <ul className="divide-y divide-[#E5E7EB]">
                 {[...records].sort((a, b) => a.title.localeCompare(b.title)).map((listing) => (
-                  <li key={listing.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                    <div>
-                      <p className="font-semibold">{listing.title}</p>
-                      <p className={mutedClass}>{listing.providerName} · {listing.location}</p>
-                      <SemanticStatus tone={listing.active ? 'success' : 'neutral'} label={listing.active ? 'Published' : 'Hidden'} />
-                    </div>
-                    <Button size="sm" variant="secondary" disabled={busy} onClick={() => setEditing(listing)}>Edit listing</Button>
-                  </li>
+                  <MovingRow as="li" key={listing.id}>
+                    <li className="flex flex-wrap items-center justify-between gap-2 py-3">
+                      <div>
+                        <p className="font-semibold">{listing.title}</p>
+                        <p className={mutedClass}>{listing.providerName} · {listing.location}</p>
+                        <SemanticStatus tone={listing.active ? 'success' : 'neutral'} label={listing.active ? 'Published' : 'Hidden'} />
+                      </div>
+                      <Button size="sm" variant="secondary" disabled={busy} onClick={() => { setProviderUid(''); setEditing(listing) }}>Edit listing</Button>
+                    </li>
+                  </MovingRow>
                 ))}
               </ul>
             )}
@@ -437,5 +481,3 @@ export function AdminServiceMarketplace() {
     </div>
   );
 }
-
-

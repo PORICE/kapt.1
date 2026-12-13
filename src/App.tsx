@@ -1,3 +1,11 @@
+import { MorphIcon } from './components/motion/MorphIcon'
+import { Indicator } from '@/components/motion/Indicator'
+import { MotionProvider } from './components/motion/MotionProvider'
+import { Button as UiButton } from '@/components/ui/button'
+import { Breadcrumb, BreadcrumbList, BreadcrumbSeparator, BreadcrumbItem, BreadcrumbPage } from '@/components/ui/breadcrumb'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Separator } from '@/components/ui/separator'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import React, { useEffect, useRef, useState } from 'react';
 import { HelpCircle, PanelLeftClose, PanelLeftOpen, Menu, X, LayoutDashboard, Store, CalendarDays, Users, FileText, Wallet, ListChecks, Hammer, ChartColumn, Mail, Briefcase, Package, Contact, Bell, ShieldCheck } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -7,22 +15,26 @@ import { KaptLogo, Button, SemanticStatus, SurfaceCard } from './design-system/c
 import { ToolkitProvider, notify } from './design-system/components/Feedback';
 import { AccountMenu } from './components/AccountMenu';
 import { PublicCalendarPage } from './pages/PublicCalendarPage';
-import { OnboardingView } from './pages/OnboardingView';
-import { RoleWorkspacePage } from './pages/RoleWorkspacePage';
-import { AdminTab, SuperAdminPage } from './pages/SuperAdminPage';
+
+
+import type { AdminTab } from './pages/SuperAdminPage';
 import { OrganiserTab } from './components/OrganiserOperationsPanel';
 import { ExhibitorTab } from './components/ExhibitorPlanWorkspace';
 import { PartnerTab } from './components/PartnerDashboardPanel';
-import {
-  FoundationsSection,
-  TypographyAndSpatialSection,
-  SignatureDataVizSection,
-  ComponentsAndTablesSection,
-} from './sections/DesignSystemSections';
-import { RoleBlueprintsSection } from './sections/RoleBlueprintsSection';
+
 import { LegalAcceptancePanel } from './components/LegalAcceptancePanel';
 import { getPublishedLegalVersions } from './firebase/legalService';
 import { getErrorMessage } from './utils/errors';
+
+const ComponentLab = React.lazy(() => import('./components/ComponentLab'))
+const RoleWorkspacePage = React.lazy(() => import('./pages/RoleWorkspacePage').then(m => ({ default: m.RoleWorkspacePage })))
+const SuperAdminPage = React.lazy(() => import('./pages/SuperAdminPage').then(m => ({ default: m.SuperAdminPage })))
+const OnboardingView = React.lazy(() => import('./pages/OnboardingView').then(m => ({ default: m.OnboardingView })))
+const FoundationsSection = React.lazy(() => import('./sections/DesignSystemSections').then(m => ({ default: m.FoundationsSection })))
+const TypographyAndSpatialSection = React.lazy(() => import('./sections/DesignSystemSections').then(m => ({ default: m.TypographyAndSpatialSection })))
+const SignatureDataVizSection = React.lazy(() => import('./sections/DesignSystemSections').then(m => ({ default: m.SignatureDataVizSection })))
+const ComponentsAndTablesSection = React.lazy(() => import('./sections/DesignSystemSections').then(m => ({ default: m.ComponentsAndTablesSection })))
+const RoleBlueprintsSection = React.lazy(() => import('./sections/RoleBlueprintsSection').then(m => ({ default: m.RoleBlueprintsSection })))
 
 type AppPage = 'calendar' | 'workspace' | 'onboarding' | 'admin' | 'design-system';
 
@@ -440,20 +452,22 @@ function KaptAppShell() {
     return <React.Fragment>
       <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#E5E7EB] px-4">
         {compact ? <LayoutDashboard size={21} aria-hidden="true" /> : <KaptLogo variant={activePage === 'admin' ? 'admin' : 'default'} />}
-        {mobile && <button aria-label="Close navigation" className="inline-flex h-11 w-11 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]" onClick={() => drawer.current?.close()}><X size={20} aria-hidden="true" /></button>}
+        {mobile && <UiButton variant="ghost" size="icon" aria-label="Close navigation" className="inline-flex h-11 w-11 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]" onClick={() => drawer.current?.close()}><X size={20} aria-hidden="true" /></UiButton>}
       </div>
-      <nav aria-label="Dashboard modules" className="flex-1 overflow-y-auto p-2">
+      <ScrollArea className="min-h-0 flex-1"><nav aria-label="Dashboard modules" className="p-2">
         {!compact && <p className="px-3 py-4 text-xs font-semibold text-[#525866] capitalize">{effectiveRole === 'super_admin' ? 'Super Admin' : effectiveRole} workspace</p>}
         {groups.map(([label, ids]) => {
           const renderItems = ids.map(id => {
             const item = roleNavItems.find(entry => entry.id === id);
             if (!item) return null;
             const Icon = moduleIcons[id] ?? FileText;
-            return <button key={id} aria-label={item.label} title={compact ? item.label : undefined}
+            const control = <UiButton variant="plain" size="custom" key={id} aria-label={item.label}
               aria-current={item.active ? 'page' : undefined} onClick={() => { item.onClick(); drawer.current?.close(); }}
-              className={`mb-1 flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${compact ? 'justify-center' : ''} ${item.active ? 'bg-[#111315] font-semibold text-white' : 'text-[#525866] hover:bg-[#F6F7F9]'}`}>
+              className={`mb-1 flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${compact ? 'justify-center' : ''} ${item.active ? 'relative isolate font-semibold text-white' : 'text-[#525866] hover:bg-[#F6F7F9]'}`}>
+              {item.active && <Indicator group={mobile ? "mobile-nav" : "desktop-nav"} className="bg-[#111315]" />}
               <Icon size={18} className="shrink-0" aria-hidden="true" />{!compact && item.label}
-            </button>;
+            </UiButton>;
+            return compact ? <Tooltip key={id}><TooltipTrigger asChild>{control}</TooltipTrigger><TooltipContent side="right">{item.label}</TooltipContent></Tooltip> : control;
           });
 
           // On mobile, render "More" as a collapsible disclosure instead of
@@ -473,13 +487,14 @@ function KaptAppShell() {
             {renderItems}
           </div>;
         })}
-      </nav>
+      </nav></ScrollArea>
+      <Separator />
       {activePage === 'workspace' && (profile || isSuperAdmin || demoRole !== 'default') && (
         <div className="shrink-0 border-t border-[#E5E7EB] p-2">
-          <button
+          <UiButton variant="plain" size="custom"
             type="button"
             aria-label="Help & Support"
-            title={compact ? 'Help & Support' : undefined}
+            data-compact-label={compact ? "Help & Support" : undefined}
             aria-haspopup="dialog"
             aria-expanded={supportOpen}
             onClick={() => {
@@ -490,20 +505,20 @@ function KaptAppShell() {
           >
             <HelpCircle size={18} aria-hidden="true" />
             {!compact && 'Help & Support'}
-          </button>
+          </UiButton>
         </div>
       )}
-      {!mobile && <button aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => tablet ? setTabletExpanded(compact) : setCollapsed(!compact)}
+      {!mobile && <UiButton variant="plain" size="custom" data-compact-label={compact ? "Expand sidebar" : undefined} aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => tablet ? setTabletExpanded(compact) : setCollapsed(!compact)}
         className="flex min-h-12 items-center justify-center gap-2 border-t border-[#E5E7EB] text-xs text-[#525866]">
-        {compact ? <PanelLeftOpen size={17} aria-hidden="true" /> : <><PanelLeftClose size={17} aria-hidden="true" />Collapse sidebar</>}
-      </button>}
+        <MorphIcon active={compact} first={PanelLeftClose} second={PanelLeftOpen} />{!compact && "Collapse sidebar"}
+      </UiButton>}
     </React.Fragment>;
   }
 
   const roleLabel = effectiveRole ? ROLE_LABELS[effectiveRole] ?? effectiveRole : 'My account';
 
   return (
-    <div className={`min-h-screen bg-[#F6F7F9] text-[#111315] flex flex-col ${inRoleDashboard ? (compactSidebar ? 'md:pl-[72px]' : 'md:pl-[232px]') : ''}`}>
+    <div className={`kapt-shell min-h-screen bg-[#F6F7F9] text-[#111315] flex flex-col ${inRoleDashboard ? (compactSidebar ? 'md:pl-[72px]' : 'md:pl-[232px]') : ''}`}>
       {/* Skip to content */}
       <a
         href="#kapt-main"
@@ -520,13 +535,12 @@ function KaptAppShell() {
           <span className="font-medium">
             Demo mode — sample data is enabled. These controls do not affect production records.
           </span>
-          <button
+          <UiButton variant="outline" size="sm"
             type="button"
             onClick={handleExitDemoMode}
-            className="inline-flex min-h-11 items-center rounded-[8px] border border-[#FDE68A] bg-white px-3 text-[12px] font-medium text-[#B45309] hover:bg-[#FEF3C7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
           >
             Exit demo mode
-          </button>
+          </UiButton>
         </div>
       )}
 
@@ -540,20 +554,18 @@ function KaptAppShell() {
             current version to keep your workspace in good standing.
           </span>
           <div className="flex items-center gap-2">
-            <button
+            <UiButton variant="outline" size="sm"
               type="button"
               onClick={() => setLegalPanelOpen(true)}
-              className="inline-flex min-h-11 items-center rounded-[8px] bg-[#1D4ED8] px-3 text-[12px] font-medium text-white hover:bg-[#1E40AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
             >
               Review & accept
-            </button>
-            <button
+            </UiButton>
+            <UiButton variant="outline" size="sm"
               type="button"
               onClick={() => setLegalBannerDismissed(true)}
-              className="inline-flex min-h-11 items-center rounded-[8px] border border-[#BFDBFE] bg-white px-3 text-[12px] font-medium text-[#1E40AF] hover:bg-[#DBEAFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
             >
               Later
-            </button>
+            </UiButton>
           </div>
         </div>
       )}
@@ -570,12 +582,12 @@ function KaptAppShell() {
       {/* Single 3-zone Top Bar: swaps seamlessly between Role Dashboard Navigation and Public Visitor Calendar */}
       <header className="w-full bg-white/95 backdrop-blur-md border-b border-[#E5E7EB]/80 sticky top-0 z-30">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
-          {inRoleDashboard && <button aria-label="Open navigation" aria-haspopup="dialog" className="inline-flex h-11 w-11 items-center justify-center rounded-lg border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] md:hidden" onClick={() => drawer.current?.showModal()}><Menu size={18} aria-hidden="true" /></button>}
+          {inRoleDashboard && <UiButton variant="ghost" size="icon" aria-label="Open navigation" aria-haspopup="dialog" className="inline-flex h-11 w-11 items-center justify-center rounded-lg border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] md:hidden" onClick={() => drawer.current?.showModal()}><Menu size={18} aria-hidden="true" /></UiButton>}
           {inRoleDashboard && <span className="min-w-0 flex-1 truncate text-sm font-semibold md:hidden">{roleNavItems.find(item => item.active)?.label}</span>}
-          {inRoleDashboard ? <nav aria-label="Breadcrumb" className="hidden md:block">
-            <ol className="flex items-center gap-1.5 text-[13px] text-[#525866]">
-              <li>
-                <button
+          {inRoleDashboard ? <Breadcrumb aria-label="Breadcrumb" className="hidden md:block">
+            <BreadcrumbList className="gap-1.5 text-[13px] text-[#525866]">
+              <BreadcrumbItem>
+                <UiButton variant="ghost" size="sm" className="px-1"
                   type="button"
                   onClick={() => {
                     if (effectiveRole === 'super_admin') setAdminTab('overview');
@@ -583,17 +595,16 @@ function KaptAppShell() {
                     else if (effectiveRole === 'exhibitor') setExhibitorTab('overview');
                     else if (effectiveRole === 'partner') setPartnerTab('overview');
                   }}
-                  className="inline-flex min-h-11 items-center rounded-[6px] px-1 -mx-1 hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
                 >
                   {roleLabel}
-                </button>
-              </li>
-              <li aria-hidden="true" className="text-[#525866]">/</li>
-              <li aria-current="page" className="font-semibold text-[#111315]">
+                </UiButton>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem><BreadcrumbPage className="font-semibold">
                 {roleNavItems.find(item => item.active)?.label}
-              </li>
-            </ol>
-          </nav> : <a
+              </BreadcrumbPage></BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb> : <a
             href="#top"
             onClick={handleLogoClick}
             className="inline-flex min-h-11 items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] rounded-lg shrink-0"
@@ -608,7 +619,7 @@ function KaptAppShell() {
             className="hidden md:flex items-center gap-1 overflow-x-auto"
           >
             {roleNavItems.map((item) => (
-              <button
+              <UiButton variant="plain" size="custom"
                 key={item.id}
                 type="button"
                 onClick={item.onClick}
@@ -619,7 +630,7 @@ function KaptAppShell() {
                 }`}
               >
                 {item.label}
-              </button>
+              </UiButton>
             ))}
           </nav>}
 
@@ -674,7 +685,7 @@ function KaptAppShell() {
         {roleNavItems.length > 0 && !inRoleDashboard && (
           <div className="md:hidden border-t border-[#F2F4F7] px-4 py-2 flex items-center gap-1 overflow-x-auto">
             {roleNavItems.map((item) => (
-              <button
+              <UiButton variant="plain" size="custom"
                 key={item.id}
                 type="button"
                 onClick={item.onClick}
@@ -683,7 +694,7 @@ function KaptAppShell() {
                 }`}
               >
                 {item.label}
-              </button>
+              </UiButton>
             ))}
           </div>
         )}
@@ -696,6 +707,7 @@ function KaptAppShell() {
         tabIndex={-1}
         className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-8 py-8 outline-none focus:outline-none"
       >
+        <React.Suspense fallback={<p role="status" className="py-6 text-muted-foreground">Loading workspace…</p>}>
         {activePage === 'calendar' && (
           <PublicCalendarPage
             onNavigateWorkspace={() => {
@@ -809,6 +821,7 @@ function KaptAppShell() {
                 </div>
               </div>
             </SurfaceCard>
+            <React.Suspense fallback={<p role="status">Loading preview…</p>}><ComponentLab /></React.Suspense>
             <FoundationsSection />
             <TypographyAndSpatialSection />
             <SignatureDataVizSection />
@@ -816,6 +829,7 @@ function KaptAppShell() {
             <RoleBlueprintsSection />
           </div>
         )}
+        </React.Suspense>
       </main>
 
       <footer className="border-t border-[#E5E7EB]/80 bg-white mt-12">
@@ -845,9 +859,9 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <ToolkitProvider>
+        <MotionProvider><ToolkitProvider>
           <KaptAppShell />
-        </ToolkitProvider>
+        </ToolkitProvider></MotionProvider>
       </AuthProvider>
     </ErrorBoundary>
   );

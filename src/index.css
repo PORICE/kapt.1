@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 :root {
   /* 60% Dominant Neutral Canvas */
@@ -171,7 +172,7 @@ body { font-size: 1rem; line-height: 1.5; }
   min-height: 44px; max-width: 100%; min-width: 0; border-radius: 10px;
   font-size: .875rem; line-height: 1.5;
 }
-:where(main,dialog) textarea { min-height: 112px; }
+:is(main,dialog,[role="dialog"]) textarea[data-slot="textarea"] { min-height: 112px; }
 :where(main,dialog) :is(input,textarea,select):is(:user-invalid,[aria-invalid="true"]) {
   border-color: #B42318; box-shadow: 0 0 0 1px #B42318;
 }
@@ -224,12 +225,212 @@ main[data-dashboard] .grid > * { min-width: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
   main > * { animation: kapt-enter 180ms var(--kapt-ease-settle); }
-  dialog[open]:not(.kapt-drawer), .pointer-events-auto:is([role=status],[role=alert]) { animation: kapt-enter 200ms var(--kapt-ease-settle); }
+  .pointer-events-auto:is([role=status],[role=alert]) { animation: kapt-enter 200ms var(--kapt-ease-settle); }
   .kapt-drawer[open] { animation: kapt-slide 240ms var(--kapt-ease-settle); }
-  button, input, select, textarea { transition: background-color 150ms, border-color 150ms, box-shadow 150ms, scale 150ms; }
-  button:enabled:active { scale: .98; }
+  button, input, select, textarea { transition: background-color 150ms, border-color 150ms, box-shadow 150ms; }
   nav button { transition-duration: 180ms; }
-  @media (hover: hover) {
-    button[aria-pressed]:enabled:hover { translate: 0 -2px; transition: translate 180ms; }
+}
+
+:root {
+  --radius: 10px;
+  --background: var(--kapt-canvas);
+  --foreground: var(--kapt-ink-primary);
+  --card: var(--kapt-surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: var(--foreground);
+  --primary-foreground: #fff;
+  --secondary: var(--kapt-surface-muted);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --muted-foreground: var(--kapt-ink-muted);
+  --accent: var(--kapt-amber-soft);
+  --accent-foreground: #92400E;
+  --destructive: #B42318;
+  --destructive-foreground: #fff;
+  --input: var(--kapt-control-border);
+  --border: var(--kapt-border);
+  --ring: var(--foreground);
+  --chart-1: #2563EB;
+  --chart-2: #15803D;
+  --chart-3: #B45309;
+  --chart-4: #BE185D;
+  --chart-5: #6D28D9;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-lg: var(--radius);
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+}
+
+svg.lucide { stroke-width: 1.75; }
+[data-slot="button"] > svg.lucide { width: 16px; height: 16px; }
+nav button > svg.lucide, button[aria-label]:has(> svg:only-child) > svg.lucide { width: 20px; height: 20px; }
+
+[data-slot="input"], [data-slot="textarea"] { border-radius: 10px; min-height:44px; }
+[data-slot="textarea"] { min-height:112px; }
+:is([data-slot="input"],[data-slot="textarea"]):focus-visible { outline:2px solid var(--ring); outline-offset:2px; box-shadow:none; }
+
+.kapt-table > [data-slot="table-container"] { overflow:visible; }
+.kapt-table :is(th,td) { white-space: normal; }
+.kapt-table [data-slot="table-row"] { border-color:var(--border); }
+
+/* A non-visual animation tells Radix Presence when it can unmount.
+   The actual visual properties use reversible transitions. */
+@keyframes kapt-presence { from { --kapt-present: 1 } to { --kapt-present: 0 } }
+@media (prefers-reduced-motion: no-preference) {
+  .kapt-shell { transition: padding-left 250ms var(--kapt-ease-settle) }
+  .kapt-shell > aside { transition: width 250ms var(--kapt-ease-settle); overflow-x: clip }
+  :is([data-slot="sheet-content"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"],
+      [data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"], [data-slot="popover-content"],
+      [data-slot="select-content"], [data-slot$="-overlay"], [data-slot="tooltip-content"])[data-state] {
+    --travel: translateY(-4px);
+    --speed: 180ms;
+    animation: none;
+    transition: opacity var(--speed), transform var(--speed) var(--kapt-ease-settle);
+    &[data-slot$="-overlay"] { --travel: none }
+    &[data-slot$="dialog-content"] { --travel: scale(.98); --speed: 200ms }
+    &[data-slot="sheet-content"] {
+      --speed: 260ms;
+      --travel: translateX(24px);
+      &[data-side="left"] { --travel: translateX(-24px) }
+      &[data-side="top"] { --travel: translateY(-24px) }
+      &[data-side="bottom"] { --travel: translateY(24px) }
+    }
+    &[data-state="closed"] {
+      animation: kapt-presence var(--speed);
+      opacity: 0;
+      transform: var(--travel);
+      pointer-events: none;
+    }
+    @starting-style { opacity: 0; transform: var(--travel) }
+  }
+  dialog[aria-label="Dashboard navigation"] {
+    transition: opacity 220ms, transform 220ms var(--kapt-ease-settle), display 220ms allow-discrete, overlay 220ms allow-discrete;
+    &:not([open]) { opacity: 0; transform: translateX(-24px); pointer-events: none }
+    @starting-style { opacity: 0; transform: translateX(-24px) }
+  }
+  @supports (interpolate-size: allow-keywords) {
+    details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      block-size: 0;
+      transition: block-size 220ms, content-visibility 220ms allow-discrete;
+    }
+    details[open]::details-content { block-size: auto }
+  }
+}
+
+.kapt-morph > svg { grid-area: 1 / 1 }
+.kapt-morph[data-active=true] > :first-child, .kapt-morph[data-active=false] > :last-child { opacity: 0 }
+@media (prefers-reduced-motion: no-preference) {
+  .kapt-morph > svg { transition: opacity 160ms, rotate 260ms var(--kapt-ease-settle) }
+  .kapt-morph[data-active=true] > :first-child { rotate: 45deg }
+  .kapt-morph[data-active=false] > :last-child { rotate: -45deg }
+  button .lucide-chevron-down, .kapt-plus { transition: rotate 260ms var(--kapt-ease-settle) }
+  button[aria-expanded=true] .lucide-chevron-down { rotate: 180deg }
+}
+.kapt-plus[data-open=true] { rotate: 45deg }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="tooltip-content"][data-state] {
+    clip-path: inset(0);
+    transition: clip-path 200ms var(--kapt-ease-settle), opacity 150ms;
+    &[data-state="closed"] { clip-path: inset(0 100% 0 0) }
+    @starting-style { clip-path: inset(0 100% 0 0) }
+  }
+}
+button[data-compact-label]::after {
+  content: attr(data-compact-label);
+  position: fixed;
+  left: 76px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-radius: 6px;
+  font-size: 12px;
+  padding: 4px 8px;
+  pointer-events: none;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 200ms var(--kapt-ease-settle);
+}
+button[data-compact-label]:focus-visible::after { clip-path: inset(0) }
+@media (hover:hover) and (pointer:fine) {
+  button[data-compact-label]:hover::after { clip-path: inset(0) }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal] {
+    transition: opacity 160ms 60ms, transform 220ms var(--kapt-ease-settle);
+    @starting-style { opacity: 0; transform: translateY(-4px) }
+  }
+}
+
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  [data-magnetic]:enabled {
+    position: relative;
+    translate: var(--mx,0px) var(--my,0px);
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      translate: calc(-1 * var(--mx,0px)) calc(-1 * var(--my,0px));
+    }
+  }
+}
+
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  :is(.kapt-card,[data-spotlight]) {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: inherit;
+      background: radial-gradient(180px circle at var(--spot-x,50%) var(--spot-y,50%), var(--foreground), transparent);
+      opacity: 0;
+      transition: opacity 200ms;
+    }
+    &:has(:focus-visible):not([data-lit])::after { --spot-x: 50%; --spot-y: 50% }
+    &[data-lit]::after, &:has(:focus-visible)::after { opacity: .035 }
+  }
+  [data-spotlight]::after { background: radial-gradient(180px circle at var(--spot-x,50%) var(--spot-y,50%), white, transparent) }
+  [data-spotlight][data-lit]::after { opacity: .06 }
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  @supports (interpolate-size: allow-keywords) {
+    [data-reveal] {
+      interpolate-size: allow-keywords;
+      transition: height 220ms var(--kapt-ease-settle), opacity 160ms 60ms, transform 220ms var(--kapt-ease-settle), overflow 220ms allow-discrete;
+      @starting-style { height: 0; opacity: 0; overflow: clip }
+    }
   }
 }

@@ -1,3 +1,5 @@
+import { DateField } from '@/components/ui/date-field'
+import { Input } from '@/components/ui/input';
 import { notify, useConfirm } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useState } from 'react';
@@ -485,7 +487,7 @@ export function RoleWorkspacePage({
               </legend>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field id="ev-name" label="Exhibition name" required error={createErrors.eventName} className="sm:col-span-2">
-                  <input
+                  <Input
                     id="ev-name"
                     value={eventName}
                     onChange={(e) => setEventName(e.target.value)}
@@ -496,7 +498,7 @@ export function RoleWorkspacePage({
                 </Field>
 
                 <Field id="ev-industry" label="Industry" required error={createErrors.industry}>
-                  <input
+                  <Input
                     id="ev-industry"
                     value={industry}
                     onChange={(e) => setIndustry(e.target.value)}
@@ -505,25 +507,15 @@ export function RoleWorkspacePage({
                   />
                 </Field>
 
-                <div className="grid grid-cols-2 gap-4 sm:col-span-1">
+                <div className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-2">
                   <Field id="ev-start" label="Start date" required error={createErrors.startDate}>
-                    <input
-                      id="ev-start"
-                      type="date"
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                    <DateField id="ev-start" label="start date" value={startDate} onValueChange={setStartDate}
                       {...fieldControlProps('ev-start', { error: createErrors.startDate })}
                     />
                   </Field>
 
                   <Field id="ev-end" label="End date" required error={createErrors.endDate}>
-                    <input
-                      id="ev-end"
-                      type="date"
-                      value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                    <DateField id="ev-end" label="end date" value={endDate} onValueChange={setEndDate}
                       {...fieldControlProps('ev-end', { error: createErrors.endDate })}
                     />
                   </Field>
@@ -537,7 +529,7 @@ export function RoleWorkspacePage({
               </legend>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <Field id="ev-country" label="Country" required error={createErrors.country}>
-                  <input
+                  <Input
                     id="ev-country"
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
@@ -547,7 +539,7 @@ export function RoleWorkspacePage({
                 </Field>
 
                 <Field id="ev-city" label="City" required error={createErrors.city}>
-                  <input
+                  <Input
                     id="ev-city"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
@@ -557,7 +549,7 @@ export function RoleWorkspacePage({
                 </Field>
 
                 <Field id="ev-venue" label="Venue" required error={createErrors.venue}>
-                  <input
+                  <Input
                     id="ev-venue"
                     value={venue}
                     onChange={(e) => setVenue(e.target.value)}
@@ -575,7 +567,7 @@ export function RoleWorkspacePage({
               </legend>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field id="ev-expected" label="Expected exhibitors" required error={createErrors.expectedExhibitors}>
-                  <input
+                  <Input
                     id="ev-expected"
                     type="number"
                     min={1}
@@ -602,7 +594,7 @@ export function RoleWorkspacePage({
 
                 <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Field id="ev-web" label="Official website (optional)" error={createErrors.website}>
-                    <input
+                    <Input
                       id="ev-web"
                       type="url"
                       value={website}
@@ -614,7 +606,7 @@ export function RoleWorkspacePage({
                   </Field>
 
                   <Field id="ev-desc" label="Summary (optional)">
-                    <input
+                    <Input
                       id="ev-desc"
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
@@ -630,7 +622,7 @@ export function RoleWorkspacePage({
               <Button type="button" variant="secondary" onClick={() => { void requestCloseCreate(); }}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" disabled={submitting}>
+              <Button type="submit" variant="primary" loading={submitting}>
                 {submitting ? 'Saving exhibition...' : 'Submit exhibition'}
               </Button>
             </div>
@@ -691,7 +683,7 @@ export function RoleWorkspacePage({
                   </select>
                 </Field>
                 <Field id="join-stand" label="Stand number" required error={joinErrors.standNumber} className="sm:col-span-3">
-                  <input
+                  <Input
                     id="join-stand"
                     value={joinStandNumber}
                     onChange={(e) => setJoinStandNumber(e.target.value)}
@@ -701,7 +693,7 @@ export function RoleWorkspacePage({
                   />
                 </Field>
                 <div className="sm:col-span-3">
-                  <Button type="submit" variant="primary" className="w-full min-h-11" disabled={joining}>
+                  <Button type="submit" variant="primary" className="w-full min-h-11" loading={joining}>
                     <Plus className="w-4 h-4" />
                     {joining ? 'Activating...' : 'Open workspace'}
                   </Button>

@@ -1,3 +1,9 @@
+import { AnimatePresence } from 'motion/react'
+import { MovingRow } from '@/components/motion/MovingRow'
+import { Button as UiButton } from '@/components/ui/button'
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
+import { Pagination } from '@/components/ui/pagination'
+import { Input } from '@/components/ui/input';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Download, Filter, Search, Trash2 } from 'lucide-react';
 import { notify, useConfirm } from './Feedback';
@@ -356,13 +362,12 @@ export function AdminDataTable<T>({
           header: 'Details',
           align: 'right',
           render: (row) => (
-            <button
+            <UiButton variant="outline" size="sm"
               type="button"
               onClick={() => setDetailRow(row)}
-              className="inline-flex min-h-11 items-center rounded-[8px] border border-[#E5E7EB] bg-white px-3 text-[12px] font-medium text-[#111315] transition-colors hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
             >
               View details
-            </button>
+            </UiButton>
           ),
         },
       ]
@@ -378,7 +383,7 @@ export function AdminDataTable<T>({
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5B6270]"
               aria-hidden="true"
             />
-            <input
+            <Input
               type="search"
               value={query}
               onChange={(event) => {
@@ -420,24 +425,23 @@ export function AdminDataTable<T>({
           ))}
 
           {csv && (
-            <button
+            <UiButton variant="outline" size="sm"
               type="button"
               onClick={exportCsv}
               className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-[#E5E7EB] bg-white px-3 text-[13px] font-medium text-[#111315] transition-colors hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Export CSV
-            </button>
+            </UiButton>
           )}
 
           {(query || activeFacetCount > 0) && (
-            <button
+            <UiButton variant="outline" size="sm"
               type="button"
               onClick={clearAll}
-              className="inline-flex min-h-11 items-center rounded-[10px] px-3 text-[13px] font-medium text-[#525866] transition-colors hover:bg-[#F2F4F7] hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
             >
               Clear all
-            </button>
+            </UiButton>
           )}
         </div>
 
@@ -455,27 +459,27 @@ export function AdminDataTable<T>({
                     : 'border-[#E5E7EB] bg-white text-[#111315]'
                 }`}
               >
-                <button
+                <UiButton variant="plain" size="custom"
                   type="button"
                   onClick={() => applySavedView(view)}
                   className="min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-1"
                 >
                   {view.name}
-                </button>
-                <button
+                </UiButton>
+                <UiButton variant="ghost" size="icon"
                   type="button"
                   onClick={() => deleteSavedView(view.id)}
                   aria-label={`Delete saved view ${view.name}`}
                   className="inline-flex h-11 w-11 items-center justify-center rounded-full opacity-70 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
+                </UiButton>
               </span>
             ))}
 
             {savingView ? (
               <span className="inline-flex items-center gap-1">
-                <input
+                <Input
                   value={viewName}
                   onChange={(event) => setViewName(event.target.value)}
                   onKeyDown={(event) => {
@@ -486,29 +490,29 @@ export function AdminDataTable<T>({
                   placeholder="View name"
                   className="min-h-11 rounded-[8px] border border-[#E5E7EB] bg-white px-3 text-[12px] text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
                 />
-                <button
+                <UiButton variant="plain" size="custom"
                   type="button"
                   onClick={saveCurrentView}
                   className="min-h-11 rounded-[8px] bg-[#111315] px-3 text-[12px] font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
                 >
                   Save view
-                </button>
-                <button
+                </UiButton>
+                <UiButton variant="plain" size="custom"
                   type="button"
                   onClick={() => setSavingView(false)}
                   className="min-h-11 rounded-[8px] px-3 text-[12px] text-[#525866] hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
                 >
                   Cancel
-                </button>
+                </UiButton>
               </span>
             ) : (
-              <button
+              <UiButton variant="plain" size="custom"
                 type="button"
                 onClick={() => setSavingView(true)}
                 className="min-h-11 rounded-[8px] border border-dashed border-[#E5E7EB] px-3 text-[12px] font-medium text-[#525866] hover:border-[#111315] hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
               >
                 Save current view
-              </button>
+              </UiButton>
             )}
           </div>
         )}
@@ -525,7 +529,7 @@ export function AdminDataTable<T>({
             {formatNumber(selectedRows.length)} selected
           </span>
           {bulkActions.map((action) => (
-            <button
+            <UiButton variant="outline" size="sm"
               key={action.id}
               type="button"
               disabled={busyActionId === action.id}
@@ -533,15 +537,14 @@ export function AdminDataTable<T>({
               className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-[#E5E7EB] bg-white px-3 text-[13px] font-medium text-[#111315] transition-colors hover:bg-[#F2F4F7] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
             >
               {busyActionId === action.id ? 'Working…' : action.label}
-            </button>
+            </UiButton>
           ))}
-          <button
+          <UiButton variant="outline" size="sm"
             type="button"
             onClick={() => setSelected(new Set())}
-            className="inline-flex min-h-11 items-center rounded-[10px] px-3 text-[13px] text-[#525866] hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
           >
             Clear selection
-          </button>
+          </UiButton>
         </div>
       )}
 
@@ -555,12 +558,12 @@ export function AdminDataTable<T>({
 
       {/* Table */}
       <div className="kapt-table max-h-[70dvh] overflow-auto rounded-xl focus-visible:ring-2" tabIndex={0} role="region" aria-label="Table results">
-        <table className="w-full border-collapse text-left">
+        <Table className="w-full border-collapse text-left">
           <caption className="sr-only">{caption}</caption>
-          <thead>
-            <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
+          <TableHeader>
+            <TableRow className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
               {selectable && (
-                <th scope="col" className="w-10 py-2.5 pr-2">
+                <TableHead scope="col" className="w-10 py-2.5 pr-2">
                   <input
                     type="checkbox"
                     checked={allFilteredSelected}
@@ -568,20 +571,20 @@ export function AdminDataTable<T>({
                     aria-label={`Select all filtered records in ${caption}`}
                     className="h-4 w-4 rounded border-[#E5E7EB] accent-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
                   />
-                </th>
+                </TableHead>
               )}
               {detailColumns.map((column) => {
                 const isSorted = sortKey === column.key;
                 const alignRight = column.align === 'right';
                 return (
-                  <th
+                  <TableHead
                     key={column.key}
                     scope="col"
                     aria-sort={isSorted ? (sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
                     className={`py-2.5 ${alignRight ? 'px-3 text-right' : 'px-3 first:pl-0'} ${column.headerClassName ?? ''}`}
                   >
                     {column.sortValue ? (
-                      <button
+                      <UiButton variant="plain" size="custom"
                         type="button"
                         onClick={() => toggleSort(column.key)}
                         className={`inline-flex min-h-11 items-center gap-1 rounded-[6px] px-1 text-[12px] font-medium hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
@@ -596,57 +599,59 @@ export function AdminDataTable<T>({
                             <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                           )
                         ) : null}
-                      </button>
+                      </UiButton>
                     ) : (
                       column.header
                     )}
-                  </th>
+                  </TableHead>
                 );
               })}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
-            {pageRows.length === 0 ? (
-              <tr>
-                <td
+            </TableRow>
+          </TableHeader>
+          <TableBody className="divide-y divide-[#F2F4F7] text-[13px]">
+            <AnimatePresence initial={false}>{pageRows.length === 0 ? (
+              <TableRow key="empty">
+                <TableCell
                   colSpan={detailColumns.length + (selectable ? 1 : 0)}
                   className="py-8 text-center text-[13px] text-[#525866]"
                 >
                   {emptyMessage}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : (
               pageRows.map((row) => {
                 const key = rowKey(row);
                 return (
-                  <tr key={key} className="h-[52px]">
-                    {selectable && (
-                      <td className="py-3 pr-2">
-                        <input
-                          type="checkbox"
-                          checked={selected.has(key)}
-                          onChange={() => toggleRow(key)}
-                          aria-label={`Select record ${key}`}
-                          className="h-4 w-4 rounded border-[#E5E7EB] accent-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
-                        />
-                      </td>
-                    )}
-                    {detailColumns.map((column) => (
-                      <td
-                        key={column.key}
-                        className={`py-3 ${column.align === 'right' ? 'px-3 text-right' : 'px-3 first:pl-0'} ${
-                          column.cellClassName ?? ''
-                        }`}
-                      >
-                        {column.render(row)}
-                      </td>
-                    ))}
-                  </tr>
+                  <MovingRow as="TableRow" key={key}>
+                    <TableRow className="h-[52px]">
+                      {selectable && (
+                        <TableCell className="py-3 pr-2">
+                          <input
+                            type="checkbox"
+                            checked={selected.has(key)}
+                            onChange={() => toggleRow(key)}
+                            aria-label={`Select record ${key}`}
+                            className="h-4 w-4 rounded border-[#E5E7EB] accent-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+                          />
+                        </TableCell>
+                      )}
+                      {detailColumns.map((column) => (
+                        <TableCell
+                          key={column.key}
+                          className={`py-3 ${column.align === 'right' ? 'px-3 text-right' : 'px-3 first:pl-0'} ${
+                            column.cellClassName ?? ''
+                          }`}
+                        >
+                          {column.render(row)}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  </MovingRow>
                 );
               })
-            )}
-          </tbody>
-        </table>
+            )}</AnimatePresence>
+          </TableBody>
+        </Table>
       </div>
 
       {/* Pagination */}
@@ -670,27 +675,25 @@ export function AdminDataTable<T>({
           </select>
         </label>
 
-        <div className="inline-flex items-center gap-2">
-          <button
+        <Pagination aria-label={caption + " pages"} className="mx-0 w-auto flex-wrap items-center gap-2">
+          <UiButton variant="outline" size="sm"
             type="button"
             disabled={currentPage <= 1}
             onClick={() => setPage((value) => Math.max(1, value - 1))}
-            className="inline-flex min-h-11 items-center rounded-[8px] border border-[#E5E7EB] bg-white px-3 font-medium text-[#111315] transition-colors hover:bg-[#F6F7F9] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
           >
             Previous
-          </button>
+          </UiButton>
           <span className="tabular-nums">
             Page {currentPage} of {totalPages}
           </span>
-          <button
+          <UiButton variant="outline" size="sm"
             type="button"
             disabled={currentPage >= totalPages}
             onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
-            className="inline-flex min-h-11 items-center rounded-[8px] border border-[#E5E7EB] bg-white px-3 font-medium text-[#111315] transition-colors hover:bg-[#F6F7F9] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
           >
             Next
-          </button>
-        </div>
+          </UiButton>
+        </Pagination>
       </div>
     </div>
   );

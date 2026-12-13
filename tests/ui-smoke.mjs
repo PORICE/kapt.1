@@ -36,7 +36,9 @@ export const SERVICE_CATEGORIES = {photo:'Photography'};
 export const serviceListingsQuery = ()=>items;
 export const exhibitorServiceRequestsQuery = ()=>requests;
 export const providerServiceRequestsQuery = ()=>requests;
+let rejectOnce=true;
 export function createServiceQuoteRequest(listing,workspace,user,details) {
+  if (rejectOnce) { rejectOnce=false; throw new Error('Simulated request failure') }
   requests.push({id:'r', serviceTitle:listing.title,providerName:'Fixture',companyName:'Test',exhibitionName:'Expo',status:'Requested',details});
   publish();
 }
@@ -86,12 +88,27 @@ try {
   await search.fill('unmatched');
   await page.getByText('No matching services').waitFor();
   await search.clear();
+  await page.locator('#service-category-filter').click();
+  await page.getByRole('option',{name:'Photography'}).click();
+  await page.locator('#service-category-filter').click();
+  await page.getByRole('option',{name:'All categories'}).click();
   await click('Request a quote');
   assert.equal(await page.locator('[name=details]').evaluate(el=>getComputedStyle(el).fontSize),'16px');
   await click('Send quote request');
   assert.equal(await page.locator('[name=details]').evaluate(el=>el.validity.valueMissing),true);
-  await page.fill('[name=details]','Please photograph our stand. '+ 'A'.repeat(120));
+  await page.fill('[name=details]','Short');
+  await click('Send quote request');
+  await page.getByText('Describe your requirements in at least 10 characters.').waitFor();
+  await click('Cancel');
+  await click('Request a quote');
+  assert.equal(await page.inputValue('[name=details]'),'Short');
+  assert.ok(await page.locator('[name=details]').evaluate(el=>el.offsetHeight>=112));
+  const details = 'Please photograph our stand. '+ 'A'.repeat(120);
+  await page.fill('[name=details]',details);
   await checkWidths('Quote editor and calendar');
+  await click('Send quote request');
+  await page.getByText(/Could not send the request/).waitFor();
+  assert.equal(await page.inputValue('[name=details]'),details);
   await click('Send quote request');
   await click('Respond with quote');
   await page.fill('[name=amount]','45000');

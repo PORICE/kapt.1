@@ -1,3 +1,5 @@
+import { Button as UiButton } from '@/components/ui/button'
+import { Input } from '@/components/ui/input';
 import React, { useState } from 'react';
 import {
   Search,
@@ -149,7 +151,7 @@ export function RoleBlueprintsSection() {
               </div>
               <div className="relative w-full md:w-72">
                 <Search className="w-4 h-4 text-[#5B6270] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
+                <Input
                   type="text"
                   value={calendarSearch}
                   onChange={(e) => setCalendarSearch(e.target.value)}
@@ -317,7 +319,7 @@ export function RoleBlueprintsSection() {
                 {(['Essential', 'Business', 'Executive'] as const).map((pkg) => {
                   const active = selectedPackage === pkg;
                   return (
-                    <button
+                    <UiButton variant="plain" size="custom"
                       key={pkg}
                       type="button"
                       onClick={() => setSelectedPackage(pkg)}
@@ -331,7 +333,7 @@ export function RoleBlueprintsSection() {
                       <div className={`text-[12px] mt-1 tabular-nums ${active ? 'text-white/80' : 'text-[#525866]'}`}>
                         {pkg === 'Essential' ? '$150 / event' : pkg === 'Business' ? '$380 / event' : '$740 / event'}
                       </div>
-                    </button>
+                    </UiButton>
                   );
                 })}
               </div>
@@ -360,7 +362,7 @@ export function RoleBlueprintsSection() {
 
               <div className="flex flex-wrap gap-2">
                 {['14 Apr', '15 Apr', '16 Apr'].map((d) => (
-                  <button
+                  <UiButton variant="plain" size="custom"
                     key={d}
                     type="button"
                     onClick={() => {
@@ -374,13 +376,13 @@ export function RoleBlueprintsSection() {
                     }`}
                   >
                     {d}
-                  </button>
+                  </UiButton>
                 ))}
               </div>
 
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 {['09:00', '09:30', '10:00', '10:30', '11:00', '14:00'].map((slot) => (
-                  <button
+                  <UiButton variant="plain" size="custom"
                     key={slot}
                     type="button"
                     onClick={() => {
@@ -394,7 +396,7 @@ export function RoleBlueprintsSection() {
                     }`}
                   >
                     {slot}
-                  </button>
+                  </UiButton>
                 ))}
               </div>
 

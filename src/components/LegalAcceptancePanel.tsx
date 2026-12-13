@@ -1,3 +1,4 @@
+import { Button as UiButton } from '@/components/ui/button'
 import React, { useEffect, useState } from 'react';
 import { Drawer, Button } from '../design-system/components/Primitives';
 import { notify } from '../design-system/components/Feedback';
@@ -84,7 +85,7 @@ export function LegalAcceptancePanel({
             const active = tab === id;
             const version = id === 'terms' ? termsVersion : privacyVersion;
             return (
-              <button
+              <UiButton variant="plain" size="custom"
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
@@ -99,7 +100,7 @@ export function LegalAcceptancePanel({
                 <span className={`ml-2 text-[12px] ${active ? 'text-white/80' : 'text-[#5B6270]'}`}>
                   {version}
                 </span>
-              </button>
+              </UiButton>
             );
           })}
         </div>
