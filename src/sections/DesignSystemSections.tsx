@@ -84,7 +84,7 @@ export function FoundationsSection() {
           </span>
         </div>
         <div className="h-3 w-full rounded-[6px] overflow-hidden flex gap-1">
-          <div className="w-[60%] bg-[#F2F4F7] border border-[#E5E7EB] rounded-l-[6px]" title="60% Canvas (#F6F7F9)" />
+          <div className="w-[60%] bg-[#F6F7F9] border border-[#E5E7EB] rounded-l-[6px]" title="60% Canvas (#F6F7F9)" />
           <div className="w-[30%] bg-[#111315]" title="30% Surfaces & Primary Inks (#FFFFFF / #111315)" />
           <div className="w-[5%] bg-[#E5851A]" title="Brand Amber (#E5851A)" />
           <div className="w-[5%] bg-[#2563EB] rounded-r-[6px]" title="Analytic Cobalt (#2563EB)" />
@@ -217,7 +217,7 @@ export function TypographyAndSpatialSection() {
           <SurfaceCard>
             <CardHeader
               title="Nested radius & single-elevation geometry"
-              subtitle="r_inner = r_outer - padding. Never nest cards inside cards."
+              subtitle="Use 20px for main cards, 16px on mobile and 12px for inset sections."
             />
             <div className="space-y-3">
               {KAPT_RADIUS_SYSTEM.map((r) => (
@@ -244,7 +244,7 @@ export function TypographyAndSpatialSection() {
           <SurfaceCard>
             <CardHeader
               title="Metadata & status discipline"
-              subtitle="Unboxed typography with · separators; explicit icon + text state."
+              subtitle="Use muted metadata and labelled status icons on tinted surfaces."
             />
             <div className="space-y-4">
               <div className="p-3.5 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/80">

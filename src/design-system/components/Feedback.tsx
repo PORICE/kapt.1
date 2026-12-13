@@ -179,7 +179,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       <div
         aria-label="Notifications"
         aria-live="polite"
-        className="pointer-events-none fixed bottom-4 right-4 z-[120] flex flex-col gap-2"
+        className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[4vw] sm:right-4 z-[120] flex flex-col gap-2"
       >
         {toasts.map((toast) => (
           <ToastItem key={toast.id} toast={toast} onDismiss={dismiss} />
@@ -293,10 +293,10 @@ export function ConfirmProvider({ children }: ToolkitProviderProps) {
         onClose={() => {
           if (resolverRef.current) settle({ confirmed: false });
         }}
-        className="m-auto w-[min(94vw,480px)] rounded-[20px] border border-[#E5E7EB]/80 bg-white p-0 shadow-[0_24px_60px_rgba(17,19,21,0.25)] backdrop:bg-black/40"
+        className="m-auto w-[min(94vw,480px)] rounded-[20px] border border-[#E5E7EB]/80 bg-white p-0 shadow-[0_20px_48px_rgba(17,19,21,0.16)] backdrop:bg-black/35"
       >
         {request && (
-          <div className="p-6">
+          <div className="p-4 sm:p-6">
             <div className="flex items-start gap-3">
               <span
                 aria-hidden="true"
@@ -346,7 +346,7 @@ export function ConfirmProvider({ children }: ToolkitProviderProps) {
               </div>
             )}
 
-            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <div className="mt-6 border-t border-[#E5E7EB] pt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 onClick={() => settle({ confirmed: false })}

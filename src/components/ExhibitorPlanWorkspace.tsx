@@ -546,7 +546,7 @@ export function ExhibitorPlanWorkspace({
           {activeTab === 'overview' && <>
           <Button variant="secondary" size="sm" onClick={() => onTabChange('reports')}>
             <BarChart3 className="w-3.5 h-3.5" />
-            ROI Report
+            ROI report
           </Button>
           <Button variant="secondary" size="sm" onClick={onOpenJoinExhibition}>
             <Plus className="w-3.5 h-3.5" />
@@ -597,7 +597,7 @@ export function ExhibitorPlanWorkspace({
         <div className="space-y-6">
           {/* Organiser White-Label Exhibition Banner Strip */}
           <div className="rounded-[20px] overflow-hidden border border-[#E5E7EB] bg-white">
-            <div style={{ backgroundColor: brandColor }} className="px-6 py-5 text-white">
+            <div style={{ backgroundColor: brandColor, backgroundImage: 'linear-gradient(#111315a8, #111315a8)' }} className="px-6 py-5 text-white">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                   <div className="text-[12px] text-white/80">
@@ -613,7 +613,7 @@ export function ExhibitorPlanWorkspace({
                 <div className="flex items-center gap-5 shrink-0">
                   <div className="text-left md:text-right">
                     <div className="text-[12px] text-white/80">Readiness</div>
-                    <div className="font-display text-[28px] font-semibold tabular-nums leading-none mt-1">
+                    <div className="font-display text-[36px] font-semibold tabular-nums leading-none mt-1">
                       {formatPercent(readiness)}
                     </div>
                   </div>
@@ -633,7 +633,7 @@ export function ExhibitorPlanWorkspace({
           {/* Bento Row 1: KPI Strip + Quick Actions (7-col) & Committed Budget Breakdown (5-col) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             <div className="lg:col-span-7 flex flex-col gap-4">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="kapt-metrics grid gap-4">
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Checklist</div>
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
@@ -1023,7 +1023,7 @@ export function ExhibitorPlanWorkspace({
                   className="h-9 flex-1 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px] tabular-nums"
                 />
                 <Button variant="secondary" size="sm" onClick={handleSaveNotesAndBudget}>
-                  Update cap
+                  Update budget limit
                 </Button>
               </div>
             </SurfaceCard>
@@ -1031,7 +1031,7 @@ export function ExhibitorPlanWorkspace({
 
           <SurfaceCard className="lg:col-span-7 space-y-5">
             <CardHeader
-              title="Exhibition ledger & manual expenses"
+              title="Expenses"
               subtitle="Log external space fees, travel, and contractor commitments."
             />
 
@@ -1069,7 +1069,7 @@ export function ExhibitorPlanWorkspace({
               />
               <Button type="submit" variant="primary" size="sm" className="sm:col-span-2">
                 <Wallet className="w-3.5 h-3.5" />
-                Log
+                Add expense
               </Button>
             </form>
 

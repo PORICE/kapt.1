@@ -548,7 +548,7 @@ export function buildExhibitorHtmlReport(params: {
   th { color: #525866; font-weight: 600; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   .note { margin-top: 20px; padding: 12px 14px; background: #F6F7F9; border-radius: 10px; font-size: 12px; color: #525866; }
-  .footer { padding: 16px 32px; border-top: 1px solid #E5E7EB; font-size: 12px; color: #868E9C; display: flex; justify-content: space-between; }
+  .footer { padding: 16px 32px; border-top: 1px solid #E5E7EB; font-size: 12px; color: #5B6270; display: flex; justify-content: space-between; }
 </style>
 </head>
 <body>

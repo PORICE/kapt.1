@@ -54,8 +54,8 @@ export function ChartDataTable({
       </button>
 
       <div id={tableId} className={expanded ? 'mt-2 overflow-x-auto' : 'sr-only'}>
-        <table className="w-full border-collapse text-left text-[12px]">
-          <caption className="pb-1.5 text-left text-[12px] font-medium text-[#525866]">{caption}</caption>
+        <table className="w-full border-collapse text-left text-[13px]">
+          <caption className="pb-1.5 text-left text-[13px] font-medium text-[#525866]">{caption}</caption>
           <thead>
             <tr className="border-b border-[#E5E7EB] text-[#525866]">
               {columns.map((column) => (
@@ -124,7 +124,7 @@ export function HatchedFunnelChart({
         <h3 id={headingId} className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
           {title}
         </h3>
-        <span className="text-[12px] text-[#5B6270] tabular-nums">Select a stage for details</span>
+        <span className="text-[13px] text-[#5B6270] tabular-nums">Select a stage for details</span>
       </div>
 
       <div className="relative pt-2">
@@ -142,7 +142,7 @@ export function HatchedFunnelChart({
                 className="text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 rounded-lg p-1 -m-1"
               >
                 <div
-                  className={`text-[12px] truncate transition-colors ${
+                  className={`text-[13px] truncate transition-colors ${
                     isActive ? 'text-[#111315] font-medium' : 'text-[#5B6270] group-hover:text-[#525866]'
                   }`}
                 >
@@ -161,7 +161,7 @@ export function HatchedFunnelChart({
         </div>
 
         {/* Hatched + Active Funnel Bars */}
-        <div className="relative h-[180px] grid grid-cols-5 gap-2 items-end pt-8 border-t border-[#F2F4F7]">
+        <div className="relative h-[208px] sm:h-[240px] grid grid-cols-5 gap-2 items-end pt-8 border-t border-[#F2F4F7]">
           {/* Subtle y-axis guide lines */}
           <div className="pointer-events-none absolute inset-x-0 top-8 bottom-0 flex flex-col justify-between" aria-hidden="true">
             {[0, 1, 2].map((line) => (
@@ -209,7 +209,7 @@ export function HatchedFunnelChart({
 
           {/* Floating frosted glass detail callout */}
           <div
-            className="pointer-events-none absolute left-1/2 -translate-x-1/2 top-2 z-10 bg-white/95 backdrop-blur-md border border-[#E5E7EB] rounded-[12px] px-3.5 py-2 shadow-[0_8px_24px_rgba(17,19,21,0.08)] flex items-center gap-2.5 text-[12px] whitespace-nowrap"
+            className="pointer-events-none absolute left-1/2 -translate-x-1/2 top-2 z-10 bg-white/95 backdrop-blur-md border border-[#E5E7EB] rounded-[12px] px-3.5 py-2 shadow-[0_8px_24px_rgba(17,19,21,0.08)] flex items-center gap-2.5 text-[13px] whitespace-nowrap"
             aria-hidden="true"
           >
             <span className="font-semibold text-[#111315] tabular-nums">{activeStage.metricDetail}</span>
@@ -280,7 +280,7 @@ export function HatchedBreakdownCard({
         </div>
 
         <div className="flex items-baseline gap-3 mb-6">
-          <span className="font-display text-[36px] font-semibold tracking-[-0.03em] text-[#111315] tabular-nums leading-none">
+          <span className="font-display text-[clamp(1.5rem,4vw,2.25rem)] break-words font-semibold tracking-[-0.03em] text-[#111315] tabular-nums leading-none">
             {heroAmount}
           </span>
           <span className="inline-flex items-center gap-1 text-[13px] font-medium text-[#15803D] tabular-nums">
@@ -297,7 +297,7 @@ export function HatchedBreakdownCard({
               <span className="text-[#525866]">{row.label}</span>
               <span className="flex items-center gap-2 font-medium text-[#111315] tabular-nums">
                 {row.amountLabel}
-                <span className="text-[12px] font-normal text-[#5B6270] tabular-nums">
+                <span className="text-[13px] font-normal text-[#5B6270] tabular-nums">
                   {formatPercent(row.percent)}
                 </span>
               </span>
@@ -375,7 +375,7 @@ export function DotMatrixActivityChart({
         <h3 id={headingId} className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
           {title}
         </h3>
-        <span className="text-[12px] font-medium text-[#525866] tabular-nums">
+        <span className="text-[13px] font-medium text-[#525866] tabular-nums">
           {activeColumn ? `${activeColumn.label}: ${formatValue(activeColumn.count)}` : peakLabel}
         </span>
       </div>
@@ -385,7 +385,7 @@ export function DotMatrixActivityChart({
           <div className="font-display text-[32px] font-semibold tracking-[-0.03em] text-[#111315] tabular-nums leading-none">
             {heroValue}
           </div>
-          <div className="text-[12px] text-[#525866] mt-2 tabular-nums">{comparisonText}</div>
+          <div className="text-[13px] text-[#525866] mt-2 tabular-nums">{comparisonText}</div>
         </div>
 
         <div className="flex items-end gap-2.5 pt-2" role="group" aria-labelledby={headingId}>
@@ -422,7 +422,7 @@ export function DotMatrixActivityChart({
                     />
                   );
                 })}
-                <span className="text-[12px] text-[#5B6270] mt-1">{col.label}</span>
+                <span className="text-[13px] text-[#5B6270] mt-1">{col.label}</span>
               </button>
             );
           })}
@@ -516,7 +516,7 @@ export function SteppedAreaChart({
           <circle cx={peakPoint.x} cy={peakPoint.y} r="4" fill="#DB2777" stroke="#FFFFFF" strokeWidth="2" aria-hidden="true" />
         </svg>
 
-        <div className="flex items-center justify-between text-[12px] text-[#5B6270] mt-1 px-1" aria-hidden="true">
+        <div className="flex items-center justify-between text-[13px] text-[#5B6270] mt-1 px-1" aria-hidden="true">
           {points.map((p) => (
             <span key={p.label}>{p.label}</span>
           ))}
@@ -593,8 +593,8 @@ export function AtmosphericInsightCard({
       </svg>
 
       <div className="relative z-10 flex items-center justify-between">
-        <span className="text-[12px] font-medium text-white/90 tracking-tight">{current.kicker}</span>
-        <span className="text-[12px] text-white/75 tabular-nums">
+        <span className="text-[13px] font-medium text-white/90 tracking-tight">{current.kicker}</span>
+        <span className="text-[13px] text-white/75 tabular-nums">
           {index + 1} / {slides.length}
         </span>
       </div>
@@ -655,7 +655,7 @@ export function AtmosphericInsightCard({
             type="button"
             onClick={() => setPaused((value) => !value)}
             aria-pressed={paused}
-            className="inline-flex min-h-[44px] items-center rounded-[10px] border border-white/35 px-3 text-[12px] font-medium text-white/90 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
+            className="inline-flex min-h-[44px] items-center rounded-[10px] border border-white/35 px-3 text-[13px] font-medium text-white/90 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
           >
             {paused ? 'Resume rotation' : 'Pause rotation'}
           </button>

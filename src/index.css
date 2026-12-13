@@ -19,7 +19,8 @@
   --kapt-obsidian: #111315;
   --kapt-obsidian-hover: #26292E;
   --kapt-amber: #E5851A;
-  --kapt-amber-deep: #C96A09;
+  --kapt-amber-deep: #B45309;
+  --kapt-control-border: #7C8492;
   --kapt-amber-soft: #FEF3C7;
 
   /* Analytical & Semantic Spectrum (derived from reference UI) */
@@ -144,3 +145,91 @@
   }
 }
 
+/* Control outlines carry more contrast than decorative card borders. */
+:where(input, select, textarea):not(:disabled):not([aria-invalid="true"]) {
+  border-color: var(--kapt-control-border);
+}
+input::placeholder, textarea::placeholder { color: var(--kapt-ink-muted); opacity: 1; }
+::selection { background: var(--kapt-amber-soft); color: var(--kapt-ink-primary); }
+
+main[data-dashboard] h1 {
+  font-size: clamp(1.5rem, 1.25rem + 1vw, 1.75rem);
+  font-weight: 600; line-height: 1.2; letter-spacing: -.025em;
+  text-wrap: balance; overflow-wrap: anywhere;
+}
+main[data-dashboard] :has(> div > h1):where(.flex) { flex-wrap: wrap; }
+
+body { font-size: 1rem; line-height: 1.5; }
+:where(main, dialog) :is(h1,h2,h3,h4,p,dd) { overflow-wrap: anywhere; }
+:where(table, output) { font-variant-numeric: tabular-nums; }
+
+.kapt-card { min-width: 0; }
+.kapt-card .kapt-card { border-radius: 12px; box-shadow: none; padding: 16px; }
+
+/* Exclude compact switches and choice controls from text field geometry. */
+:where(main,dialog) :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=range],[type=color],[type=file]), select, textarea) {
+  min-height: 44px; max-width: 100%; min-width: 0; border-radius: 10px;
+  font-size: .875rem; line-height: 1.5;
+}
+:where(main,dialog) textarea { min-height: 112px; }
+:where(main,dialog) :is(input,textarea,select):is(:user-invalid,[aria-invalid="true"]) {
+  border-color: #B42318; box-shadow: 0 0 0 1px #B42318;
+}
+@media (max-width: 767px) {
+  :where(main,dialog) :is(input,select,textarea):enabled { font-size: 1rem; }
+}
+
+main table thead { background: var(--kapt-surface-muted); color: var(--kapt-ink-secondary); }
+main table th { font-size: .8125rem; font-weight: 600; }
+main table tbody tr:hover { background-color: #F8FAFC; }
+.kapt-table thead { position: sticky; top: 0; z-index: 1; }
+.kapt-table td, .kapt-table th { padding-inline: 16px; }
+.kapt-table td { height: 56px; font-size: .875rem; }
+.kapt-table .text-right { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+main[data-dashboard] { container: workspace / inline-size; }
+main[data-dashboard] .grid > * { min-width: 0; }
+.kapt-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); }
+@container workspace (max-width: 920px) {
+  .grid:is([class~="lg:grid-cols-12"],[class~="xl:grid-cols-12"]) { grid-template-columns: minmax(0,1fr); }
+  .grid:is([class~="lg:grid-cols-12"],[class~="xl:grid-cols-12"]) > * { grid-column: auto; }
+}
+@container workspace (max-width: 560px) {
+  .kapt-card .flex.justify-between, .kapt-card form .flex { flex-wrap: wrap; }
+  .grid:is([class~="sm:grid-cols-2"], [class~="sm:grid-cols-3"]) { grid-template-columns: minmax(0,1fr); }
+  .grid:is([class~="sm:grid-cols-2"], [class~="sm:grid-cols-3"]) > * { grid-column: auto; }
+}
+
+.kapt-priority, .kapt-priority-chart > .kapt-card {
+  background-image: linear-gradient(125deg, #fffbeb, transparent 55%);
+  box-shadow: inset 0 3px var(--kapt-amber), 0 1px 2px rgb(17 19 21 / 4%);
+}
+.kapt-metrics .tabular-nums { overflow-wrap: anywhere; }
+
+.kapt-drawer { overscroll-behavior: contain; max-width: min(100vw, 640px); }
+.kapt-drawer::backdrop { background: rgb(17 19 21 / 35%); }
+.kapt-drawer button[aria-label^="Close"] { min-width: 44px; min-height: 44px; }
+@media (max-width: 639px) {
+  .kapt-drawer { width: 100vw; }
+  .kapt-drawer .p-6 { padding: 16px; }
+}
+
+@keyframes kapt-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes kapt-slide {
+  from { opacity: .4; transform: translateX(24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  main > * { animation: kapt-enter 180ms var(--kapt-ease-settle); }
+  dialog[open]:not(.kapt-drawer), .pointer-events-auto:is([role=status],[role=alert]) { animation: kapt-enter 200ms var(--kapt-ease-settle); }
+  .kapt-drawer[open] { animation: kapt-slide 240ms var(--kapt-ease-settle); }
+  button, input, select, textarea { transition: background-color 150ms, border-color 150ms, box-shadow 150ms, scale 150ms; }
+  button:enabled:active { scale: .98; }
+  nav button { transition-duration: 180ms; }
+  @media (hover: hover) {
+    button[aria-pressed]:enabled:hover { translate: 0 -2px; transition: translate 180ms; }
+  }
+}

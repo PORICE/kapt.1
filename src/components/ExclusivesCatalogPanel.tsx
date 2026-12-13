@@ -217,7 +217,7 @@ export function ExclusivesCatalogPanel({
       {/* Predefined Packages Strip */}
       <SurfaceCard>
         <CardHeader
-          title="KAPT Exclusives Rental Packages"
+          title="KAPT Exclusives rental packages"
           subtitle={`Date-locked availability for ${formatDateRange(startDate, endDate)} · Delivered directly to Stand ${workspace.standNumber || 'TBD'}.`}
         />
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

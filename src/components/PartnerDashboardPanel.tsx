@@ -1,5 +1,7 @@
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
+import { LockKeyhole } from 'lucide-react';
+import { EmptyState } from '../design-system/components/Primitives';
 import { formatMoney, formatNumber, formatPercent, formatPlural } from '../utils/format';
 import React, { useEffect, useState } from 'react';
 import { Hammer, Send, Save, Receipt, Briefcase, ArrowRight } from 'lucide-react';
@@ -123,11 +125,12 @@ export function PartnerDashboardPanel({
 
   if (!user) return null;
   if (isServiceQuotesTab) {
-    return user.emailVerified && profile?.role === 'partner' && profile.verificationStatus === 'verified' ? (
+    return <section className="space-y-6"><h1>Service quote requests</h1>
+      {user.emailVerified && profile?.role === 'partner' && profile.verificationStatus === 'verified' ? (
       <ProviderServiceQuotes key={user.uid} userId={user.uid} />
     ) : (
-      <SurfaceCard>Service quote requests are available to verified partner accounts.</SurfaceCard>
-    );
+      <EmptyState icon={<LockKeyhole size={36} aria-hidden />} title="Verified partner access" description="Service quote requests are available to verified partner accounts." />
+    )}</section>;
   }
 
   const activePartner = myPartners[0];
@@ -201,8 +204,8 @@ export function PartnerDashboardPanel({
             {activePartner?.companyName || profile?.organisationName || 'Service provider'}
             {activePartner?.serviceLocations && ` · ${activePartner.serviceLocations}`}
           </p>
-          <h1 className="font-display text-[30px] font-semibold tracking-[-0.025em] text-[#111315] mt-0.5 capitalize">
-            {activeTab === 'overview' ? 'Overview' : activeTab}
+          <h1 className="font-display text-[30px] font-semibold tracking-[-0.025em] text-[#111315] mt-0.5">
+            {{ overview: 'Overview', enquiries: 'Stand briefs', quotations: 'Stand quotations', projects: 'Projects', commissions: 'Commissions', profile: 'Profile' }[activeTab]}
           </h1>
         </div>
         <div className="flex items-center gap-3">
@@ -212,7 +215,7 @@ export function PartnerDashboardPanel({
           />
           {activeTab !== 'enquiries' && (
             <Button variant="primary" size="sm" onClick={() => onTabChange('enquiries')}>
-              View RFQs ({formatNumber(briefs.length)})
+              View stand briefs ({formatNumber(briefs.length)})
             </Button>
           )}
         </div>
@@ -243,9 +246,9 @@ export function PartnerDashboardPanel({
           {/* Bento Row 1: 4 KPIs + 90/10 Revenue Breakdown */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             <div className="lg:col-span-7 flex flex-col gap-5 justify-between">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <SurfaceCard padding="p-4">
-                  <div className="text-[12px] text-[#525866]">New enquiries</div>
+              <div className="kapt-metrics grid gap-4">
+                <SurfaceCard padding="p-4" className="kapt-priority">
+                  <div className="text-[13px] font-medium text-[#525866]">New stand briefs</div>
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                     {formatNumber(briefs.length)}
                   </div>
@@ -323,7 +326,7 @@ export function PartnerDashboardPanel({
                 subtitle="Respond to exhibitor stand briefs with competitive pricing and delivery timelines."
                 action={
                   <Button variant="secondary" size="sm" onClick={() => onTabChange('enquiries')}>
-                    All enquiries
+                    All stand briefs
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Button>
                 }

@@ -97,7 +97,7 @@ export function AccountMenu({
       >
         <span
           aria-hidden="true"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#111315] text-[12px] font-semibold text-white"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#111315] text-[12px] font-semibold text-white"
         >
           {initials(name, email)}
         </span>
@@ -118,11 +118,11 @@ export function AccountMenu({
           className="absolute right-0 top-full z-50 mt-2 w-[min(92vw,320px)] overflow-hidden rounded-[16px] border border-[#E5E7EB] bg-white p-2 shadow-[0_16px_40px_rgba(17,19,21,0.16)]"
         >
           <div className="border-b border-[#F2F4F7] px-3 pb-3 pt-2">
-            <p className="truncate text-[14px] font-semibold text-[#111315]">
+            <p className="break-words text-[14px] font-semibold text-[#111315]">
               {name || 'KAPT account'}
             </p>
             {email && (
-              <p className="truncate text-[13px] text-[#525866]">{email}</p>
+              <p className="break-words text-[13px] text-[#525866]">{email}</p>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center rounded-full bg-[#F2F4F7] px-2 py-0.5 text-[12px] font-medium text-[#525866]">

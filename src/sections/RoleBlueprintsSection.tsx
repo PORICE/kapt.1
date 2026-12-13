@@ -98,7 +98,7 @@ export function RoleBlueprintsSection() {
             </div>
             <p className="text-[14px] text-[#111315]">{roleMeta.coreObjective}</p>
           </div>
-          <div className="text-[12px] font-mono text-[#525866] shrink-0">
+          <div className="text-[12px] font-mono text-[#525866] min-w-0 max-w-lg">
             Nav: {roleMeta.primaryNav.join(' / ')}
           </div>
         </div>
@@ -118,7 +118,7 @@ export function RoleBlueprintsSection() {
                 : 'default'
             }
           />
-          <div className="hidden md:flex items-center gap-1">
+          <div className="hidden min-w-0 overflow-x-auto md:flex items-center gap-1">
             {roleMeta.primaryNav.map((item, idx) => (
               <span
                 key={item}

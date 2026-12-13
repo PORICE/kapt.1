@@ -554,7 +554,7 @@ export function SuperAdminPage({
 
           {/* Bento Row 2: Action Required Queue (7-col) + Atmospheric Insight Card (5-col) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            <SurfaceCard className="lg:col-span-7 space-y-4">
+            <SurfaceCard className="kapt-priority lg:col-span-7 space-y-4">
               <CardHeader
                 title="Operations requiring attention"
                 subtitle="Jump directly to pending verifications, licence reconciliations, and rental dispatch."
@@ -656,7 +656,7 @@ export function SuperAdminPage({
       ) : activeTab === 'exhibitions' ? (
         <SurfaceCard>
           <CardHeader
-            title="Manage exhibitions & partnership verification"
+            title="Exhibition management"
             subtitle="Control event lifecycle statuses and official KAPT partnership status."
           />
           {exhibitions.length === 0 ? (
@@ -907,7 +907,7 @@ export function SuperAdminPage({
       ) : activeTab === 'accounts' ? (
         <SurfaceCard>
           <CardHeader
-            title="Organiser, exhibitor & partner verification"
+            title="Account verification"
             subtitle="Organisers and service partners must be verified before commercial activation."
           />
           {users.length === 0 ? (
@@ -1175,7 +1175,7 @@ export function SuperAdminPage({
                         Verify
                       </Button>
                       <Button
-                        variant="ghost"
+                        variant="danger"
                         size="sm"
                         disabled={busyId === u.uid || u.verificationStatus === 'rejected'}
                         onClick={async () => {
@@ -1947,8 +1947,8 @@ export function SuperAdminPage({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <SurfaceCard className="lg:col-span-7">
             <CardHeader
-              title="Centralised outbound email log"
-              subtitle="All transactional communications sent via KAPT sending identities (§17)."
+              title="Email history"
+              subtitle="All transactional communications sent via KAPT sending identities."
             />
             {notifications.length === 0 ? (
               <div className="py-8 text-center text-[14px] text-[#525866]">
@@ -1979,7 +1979,7 @@ export function SuperAdminPage({
           <SurfaceCard className="lg:col-span-5">
             <CardHeader
               title="Transactional email preview"
-              subtitle="Verified KAPT domain delivery format (§17.4)."
+              subtitle="Preview of the email sent to recipients."
             />
             {selectedMail ? (
               <div className="rounded-[16px] border border-[#E5E7EB] bg-[#F6F7F9] p-5 space-y-4">
@@ -2047,7 +2047,7 @@ export function SuperAdminPage({
       ) : (
         <SurfaceCard>
           <CardHeader
-            title="Immutable administrative audit logs"
+            title="Audit history"
             subtitle="Every verification, invoice reconciliation, and lifecycle action is recorded with actor identity."
           />
           {auditLogs.length === 0 ? (

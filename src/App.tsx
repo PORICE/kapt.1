@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PanelLeftClose, PanelLeftOpen, Menu, X, LayoutDashboard, Store, CalendarDays, Users, FileText, Wallet, ListChecks, Hammer, ChartColumn, Mail, Briefcase, Package, Contact, Bell, ShieldCheck } from 'lucide-react';
+import { HelpCircle, PanelLeftClose, PanelLeftOpen, Menu, X, LayoutDashboard, Store, CalendarDays, Users, FileText, Wallet, ListChecks, Hammer, ChartColumn, Mail, Briefcase, Package, Contact, Bell, ShieldCheck } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider, DemoRole, useAuth } from './firebase/authContext';
 import { seedFullDemoSuite } from './firebase/phase3Service';
-import { KaptLogo, Button } from './design-system/components/Primitives';
+import { KaptLogo, Button, SemanticStatus, SurfaceCard } from './design-system/components/Primitives';
 import { ToolkitProvider, notify } from './design-system/components/Feedback';
 import { AccountMenu } from './components/AccountMenu';
 import { PublicCalendarPage } from './pages/PublicCalendarPage';
@@ -57,14 +57,14 @@ const EXHIBITOR_NAV: { id: ExhibitorTab; label: string }[] = [
   { id: 'leads', label: 'Leads' },
   { id: 'reports', label: 'Reports' },
   { id: 'team', label: 'Team' },
-  { id: 'documents', label: 'Docs' },
+  { id: 'documents', label: 'Documents' },
 ];
 
 const PARTNER_NAV: { id: PartnerTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'enquiries', label: 'Stand briefs' },
   { id: 'quotations', label: 'Stand quotations' },
-  { id: 'service_quotes', label: 'Service requests' },
+  { id: 'service_quotes', label: 'Service quote requests' },
   { id: 'projects', label: 'Projects' },
   { id: 'commissions', label: 'Commissions' },
   { id: 'profile', label: 'Profile' },
@@ -147,6 +147,14 @@ function KaptAppShell() {
     signInWithGoogle,
     signOutUser,
   } = useAuth();
+  const [tablet, setTablet] = useState(() => window.matchMedia('(min-width: 768px) and (max-width: 1023px)').matches);
+  const [tabletExpanded, setTabletExpanded] = useState(false);
+  React.useEffect(() => {
+    const query = window.matchMedia('(min-width: 768px) and (max-width: 1023px)');
+    const sync = () => setTablet(query.matches);
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
   const [collapsed, setCollapsed] = useState(() => readBooleanStorage('kapt.sidebarCollapsed'));
   const [demoMode, setDemoMode] = useState(() => readBooleanStorage('kapt.demoMode'));
   const mainRef = useRef<HTMLElement | null>(null);
@@ -164,6 +172,8 @@ function KaptAppShell() {
   // Move keyboard focus to the main region when a dashboard tab or page
   // changes, so screen-reader/virtual users land on fresh content.
   const [activePage, setActivePage] = useState<AppPage>('calendar');
+  const [supportOpen, setSupportOpen] = useState(false);
+  useEffect(() => setSupportOpen(false), [activePage, effectiveRole, user?.uid]);
   const [organiserTab, setOrganiserTab] = useDashboardTab<OrganiserTab>('organiser', ORGANISER_NAV, 'overview');
   const [exhibitorTab, setExhibitorTab] = useDashboardTab<ExhibitorTab>('exhibitor', EXHIBITOR_NAV, 'overview');
   const [partnerTab, setPartnerTab] = useDashboardTab<PartnerTab>('partner', PARTNER_NAV, 'overview');
@@ -399,6 +409,8 @@ function KaptAppShell() {
     }
   };
 
+  const compactSidebar = tablet ? !tabletExpanded : collapsed;
+
   function sidebarContents(compact: boolean, mobile: boolean) {
     const exhibitorDesktopGroups = [
       ['', ['overview']], ['Prepare', ['tasks', 'budget', 'team', 'documents']],
@@ -411,9 +423,20 @@ function KaptAppShell() {
       ['', ['overview', 'tasks', 'connect', 'leads', 'reports']],
       ['More', ['budget', 'team', 'documents', 'exclusives', 'builders', 'services']],
     ] as const;
+    const desktopGroups: [string, string[]][] =
+      effectiveRole === 'super_admin' ? [
+        ['', ['overview']], ['Management', ['exhibitions', 'accounts', 'marketplace']],
+        ['Commercial', ['billing', 'exclusives', 'commissions']], ['Operations', ['communications', 'support', 'launch', 'audit']],
+      ] : effectiveRole === 'organiser' ? [
+        ['', ['overview']], ['Management', ['exhibitions', 'invitations', 'licences']],
+        ['Engagement', ['analytics', 'branding', 'announcements']],
+      ] : [
+        ['', ['overview']], ['Requests', ['enquiries', 'quotations', 'service_quotes']],
+        ['Business', ['projects', 'commissions', 'profile']],
+      ];
     const groups = effectiveRole === 'exhibitor'
       ? (mobile ? exhibitorMobileGroups : exhibitorDesktopGroups)
-      : [['', roleNavItems.map(item => item.id)]] as const;
+      : mobile ? [['', roleNavItems.map(item => item.id)]] as const : desktopGroups;
     return <React.Fragment>
       <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#E5E7EB] px-4">
         {compact ? <LayoutDashboard size={21} aria-hidden="true" /> : <KaptLogo variant={activePage === 'admin' ? 'admin' : 'default'} />}
@@ -429,7 +452,7 @@ function KaptAppShell() {
             return <button key={id} aria-label={item.label} title={compact ? item.label : undefined}
               aria-current={item.active ? 'page' : undefined} onClick={() => { item.onClick(); drawer.current?.close(); }}
               className={`mb-1 flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${compact ? 'justify-center' : ''} ${item.active ? 'bg-[#111315] font-semibold text-white' : 'text-[#525866] hover:bg-[#F6F7F9]'}`}>
-              <Icon size={17} aria-hidden="true" />{!compact && item.label}
+              <Icon size={18} className="shrink-0" aria-hidden="true" />{!compact && item.label}
             </button>;
           });
 
@@ -446,12 +469,31 @@ function KaptAppShell() {
           }
 
           return <div key={label} className="mb-2">
-            {label && !compact && <p className="px-3 py-1.5 text-xs text-[#525866]">{label}</p>}
+            {label && !compact && <p className="px-3 pb-2 pt-3 text-[11px] uppercase tracking-wider font-semibold text-[#5B6270]">{label}</p>}
             {renderItems}
           </div>;
         })}
       </nav>
-      {!mobile && <button aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(!compact)}
+      {activePage === 'workspace' && (profile || isSuperAdmin || demoRole !== 'default') && (
+        <div className="shrink-0 border-t border-[#E5E7EB] p-2">
+          <button
+            type="button"
+            aria-label="Help & Support"
+            title={compact ? 'Help & Support' : undefined}
+            aria-haspopup="dialog"
+            aria-expanded={supportOpen}
+            onClick={() => {
+              if (mobile) drawer.current?.close();
+              setSupportOpen(true);
+            }}
+            className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-[#525866] hover:bg-[#F6F7F9] focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer ${compact ? 'justify-center' : ''}`}
+          >
+            <HelpCircle size={18} aria-hidden="true" />
+            {!compact && 'Help & Support'}
+          </button>
+        </div>
+      )}
+      {!mobile && <button aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => tablet ? setTabletExpanded(compact) : setCollapsed(!compact)}
         className="flex min-h-12 items-center justify-center gap-2 border-t border-[#E5E7EB] text-xs text-[#525866]">
         {compact ? <PanelLeftOpen size={17} aria-hidden="true" /> : <><PanelLeftClose size={17} aria-hidden="true" />Collapse sidebar</>}
       </button>}
@@ -461,7 +503,7 @@ function KaptAppShell() {
   const roleLabel = effectiveRole ? ROLE_LABELS[effectiveRole] ?? effectiveRole : 'My account';
 
   return (
-    <div className={`min-h-screen bg-[#F6F7F9] text-[#111315] flex flex-col ${inRoleDashboard ? (collapsed ? 'md:pl-16' : 'md:pl-56') : ''}`}>
+    <div className={`min-h-screen bg-[#F6F7F9] text-[#111315] flex flex-col ${inRoleDashboard ? (compactSidebar ? 'md:pl-[72px]' : 'md:pl-[232px]') : ''}`}>
       {/* Skip to content */}
       <a
         href="#kapt-main"
@@ -516,8 +558,8 @@ function KaptAppShell() {
         </div>
       )}
 
-      {inRoleDashboard && <aside className={`fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-[#E5E7EB] bg-white md:flex ${collapsed ? 'w-16' : 'w-56'}`}>
-          {sidebarContents(collapsed, false)}
+      {inRoleDashboard && <aside className={`fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-[#E5E7EB] bg-white md:flex ${compactSidebar ? 'w-[72px]' : 'w-[232px]'}`}>
+          {sidebarContents(compactSidebar, false)}
         </aside>}
       {inRoleDashboard && (
         <dialog ref={drawer} aria-label="Dashboard navigation" onClick={event => { if (event.target === event.currentTarget) drawer.current?.close(); }}
@@ -529,6 +571,7 @@ function KaptAppShell() {
       <header className="w-full bg-white/95 backdrop-blur-md border-b border-[#E5E7EB]/80 sticky top-0 z-30">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
           {inRoleDashboard && <button aria-label="Open navigation" aria-haspopup="dialog" className="inline-flex h-11 w-11 items-center justify-center rounded-lg border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] md:hidden" onClick={() => drawer.current?.showModal()}><Menu size={18} aria-hidden="true" /></button>}
+          {inRoleDashboard && <span className="min-w-0 flex-1 truncate text-sm font-semibold md:hidden">{roleNavItems.find(item => item.active)?.label}</span>}
           {inRoleDashboard ? <nav aria-label="Breadcrumb" className="hidden md:block">
             <ol className="flex items-center gap-1.5 text-[13px] text-[#525866]">
               <li>
@@ -585,7 +628,7 @@ function KaptAppShell() {
               <span className="text-[13px] text-[#525866]">Loading...</span>
             ) : !user ? (
               <Button variant="primary" size="sm" onClick={handlePrimaryAuthAction}>
-                Sign in
+                Sign in<span className="hidden sm:inline">with Google</span>
               </Button>
             ) : (
               <>
@@ -647,6 +690,7 @@ function KaptAppShell() {
       </header>
 
       <main
+        data-dashboard={inRoleDashboard || undefined}
         id="kapt-main"
         ref={mainRef}
         tabIndex={-1}
@@ -681,6 +725,8 @@ function KaptAppShell() {
 
         {activePage === 'workspace' && (
           <RoleWorkspacePage
+            supportOpen={supportOpen}
+            onCloseSupport={() => setSupportOpen(false)}
             onStartOnboarding={() => setActivePage('onboarding')}
             organiserTab={organiserTab}
             onOrganiserTabChange={setOrganiserTab}
@@ -705,7 +751,7 @@ function KaptAppShell() {
         )}
 
         {activePage === 'design-system' && (
-          <div className="space-y-16">
+          <div className="space-y-12">
             <section
               aria-labelledby="design-system-reference-title"
               className="rounded-[20px] border border-[#E5E7EB] bg-white p-6 shadow-[0_1px_2px_rgba(17,19,21,0.03)] sm:p-8"
@@ -739,6 +785,30 @@ function KaptAppShell() {
                 </span>
               </div>
             </section>
+
+            <SurfaceCard className="space-y-5">
+              <h2 className="text-xl font-semibold">Workspace patterns</h2>
+              <div className="grid gap-6 md:grid-cols-2">
+                <div className="space-y-3 text-sm text-[#525866]">
+                  <p>Navigation uses a 232px sidebar, a 72px compact rail on tablets and a drawer on phones. Keep the current page visible.</p>
+                  <p>Use 44px controls, 16px phone inputs, 16px legal copy and 14px table rows. Pair statuses with text and icons.</p>
+                  <p>Show feedback beside the affected content. Keep retry actions local and use a labelled restricted state for unavailable views.</p>
+                  <p>Use 150–240ms transitions and respect reduced motion. Dialogs restore keyboard focus when dismissed.</p>
+                </div>
+                <div className="space-y-3 rounded-[14px] border border-[#E5E7EB] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-lg font-semibold">Stand photography</h3>
+                    <SemanticStatus tone="success" label="Quote received" />
+                  </div>
+                  <p className="text-sm text-[#525866]">Sample provider · Nairobi</p>
+                  <div className="rounded-xl bg-[#F6F7F9] p-3">
+                    <p className="text-[13px] text-[#525866]">Quoted amount</p>
+                    <p className="text-2xl font-semibold tabular-nums">KES 45,000</p>
+                    <p className="mt-3 text-sm">Delivery within two days.</p>
+                  </div>
+                </div>
+              </div>
+            </SurfaceCard>
             <FoundationsSection />
             <TypographyAndSpatialSection />
             <SignatureDataVizSection />

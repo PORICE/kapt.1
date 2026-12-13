@@ -46,7 +46,7 @@ export const KAPT_COLOR_TOKENS: ColorToken[] = [
     hex: '#111315',
     allocation: '30% Surface & Ink',
     usage: 'Headings, hero KPI figures, active nav tabs, and primary buttons.',
-    contrastNote: '18.2:1 contrast ratio on #FFFFFF (AAA).',
+    contrastNote: '18.62:1 contrast ratio on #FFFFFF (AAA).',
   },
   {
     name: 'Ink Secondary',
@@ -70,7 +70,7 @@ export const KAPT_COLOR_TOKENS: ColorToken[] = [
     hex: '#E5851A',
     allocation: '10% Accent',
     usage: 'KAPT brand mark, highlight focal points, and warm insight beams.',
-    contrastNote: 'Pair dark text (#111315) on amber or deep #C96A09 for white text.',
+    contrastNote: 'Pair dark text (#111315) on amber or deep #B45309 for white text (5.02:1).',
   },
   {
     name: 'Cobalt Analytic',
@@ -94,7 +94,7 @@ export const KAPT_COLOR_TOKENS: ColorToken[] = [
     hex: '#DB2777',
     allocation: 'Semantic & Data',
     usage: 'Retention/readiness trendlines, secondary revenue breakdowns.',
-    contrastNote: '4.7:1 contrast ratio on #FFFFFF (AA).',
+    contrastNote: '4.60:1 contrast ratio on #FFFFFF (AA).',
   },
   {
     name: 'Danger Overdue',
@@ -102,7 +102,7 @@ export const KAPT_COLOR_TOKENS: ColorToken[] = [
     hex: '#DC2626',
     allocation: 'Semantic & Data',
     usage: 'Overdue licence deadlines, cancelled events, damaged inventory.',
-    contrastNote: '5.4:1 contrast ratio on #FFFFFF (AA).',
+    contrastNote: '4.83:1 contrast ratio on #FFFFFF (AA).',
   },
 ];
 
@@ -230,7 +230,7 @@ export const KAPT_ROLES: KaptRoleSpec[] = [
     label: 'Exhibitor Workspace',
     accountModel: 'Event-based (+5 days post-show)',
     commercialModel: '$100 per exhibition (80% KAPT / 20% Organiser)',
-    primaryNav: ['Plan', 'Services', 'Connect', 'Leads', 'Reports'],
+    primaryNav: ['Overview', 'Checklist', 'Budget', 'Exclusives', 'Stand builders', 'Service directory', 'Connect', 'Leads', 'Reports', 'Team', 'Documents'],
     coreObjective: 'Manage checklist readiness, $25k budget, rentals, RFQs, appointments, and ROI.',
   },
   {
@@ -238,7 +238,7 @@ export const KAPT_ROLES: KaptRoleSpec[] = [
     label: 'Organiser Dashboard',
     accountModel: 'Permanent account',
     commercialModel: 'Free workspace · $20/licence share',
-    primaryNav: ['Overview', 'Exhibitors', 'Licences', 'Analytics', 'Branding'],
+    primaryNav: ['Overview', 'Exhibitions', 'Invitations', 'Licences', 'Analytics', 'Branding', 'Announcements'],
     coreObjective: 'Invite exhibitors in bulk, manage batches of 50 licences, and view aggregate engagement.',
   },
   {
@@ -246,7 +246,7 @@ export const KAPT_ROLES: KaptRoleSpec[] = [
     label: 'Partner (Stand Builders)',
     accountModel: 'Permanent verified account',
     commercialModel: '10% commission on confirmed contracts',
-    primaryNav: ['Enquiries', 'Quotations', 'Projects', 'Commissions', 'Portfolio'],
+    primaryNav: ['Overview', 'Stand briefs', 'Stand quotations', 'Service quote requests', 'Projects', 'Commissions', 'Profile'],
     coreObjective: 'Respond to exhibitor briefs, submit quotations, and reconcile 10% KAPT commissions.',
   },
   {
@@ -262,7 +262,7 @@ export const KAPT_ROLES: KaptRoleSpec[] = [
     label: 'Super Admin & Exclusives',
     accountModel: 'Internal RBAC staff account',
     commercialModel: 'Direct rental revenue + platform ops',
-    primaryNav: ['Overview', 'Exhibitions', 'Exclusives', 'Billing', 'Audit Logs'],
+    primaryNav: ['Overview', 'Exhibitions', 'Accounts', 'Marketplace', 'Licences', 'Exclusives', 'Commissions', 'Emails', 'Support', 'Launch', 'Audit'],
     coreObjective: 'Manage KAPT Exclusives inventory, verify partners/organisers, and reconcile invoices.',
   },
 ];

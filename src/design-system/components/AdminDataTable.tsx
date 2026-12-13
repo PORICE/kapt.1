@@ -554,7 +554,7 @@ export function AdminDataTable<T>({
       </p>
 
       {/* Table */}
-      <div className="overflow-x-auto">
+      <div className="kapt-table max-h-[70dvh] overflow-auto rounded-xl focus-visible:ring-2" tabIndex={0} role="region" aria-label="Table results">
         <table className="w-full border-collapse text-left">
           <caption className="sr-only">{caption}</caption>
           <thead>

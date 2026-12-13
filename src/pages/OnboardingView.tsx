@@ -344,7 +344,7 @@ export function OnboardingView({
                   onClick={() => setSelectedRole(r.id)}
                   className={`text-left p-6 rounded-[20px] border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
                     active
-                      ? 'bg-white border-[#111315] shadow-[0_4px_16px_rgba(17,19,21,0.06)]'
+                      ? 'bg-[#FFFBEB] border-[#111315] ring-1 ring-[#111315]'
                       : 'bg-white border-[#E5E7EB]/85 hover:border-[#111315]/30'
                   }`}
                 >
@@ -352,8 +352,8 @@ export function OnboardingView({
                     <span className="p-2.5 rounded-[10px] bg-[#F6F7F9] border border-[#E5E7EB]/70">{r.icon}</span>
                     <span className="text-[12px] text-[#525866]">{r.commercial}</span>
                   </div>
-                  <div className="font-display text-[17px] font-semibold text-[#111315]">{r.title}</div>
-                  <p className="text-[13px] text-[#525866] mt-1.5 leading-relaxed">{r.subtitle}</p>
+                  <div className="font-display text-[17px] font-semibold text-[#111315]">{r.title}{active && <span className="ml-2 text-sm font-medium">✓ Selected</span>}</div>
+                  <p className="text-base text-[#525866] mt-1.5 leading-relaxed">{r.subtitle}</p>
                 </button>
               );
             })}

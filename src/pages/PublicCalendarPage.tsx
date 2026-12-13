@@ -1795,7 +1795,7 @@ export function PublicCalendarPage({
                   <div className="lg:col-span-4 space-y-4">
                     {confirmedAppointment ? (
                       <div className="rounded-[16px] border border-[#BBF7D0] bg-[#F0FDF4]/60 p-5 space-y-4">
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <SemanticStatus tone="success" label="Appointment confirmed" />
                           <span className="font-mono text-[12px] font-medium tabular-nums text-[#111315]">
                             {formatDate(confirmedAppointment.slotDate)} · {confirmedAppointment.slotTime}
@@ -2072,15 +2072,15 @@ export function PublicCalendarPage({
   return (
     <div className="space-y-8">
       {/* Hero Discovery Header */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end rounded-[20px] border border-[#E5E7EB] bg-linear-to-br from-white via-white to-[#FEF3C7] p-5 sm:p-8">
         <div className="lg:col-span-8">
           <p className="text-[13px] font-medium text-[#525866]">
             Global Exhibition Discovery Calendar
           </p>
-          <h1 className="font-display text-[36px] sm:text-[42px] font-semibold tracking-[-0.03em] leading-[1.1] text-[#111315] mt-2 [text-wrap:balance]">
+          <h1 className="font-display text-[32px] sm:text-[42px] font-semibold tracking-[-0.03em] leading-[1.1] text-[#111315] mt-2 [text-wrap:balance]">
             Your next exhibition starts here.
           </h1>
-          <p className="text-[15px] text-[#525866] mt-3 max-w-2xl">
+          <p className="text-base leading-relaxed text-[#525866] mt-3 max-w-2xl">
             Discover exhibitions, verify organiser partnerships, and launch your exhibitor workspace in one search.
           </p>
         </div>

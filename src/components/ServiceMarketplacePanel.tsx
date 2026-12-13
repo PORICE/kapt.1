@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { onSnapshot } from 'firebase/firestore';
 import type { Query } from 'firebase/firestore';
-import { Button, CardHeader, SemanticStatus, SurfaceCard } from '../design-system/components/Primitives';
+import { Inbox, Search, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { EmptyState, ErrorState, Skeleton, Button, CardHeader, SemanticStatus, SurfaceCard } from '../design-system/components/Primitives';
 import type { UserProfile } from '../firebase/authContext';
 import type { ExhibitorWorkspace } from '../firebase/kaptService';
 import {
@@ -22,8 +23,8 @@ import {
 } from '../firebase/marketplaceService';
 import type { ServiceCategory, ServiceListing, ServiceQuoteRequest } from '../firebase/marketplaceService';
 
-const fieldClass = 'w-full rounded-[10px] border border-[#E5E7EB] bg-white px-3 py-2 text-[14px] font-normal text-[#111315]';
-const labelClass = 'grid gap-1.5 text-[13px] font-medium text-[#111315]';
+const fieldClass = 'min-h-11 w-full rounded-[10px] border border-[#E5E7EB] bg-white px-3 py-2 text-[14px] font-normal text-[#111315]';
+const labelClass = 'grid min-w-0 gap-1.5 text-sm font-medium text-[#525866]';
 const mutedClass = 'text-[13px] text-[#525866]';
 
 type Feed<T> = { state: 'loading' } | { state: 'error'; message: string; retry: () => void } | { state: 'ready'; records: T[] };
@@ -77,7 +78,8 @@ function useMarketplaceWrite() {
   }
 
   const notice = feedback && (
-    <p role={feedback.error ? 'alert' : 'status'} className={feedback.error ? 'text-sm text-[#B42318]' : mutedClass}>
+    <p role={feedback.error ? 'alert' : 'status'} className={`flex items-start gap-2 rounded-xl p-3 text-sm ${feedback.error ? 'bg-[#FEE4E2] text-[#B42318]' : 'bg-[#DCFCE7] text-[#166534]'}`}>
+      {feedback.error ? <AlertTriangle size={18} aria-hidden /> : <CheckCircle2 size={18} aria-hidden />}
       {feedback.message}
     </p>
   );
@@ -96,14 +98,17 @@ function FeedContents<T>({
   empty: string;
   children: (records: T[]) => ReactNode;
 }) {
-  if (feed.state === 'loading') return <p role="status" className={mutedClass}>Loading {label}…</p>;
-  if (feed.state === 'error') return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[#FCF4F2] p-3">
-      <p role="alert" className="text-sm text-[#903219]">Could not load {label}. {feed.message}</p>
-      <Button size="sm" variant="secondary" onClick={feed.retry}>Retry {label}</Button>
+  if (feed.state === 'loading') return (
+    <div role="status" className="space-y-3">
+      <p className={mutedClass}>Loading {label}…</p>
+      <Skeleton className="h-6 w-1/3" />
+      <Skeleton className="h-20 w-full" />
     </div>
   );
-  return feed.records.length ? children(feed.records) : <p className={mutedClass}>{empty}</p>;
+  if (feed.state === 'error') return (
+    <ErrorState title={`Could not load ${label}`} description={feed.message} onRetry={feed.retry} />
+  );
+  return feed.records.length ? children(feed.records) : <EmptyState icon={<Inbox size={36} aria-hidden />} title={empty} />;
 }
 
 function QuoteRequestList({
@@ -117,12 +122,12 @@ function QuoteRequestList({
   return (
     <FeedContents feed={feed} label="quote requests" empty={empty}>
       {(requests) => (
-        <ul className="divide-y divide-[#E5E7EB]">
+        <ul className="grid gap-4">
           {[...requests].sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0)).map((request) => (
-            <li key={request.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
+            <li key={request.id} className="min-w-0 space-y-4 rounded-[14px] border border-[#E5E7EB] p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h4 className="font-semibold text-[#111315]">{request.serviceTitle}</h4>
+                  <h4 className="text-lg font-semibold text-[#111315]">{request.serviceTitle}</h4>
                   <p className={mutedClass}>{request.providerName} · {request.companyName} · {request.exhibitionName}</p>
                 </div>
                 <SemanticStatus
@@ -133,8 +138,9 @@ function QuoteRequestList({
               <p className="whitespace-pre-wrap break-words text-sm text-[#525866]">{request.details}</p>
               {request.quote && (
                 <div className="rounded-xl bg-[#F6F7F9] p-3 text-sm">
-                  <p className="font-semibold">{formatMoneyCode(request.quote.amount, request.quote.currency)}</p>
-                  <p className="mt-1 whitespace-pre-wrap break-words text-[#525866]">{request.quote.terms}</p>
+                  <p className={mutedClass}>Quoted amount</p>
+                  <p className="text-2xl font-semibold tabular-nums tracking-tight">{formatMoneyCode(request.quote.amount, request.quote.currency)}</p>
+                  <p className="mt-3 border-t border-[#E5E7EB] pt-3 whitespace-pre-wrap break-words text-[#525866]">{request.quote.terms}</p>
                 </div>
               )}
               {request.status === 'Requested' && action?.(request)}
@@ -207,21 +213,22 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest }: {
                 [item.title, item.providerName, item.location, item.description, SERVICE_CATEGORIES[item.category]]
                   .some((value) => value?.toLowerCase().includes(searchTerm)))
               .sort((a, b) => a.title.localeCompare(b.title));
-            if (!matches.length) return <p className={mutedClass}>No services match your filters.</p>;
+            if (!matches.length) return <EmptyState icon={<Search size={36} aria-hidden />} title="No matching services" description="Try a different search or category." />;
             return (
-              <div className="mt-4 grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <div className="mt-4 grid items-start gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))]">
                 {matches.map((listing) => (
-                  <article key={listing.id} className="space-y-3 rounded-2xl border border-[#E5E7EB] p-4">
+                  <article key={listing.id} className="min-w-0 space-y-4 rounded-2xl border border-[#E5E7EB] p-4">
                     <p className={mutedClass}>{SERVICE_CATEGORIES[listing.category]} · {listing.location}</p>
                     <div>
-                      <h4 className="font-semibold text-[#111315]">{listing.title}</h4>
+                      <h4 className="text-lg font-semibold text-[#111315]">{listing.title}</h4>
                       <p className={mutedClass}>{listing.providerName}</p>
                     </div>
                     <p className="whitespace-pre-wrap break-words text-sm text-[#525866]">{listing.description}</p>
                     {canRequest && listing.providerUid !== userId && (selected === listing.id ? (
-                      <form className="space-y-3" onSubmit={(event) => void sendRequest(event, listing)}>
+                      <form className="space-y-4 rounded-[14px] bg-[#F6F7F9] p-4" onSubmit={(event) => void sendRequest(event, listing)}>
                         <label className={labelClass}>
-                          What do you need?
+                          <span>What do you need? <span aria-hidden="true" className="text-[#B42318]">*</span></span>
+                          <span className={mutedClass}>Enter 10 to 2,000 characters.</span>
                           <textarea value={drafts[listing.id] ?? ''} onChange={event => setDrafts({ ...drafts, [listing.id]: event.target.value })} name="details" className={fieldClass} required minLength={10} maxLength={2000} rows={4}
                             placeholder="Include dates, quantities, and any service requirements." />
                         </label>
@@ -293,20 +300,20 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
 
   return (
     <SurfaceCard className="space-y-4">
-      <CardHeader title="Service quote requests" />
+      <CardHeader title="Received requests" />
       {notice}
       <QuoteRequestList providerView feed={requests} empty="No quote requests have been sent to your service listings." action={(request) => (
         selected === request.id ? (
-          <form className="max-w-xl space-y-3 rounded-xl bg-[#F6F7F9] p-4" onSubmit={(event) => void sendQuote(event, request)}>
+          <form className="max-w-xl space-y-4 rounded-[14px] bg-[#F6F7F9] p-4" onSubmit={(event) => void sendQuote(event, request)}>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className={labelClass}>Quote amount
+              <label className={labelClass}><span>Quote amount <span aria-hidden="true" className="text-[#B42318]">*</span></span>
                 <input value={drafts[request.id]?.amount ?? ''} onChange={event => editDraft(request.id, 'amount', event.target.value)} name="amount" type="number" className={fieldClass} required min="0.01" max="1000000000" step="0.01" />
               </label>
-              <label className={labelClass}>Currency code
+              <label className={labelClass}><span>Currency <span aria-hidden="true" className="text-[#B42318]">*</span></span>
                 <input value={drafts[request.id]?.currency ?? ''} onChange={event => editDraft(request.id, 'currency', event.target.value)} name="currency" className={fieldClass} required pattern="[A-Za-z]{3}" maxLength={3} placeholder="KES" />
               </label>
             </div>
-            <label className={labelClass}>Scope and terms
+            <label className={labelClass}><span>Scope and terms <span aria-hidden="true" className="text-[#B42318]">*</span></span>
               <textarea value={drafts[request.id]?.terms ?? ''} onChange={event => editDraft(request.id, 'terms', event.target.value)} name="terms" className={fieldClass} required minLength={10} maxLength={2000} rows={4} />
             </label>
             <div className="flex flex-wrap gap-2">
@@ -314,7 +321,7 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
               <Button size="sm" variant="secondary" disabled={busy} onClick={() => setSelected(undefined)}>Cancel</Button>
             </div>
           </form>
-        ) : <Button size="sm" variant="secondary" disabled={busy} onClick={() => setSelected(request.id)}>Respond with quote</Button>
+        ) : <Button size="sm" disabled={busy} onClick={() => setSelected(request.id)}>Respond with quote</Button>
       )} />
     </SurfaceCard>
   );
@@ -362,14 +369,14 @@ export function AdminServiceMarketplace() {
           <CardHeader title={editing ? 'Edit service listing' : 'Add service listing'} />
           {notice}
           <form key={editing?.id ?? 'new'} onSubmit={(event) => void saveListing(event)} className="space-y-3">
-            <label className={labelClass}>Service title
+            <label className={labelClass}><span>Service title <span aria-hidden="true" className="text-[#B42318]">*</span></span>
               <input name="title" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.title} />
             </label>
-            <label className={labelClass}>Provider name
+            <label className={labelClass}><span>Provider name <span aria-hidden="true" className="text-[#B42318]">*</span></span>
               <input name="providerName" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.providerName} />
             </label>
             {!editing && (
-              <label className={labelClass}>Provider account
+              <label className={labelClass}><span>Provider account <span aria-hidden="true" className="text-[#B42318]">*</span></span>
                 <select name="providerUid" className={fieldClass} required defaultValue="">
                   <option value="">Select a verified partner</option>
                   {providers.map((provider) => (
@@ -383,15 +390,15 @@ export function AdminServiceMarketplace() {
             {!editing && providerFeed.state === 'loading' && <p role="status" className={mutedClass}>Loading provider accounts…</p>}
             {!editing && providerFeed.state === 'error' && <p role="alert" className="text-sm text-[#B42318]">Could not load provider accounts.</p>}
             {!editing && providerFeed.state === 'ready' && !providers.length && (
-              <p className={mutedClass}>Verify a partner in Accounts before adding a listing.</p>
+              <p className={mutedClass}>A verified provider is required. Verify a partner in Accounts before adding a listing.</p>
             )}
             <label className={labelClass}>Category
               <select name="category" className={fieldClass} defaultValue={editing?.category}><CategoryOptions /></select>
             </label>
-            <label className={labelClass}>Service location
+            <label className={labelClass}><span>Service location <span aria-hidden="true" className="text-[#B42318]">*</span></span>
               <input name="location" className={fieldClass} required minLength={2} maxLength={160} defaultValue={editing?.location} />
             </label>
-            <label className={labelClass}>Description
+            <label className={labelClass}><span>Description <span aria-hidden="true" className="text-[#B42318]">*</span></span>
               <textarea name="description" className={fieldClass} required minLength={10} maxLength={1000} rows={4} defaultValue={editing?.description} />
             </label>
             <label className="flex items-center gap-2 text-sm">

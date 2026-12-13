@@ -1,7 +1,7 @@
 import { notify, useConfirm } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useState } from 'react';
-import { Building2, Mail, ArrowRight, Plus, X, HelpCircle } from 'lucide-react';
+import { Building2, Mail, ArrowRight, Plus, X } from 'lucide-react';
 import { useAuth } from '../firebase/authContext';
 import {
   createExhibition,
@@ -28,6 +28,8 @@ import { PartnerDashboardPanel, PartnerTab } from '../components/PartnerDashboar
 import { SupportCenterPanel } from '../components/SupportCenterPanel';
 
 export function RoleWorkspacePage({
+  supportOpen,
+  onCloseSupport,
   onStartOnboarding,
   organiserTab,
   onOrganiserTabChange,
@@ -39,6 +41,8 @@ export function RoleWorkspacePage({
   refreshNonce = 0,
 }: {
   onStartOnboarding: () => void;
+  supportOpen: boolean;
+  onCloseSupport: () => void;
   organiserTab: OrganiserTab;
   onOrganiserTabChange: (tab: OrganiserTab) => void;
   exhibitorTab: ExhibitorTab;
@@ -72,7 +76,6 @@ export function RoleWorkspacePage({
   const [joinStandNumber, setJoinStandNumber] = useState('');
   const [joining, setJoining] = useState(false);
   const [joinErrors, setJoinErrors] = useState<Record<string, string>>({});
-  const [showSupportPanel, setShowSupportPanel] = useState(false);
 
   // Organiser event creation form state
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -420,39 +423,6 @@ export function RoleWorkspacePage({
 
   return (
     <div className="space-y-6">
-      {/* Compact Help & Support Utility Trigger */}
-      <div className="flex items-center justify-end">
-        <Button
-          variant={showSupportPanel ? 'primary' : 'secondary'}
-          size="sm"
-          aria-haspopup="dialog"
-          aria-expanded={showSupportPanel}
-          onClick={() => setShowSupportPanel((v) => !v)}
-        >
-          <HelpCircle className="w-3.5 h-3.5" />
-          {showSupportPanel ? 'Close Support Desk' : 'Help & Support'}
-        </Button>
-      </div>
-
-      <Drawer
-        open={showSupportPanel}
-        onClose={() => setShowSupportPanel(false)}
-        title="Help & Support"
-        ariaLabel="Help and Support"
-        widthClass="w-[min(94vw,520px)]"
-      >
-        <SupportCenterPanel
-          role={supportRole}
-          organisationName={activeOrgName}
-          exhibitionName={
-            supportRole === 'exhibitor'
-              ? activeExhibitorWorkspace?.exhibitionName
-              : exhibitions[0]?.name
-          }
-          workspaceId={supportRole === 'exhibitor' ? activeExhibitorWorkspace?.id : undefined}
-          onClose={() => setShowSupportPanel(false)}
-        />
-      </Drawer>
       {/* Pending Organiser Invitations for this user's email */}
       {pendingInvites.length > 0 && (
         <SurfaceCard>
@@ -795,6 +765,21 @@ export function RoleWorkspacePage({
           refreshNonce={refreshNonce}
         />
       )}
+      <Drawer
+        open={supportOpen}
+        onClose={onCloseSupport}
+        title="Help & Support"
+        ariaLabel="Help and Support"
+        widthClass="w-[min(94vw,520px)]"
+      >
+        <SupportCenterPanel
+          role={supportRole}
+          organisationName={activeOrgName}
+          exhibitionName={supportRole === 'exhibitor' ? activeExhibitorWorkspace?.exhibitionName : exhibitions[0]?.name}
+          workspaceId={supportRole === 'exhibitor' ? activeExhibitorWorkspace?.id : undefined}
+          onClose={onCloseSupport}
+        />
+      </Drawer>
     </div>
   );
 }

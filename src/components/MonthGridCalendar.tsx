@@ -112,7 +112,25 @@ export function MonthGridCalendar({
         </h2>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="divide-y divide-[#E5E7EB] md:hidden">
+        {eventsByDate.size === 0 && <p className="py-6 text-sm text-[#525866]">No exhibitions this month.</p>}
+        {cells.map(cell => {
+          if (!cell || !eventsByDate.has(cell.date)) return null;
+          return <section key={cell.date} className="space-y-2 py-4">
+            <h3 className="text-sm font-semibold">
+              <time dateTime={cell.date}>{new Date(cell.date + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}</time>
+              {cell.date === todayIso && ' · Today'}
+            </h3>
+            {eventsByDate.get(cell.date)?.map(ex => (
+              <button key={ex.id} type="button" className="block min-h-11 w-full rounded-xl bg-[#F2F4F7] p-3 text-left text-sm font-medium [overflow-wrap:anywhere] hover:bg-[#E5E7EB] focus-visible:ring-2" onClick={() => onOpenExhibition(ex)}>
+                {ex.name}
+                <span className="block font-normal text-[#525866]">{ex.city}, {ex.country}</span>
+              </button>
+            ))}
+          </section>;
+        })}
+      </div>
+      <div className="hidden overflow-x-auto md:block">
         <div className="min-w-[760px]">
           <div className="grid grid-cols-7 gap-px rounded-t-[12px] bg-[#E5E7EB]">
             {WEEKDAYS.map((day) => (

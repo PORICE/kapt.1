@@ -389,7 +389,7 @@ export function OrganiserOperationsPanel({
       {activeTab === 'overview' && (
         <div className="space-y-5">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            <div className="lg:col-span-8">
+            <div className="lg:col-span-8 kapt-priority-chart">
               <HatchedFunnelChart
                 title="Exhibitor onboarding funnel"
                 initialActiveId="workspaces"
@@ -1012,7 +1012,7 @@ export function OrganiserOperationsPanel({
           <SurfaceCard className="lg:col-span-6 space-y-4">
             <CardHeader
               title="Live exhibitor workspace preview"
-              subtitle="Includes discreet Powered by KAPT identity per §21.3."
+              subtitle="Includes Powered by KAPT branding."
             />
             <div className="rounded-[16px] overflow-hidden border border-[#E5E7EB]">
               <div style={{ backgroundColor: brandColor }} className="p-6 text-white">
@@ -1260,7 +1260,7 @@ export function OrganiserOperationsPanel({
 
           <SurfaceCard>
             <CardHeader
-              title="Stand-by-stand aggregate scorecard"
+              title="Stand performance"
               subtitle="Non-PII interaction counts across participating exhibitors in this exhibition."
             />
             {engagementStats.length === 0 ? (

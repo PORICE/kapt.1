@@ -21,7 +21,7 @@ export function LegalDocumentView({
     `legal-${document.id}-${heading.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase()}`;
 
   return (
-    <article className="space-y-5 text-[13px] leading-relaxed text-[#525866]">
+    <article className="mx-auto max-w-[70ch] space-y-5 text-base leading-[1.65] text-[#525866]">
       <header className="border-b border-[#E5E7EB] pb-3">
         <h2 className="font-display text-[17px] font-semibold text-[#111315]">{document.title}</h2>
         <p className="mt-1 text-[13px] text-[#5B6270]">

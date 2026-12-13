@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, AlertTriangle, Clock, XCircle, ChevronDown, Loader2, RefreshCw } from 'lucide-react';
+import { Info, Check, AlertTriangle, Clock, XCircle, ChevronDown, Loader2, RefreshCw } from 'lucide-react';
 
 export function KaptLogo({
   variant = 'default',
@@ -109,7 +109,7 @@ export function KaptTopBar({
 export function SurfaceCard({
   children,
   className = '',
-  padding = 'p-6',
+  padding = 'p-4 sm:p-6',
 }: {
   children: React.ReactNode;
   className?: string;
@@ -117,7 +117,7 @@ export function SurfaceCard({
 }) {
   return (
     <div
-      className={`bg-white rounded-[20px] border border-[#E5E7EB]/85 shadow-[0_1px_2px_rgba(17,19,21,0.03)] ${padding} ${className}`}
+      className={`kapt-card bg-white rounded-[16px] sm:rounded-[20px] border border-[#E5E7EB]/85 shadow-[0_1px_2px_rgba(17,19,21,0.04)] ${padding} ${className}`}
     >
       {children}
     </div>
@@ -134,7 +134,7 @@ export function CardHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 mb-5">
+    <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
       <div>
         <h3 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
           {title}
@@ -143,7 +143,7 @@ export function CardHeader({
           <p className="text-[13px] text-[#525866] mt-0.5">{subtitle}</p>
         )}
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {action && <div className="min-w-0 max-w-full">{action}</div>}
     </div>
   );
 }
@@ -159,7 +159,7 @@ export function Button({
   ...rest
 }: Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'type'> & {
   children: React.ReactNode;
-  variant?: 'primary' | 'secondary' | 'ghost' | 'accent';
+  variant?: 'primary' | 'danger' | 'secondary' | 'ghost' | 'accent';
   size?: 'sm' | 'md';
   onClick?: () => void;
   type?: 'button' | 'submit';
@@ -170,14 +170,16 @@ export function Button({
   // `sm` keeps the compact horizontal padding used in dense toolbars and tables.
   const sizeClass =
     size === 'sm'
-      ? 'min-h-11 px-3.5 text-[13px]'
-      : 'min-h-11 px-5 text-[13px]';
+      ? 'min-h-11 min-w-11 px-3.5 text-sm'
+      : 'min-h-11 min-w-11 px-5 text-sm';
 
   const variantClass =
-    variant === 'primary'
+    variant === 'danger'
+      ? 'border border-[#B42318] bg-white text-[#B42318] hover:bg-[#FEE4E2]'
+      : variant === 'primary'
       ? 'bg-[#111315] text-white hover:bg-[#26292E] shadow-[0_1px_2px_rgba(17,19,21,0.12)]'
       : variant === 'accent'
-      ? 'bg-[#C96A09] text-white hover:bg-[#B45309] shadow-[0_1px_2px_rgba(201,106,9,0.2)]'
+      ? 'bg-[#B45309] text-white hover:bg-[#92400E] shadow-[0_1px_2px_rgba(201,106,9,0.2)]'
       : variant === 'secondary'
       ? 'bg-white text-[#111315] border border-[#E5E7EB] hover:bg-[#F6F7F9]'
       : 'bg-transparent text-[#525866] hover:text-[#111315] hover:bg-[#F2F4F7]';
@@ -188,7 +190,7 @@ export function Button({
       disabled={disabled}
       onClick={onClick}
       {...rest}
-      className={`inline-flex items-center justify-center gap-2 rounded-[10px] font-medium whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-2 ${sizeClass} ${variantClass} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-[10px] font-medium max-w-full whitespace-normal transition-colors duration-150 cursor-pointer disabled:bg-[#F2F4F7] disabled:text-[#525866] disabled:shadow-none disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-2 ${sizeClass} ${variantClass} ${className}`}
     >
       {children}
     </button>
@@ -309,23 +311,23 @@ export function SemanticStatus({
 }) {
   const config: Record<SemanticTone, { color: string; icon: React.ReactNode }> = {
     success: {
-      color: 'text-[#15803D]',
+      color: 'bg-[#DCFCE7] text-[#166534]',
       icon: <Check className="w-3.5 h-3.5 shrink-0" />,
     },
     warning: {
-      color: 'text-[#B45309]',
+      color: 'bg-[#FEF3C7] text-[#92400E]',
       icon: <Clock className="w-3.5 h-3.5 shrink-0" />,
     },
     danger: {
-      color: 'text-[#DC2626]',
+      color: 'bg-[#FEE4E2] text-[#B42318]',
       icon: <XCircle className="w-3.5 h-3.5 shrink-0" />,
     },
     info: {
-      color: 'text-[#1D4ED8]',
-      icon: <AlertTriangle className="w-3.5 h-3.5 shrink-0" />,
+      color: 'bg-[#DBEAFE] text-[#1D4ED8]',
+      icon: <Info className="w-3.5 h-3.5 shrink-0" />,
     },
     neutral: {
-      color: 'text-[#525866]',
+      color: 'bg-[#F2F4F7] text-[#525866]',
       icon: <Clock className="w-3.5 h-3.5 shrink-0" />,
     },
   };
@@ -333,7 +335,7 @@ export function SemanticStatus({
   const { color, icon } = config[tone];
 
   return (
-    <span className={`inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap ${color}`}>
+    <span className={`inline-flex items-center gap-1.5 text-[13px] font-medium rounded-lg px-2 py-1 max-w-full break-words ${color}`}>
       {icon}
       <span>{label}</span>
     </span>
@@ -380,7 +382,7 @@ export function Field({
     <div className={className}>
       <label
         htmlFor={id}
-        className="mb-1 block text-[13px] font-medium text-[#525866]"
+        className="mb-1.5 block text-sm font-medium text-[#525866]"
       >
         {label}
         {required && (
@@ -537,7 +539,7 @@ export function Drawer({
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className={`fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none rounded-none border-0 border-l border-[#E5E7EB] bg-white p-0 backdrop:bg-black/35 ${widthClass}`}
+      className={`kapt-drawer fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none rounded-none border-0 border-l border-[#E5E7EB] bg-white p-0 backdrop:bg-black/35 ${widthClass}`}
     >
       {open && children}
     </dialog>
