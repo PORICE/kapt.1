@@ -148,7 +148,7 @@ export function StandMarketplacePanel({
           />
           <form onSubmit={handleSubmitBrief} className="space-y-4">
             <div>
-              <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="rfq-dim">
+              <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="rfq-dim">
                 Stand dimensions & configuration
               </label>
               <input
@@ -161,7 +161,7 @@ export function StandMarketplacePanel({
               />
             </div>
             <div>
-              <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="rfq-budget">
+              <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="rfq-budget">
                 Target budget range
               </label>
               <input
@@ -174,7 +174,7 @@ export function StandMarketplacePanel({
               />
             </div>
             <div>
-              <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="rfq-pref">
+              <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="rfq-pref">
                 Design, structural & AV requirements
               </label>
               <textarea
@@ -301,10 +301,10 @@ export function StandMarketplacePanel({
                                   <div className="font-mono text-[22px] font-semibold text-[#111315] tabular-nums mt-2">
                                     {formatMoney(q.amount)}
                                   </div>
-                                  <div className="text-[12px] font-mono text-[#6B7280] tabular-nums">
+                                  <div className="text-[12px] font-mono text-[#5B6270] tabular-nums">
                                     {formatPlural(q.deliveryDays, 'day')} turnaround
                                   </div>
-                                  <p className="text-[12px] text-[#525866] mt-2 leading-relaxed">
+                                  <p className="text-[13px] text-[#525866] mt-2 leading-relaxed">
                                     {q.scopeSummary}
                                   </p>
                                 </div>
@@ -368,8 +368,8 @@ export function StandMarketplacePanel({
                   <span>{p.serviceLocations}</span>
                 </div>
                 <div className="text-[12px] text-[#111315] font-medium">{p.capabilities}</div>
-                <p className="text-[12px] text-[#525866] leading-relaxed">{p.portfolioHighlight}</p>
-                <div className="pt-2 border-t border-[#F2F4F7] flex items-center justify-between text-[12px] text-[#6B7280] tabular-nums">
+                <p className="text-[13px] text-[#525866] leading-relaxed">{p.portfolioHighlight}</p>
+                <div className="pt-2 border-t border-[#F2F4F7] flex items-center justify-between text-[12px] text-[#5B6270] tabular-nums">
                   <span className="inline-flex items-center gap-1 text-[#15803D] font-medium">
                     <ShieldCheck className="w-3.5 h-3.5" />
                     Verified Partner

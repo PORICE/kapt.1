@@ -24,7 +24,7 @@ export function LegalDocumentView({
     <article className="space-y-5 text-[13px] leading-relaxed text-[#525866]">
       <header className="border-b border-[#E5E7EB] pb-3">
         <h2 className="font-display text-[17px] font-semibold text-[#111315]">{document.title}</h2>
-        <p className="mt-1 text-[12px] text-[#6B7280]">
+        <p className="mt-1 text-[13px] text-[#5B6270]">
           Version <span className="font-medium text-[#525866]">{document.version}</span> · effective{' '}
           <span className="font-medium text-[#525866]">{formatDate(document.effectiveDate)}</span>
         </p>
@@ -33,8 +33,8 @@ export function LegalDocumentView({
 
       {showContents && document.sections.length > 4 && (
         <nav aria-label={`${document.title} contents`} className="rounded-[12px] border border-[#E5E7EB] bg-[#F9FAFB] p-3">
-          <p className="text-[12px] font-semibold text-[#111315]">Contents</p>
-          <ol className="mt-1.5 grid grid-cols-1 gap-x-4 gap-y-1 text-[12px] sm:grid-cols-2">
+          <p className="text-[13px] font-semibold text-[#111315]">Contents</p>
+          <ol className="mt-1.5 grid grid-cols-1 gap-x-4 gap-y-1 text-[13px] sm:grid-cols-2">
             {document.sections.map((section) => (
               <li key={section.heading}>
                 <a

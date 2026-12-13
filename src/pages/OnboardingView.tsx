@@ -300,7 +300,7 @@ export function OnboardingView({
       </div>
 
       {/* Progress */}
-      <ol aria-label="Onboarding progress" className="flex items-center gap-3 text-[12px]">
+      <ol aria-label="Onboarding progress" className="flex items-center gap-3 text-[13px]">
         {[
           { n: 1, label: 'Role', id: 'role' },
           { n: 2, label: 'Organisation', id: 'details' },
@@ -314,7 +314,7 @@ export function OnboardingView({
               <li className={`flex items-center gap-2 ${active ? 'text-[#111315]' : 'text-[#525866]'}`}>
                 <span
                   aria-current={active ? 'step' : undefined}
-                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full border text-[11px] font-semibold ${
+                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full border text-[12px] font-semibold ${
                     active
                       ? 'border-[#111315] bg-[#111315] text-white'
                       : complete
@@ -516,7 +516,7 @@ export function OnboardingView({
                 </span>
               </div>
               {fieldErrors.consent && (
-                <p role="alert" className="mt-1.5 text-[12px] font-medium text-[#DC2626]">
+                <p role="alert" className="mt-1.5 text-[13px] font-medium text-[#DC2626]">
                   {fieldErrors.consent}
                 </p>
               )}
@@ -571,7 +571,7 @@ export function OnboardingView({
               ))}
             </dl>
 
-            <p className="text-[12px] text-[#525866]">
+            <p className="text-[13px] text-[#525866]">
               What happens next: KAPT provisions your {selectedRole} workspace. Organisers and service providers are
               submitted for verification; exhibitors are ready to activate per exhibition. You&rsquo;ll receive a
               confirmation email to {user?.email || 'your account'}.
@@ -608,7 +608,7 @@ export function OnboardingView({
           ) : (
             <LegalDocumentView document={legalDocs.privacy} />
           )}
-          <p className="mt-6 rounded-[10px] border border-[#E5E7EB] bg-[#F9FAFB] p-3 text-[12px] leading-relaxed text-[#525866]">
+          <p className="mt-6 rounded-[10px] border border-[#E5E7EB] bg-[#F9FAFB] p-3 text-[13px] leading-relaxed text-[#525866]">
             The version shown here is the version currently in force. When you accept, the version and a
             server-generated timestamp are recorded on your account, and we keep the record so the acceptance can
             be shown to you later.

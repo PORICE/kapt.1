@@ -245,7 +245,7 @@ export function ExclusivesCatalogPanel({
                       Save {formatPercent(pkg.bundleDiscountPct)}
                     </span>
                   </div>
-                  <p className="text-[12px] text-[#525866] mt-1.5 leading-relaxed">{pkg.subtitle}</p>
+                  <p className="text-[13px] text-[#525866] mt-1.5 leading-relaxed">{pkg.subtitle}</p>
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-[#E5E7EB]/80">
@@ -253,7 +253,7 @@ export function ExclusivesCatalogPanel({
                     <span className="font-mono text-[18px] font-semibold text-[#111315] tabular-nums">
                       {formatMoney(bundlePrice)}
                     </span>
-                    <span className="text-[12px] text-[#6B7280] ml-1.5">/ event</span>
+                    <span className="text-[12px] text-[#5B6270] ml-1.5">/ event</span>
                   </div>
                   <Button
                     variant="secondary"
@@ -279,13 +279,13 @@ export function ExclusivesCatalogPanel({
               <h2 className="font-display text-[18px] font-semibold text-[#111315]">
                 Equipment & furniture catalogue
               </h2>
-              <p className="text-[12px] text-[#525866] mt-0.5 flex items-center gap-1.5 tabular-nums">
+              <p className="text-[13px] text-[#525866] mt-0.5 flex items-center gap-1.5 tabular-nums">
                 <Calendar className="w-3.5 h-3.5" />
                 Live stock checked against overlapping bookings for {formatDateRange(startDate, endDate)}
               </p>
             </div>
             <div className="relative w-full sm:w-56">
-              <Search className="w-3.5 h-3.5 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[#5B6270] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -303,7 +303,7 @@ export function ExclusivesCatalogPanel({
                   key={cat}
                   type="button"
                   onClick={() => setCategoryFilter(cat)}
-                  className={`px-3 py-1.5 rounded-[10px] text-[12px] font-medium transition-colors cursor-pointer ${
+                  className={`min-h-11 px-3 rounded-[10px] text-[12px] font-medium transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#111315] text-white'
                       : 'bg-[#F2F4F7] text-[#525866] hover:text-[#111315]'
@@ -348,10 +348,10 @@ export function ExclusivesCatalogPanel({
                       <h3 className="font-display text-[15px] font-semibold text-[#111315] mt-1.5">
                         {product.name}
                       </h3>
-                      <p className="text-[12px] text-[#525866] mt-1 leading-relaxed">
+                      <p className="text-[13px] text-[#525866] mt-1 leading-relaxed">
                         {product.description}
                       </p>
-                      <div className="text-[12px] font-mono text-[#6B7280] mt-2">
+                      <div className="text-[12px] font-mono text-[#5B6270] mt-2">
                         {product.dimensions}
                       </div>
                     </div>
@@ -361,7 +361,7 @@ export function ExclusivesCatalogPanel({
                         <span className="font-mono text-[17px] font-semibold text-[#111315] tabular-nums">
                           {formatMoney(product.rentalPrice)}
                         </span>
-                        <span className="text-[12px] text-[#6B7280] ml-1">/ event</span>
+                        <span className="text-[12px] text-[#5B6270] ml-1">/ event</span>
                       </div>
                       <Button
                         variant="primary"
@@ -395,7 +395,7 @@ export function ExclusivesCatalogPanel({
           )}
 
           {cart.length === 0 ? (
-            <div className="py-8 text-center text-[13px] text-[#6B7280] space-y-2">
+            <div className="py-8 text-center text-[13px] text-[#5B6270] space-y-2">
               <ShoppingBag className="w-6 h-6 mx-auto" />
               <div>Add furniture, electronics, or a turnkey package to reserve inventory.</div>
             </div>
@@ -421,7 +421,7 @@ export function ExclusivesCatalogPanel({
                         type="button"
                         aria-label="Decrease quantity"
                         onClick={() => adjustQty(entry.product.id, -1)}
-                        className="w-7 h-7 rounded-[8px] border border-[#E5E7EB] flex items-center justify-center hover:bg-[#F6F7F9] cursor-pointer"
+                        className="h-11 w-11 rounded-[8px] border border-[#E5E7EB] flex items-center justify-center hover:bg-[#F6F7F9] cursor-pointer"
                       >
                         <Minus className="w-3 h-3" />
                       </button>
@@ -432,7 +432,7 @@ export function ExclusivesCatalogPanel({
                         type="button"
                         aria-label="Increase quantity"
                         onClick={() => adjustQty(entry.product.id, 1)}
-                        className="w-7 h-7 rounded-[8px] border border-[#E5E7EB] flex items-center justify-center hover:bg-[#F6F7F9] cursor-pointer"
+                        className="h-11 w-11 rounded-[8px] border border-[#E5E7EB] flex items-center justify-center hover:bg-[#F6F7F9] cursor-pointer"
                       >
                         <Plus className="w-3 h-3" />
                       </button>
@@ -440,7 +440,7 @@ export function ExclusivesCatalogPanel({
                         type="button"
                         aria-label="Remove item"
                         onClick={() => adjustQty(entry.product.id, -entry.quantity)}
-                        className="w-7 h-7 rounded-[8px] flex items-center justify-center text-[#6B7280] hover:text-[#DC2626] cursor-pointer"
+                        className="h-11 w-11 rounded-[8px] flex items-center justify-center text-[#5B6270] hover:text-[#DC2626] cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -506,13 +506,13 @@ export function ExclusivesCatalogPanel({
                     {ord.packageName && (
                       <span className="text-[12px] text-[#525866]">· {ord.packageName}</span>
                     )}
-                    <span className="text-[12px] text-[#6B7280] tabular-nums">
+                    <span className="text-[12px] text-[#5B6270] tabular-nums">
                       · Stand {ord.standNumber} · {formatDateRange(ord.startDate, ord.endDate)}
                     </span>
                   </div>
                   <div className="text-[13px] text-[#525866]">{ord.itemSummary}</div>
                   {ord.conditionNotes && (
-                    <div className="text-[12px] text-[#6B7280]">Condition: {ord.conditionNotes}</div>
+                    <div className="text-[12px] text-[#5B6270]">Condition: {ord.conditionNotes}</div>
                   )}
                 </div>
 
@@ -521,7 +521,7 @@ export function ExclusivesCatalogPanel({
                     <div className="font-mono font-semibold text-[#111315] tabular-nums">
                       {formatMoney(ord.totalAmount)}
                     </div>
-                    <div className="text-[12px] text-[#6B7280] tabular-nums">
+                    <div className="text-[12px] text-[#5B6270] tabular-nums">
                       incl. {formatMoney(ord.depositAmount)} deposit
                     </div>
                   </div>

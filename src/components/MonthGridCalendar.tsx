@@ -86,7 +86,7 @@ export function MonthGridCalendar({
             type="button"
             aria-label="Previous month"
             onClick={() => onMonthKeyChange(shiftMonthKey(safeKey, -1))}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] border border-[#E5E7EB] bg-white text-[#525866] hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-[8px] border border-[#E5E7EB] bg-white text-[#525866] hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -94,14 +94,14 @@ export function MonthGridCalendar({
             type="button"
             aria-label="Next month"
             onClick={() => onMonthKeyChange(shiftMonthKey(safeKey, 1))}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] border border-[#E5E7EB] bg-white text-[#525866] hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-[8px] border border-[#E5E7EB] bg-white text-[#525866] hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={() => onMonthKeyChange(toMonthKey())}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-[#E5E7EB] bg-white px-3 text-[12px] font-medium text-[#111315] hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-[8px] border border-[#E5E7EB] bg-white px-3 text-[12px] font-medium text-[#111315] hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Today
@@ -153,7 +153,7 @@ export function MonthGridCalendar({
                         type="button"
                         title={`${ex.name} · ${ex.city}, ${ex.country}`}
                         onClick={() => onOpenExhibition(ex)}
-                        className="block w-full truncate rounded-[4px] border border-[#E5E7EB] bg-[#F2F4F7] px-1.5 py-0.5 text-left text-[11px] font-medium text-[#111315] transition-colors hover:border-[#111315]/40 hover:bg-[#E5E7EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+                        className="block w-full truncate rounded-[4px] border border-[#E5E7EB] bg-[#F2F4F7] px-1.5 py-1.5 text-left text-[12px] font-medium text-[#111315] transition-colors hover:border-[#111315]/40 hover:bg-[#E5E7EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
                       >
                         {ex.name}
                       </button>
@@ -165,7 +165,7 @@ export function MonthGridCalendar({
                           const first = (eventsByDate.get(cell.date) ?? [])[3];
                           if (first) onOpenExhibition(first);
                         }}
-                        className="block w-full truncate rounded-[4px] px-1.5 py-0.5 text-left text-[11px] font-medium text-[#525866] hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+                        className="block w-full truncate rounded-[4px] px-1.5 py-1.5 text-left text-[12px] font-medium text-[#525866] hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
                       >
                         +{(eventsByDate.get(cell.date) ?? []).length - 3} more
                       </button>

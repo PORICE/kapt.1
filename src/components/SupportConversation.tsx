@@ -222,7 +222,7 @@ export function SupportAttachmentPicker({
       <div className="flex flex-wrap items-center gap-2">
         <label
           htmlFor={id}
-          className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px] font-medium cursor-pointer focus-within:ring-2 focus-within:ring-[#111315] ${
+          className={`inline-flex items-center gap-1.5 min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium cursor-pointer focus-within:ring-2 focus-within:ring-[#111315] ${
             disabled || reading ? 'opacity-60 pointer-events-none' : 'hover:bg-[#F6F7F9]'
           }`}
         >
@@ -240,7 +240,7 @@ export function SupportAttachmentPicker({
           }}
           className="sr-only"
         />
-        <span className="text-[12px] text-[#6B7280]">
+        <span className="text-[12px] text-[#5B6270]">
           Up to {SUPPORT_ATTACHMENT_MAX_COUNT} files · {Math.round(SUPPORT_ATTACHMENT_MAX_BYTES / 1024)} KB each
         </span>
       </div>
@@ -250,7 +250,7 @@ export function SupportAttachmentPicker({
           {value.map((file, index) => (
             <li
               key={`${file.name}-${index}`}
-              className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E5E7EB] bg-[#F6F7F9] px-2 py-1 text-[12px] text-[#111315]"
+              className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E5E7EB] bg-[#F6F7F9] px-2 py-1 text-[13px] text-[#111315]"
             >
               <Paperclip className="w-3 h-3 shrink-0" aria-hidden="true" />
               <span className="max-w-[160px] truncate">{file.name}</span>
@@ -258,7 +258,7 @@ export function SupportAttachmentPicker({
                 type="button"
                 aria-label={`Remove ${file.name}`}
                 onClick={() => onChange(value.filter((_, i) => i !== index))}
-                className="text-[#6B7280] hover:text-[#DC2626] cursor-pointer"
+                className="text-[#5B6270] hover:text-[#DC2626] cursor-pointer"
               >
                 <X className="w-3 h-3" aria-hidden="true" />
               </button>
@@ -268,7 +268,7 @@ export function SupportAttachmentPicker({
       )}
 
       {error && (
-        <p role="alert" className="text-[12px] font-medium text-[#DC2626]">
+        <p role="alert" className="text-[13px] font-medium text-[#DC2626]">
           {error}
         </p>
       )}
@@ -289,7 +289,7 @@ function SupportAttachmentList({ attachments }: { attachments?: SupportAttachmen
           >
             <Paperclip className="w-3 h-3" aria-hidden="true" />
             {file.name}
-            <span className="text-[#6B7280]">({Math.max(1, Math.round(file.size / 1024))} KB)</span>
+            <span className="text-[#5B6270]">({Math.max(1, Math.round(file.size / 1024))} KB)</span>
           </a>
         </li>
       ))}
@@ -320,14 +320,14 @@ export function SupportThread({ ticket }: { ticket: SupportTicket }) {
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
               <div className="text-[12px] font-semibold text-[#111315]">
                 {message.authorName}
-                <span className="ml-1.5 font-normal text-[#6B7280]">
+                <span className="ml-1.5 font-normal text-[#5B6270]">
                   {isKapt ? 'KAPT Support' : 'Customer'}
                 </span>
               </div>
               <time
                 dateTime={toIsoTimestamp(message.createdAt) ?? undefined}
                 title={formatDateTime(message.createdAt)}
-                className="text-[12px] text-[#6B7280]"
+                className="text-[13px] text-[#5B6270]"
               >
                 {formatRelative(message.createdAt)}
               </time>
@@ -400,7 +400,7 @@ export function SupportComposer({
     <form onSubmit={handleSubmit} className="space-y-2.5">
       {isKapt && (
         <div>
-          <label htmlFor={`${id}-canned`} className="mb-1 block text-[12px] font-medium text-[#525866]">
+          <label htmlFor={`${id}-canned`} className="mb-1 block text-[13px] font-medium text-[#525866]">
             Canned reply
           </label>
           <select
@@ -411,7 +411,7 @@ export function SupportComposer({
               if (!canned) return;
               setBody((current) => (current.trim() ? `${current.trim()}\n\n${canned.body}` : canned.body));
             }}
-            className="w-full h-8 px-2.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px]"
+            className="w-full min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px]"
           >
             <option value="">Insert a standard reply…</option>
             {CANNED_REPLIES.map((item) => (
@@ -424,7 +424,7 @@ export function SupportComposer({
       )}
 
       <div>
-        <label htmlFor={`${id}-body`} className="mb-1 block text-[12px] font-medium text-[#525866]">
+        <label htmlFor={`${id}-body`} className="mb-1 block text-[13px] font-medium text-[#525866]">
           {isKapt ? 'Reply to customer' : 'Add a reply'}
         </label>
         <textarea
@@ -450,13 +450,13 @@ export function SupportComposer({
       />
 
       {error && (
-        <p role="alert" className="text-[12px] font-medium text-[#DC2626]">
+        <p role="alert" className="text-[13px] font-medium text-[#DC2626]">
           {error}
         </p>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[12px] text-[#6B7280]">
+        <span className="text-[12px] text-[#5B6270]">
           {isKapt
             ? 'Replies are logged in-app; no external email is sent.'
             : 'Replies are stored on the ticket and visible to KAPT Support.'}

@@ -249,14 +249,14 @@ export function PartnerDashboardPanel({
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                     {formatNumber(briefs.length)}
                   </div>
-                  <div className="text-[12px] text-[#6B7280] mt-1">Open RFQ briefs</div>
+                  <div className="text-[12px] text-[#5B6270] mt-1">Open RFQ briefs</div>
                 </SurfaceCard>
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Quotes sent</div>
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                     {formatNumber(quotations.length)}
                   </div>
-                  <div className="text-[12px] text-[#6B7280] mt-1">Active tenders</div>
+                  <div className="text-[12px] text-[#5B6270] mt-1">Active tenders</div>
                 </SurfaceCard>
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Active builds</div>
@@ -270,7 +270,7 @@ export function PartnerDashboardPanel({
                   <div className="font-display text-[26px] font-semibold tabular-nums text-[#111315] mt-1.5">
                     {formatMoney(totalCommissionDue)}
                   </div>
-                  <div className="text-[12px] text-[#6B7280] mt-1">Success fee only</div>
+                  <div className="text-[12px] text-[#5B6270] mt-1">Success fee only</div>
                 </SurfaceCard>
               </div>
 
@@ -412,7 +412,7 @@ export function PartnerDashboardPanel({
                       <div className="text-[12px] text-[#525866]">
                         {b.standDimensions} · Target {b.budgetRange}
                       </div>
-                      <div className="text-[12px] text-[#6B7280]">{b.designPreferences}</div>
+                      <div className="text-[12px] text-[#5B6270]">{b.designPreferences}</div>
                     </div>
                     <Button
                       variant="primary"
@@ -442,7 +442,7 @@ export function PartnerDashboardPanel({
               <form onSubmit={handleSubmitQuote} className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="q-amt">
+                    <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="q-amt">
                       Contract amount (USD)
                     </label>
                     <input
@@ -457,7 +457,7 @@ export function PartnerDashboardPanel({
                     />
                   </div>
                   <div>
-                    <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="q-days">
+                    <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="q-days">
                       Turnaround (days)
                     </label>
                     <input
@@ -473,7 +473,7 @@ export function PartnerDashboardPanel({
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="q-scope">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="q-scope">
                     Deliverables & scope summary
                   </label>
                   <textarea
@@ -507,7 +507,7 @@ export function PartnerDashboardPanel({
                 </div>
               </form>
             ) : (
-              <div className="py-10 text-center text-[13px] text-[#6B7280] space-y-2">
+              <div className="py-10 text-center text-[13px] text-[#5B6270] space-y-2">
                 <Briefcase className="w-6 h-6 mx-auto" />
                 <div>Select an enquiry on the left to submit or revise a stand quotation.</div>
               </div>
@@ -542,7 +542,7 @@ export function PartnerDashboardPanel({
                         <div className="font-medium text-[#111315]">{q.partnerName}</div>
                         <div className="text-[12px] text-[#525866]">{q.scopeSummary}</div>
                       </td>
-                      <td className="py-3 px-3 font-mono text-[12px] tabular-nums text-[#525866]">
+                      <td className="py-3 px-3 font-mono text-[13px] tabular-nums text-[#525866]">
                         {formatPlural(q.deliveryDays, 'day')}
                       </td>
                       <td className="py-3 px-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
@@ -615,7 +615,7 @@ export function PartnerDashboardPanel({
                         setBusyId(null);
                       }
                     }}
-                    className="h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[12px] font-medium"
+                    className="min-h-11 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
                   >
                     {PROJECT_STAGES.map((st) => (
                       <option key={st} value={st}>
@@ -657,7 +657,7 @@ export function PartnerDashboardPanel({
                           <Receipt className="w-3.5 h-3.5 text-[#525866]" />
                           {c.invoiceNumber}
                         </div>
-                        <div className="text-[12px] text-[#6B7280]">{c.exhibitionName}</div>
+                        <div className="text-[12px] text-[#5B6270]">{c.exhibitionName}</div>
                       </td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-[#525866]">
                         {formatMoney(c.contractValue)}
@@ -692,7 +692,7 @@ export function PartnerDashboardPanel({
           />
           <form onSubmit={handleSaveProfile} className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="p-comp">
+              <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="p-comp">
                 Company name
               </label>
               <input
@@ -704,7 +704,7 @@ export function PartnerDashboardPanel({
               />
             </div>
             <div>
-              <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="p-loc">
+              <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="p-loc">
                 Service locations
               </label>
               <input
@@ -716,7 +716,7 @@ export function PartnerDashboardPanel({
               />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="p-cap">
+              <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="p-cap">
                 Core capabilities
               </label>
               <input
@@ -728,7 +728,7 @@ export function PartnerDashboardPanel({
               />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="p-port">
+              <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="p-port">
                 Portfolio highlight
               </label>
               <textarea

@@ -731,7 +731,7 @@ export function RoleWorkspacePage({
                   />
                 </Field>
                 <div className="sm:col-span-3">
-                  <Button type="submit" variant="primary" className="w-full h-10" disabled={joining}>
+                  <Button type="submit" variant="primary" className="w-full min-h-11" disabled={joining}>
                     <Plus className="w-4 h-4" />
                     {joining ? 'Activating...' : 'Open workspace'}
                   </Button>
@@ -767,7 +767,7 @@ export function RoleWorkspacePage({
           />
         ) : (
           <SurfaceCard className="py-12 text-center space-y-4">
-            <Building2 className="w-8 h-8 text-[#6B7280] mx-auto" />
+            <Building2 className="w-8 h-8 text-[#5B6270] mx-auto" />
             <div className="space-y-1">
               <h2 className="font-display text-[20px] font-semibold text-[#111315]">
                 No exhibition workspace active

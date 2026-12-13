@@ -96,7 +96,7 @@ export function LegalAcceptancePanel({
                 }`}
               >
                 {id === 'terms' ? 'Terms of Service' : 'Privacy Policy'}
-                <span className={`ml-2 text-[11px] ${active ? 'text-white/70' : 'text-[#6B7280]'}`}>
+                <span className={`ml-2 text-[12px] ${active ? 'text-white/80' : 'text-[#5B6270]'}`}>
                   {version}
                 </span>
               </button>

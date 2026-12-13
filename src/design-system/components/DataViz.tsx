@@ -47,7 +47,7 @@ export function ChartDataTable({
         onClick={() => setExpanded((value) => !value)}
         aria-expanded={expanded}
         aria-controls={tableId}
-        className="inline-flex min-h-[32px] items-center rounded-[8px] border border-[#E5E7EB] bg-white px-2.5 py-1 text-[12px] font-medium text-[#1D4ED8] transition-colors hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1"
+        className="inline-flex min-h-11 items-center rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-1 text-[13px] font-medium text-[#1D4ED8] transition-colors hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1"
       >
         {expanded ? 'Hide data table' : 'Show data table'}
         <span className="sr-only"> for {caption}</span>
@@ -124,7 +124,7 @@ export function HatchedFunnelChart({
         <h3 id={headingId} className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
           {title}
         </h3>
-        <span className="text-[12px] text-[#6B7280] tabular-nums">Select a stage for details</span>
+        <span className="text-[12px] text-[#5B6270] tabular-nums">Select a stage for details</span>
       </div>
 
       <div className="relative pt-2">
@@ -143,7 +143,7 @@ export function HatchedFunnelChart({
               >
                 <div
                   className={`text-[12px] truncate transition-colors ${
-                    isActive ? 'text-[#111315] font-medium' : 'text-[#6B7280] group-hover:text-[#525866]'
+                    isActive ? 'text-[#111315] font-medium' : 'text-[#5B6270] group-hover:text-[#525866]'
                   }`}
                 >
                   {stage.label}
@@ -221,7 +221,7 @@ export function HatchedFunnelChart({
         </div>
 
         {/* Screen-reader detail for the selected stage (never hover-only) */}
-        <p id={detailId} aria-live="polite" className="mt-3 text-[12px] text-[#525866]">
+        <p id={detailId} aria-live="polite" className="mt-3 text-[13px] text-[#525866]">
           <span className="font-medium text-[#111315]">{activeStage.label}</span>
           <span className="sr-only"> selected.</span> {activeStage.metricDetail} · {activeStage.conversionLabel} ·{' '}
           {activeStage.deltaLabel}
@@ -297,7 +297,7 @@ export function HatchedBreakdownCard({
               <span className="text-[#525866]">{row.label}</span>
               <span className="flex items-center gap-2 font-medium text-[#111315] tabular-nums">
                 {row.amountLabel}
-                <span className="text-[12px] font-normal text-[#6B7280] tabular-nums">
+                <span className="text-[12px] font-normal text-[#5B6270] tabular-nums">
                   {formatPercent(row.percent)}
                 </span>
               </span>
@@ -422,14 +422,14 @@ export function DotMatrixActivityChart({
                     />
                   );
                 })}
-                <span className="text-[12px] text-[#6B7280] mt-1">{col.label}</span>
+                <span className="text-[12px] text-[#5B6270] mt-1">{col.label}</span>
               </button>
             );
           })}
         </div>
       </div>
 
-      <p id={summaryId} aria-live="polite" className="mt-3 text-[12px] text-[#525866]">
+      <p id={summaryId} aria-live="polite" className="mt-3 text-[13px] text-[#525866]">
         <span className="font-medium text-[#111315]">{title}</span>: {heroValue}. {comparisonText}.{' '}
         {activeColumn
           ? `Selected ${activeColumn.label}: ${formatValue(activeColumn.count)}.`
@@ -516,14 +516,14 @@ export function SteppedAreaChart({
           <circle cx={peakPoint.x} cy={peakPoint.y} r="4" fill="#DB2777" stroke="#FFFFFF" strokeWidth="2" aria-hidden="true" />
         </svg>
 
-        <div className="flex items-center justify-between text-[12px] text-[#6B7280] mt-1 px-1" aria-hidden="true">
+        <div className="flex items-center justify-between text-[12px] text-[#5B6270] mt-1 px-1" aria-hidden="true">
           {points.map((p) => (
             <span key={p.label}>{p.label}</span>
           ))}
         </div>
       </div>
 
-      <p aria-live="polite" className="mt-2 text-[12px] text-[#525866]">
+      <p aria-live="polite" className="mt-2 text-[13px] text-[#525866]">
         <span className="font-medium text-[#111315]">{title}</span>: {highlightValue}. Peak {peak.label} at{' '}
         {formatValue(peak.value)}.
       </p>

@@ -116,7 +116,7 @@ function ToastItem({
             {toast.message}
           </p>
           {toast.description && (
-            <p className="mt-0.5 text-[12px] text-[#525866] leading-relaxed break-words">
+            <p className="mt-0.5 text-[13px] text-[#525866] leading-relaxed break-words">
               {toast.description}
             </p>
           )}
@@ -127,7 +127,7 @@ function ToastItem({
                 toast.action?.onClick();
                 onDismiss(toast.id);
               }}
-              className="mt-2 inline-flex h-8 items-center rounded-[8px] border border-[#E5E7EB] bg-white px-2.5 text-[12px] font-medium text-[#111315] transition-colors hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+              className="mt-2 inline-flex min-h-11 items-center rounded-[8px] border border-[#E5E7EB] bg-white px-3 text-[12px] font-medium text-[#111315] transition-colors hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
             >
               {toast.action.label}
             </button>
@@ -138,7 +138,7 @@ function ToastItem({
         type="button"
         onClick={() => onDismiss(toast.id)}
         aria-label="Dismiss notification"
-        className="absolute top-2 right-2 inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-[#525866] hover:bg-[#F2F4F7] hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+        className="absolute top-1 right-1 inline-flex h-11 w-11 items-center justify-center rounded-[8px] text-[#525866] hover:bg-[#F2F4F7] hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
       >
         <X className="w-3.5 h-3.5" aria-hidden="true" />
       </button>
@@ -330,7 +330,7 @@ export function ConfirmProvider({ children }: ToolkitProviderProps) {
               <div className="mt-4">
                 <label
                   htmlFor="kapt-confirm-reason"
-                  className="mb-1 block text-[12px] font-medium text-[#525866]"
+                  className="mb-1 block text-[13px] font-medium text-[#525866]"
                 >
                   {request.reasonLabel ?? 'Reason (required)'}
                 </label>
@@ -350,7 +350,7 @@ export function ConfirmProvider({ children }: ToolkitProviderProps) {
               <button
                 type="button"
                 onClick={() => settle({ confirmed: false })}
-                className="inline-flex h-10 items-center justify-center rounded-[10px] border border-[#E5E7EB] bg-white px-4 text-[13px] font-medium text-[#111315] transition-colors hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-2 cursor-pointer"
+                className="inline-flex min-h-11 items-center justify-center rounded-[10px] border border-[#E5E7EB] bg-white px-4 text-[13px] font-medium text-[#111315] transition-colors hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-2 cursor-pointer"
               >
                 {request.cancelLabel ?? 'Cancel'}
               </button>
@@ -364,7 +364,7 @@ export function ConfirmProvider({ children }: ToolkitProviderProps) {
                     reason: request.requireReason ? reason.trim() : undefined,
                   });
                 }}
-                className={`inline-flex h-10 items-center justify-center gap-2 rounded-[10px] px-4 text-[13px] font-medium text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer ${
+                className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-[13px] font-medium text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer ${
                   tone === 'danger'
                     ? 'bg-[#DC2626] hover:bg-[#B91C1C]'
                     : 'bg-[#111315] hover:bg-[#26292E]'

@@ -534,7 +534,7 @@ export function ExhibitorPlanWorkspace({
               aria-label="Switch active exhibition workspace"
               value={workspace.id}
               onChange={(e) => onSelectWorkspace(e.target.value)}
-              className="h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px] font-medium text-[#111315] cursor-pointer"
+              className="min-h-11 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px] font-medium text-[#111315] cursor-pointer"
             >
               {allWorkspaces.map((ws) => (
                 <option key={ws.id} value={ws.id}>
@@ -639,7 +639,7 @@ export function ExhibitorPlanWorkspace({
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                     {formatNumber(completedTasksCount)}/{formatNumber(tasks.length)}
                   </div>
-                  <div className="text-[12px] text-[#6B7280] mt-1 tabular-nums">
+                  <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
                     {formatPercent(readiness)} ready
                   </div>
                 </SurfaceCard>
@@ -649,7 +649,7 @@ export function ExhibitorPlanWorkspace({
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                     {formatMoney(totalCommitted)}
                   </div>
-                  <div className="text-[12px] text-[#6B7280] mt-1 tabular-nums">
+                  <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
                     of {formatMoney(plannedBudget)} cap
                   </div>
                 </SurfaceCard>
@@ -659,7 +659,7 @@ export function ExhibitorPlanWorkspace({
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                     {formatNumber(workspaceRentals.length)}
                   </div>
-                  <div className="text-[12px] text-[#6B7280] mt-1 tabular-nums">
+                  <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
                     {formatMoney(exclusivesTotal)} rented
                   </div>
                 </SurfaceCard>
@@ -669,7 +669,7 @@ export function ExhibitorPlanWorkspace({
                   <div className="font-display text-[22px] font-semibold tabular-nums text-[#111315] mt-2 truncate">
                     {activeProject ? activeProject.stage : `${formatNumber(workspaceQuotes.length)} quotes`}
                   </div>
-                  <div className="text-[12px] text-[#6B7280] mt-1 truncate">
+                  <div className="text-[12px] text-[#5B6270] mt-1 truncate">
                     {activeProject ? activeProject.partnerName : `${formatPlural(workspaceBriefs.length, 'brief')} active`}
                   </div>
                 </SurfaceCard>
@@ -815,12 +815,12 @@ export function ExhibitorPlanWorkspace({
                         {t.completed ? (
                           <CheckSquare className="w-4 h-4 text-[#16A34A] mt-0.5 shrink-0" />
                         ) : (
-                          <Square className="w-4 h-4 text-[#6B7280] mt-0.5 shrink-0" />
+                          <Square className="w-4 h-4 text-[#5B6270] mt-0.5 shrink-0" />
                         )}
                         <div className="min-w-0">
                           <div
                             className={`text-[13px] font-medium truncate ${
-                              t.completed ? 'line-through text-[#6B7280]' : 'text-[#111315]'
+                              t.completed ? 'line-through text-[#5B6270]' : 'text-[#111315]'
                             }`}
                           >
                             {t.title}
@@ -900,17 +900,17 @@ export function ExhibitorPlanWorkspace({
                     <button
                       type="button"
                       onClick={() => handleToggleTask(t)}
-                      className="flex items-start gap-3 text-left cursor-pointer min-w-0 flex-1"
+                      className="flex min-h-11 items-start gap-3 text-left cursor-pointer min-w-0 flex-1"
                     >
                       {t.completed ? (
                         <CheckSquare className="w-4 h-4 text-[#16A34A] mt-0.5 shrink-0" />
                       ) : (
-                        <Square className="w-4 h-4 text-[#6B7280] mt-0.5 shrink-0" />
+                        <Square className="w-4 h-4 text-[#5B6270] mt-0.5 shrink-0" />
                       )}
                       <div className="min-w-0">
                         <div
                           className={`text-[14px] font-medium ${
-                            t.completed ? 'line-through text-[#6B7280]' : 'text-[#111315]'
+                            t.completed ? 'line-through text-[#5B6270]' : 'text-[#111315]'
                           }`}
                         >
                           {t.title}
@@ -925,7 +925,7 @@ export function ExhibitorPlanWorkspace({
                       type="button"
                       aria-label={`Delete task ${t.title}`}
                       onClick={() => handleDeleteTask(t.id)}
-                      className="p-1.5 text-[#6B7280] hover:text-[#DC2626] cursor-pointer"
+                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-[#5B6270] hover:bg-[#FEF2F2] hover:text-[#DC2626] cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -1110,7 +1110,7 @@ export function ExhibitorPlanWorkspace({
                               await deleteWorkspaceExpense(workspace.id, ex.id);
                               await loadAll();
                             }}
-                            className="p-1 text-[#6B7280] hover:text-[#DC2626] cursor-pointer"
+                            className="p-1 text-[#5B6270] hover:text-[#DC2626] cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1132,7 +1132,7 @@ export function ExhibitorPlanWorkspace({
             />
             <form onSubmit={handleInviteTeam} className="space-y-3.5">
               <div>
-                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="tm-name">
+                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="tm-name">
                   Full name
                 </label>
                 <input
@@ -1145,7 +1145,7 @@ export function ExhibitorPlanWorkspace({
                 />
               </div>
               <div>
-                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="tm-email">
+                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="tm-email">
                   Email address
                 </label>
                 <input
@@ -1158,7 +1158,7 @@ export function ExhibitorPlanWorkspace({
                 />
               </div>
               <div>
-                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="tm-role">
+                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="tm-role">
                   Exhibition role
                 </label>
                 <input
@@ -1267,7 +1267,7 @@ export function ExhibitorPlanWorkspace({
             />
             <form onSubmit={handleAddDocument} className="space-y-3.5">
               <div>
-                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="doc-title">
+                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="doc-title">
                   Document title
                 </label>
                 <input
@@ -1281,7 +1281,7 @@ export function ExhibitorPlanWorkspace({
                 />
               </div>
               <div>
-                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="doc-cat">
+                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="doc-cat">
                   Category
                 </label>
                 <select
@@ -1298,7 +1298,7 @@ export function ExhibitorPlanWorkspace({
                 </select>
               </div>
               <div>
-                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="doc-url">
+                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="doc-url">
                   Document URL / Reference
                 </label>
                 <input
@@ -1347,7 +1347,7 @@ export function ExhibitorPlanWorkspace({
                         );
                         await loadAll();
                       }}
-                      className="h-8 px-2.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px] font-medium"
+                      className="min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
                     >
                       <option value="Draft">Draft</option>
                       <option value="Submitted">Submitted</option>

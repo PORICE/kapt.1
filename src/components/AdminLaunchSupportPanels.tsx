@@ -187,7 +187,7 @@ export function AdminSupportPanel({
                   aria-label="Filter tickets by status"
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value as 'All' | SupportTicketStatus)}
-                  className="h-8 px-2.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px]"
+                  className="min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px]"
                 >
                   <option value="All">All statuses</option>
                   <option value="Open">Open</option>
@@ -200,7 +200,7 @@ export function AdminSupportPanel({
                   onChange={(e) =>
                     setPriorityFilter(e.target.value as 'All' | SupportTicketPriority)
                   }
-                  className="h-8 px-2.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px]"
+                  className="min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px]"
                 >
                   <option value="All">All priorities</option>
                   <option value="Urgent">Urgent</option>
@@ -249,7 +249,7 @@ export function AdminSupportPanel({
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     <SupportSlaBadge ticket={t} />
-                    <span className="text-[12px] text-[#6B7280]">
+                    <span className="text-[12px] text-[#5B6270]">
                       {supportThreadMessages(t).length} message
                       {supportThreadMessages(t).length === 1 ? '' : 's'}
                     </span>
@@ -267,7 +267,7 @@ export function AdminSupportPanel({
           />
 
           {!selected ? (
-            <div className="py-12 text-center text-[13px] text-[#6B7280] space-y-2">
+            <div className="py-12 text-center text-[13px] text-[#5B6270] space-y-2">
               <MessageSquare className="w-6 h-6 mx-auto" />
               <div>Select a support ticket to inspect details and respond.</div>
             </div>
@@ -275,7 +275,7 @@ export function AdminSupportPanel({
             <div className="space-y-4">
               <div className="p-3.5 rounded-[12px] bg-[#F6F7F9] space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-mono text-[12px] text-[#6B7280]">{selected.id}</div>
+                  <div className="font-mono text-[12px] text-[#5B6270]">{selected.id}</div>
                   <SupportSlaBadge ticket={selected} />
                 </div>
                 <div className="text-[14px] font-semibold text-[#111315]">{selected.subject}</div>
@@ -286,7 +286,7 @@ export function AdminSupportPanel({
                   {selected.category} · {selected.assignedTeam || 'Support Desk'} ·{' '}
                   {selected.exhibitionName || 'Platform'}
                 </div>
-                <div className="text-[12px] text-[#6B7280]">
+                <div className="text-[12px] text-[#5B6270]">
                   Opened {formatRelative(supportTimeMillis(selected.createdAt) ?? Date.now())}
                 </div>
               </div>
@@ -314,7 +314,7 @@ export function AdminSupportPanel({
               >
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-status">
+                    <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-status">
                       Status
                     </label>
                     <select
@@ -329,7 +329,7 @@ export function AdminSupportPanel({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-prio">
+                    <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-prio">
                       Priority
                     </label>
                     <select
@@ -345,7 +345,7 @@ export function AdminSupportPanel({
                 </div>
 
                 <div>
-                  <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-team">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-team">
                     Assigned KAPT permission group / team
                   </label>
                   <input
@@ -357,7 +357,7 @@ export function AdminSupportPanel({
                 </div>
 
                 <div>
-                  <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-notes">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-notes">
                     Resolution summary
                   </label>
                   <textarea
@@ -368,7 +368,7 @@ export function AdminSupportPanel({
                     placeholder="Summarise the outcome. This is added to the conversation when the ticket is marked Resolved."
                     className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                   />
-                  <p className="mt-1 text-[12px] text-[#6B7280]">
+                  <p className="mt-1 text-[13px] text-[#5B6270]">
                     Resolving with a summary posts it to the customer thread and logs a notice in-app
                     (no external email is sent).
                   </p>
@@ -732,7 +732,7 @@ export function AdminLaunchReadinessPanel({
                       )}
                       <div>
                         <div className="font-medium text-[#111315]">{item.title}</div>
-                        <div className="text-[12px] text-[#6B7280]">{item.evidence}</div>
+                        <div className="text-[12px] text-[#5B6270]">{item.evidence}</div>
                       </div>
                     </div>
                   ))}

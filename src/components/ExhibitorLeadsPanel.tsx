@@ -306,7 +306,7 @@ export function ExhibitorLeadsPanel({
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
             {stats.total}
           </div>
-          <div className="text-[12px] text-[#6B7280] mt-1">
+          <div className="text-[12px] text-[#5B6270] mt-1">
             Isolated to Stand {workspace.standNumber || 'TBD'}
           </div>
         </SurfaceCard>
@@ -316,7 +316,7 @@ export function ExhibitorLeadsPanel({
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
             {formatNumber(stats.hotCount)}
           </div>
-          <div className="text-[12px] text-[#6B7280] mt-1 tabular-nums">
+          <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
             {formatMoney(stats.hotValue)} priority value
           </div>
         </SurfaceCard>
@@ -326,7 +326,7 @@ export function ExhibitorLeadsPanel({
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
             {formatNumber(stats.qrOrBookingCount)}
           </div>
-          <div className="text-[12px] text-[#6B7280] mt-1">
+          <div className="text-[12px] text-[#5B6270] mt-1">
             {formatNumber(stats.qrCount)} QR · {formatNumber(stats.bookedCount)} booked
           </div>
         </SurfaceCard>
@@ -336,7 +336,7 @@ export function ExhibitorLeadsPanel({
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
             {formatMoney(stats.pipeline)}
           </div>
-          <div className="text-[12px] text-[#6B7280] mt-1">
+          <div className="text-[12px] text-[#5B6270] mt-1">
             100% private to {workspace.companyName}
           </div>
         </SurfaceCard>
@@ -407,7 +407,7 @@ export function ExhibitorLeadsPanel({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[#5B6270] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -634,7 +634,7 @@ export function ExhibitorLeadsPanel({
                       <div className="font-mono text-[13px] font-semibold text-[#111315] tabular-nums">
                         {formatMoney(lead.estimatedValue || 0)}
                       </div>
-                      <div className="font-mono text-[12px] text-[#6B7280] tabular-nums">
+                      <div className="font-mono text-[12px] text-[#5B6270] tabular-nums">
                         {formatDate(lead.captureDay)}
                       </div>
                     </div>
@@ -694,7 +694,7 @@ export function ExhibitorLeadsPanel({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Rating
                   </label>
                   <select
@@ -709,7 +709,7 @@ export function ExhibitorLeadsPanel({
                 </div>
 
                 <div>
-                  <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Est. deal value ($)
                   </label>
                   <input
@@ -724,7 +724,7 @@ export function ExhibitorLeadsPanel({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Interest category
                   </label>
                   <input
@@ -734,7 +734,7 @@ export function ExhibitorLeadsPanel({
                   />
                 </div>
                 <div>
-                  <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Assigned owner
                   </label>
                   <input
@@ -746,7 +746,7 @@ export function ExhibitorLeadsPanel({
               </div>
 
               <div>
-                <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                <label className="block text-[13px] font-medium text-[#525866] mb-1">
                   Follow-up date
                 </label>
                 <input
@@ -758,7 +758,7 @@ export function ExhibitorLeadsPanel({
               </div>
 
               <div>
-                <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                <label className="block text-[13px] font-medium text-[#525866] mb-1">
                   Qualification notes
                 </label>
                 <textarea

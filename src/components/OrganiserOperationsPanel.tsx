@@ -710,7 +710,7 @@ export function OrganiserOperationsPanel({
             ) : (
               <form onSubmit={handleSendSingleInvite} className="space-y-3.5">
                 <div>
-                  <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="inv-comp">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="inv-comp">
                     Exhibiting company
                   </label>
                   <input
@@ -725,7 +725,7 @@ export function OrganiserOperationsPanel({
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="inv-cname">
+                    <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="inv-cname">
                       Contact person
                     </label>
                     <input
@@ -738,7 +738,7 @@ export function OrganiserOperationsPanel({
                     />
                   </div>
                   <div>
-                    <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="inv-stand">
+                    <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="inv-stand">
                       Stand number
                     </label>
                     <input
@@ -751,7 +751,7 @@ export function OrganiserOperationsPanel({
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="inv-email">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="inv-email">
                     Business email
                   </label>
                   <input
@@ -799,7 +799,7 @@ export function OrganiserOperationsPanel({
                       <tr key={inv.id} className="h-[46px]">
                         <td className="py-2.5 pr-3">
                           <div className="font-medium text-[#111315]">{inv.companyName}</div>
-                          <div className="text-[12px] text-[#6B7280]">{inv.contactEmail}</div>
+                          <div className="text-[12px] text-[#5B6270]">{inv.contactEmail}</div>
                         </td>
                         <td className="py-2.5 px-3 text-[#525866]">{inv.standNumber || 'TBD'}</td>
                         <td className="py-2.5 px-3">
@@ -848,7 +848,7 @@ export function OrganiserOperationsPanel({
             />
             <div className="space-y-4">
               <div>
-                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="batch-qty">
+                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="batch-qty">
                   Number of 50-licence batches
                 </label>
                 <input
@@ -922,12 +922,12 @@ export function OrganiserOperationsPanel({
                       <tr key={b.id} className="h-[46px]">
                         <td className="py-2.5 pr-3">
                           <div className="font-mono font-medium text-[#111315]">{b.invoiceNumber}</div>
-                          <div className="text-[12px] text-[#6B7280]">{b.exhibitionName}</div>
+                          <div className="text-[12px] text-[#5B6270]">{b.exhibitionName}</div>
                         </td>
                         <td className="py-2.5 px-3 tabular-nums text-[#525866]">
                           {formatNumber(b.assignedCount)} / {formatNumber(b.licenceQuantity)}
                         </td>
-                        <td className="py-2.5 px-3 font-mono text-[12px] text-[#525866] tabular-nums">
+                        <td className="py-2.5 px-3 font-mono text-[13px] text-[#525866] tabular-nums">
                           {formatDate(b.paymentDeadline)}
                         </td>
                         <td className="py-2.5 px-3">
@@ -965,7 +965,7 @@ export function OrganiserOperationsPanel({
             />
             <form onSubmit={handleSaveBranding} className="space-y-4">
               <div>
-                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="br-color">
+                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="br-color">
                   Primary exhibition colour
                 </label>
                 <div className="flex items-center gap-3">
@@ -980,7 +980,7 @@ export function OrganiserOperationsPanel({
                 </div>
               </div>
               <div>
-                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="br-tag">
+                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="br-tag">
                   Portal subtitle
                 </label>
                 <input
@@ -991,7 +991,7 @@ export function OrganiserOperationsPanel({
                 />
               </div>
               <div>
-                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="br-msg">
+                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="br-msg">
                   Exhibitor welcome message
                 </label>
                 <textarea
@@ -1044,7 +1044,7 @@ export function OrganiserOperationsPanel({
             />
             <form onSubmit={handlePublishAnnouncement} className="space-y-3.5">
               <div>
-                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="ann-title">
+                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="ann-title">
                   Headline
                 </label>
                 <input
@@ -1058,7 +1058,7 @@ export function OrganiserOperationsPanel({
                 />
               </div>
               <div>
-                <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="ann-body">
+                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="ann-body">
                   Message
                 </label>
                 <textarea
@@ -1161,7 +1161,7 @@ export function OrganiserOperationsPanel({
               <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                 {formatNumber(totalInteractions)}
               </div>
-              <div className="text-[12px] text-[#6B7280] mt-1 tabular-nums">
+              <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
                 {formatNumber(totalQrScans)} QR + {formatNumber(totalBookedMeetings)} bookings
               </div>
             </SurfaceCard>
@@ -1171,7 +1171,7 @@ export function OrganiserOperationsPanel({
               <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                 {formatNumber(totalUniqueVisitors)}
               </div>
-              <div className="text-[12px] text-[#6B7280] mt-1">
+              <div className="text-[12px] text-[#5B6270] mt-1">
                 Deduplicated per stand visit
               </div>
             </SurfaceCard>
@@ -1181,7 +1181,7 @@ export function OrganiserOperationsPanel({
               <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                 {formatNumber(totalBookedMeetings)}
               </div>
-              <div className="text-[12px] text-[#6B7280] mt-1">
+              <div className="text-[12px] text-[#5B6270] mt-1">
                 Scheduled floor meetings
               </div>
             </SurfaceCard>
@@ -1191,7 +1191,7 @@ export function OrganiserOperationsPanel({
               <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
                 {formatNumber(engagementStats.length)}
               </div>
-              <div className="text-[12px] text-[#6B7280] mt-1 truncate">
+              <div className="text-[12px] text-[#5B6270] mt-1 truncate">
                 {selectedEx?.name}
               </div>
             </SurfaceCard>

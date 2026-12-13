@@ -184,7 +184,7 @@ export function SupportCenterPanel({
       {view === 'faq' && (
         <div className="space-y-3">
           <div className="relative">
-            <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-2.5" aria-hidden="true" />
+            <Search className="w-4 h-4 text-[#5B6270] absolute left-3 top-2.5" aria-hidden="true" />
             <input
               value={faqQuery}
               onChange={(e) => setFaqQuery(e.target.value)}
@@ -214,7 +214,7 @@ export function SupportCenterPanel({
                 >
                   <div className="text-[12px] font-medium text-[#2563EB]">{faq.category}</div>
                   <div className="text-[12px] font-semibold text-[#111315]">{faq.question}</div>
-                  <p className="text-[12px] text-[#525866] leading-relaxed">{faq.answer}</p>
+                  <p className="text-[13px] text-[#525866] leading-relaxed">{faq.answer}</p>
                 </div>
               ))}
             </div>
@@ -235,7 +235,7 @@ export function SupportCenterPanel({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="sup-cat">
+              <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="sup-cat">
                 Category
               </label>
               <select
@@ -252,7 +252,7 @@ export function SupportCenterPanel({
               </select>
             </div>
             <div>
-              <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="sup-prio">
+              <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="sup-prio">
                 Priority
               </label>
               <select
@@ -268,7 +268,7 @@ export function SupportCenterPanel({
           </div>
 
           <div>
-            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="sup-subj">
+            <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="sup-subj">
               Subject
             </label>
             <input
@@ -283,7 +283,7 @@ export function SupportCenterPanel({
           </div>
 
           <div>
-            <label className="block text-[12px] font-medium text-[#525866] mb-1" htmlFor="sup-desc">
+            <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="sup-desc">
               Details
             </label>
             <textarea
@@ -306,13 +306,13 @@ export function SupportCenterPanel({
           />
 
           {formError && (
-            <p role="alert" className="text-[12px] font-medium text-[#DC2626]">
+            <p role="alert" className="text-[13px] font-medium text-[#DC2626]">
               {formError}
             </p>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <span className="text-[12px] text-[#6B7280]">
+            <span className="text-[12px] text-[#5B6270]">
               Routed automatically to the specialist team · receipts are logged in-app.
             </span>
             <Button type="submit" variant="primary" size="sm" disabled={submitting}>
@@ -368,7 +368,7 @@ export function SupportCenterPanel({
 
               <div className="rounded-[12px] border border-[#E5E7EB] bg-[#F6F7F9] p-3 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-mono text-[12px] text-[#6B7280]">{selectedTicket.id}</div>
+                  <div className="font-mono text-[12px] text-[#5B6270]">{selectedTicket.id}</div>
                   <div className="flex flex-wrap items-center gap-2">
                     {selectedTicket.priority === 'Urgent' && (
                       <SemanticStatus tone="danger" label="Urgent" />
@@ -390,7 +390,7 @@ export function SupportCenterPanel({
                   {selectedTicket.category} · {selectedTicket.assignedTeam || 'Support Desk'} ·{' '}
                   {selectedTicket.exhibitionName || 'Platform'}
                 </div>
-                <div className="text-[12px] text-[#6B7280]">
+                <div className="text-[12px] text-[#5B6270]">
                   Opened {formatRelative(supportTimeMillis(selectedTicket.createdAt) ?? Date.now())}
                 </div>
                 <SupportSlaBadge ticket={selectedTicket} />

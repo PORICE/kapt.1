@@ -125,11 +125,11 @@ export function FoundationsSection() {
                 <span className="font-display text-[15px] font-semibold text-[#111315]">
                   {token.name}
                 </span>
-                <span className="text-[12px] text-[#6B7280]">{token.allocation}</span>
+                <span className="text-[12px] text-[#5B6270]">{token.allocation}</span>
               </div>
               <div className="font-mono text-[12px] text-[#525866] mt-0.5">{token.cssVar}</div>
-              <p className="text-[12px] text-[#525866] mt-2 leading-relaxed">{token.usage}</p>
-              <p className="text-[12px] text-[#6B7280] mt-1.5">{token.contrastNote}</p>
+              <p className="text-[13px] text-[#525866] mt-2 leading-relaxed">{token.usage}</p>
+              <p className="text-[13px] text-[#5B6270] mt-1.5">{token.contrastNote}</p>
             </button>
           );
         })}
@@ -168,7 +168,7 @@ export function TypographyAndSpatialSection() {
               {KAPT_TYPOGRAPHY_SCALE.map((item) => (
                 <div key={item.role} className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-[12px] text-[#6B7280]">
+                    <div className="text-[12px] text-[#5B6270]">
                       {item.role} · {item.fontFamily}
                     </div>
                     <div
@@ -196,7 +196,7 @@ export function TypographyAndSpatialSection() {
           </div>
 
           <div className="mt-6 pt-5 border-t border-[#E5E7EB]/80">
-            <label htmlFor="live-type-tester" className="block text-[12px] font-medium text-[#525866] mb-2">
+            <label htmlFor="live-type-tester" className="block text-[13px] font-medium text-[#525866] mb-2">
               Live display headline preview (Plus Jakarta Sans · text-wrap: balance)
             </label>
             <input
@@ -251,7 +251,7 @@ export function TypographyAndSpatialSection() {
                 <div className="text-[12px] font-medium text-[#DC2626] mb-1.5">
                   Avoid: Static pill sandwiches & hue-only status dots
                 </div>
-                <div className="text-[12px] text-[#6B7280] line-through">
+                <div className="text-[12px] text-[#5B6270] line-through">
                   [Aviation] [Kenya] [Apr 14] · [● Active]
                 </div>
               </div>
@@ -657,14 +657,14 @@ export function ComponentsAndTablesSection() {
             </div>
 
             <div className="relative mb-4">
-              <Search className="w-4 h-4 text-[#6B7280] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#5B6270] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter leads by contact or company..."
                 aria-label="Filter leads by contact or company"
-                className="w-full h-9 pl-9 pr-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#111315] placeholder:text-[#6B7280] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                className="w-full h-9 pl-9 pr-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#111315] placeholder:text-[#5B6270] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
               />
             </div>
 
@@ -691,7 +691,7 @@ export function ComponentsAndTablesSection() {
                       <tr key={lead.name} className="h-[44px] hover:bg-[#F9FAFB] transition-colors">
                         <td className="py-2.5 pr-4">
                           <div className="font-medium text-[#111315]">{lead.name}</div>
-                          <div className="text-[12px] text-[#6B7280]">{lead.company}</div>
+                          <div className="text-[12px] text-[#5B6270]">{lead.company}</div>
                         </td>
                         <td className="py-2.5 px-3 text-[#525866] whitespace-nowrap">{lead.source}</td>
                         <td className="py-2.5 px-3 text-[#525866] whitespace-nowrap">{lead.owner}</td>

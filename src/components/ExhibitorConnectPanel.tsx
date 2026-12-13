@@ -306,7 +306,7 @@ export function ExhibitorConnectPanel({
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
             {scheduledCount}
           </div>
-          <div className="text-[12px] text-[#6B7280] mt-1 tabular-nums">
+          <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
             {profile.durationMinutes} min slots
           </div>
         </SurfaceCard>
@@ -316,7 +316,7 @@ export function ExhibitorConnectPanel({
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
             {checkedInCount}
           </div>
-          <div className="text-[12px] text-[#6B7280] mt-1">
+          <div className="text-[12px] text-[#5B6270] mt-1">
             Recorded on stand
           </div>
         </SurfaceCard>
@@ -329,7 +329,7 @@ export function ExhibitorConnectPanel({
               label={profile.bookingEnabled ? 'Active for visitors' : 'Paused'}
             />
           </div>
-          <div className="text-[12px] text-[#6B7280] mt-2">
+          <div className="text-[12px] text-[#5B6270] mt-2">
             Max {profile.maxDailyBookings}/day · {profile.bufferMinutes}m buffer
           </div>
         </SurfaceCard>
@@ -339,7 +339,7 @@ export function ExhibitorConnectPanel({
           <div className="font-display text-[16px] font-semibold text-[#111315] mt-2 truncate">
             {profile.meetingLocation}
           </div>
-          <div className="text-[12px] text-[#6B7280] mt-1 truncate">
+          <div className="text-[12px] text-[#5B6270] mt-1 truncate">
             Reps: {profile.representatives.join(', ')}
           </div>
         </SurfaceCard>
@@ -439,7 +439,7 @@ export function ExhibitorConnectPanel({
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                    <label className="block text-[13px] font-medium text-[#525866] mb-1">
                       Stand number
                     </label>
                     <input
@@ -450,7 +450,7 @@ export function ExhibitorConnectPanel({
                     />
                   </div>
                   <div>
-                    <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                    <label className="block text-[13px] font-medium text-[#525866] mb-1">
                       Meeting duration
                     </label>
                     <select
@@ -468,7 +468,7 @@ export function ExhibitorConnectPanel({
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                    <label className="block text-[13px] font-medium text-[#525866] mb-1">
                       Buffer (mins)
                     </label>
                     <input
@@ -481,7 +481,7 @@ export function ExhibitorConnectPanel({
                     />
                   </div>
                   <div>
-                    <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                    <label className="block text-[13px] font-medium text-[#525866] mb-1">
                       Max daily bookings
                     </label>
                     <input
@@ -496,7 +496,7 @@ export function ExhibitorConnectPanel({
                 </div>
 
                 <div>
-                  <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Meeting location
                   </label>
                   <input
@@ -508,7 +508,7 @@ export function ExhibitorConnectPanel({
                 </div>
 
                 <div>
-                  <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Available dates (comma-separated YYYY-MM-DD)
                   </label>
                   <input
@@ -519,7 +519,7 @@ export function ExhibitorConnectPanel({
                 </div>
 
                 <div>
-                  <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Time slots (comma-separated HH:MM)
                   </label>
                   <input
@@ -530,7 +530,7 @@ export function ExhibitorConnectPanel({
                 </div>
 
                 <div>
-                  <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Assigned representatives (comma-separated)
                   </label>
                   <input
@@ -541,7 +541,7 @@ export function ExhibitorConnectPanel({
                 </div>
 
                 <div>
-                  <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Public booking headline
                   </label>
                   <input
@@ -552,7 +552,7 @@ export function ExhibitorConnectPanel({
                 </div>
 
                 <div>
-                  <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
                     Cancellation policy note
                   </label>
                   <input
@@ -696,11 +696,11 @@ export function ExhibitorConnectPanel({
 
             {filteredAppointments.length === 0 ? (
               <div className="py-10 text-center space-y-2">
-                <Calendar className="w-6 h-6 text-[#6B7280] mx-auto" />
+                <Calendar className="w-6 h-6 text-[#5B6270] mx-auto" />
                 <div className="text-[13px] font-medium text-[#111315]">
                   No appointments in this view
                 </div>
-                <p className="text-[12px] text-[#525866]">
+                <p className="text-[13px] text-[#525866]">
                   Share your booking link or add an internal stand meeting from the left panel.
                 </p>
               </div>
@@ -748,7 +748,7 @@ export function ExhibitorConnectPanel({
                             Rep: {apt.assignedRep} · {apt.visitorEmail}
                           </div>
                           {apt.notes && (
-                            <p className="text-[12px] text-[#525866] mt-1 line-clamp-1">
+                            <p className="text-[13px] text-[#525866] mt-1 line-clamp-1">
                               Note: {apt.notes}
                             </p>
                           )}
@@ -801,7 +801,7 @@ export function ExhibitorConnectPanel({
                         >
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <div>
-                              <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                              <label className="block text-[13px] font-medium text-[#525866] mb-1">
                                 Reschedule date
                               </label>
                               <select
@@ -817,7 +817,7 @@ export function ExhibitorConnectPanel({
                               </select>
                             </div>
                             <div>
-                              <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                              <label className="block text-[13px] font-medium text-[#525866] mb-1">
                                 Reschedule slot
                               </label>
                               <select
@@ -835,7 +835,7 @@ export function ExhibitorConnectPanel({
                           </div>
 
                           <div>
-                            <label className="block text-[12px] font-medium text-[#525866] mb-1">
+                            <label className="block text-[13px] font-medium text-[#525866] mb-1">
                               Post-meeting notes
                             </label>
                             <textarea

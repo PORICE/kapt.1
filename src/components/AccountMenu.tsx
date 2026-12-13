@@ -83,7 +83,7 @@ export function AccountMenu({
   }, [open]);
 
   const itemClass =
-    'flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-left text-[13px] font-medium text-[#111315] hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-inset cursor-pointer';
+    'flex min-h-11 w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-left text-[13px] font-medium text-[#111315] hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-inset cursor-pointer';
 
   return (
     <div ref={containerRef} className="relative">
@@ -93,7 +93,7 @@ export function AccountMenu({
         aria-expanded={open}
         aria-label={`Account menu for ${name || email || 'your account'}`}
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex h-9 items-center gap-2 rounded-full border border-[#E5E7EB] bg-white pl-1 pr-2.5 text-left transition-colors hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-2 cursor-pointer"
+        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#E5E7EB] bg-white pl-1 pr-2.5 text-left transition-colors hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-2 cursor-pointer"
       >
         <span
           aria-hidden="true"
@@ -122,7 +122,7 @@ export function AccountMenu({
               {name || 'KAPT account'}
             </p>
             {email && (
-              <p className="truncate text-[12px] text-[#525866]">{email}</p>
+              <p className="truncate text-[13px] text-[#525866]">{email}</p>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center rounded-full bg-[#F2F4F7] px-2 py-0.5 text-[12px] font-medium text-[#525866]">
@@ -166,7 +166,7 @@ export function AccountMenu({
                   id="account-mobile-role"
                   value={demoRoleValue}
                   onChange={(event) => onRoleChange(event.target.value)}
-                  className="h-9 w-full rounded-[8px] border border-[#E5E7EB] bg-white px-2 text-[12px] font-medium text-[#111315] focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                  className="min-h-11 w-full rounded-[8px] border border-[#E5E7EB] bg-white px-2 text-[13px] font-medium text-[#111315] focus:outline-none focus:ring-2 focus:ring-[#111315]"
                 >
                   {roleOptions.map((option) => (
                     <option key={option.id} value={option.id}>
@@ -206,7 +206,7 @@ export function AccountMenu({
                     type="button"
                     disabled={seeding}
                     onClick={onSeedDemo}
-                    className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px] font-medium text-[#111315] hover:bg-[#F6F7F9] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px] font-medium text-[#111315] hover:bg-[#F6F7F9] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
                   >
                     {seedDone ? (
                       <>
@@ -220,7 +220,7 @@ export function AccountMenu({
                       </>
                     )}
                   </button>
-                  <p className="mt-1.5 text-[12px] leading-relaxed text-[#525866]">
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-[#525866]">
                     Demo mode shows sample records. It never affects production data.
                   </p>
                 </div>

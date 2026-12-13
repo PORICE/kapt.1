@@ -417,7 +417,7 @@ function KaptAppShell() {
     return <React.Fragment>
       <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#E5E7EB] px-4">
         {compact ? <LayoutDashboard size={21} aria-hidden="true" /> : <KaptLogo variant={activePage === 'admin' ? 'admin' : 'default'} />}
-        {mobile && <button aria-label="Close navigation" onClick={() => drawer.current?.close()}><X size={20} aria-hidden="true" /></button>}
+        {mobile && <button aria-label="Close navigation" className="inline-flex h-11 w-11 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]" onClick={() => drawer.current?.close()}><X size={20} aria-hidden="true" /></button>}
       </div>
       <nav aria-label="Dashboard modules" className="flex-1 overflow-y-auto p-2">
         {!compact && <p className="px-3 py-4 text-xs font-semibold text-[#525866] capitalize">{effectiveRole === 'super_admin' ? 'Super Admin' : effectiveRole} workspace</p>}
@@ -428,7 +428,7 @@ function KaptAppShell() {
             const Icon = moduleIcons[id] ?? FileText;
             return <button key={id} aria-label={item.label} title={compact ? item.label : undefined}
               aria-current={item.active ? 'page' : undefined} onClick={() => { item.onClick(); drawer.current?.close(); }}
-              className={`mb-1 flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${compact ? 'justify-center' : ''} ${item.active ? 'bg-[#111315] font-semibold text-white' : 'text-[#525866] hover:bg-[#F6F7F9]'}`}>
+              className={`mb-1 flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${compact ? 'justify-center' : ''} ${item.active ? 'bg-[#111315] font-semibold text-white' : 'text-[#525866] hover:bg-[#F6F7F9]'}`}>
               <Icon size={17} aria-hidden="true" />{!compact && item.label}
             </button>;
           });
@@ -438,7 +438,7 @@ function KaptAppShell() {
           if (mobile && label === 'More') {
             const anyActive = ids.some(id => roleNavItems.find(entry => entry.id === id)?.active);
             return <details key={label} className="mb-2" open={anyActive}>
-              <summary className="flex cursor-pointer items-center rounded-xl px-3 py-1.5 text-xs font-semibold text-[#525866] hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]">
+              <summary className="flex min-h-11 cursor-pointer items-center rounded-xl px-3 text-[13px] font-semibold text-[#525866] hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]">
                 More
               </summary>
               {renderItems}
@@ -481,7 +481,7 @@ function KaptAppShell() {
           <button
             type="button"
             onClick={handleExitDemoMode}
-            className="inline-flex h-8 items-center rounded-[8px] border border-[#FDE68A] bg-white px-3 text-[12px] font-medium text-[#B45309] hover:bg-[#FEF3C7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+            className="inline-flex min-h-11 items-center rounded-[8px] border border-[#FDE68A] bg-white px-3 text-[12px] font-medium text-[#B45309] hover:bg-[#FEF3C7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
           >
             Exit demo mode
           </button>
@@ -501,14 +501,14 @@ function KaptAppShell() {
             <button
               type="button"
               onClick={() => setLegalPanelOpen(true)}
-              className="inline-flex h-8 items-center rounded-[8px] bg-[#1D4ED8] px-3 text-[12px] font-medium text-white hover:bg-[#1E40AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+              className="inline-flex min-h-11 items-center rounded-[8px] bg-[#1D4ED8] px-3 text-[12px] font-medium text-white hover:bg-[#1E40AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
             >
               Review & accept
             </button>
             <button
               type="button"
               onClick={() => setLegalBannerDismissed(true)}
-              className="inline-flex h-8 items-center rounded-[8px] border border-[#BFDBFE] bg-white px-3 text-[12px] font-medium text-[#1E40AF] hover:bg-[#DBEAFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+              className="inline-flex min-h-11 items-center rounded-[8px] border border-[#BFDBFE] bg-white px-3 text-[12px] font-medium text-[#1E40AF] hover:bg-[#DBEAFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
             >
               Later
             </button>
@@ -528,7 +528,7 @@ function KaptAppShell() {
       {/* Single 3-zone Top Bar: swaps seamlessly between Role Dashboard Navigation and Public Visitor Calendar */}
       <header className="w-full bg-white/95 backdrop-blur-md border-b border-[#E5E7EB]/80 sticky top-0 z-30">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
-          {inRoleDashboard && <button aria-label="Open navigation" aria-haspopup="dialog" className="rounded-lg border p-2 md:hidden" onClick={() => drawer.current?.showModal()}><Menu size={18} aria-hidden="true" /></button>}
+          {inRoleDashboard && <button aria-label="Open navigation" aria-haspopup="dialog" className="inline-flex h-11 w-11 items-center justify-center rounded-lg border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] md:hidden" onClick={() => drawer.current?.showModal()}><Menu size={18} aria-hidden="true" /></button>}
           {inRoleDashboard ? <nav aria-label="Breadcrumb" className="hidden md:block">
             <ol className="flex items-center gap-1.5 text-[13px] text-[#525866]">
               <li>
@@ -540,7 +540,7 @@ function KaptAppShell() {
                     else if (effectiveRole === 'exhibitor') setExhibitorTab('overview');
                     else if (effectiveRole === 'partner') setPartnerTab('overview');
                   }}
-                  className="rounded-[6px] hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+                  className="inline-flex min-h-11 items-center rounded-[6px] px-1 -mx-1 hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
                 >
                   {roleLabel}
                 </button>
@@ -553,7 +553,7 @@ function KaptAppShell() {
           </nav> : <a
             href="#top"
             onClick={handleLogoClick}
-            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] rounded-lg shrink-0"
+            className="inline-flex min-h-11 items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] rounded-lg shrink-0"
           >
             <KaptLogo
               variant={inRoleDashboard && activePage === 'admin' ? 'admin' : 'default'}
@@ -569,7 +569,7 @@ function KaptAppShell() {
                 key={item.id}
                 type="button"
                 onClick={item.onClick}
-                className={`px-3.5 py-2 rounded-[10px] text-[13px] font-medium whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
+                className={`inline-flex min-h-11 items-center px-3.5 rounded-[10px] text-[13px] font-medium whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
                   item.active
                     ? 'bg-[#111315] text-white'
                     : 'text-[#525866] hover:text-[#111315] hover:bg-[#F2F4F7]'
@@ -594,7 +594,7 @@ function KaptAppShell() {
                     aria-label="Switch role view"
                     value={activePage === 'design-system' ? 'design-system' : demoRole}
                     onChange={(event) => handleRoleSelectChange(event.target.value)}
-                    className="hidden md:inline-block h-8 px-2.5 rounded-[9px] border border-[#E5E7EB] bg-[#F6F7F9] text-[12px] font-medium text-[#111315] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+                    className="hidden md:inline-flex min-h-11 items-center px-2.5 rounded-[9px] border border-[#E5E7EB] bg-[#F6F7F9] text-[12px] font-medium text-[#111315] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
                   >
                     {ROLE_SWITCHER_OPTIONS.map((option) => (
                       <option key={option.id} value={option.id}>
@@ -635,7 +635,7 @@ function KaptAppShell() {
                 key={item.id}
                 type="button"
                 onClick={item.onClick}
-                className={`px-3 py-1.5 rounded-[8px] text-[12px] font-medium whitespace-nowrap shrink-0 ${
+                className={`inline-flex min-h-11 items-center px-3 rounded-[8px] text-[12px] font-medium whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
                   item.active ? 'bg-[#111315] text-white' : 'text-[#525866]'
                 }`}
               >

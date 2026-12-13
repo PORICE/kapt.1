@@ -59,10 +59,10 @@ export const KAPT_COLOR_TOKENS: ColorToken[] = [
   {
     name: 'Ink Muted',
     cssVar: '--kapt-ink-muted',
-    hex: '#6B7280',
+    hex: '#5B6270',
     allocation: '30% Surface & Ink',
-    usage: 'Axis scales, metadata separators, and secondary helper captions.',
-    contrastNote: '4.8:1 on white; reserved for large/non-essential meta labels.',
+    usage: 'Axis scales, metadata separators, form labels, and secondary helper captions.',
+    contrastNote: '6.1:1 on white and 5.6:1 on #F2F4F7; safe for 12–13px text.',
   },
   {
     name: 'Brand Amber',

@@ -166,10 +166,12 @@ export function Button({
   className?: string;
   disabled?: boolean;
 }) {
+  // 44px minimum height keeps every button a comfortable touch target (P1-15).
+  // `sm` keeps the compact horizontal padding used in dense toolbars and tables.
   const sizeClass =
     size === 'sm'
-      ? 'h-9 px-3.5 text-[13px]'
-      : 'h-10 px-5 text-[13px]';
+      ? 'min-h-11 px-3.5 text-[13px]'
+      : 'min-h-11 px-5 text-[13px]';
 
   const variantClass =
     variant === 'primary'
@@ -245,7 +247,7 @@ export function SegmentedTabs<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
             onKeyDown={(event) => handleKeyDown(event, index)}
-            className={`px-3.5 py-1.5 rounded-[8px] text-[13px] font-medium whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
+            className={`inline-flex min-h-11 items-center px-3.5 rounded-[8px] text-[13px] font-medium whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
               active
                 ? 'bg-white text-[#111315] shadow-[0_1px_2px_rgba(17,19,21,0.06)]'
                 : 'text-[#525866] hover:text-[#111315]'
@@ -283,7 +285,7 @@ export function ToolbarDropdown({
         aria-label={label ?? 'Filter option'}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`h-9 ${icon ? 'pl-8' : 'pl-3'} pr-8 bg-white border border-[#E5E7EB] rounded-[10px] text-[13px] font-medium text-[#111315] appearance-none cursor-pointer hover:bg-[#F9FAFB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]`}
+        className={`min-h-11 ${icon ? 'pl-8' : 'pl-3'} pr-8 bg-white border border-[#E5E7EB] rounded-[10px] text-[13px] font-medium text-[#111315] appearance-none cursor-pointer hover:bg-[#F9FAFB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]`}
       >
         {options.map((opt) => (
           <option key={opt} value={opt}>
@@ -378,7 +380,7 @@ export function Field({
     <div className={className}>
       <label
         htmlFor={id}
-        className="mb-1 block text-[12px] font-medium text-[#525866]"
+        className="mb-1 block text-[13px] font-medium text-[#525866]"
       >
         {label}
         {required && (
@@ -389,7 +391,7 @@ export function Field({
       </label>
       {children}
       {hint && !error && (
-        <p id={`${id}-hint`} className="mt-1 text-[12px] text-[#525866]">
+        <p id={`${id}-hint`} className="mt-1 text-[13px] text-[#525866]">
           {hint}
         </p>
       )}
@@ -397,7 +399,7 @@ export function Field({
         <p
           id={`${id}-error`}
           role="alert"
-          className="mt-1 text-[12px] font-medium text-[#DC2626]"
+          className="mt-1 text-[13px] font-medium text-[#DC2626]"
         >
           {error}
         </p>
