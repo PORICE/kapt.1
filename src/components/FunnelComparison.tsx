@@ -17,8 +17,8 @@ export default function FunnelComparison({ stages }: {stages: {label:string, val
           <Bar dataKey="count" fill="var(--color-count)" radius={[0,6,6,0]} isAnimationActive={!reduced} animationDuration={260} />
         </BarChart>
       </ChartContainer>
-      <details className="mt-3 text-sm">
-        <summary className="cursor-pointer py-3 font-medium">View exact counts</summary>
+      <details className="mt-4 text-sm">
+        <summary className="cursor-pointer py-4 font-medium">View exact counts</summary>
         <table className="w-full text-left"><thead><tr><th>Stage</th><th>Exhibitors</th></tr></thead>
           <tbody>{data.map(row => <tr key={row.stage}><th scope="row">{row.stage}</th><td>{row.count.toLocaleString('en-GB')}</td></tr>)}</tbody>
         </table>

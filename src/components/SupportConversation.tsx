@@ -224,7 +224,7 @@ export function SupportAttachmentPicker({
       <div className="flex flex-wrap items-center gap-2">
         <label
           htmlFor={id}
-          className={`inline-flex items-center gap-1.5 min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium cursor-pointer focus-within:ring-2 focus-within:ring-[#111315] ${
+          className={`inline-flex items-center gap-2 min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium cursor-pointer focus-within:ring-2 focus-within:ring-[#111315] ${
             disabled || reading ? 'opacity-60 pointer-events-none' : 'hover:bg-[#F6F7F9]'
           }`}
         >
@@ -252,7 +252,7 @@ export function SupportAttachmentPicker({
           {value.map((file, index) => (
             <li
               key={`${file.name}-${index}`}
-              className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E5E7EB] bg-[#F6F7F9] px-2 py-1 text-[13px] text-[#111315]"
+              className="inline-flex items-center gap-2 rounded-[8px] border border-[#E5E7EB] bg-[#F6F7F9] px-2 py-1 text-[13px] text-[#111315]"
             >
               <Paperclip className="w-3 h-3 shrink-0" aria-hidden="true" />
               <span className="max-w-[160px] truncate">{file.name}</span>
@@ -287,7 +287,7 @@ function SupportAttachmentList({ attachments }: { attachments?: SupportAttachmen
           <a
             href={file.dataUrl}
             download={file.name}
-            className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E5E7EB] bg-white px-2 py-1 text-[12px] font-medium text-[#1D4ED8] hover:underline"
+            className="inline-flex items-center gap-2 rounded-[8px] border border-[#E5E7EB] bg-white px-2 py-1 text-[12px] font-medium text-[#1D4ED8] hover:underline"
           >
             <Paperclip className="w-3 h-3" aria-hidden="true" />
             {file.name}
@@ -307,22 +307,22 @@ export function SupportThread({ ticket }: { ticket: SupportTicket }) {
   const messages = supportThreadMessages(ticket);
 
   return (
-    <div className="space-y-3" aria-label="Support conversation">
+    <div className="space-y-2" aria-label="Support conversation">
       {messages.map((message) => {
         const isKapt = message.authorRole === 'kapt';
         return (
           <article
             key={message.id}
-            className={`rounded-[12px] border p-3 ${
+            className={`rounded-[12px] border p-4 ${
               isKapt
                 ? 'border-[#DBEAFE] bg-[#EFF6FF]'
                 : 'border-[#E5E7EB] bg-white'
             }`}
           >
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
               <div className="text-[12px] font-semibold text-[#111315]">
                 {message.authorName}
-                <span className="ml-1.5 font-normal text-[#5B6270]">
+                <span className="ml-2 font-normal text-[#5B6270]">
                   {isKapt ? 'KAPT Support' : 'Customer'}
                 </span>
               </div>
@@ -335,7 +335,7 @@ export function SupportThread({ ticket }: { ticket: SupportTicket }) {
               </time>
             </div>
             {message.body && (
-              <p className="mt-1.5 whitespace-pre-wrap text-[13px] leading-relaxed text-[#111315]">
+              <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-[#111315]">
                 {message.body}
               </p>
             )}
@@ -399,7 +399,7 @@ export function SupportComposer({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-2.5">
+    <form onSubmit={handleSubmit} className="space-y-2">
       {isKapt && (
         <div>
           <label htmlFor={`${id}-canned`} className="mb-1 block text-[13px] font-medium text-[#525866]">
@@ -413,7 +413,7 @@ export function SupportComposer({
               if (!canned) return;
               setBody((current) => (current.trim() ? `${current.trim()}\n\n${canned.body}` : canned.body));
             }}
-            className="w-full min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px]"
+            className="w-full min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px]"
           >
             <option value="">Insert a standard reply…</option>
             {CANNED_REPLIES.map((item) => (
@@ -440,7 +440,7 @@ export function SupportComposer({
               ? 'Explain what you checked, what changed, and the next step…'
               : 'Add any detail that helps the support team…'
           }
-          className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+          className="w-full p-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
         />
       </div>
 

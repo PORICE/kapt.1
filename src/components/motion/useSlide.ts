@@ -1,3 +1,4 @@
+import {timing} from './timing'
 import { useMotionPreference } from './useMotionPreference'
 import { useLayoutEffect, useRef } from 'react'
 
@@ -20,7 +21,7 @@ export function useSlide<T extends HTMLElement>(index: number, direction?: {curr
     active.current = node.animate([
       from ?? {transform: 'translateX(' + sign * 24 + 'px)', opacity: .4},
       {transform: 'translateX(0)', opacity: 1}
-    ], {duration: 240, easing: 'cubic-bezier(.22,1,.36,1)'})
+    ], {duration: timing.panel, easing: timing.ease})
   }, [index, reduce, direction])
   useLayoutEffect(() => () => active.current?.cancel(), [])
   return element

@@ -20,7 +20,7 @@ export function RecordList<T>({rows,label,name,status,children}:Props<T>) {
   if(order) results.sort((a,b)=>name(a).localeCompare(name(b),undefined,{numeric:true})*(order==='asc'?1:-1))
   const pages=Math.ceil(results.length/10)
   const current=Math.max(0,Math.min(page,pages-1))
-  return <div className="min-w-0 space-y-3">
+  return <div className="min-w-0 space-y-2">
     <div className="flex flex-wrap items-center gap-2" onChange={()=>setPage(0)}>
       <Input type="search" className="min-w-0 flex-1 basis-40" aria-label={'Search '+label}
         placeholder={'Search '+label} value={text} onChange={event=>setText(event.target.value)}/>

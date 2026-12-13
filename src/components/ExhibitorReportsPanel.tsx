@@ -121,16 +121,16 @@ export function ExhibitorReportsPanel({
   return (
     <div className="space-y-6">
       {/* Post-Exhibition Five-Day Reporting & Archive Banner (§16.5) */}
-      <SurfaceCard padding="p-5">
+      <SurfaceCard padding="p-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
+          <div className="flex items-start gap-2">
             {windowInfo.isReadOnly ? (
-              <Lock className="w-5 h-5 text-[#B42318] mt-0.5 shrink-0" />
+              <Lock className="w-5 h-5 text-[#B42318] mt-1 shrink-0" />
             ) : (
-              <Clock className="w-5 h-5 text-[#2563EB] mt-0.5 shrink-0" />
+              <Clock className="w-5 h-5 text-[#2563EB] mt-1 shrink-0" />
             )}
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2.5">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-display text-[17px] font-semibold text-[#111315]">
                   Exhibition performance & ROI report
                 </h2>
@@ -204,7 +204,7 @@ export function ExhibitorReportsPanel({
         </div>
 
         {exportNotice && (
-          <div className="mt-3 text-[12px] font-medium text-[#15803D]">{exportNotice}</div>
+          <div className="mt-4 text-[12px] font-medium text-[#15803D]">{exportNotice}</div>
         )}
       </SurfaceCard>
 
@@ -212,7 +212,7 @@ export function ExhibitorReportsPanel({
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Total leads</div>
-          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
             <CountUp>{metrics.totalLeads}</CountUp>
           </div>
           <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
@@ -222,7 +222,7 @@ export function ExhibitorReportsPanel({
 
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Qualified leads</div>
-          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
             <CountUp>{formatNumber(metrics.qualifiedLeads)}</CountUp>
           </div>
           <div className="text-[12px] text-[#15803D] font-medium mt-1 tabular-nums">
@@ -232,7 +232,7 @@ export function ExhibitorReportsPanel({
 
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Appointments</div>
-          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
             <CountUp>{formatNumber(metrics.totalAppointments)}</CountUp>
           </div>
           <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
@@ -272,7 +272,7 @@ export function ExhibitorReportsPanel({
       </div>
 
       {/* Charts Row: Daily Lead Generation & Lead Qualification (§16.2) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         <div className="lg:col-span-6">
           <DotMatrixActivityChart
             title="Daily lead generation"
@@ -321,44 +321,44 @@ export function ExhibitorReportsPanel({
 
       {/* Standard ROI Calculations & Individual CSV Downloads (§16.3 & §16.4) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <SurfaceCard className="lg:col-span-7 space-y-5">
+        <SurfaceCard className="lg:col-span-7 space-y-4">
           <CardHeader
             title="Standard exhibition ROI metrics"
             subtitle="Calculated from recorded expenditure, lead ratings, and checked-in/completed stand meetings."
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-[13px]">
-            <div className="p-3.5 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-[13px]">
+            <div className="p-4 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70">
               <div className="text-[#525866]">Cost per qualified lead</div>
               <div className="font-display text-[20px] font-semibold text-[#111315] tabular-nums mt-1">
                 <CountUp>{formatMoney(metrics.costPerQualifiedLead)}</CountUp>
               </div>
-              <div className="text-[12px] text-[#5B6270] mt-0.5">
+              <div className="text-[12px] text-[#5B6270] mt-1">
                 Expenditure ÷ {formatPlural(metrics.qualifiedLeads, 'qualified lead')}
               </div>
             </div>
 
-            <div className="p-3.5 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70">
+            <div className="p-4 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70">
               <div className="text-[#525866]">Cost per completed meeting</div>
               <div className="font-display text-[20px] font-semibold text-[#111315] tabular-nums mt-1">
                 <CountUp>{formatMoney(metrics.costPerMeeting)}</CountUp>
               </div>
-              <div className="text-[12px] text-[#5B6270] mt-0.5">
+              <div className="text-[12px] text-[#5B6270] mt-1">
                 Expenditure ÷ {formatPlural(metrics.completedMeetings, 'completed meeting')}
               </div>
             </div>
 
-            <div className="p-3.5 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70">
+            <div className="p-4 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70">
               <div className="text-[#525866]">Budget utilisation</div>
               <div className="font-display text-[20px] font-semibold text-[#111315] tabular-nums mt-1">
                 <CountUp>{formatPercent(metrics.budgetUtilisation, 1)}</CountUp>
               </div>
-              <div className="text-[12px] text-[#5B6270] mt-0.5">
+              <div className="text-[12px] text-[#5B6270] mt-1">
                 Actual {formatMoney(metrics.actualExpenditure)} ÷ {formatMoney(metrics.plannedBudget)} cap
               </div>
             </div>
 
-            <div className="p-3.5 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70">
+            <div className="p-4 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70">
               <div className="text-[#525866]">Realised ROI</div>
               <div
                 className={`font-display text-[20px] font-semibold tabular-nums mt-1 ${
@@ -373,13 +373,13 @@ export function ExhibitorReportsPanel({
                   ? 'Awaiting sales profit'
                   : `${metrics.realisedRoiPct >= 0 ? '+' : ''}${formatPercent(metrics.realisedRoiPct, 1)}`}
               </div>
-              <div className="text-[12px] text-[#5B6270] mt-0.5">
+              <div className="text-[12px] text-[#5B6270] mt-1">
                 (Gross profit − spend) ÷ spend × 100
               </div>
             </div>
           </div>
 
-          <div className="pt-2 border-t border-[#F2F4F7] flex flex-col sm:flex-row sm:items-end gap-3">
+          <div className="pt-2 border-t border-[#F2F4F7] flex flex-col sm:flex-row sm:items-end gap-2">
             <div className="flex-1">
               <label
                 htmlFor="rep-gross-profit"
@@ -395,7 +395,7 @@ export function ExhibitorReportsPanel({
                 value={grossProfitInput}
                 onChange={(e) => setGrossProfitInput(e.target.value)}
                 placeholder="Enter confirmed gross profit to compute Realised ROI"
-                className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
               />
             </div>
             {grossProfitInput && (
@@ -405,8 +405,8 @@ export function ExhibitorReportsPanel({
             )}
           </div>
 
-          <div className="p-3.5 rounded-[12px] bg-[#F6F7F9] flex items-start gap-2.5 text-[12px] text-[#525866]">
-            <Info className="w-4 h-4 text-[#111315] mt-0.5 shrink-0" />
+          <div className="p-4 rounded-[12px] bg-[#F6F7F9] flex items-start gap-2 text-[12px] text-[#525866]">
+            <Info className="w-4 h-4 text-[#111315] mt-1 shrink-0" />
             <span>
               <strong className="text-[#111315]">ROI disclosure:</strong> Estimated sales pipeline (
               {formatMoney(metrics.pipelineValue)}) reflects prospect opportunity estimates and is not
@@ -422,16 +422,16 @@ export function ExhibitorReportsPanel({
             subtitle="Export raw CSV tables or the full exhibition archive ahead of workspace expiration."
           />
 
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <UiButton variant="plain" size="custom"
               type="button"
               onClick={() => {
                 downloadTextFile(`kapt-leads-${slug}.csv`, buildLeadsCsvString(leads));
                 notifyExport(`Exported ${formatPlural(leads.length, 'lead record')} to CSV.`);
               }}
-              className="w-full p-3.5 rounded-[12px] border border-[#E5E7EB] bg-white hover:bg-[#F6F7F9] transition-colors flex items-center justify-between text-left cursor-pointer"
+              className="w-full p-4 rounded-[12px] border border-[#E5E7EB] bg-white hover:bg-[#F6F7F9] transition-colors flex items-center justify-between text-left cursor-pointer"
             >
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 <FileSpreadsheet className="w-4 h-4 text-[#15803D]" />
                 <div>
                   <div className="text-[13px] font-medium text-[#111315]">Leads register (CSV)</div>
@@ -452,9 +452,9 @@ export function ExhibitorReportsPanel({
                 );
                 notifyExport(`Exported ${formatPlural(appointments.length, 'appointment')} to CSV.`);
               }}
-              className="w-full p-3.5 rounded-[12px] border border-[#E5E7EB] bg-white hover:bg-[#F6F7F9] transition-colors flex items-center justify-between text-left cursor-pointer"
+              className="w-full p-4 rounded-[12px] border border-[#E5E7EB] bg-white hover:bg-[#F6F7F9] transition-colors flex items-center justify-between text-left cursor-pointer"
             >
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 <FileSpreadsheet className="w-4 h-4 text-[#2563EB]" />
                 <div>
                   <div className="text-[13px] font-medium text-[#111315]">
@@ -474,9 +474,9 @@ export function ExhibitorReportsPanel({
                 downloadTextFile(`kapt-expenses-${slug}.csv`, buildExpensesCsvString(expenses));
                 notifyExport(`Exported ${formatPlural(expenses.length, 'expense item')} to CSV.`);
               }}
-              className="w-full p-3.5 rounded-[12px] border border-[#E5E7EB] bg-white hover:bg-[#F6F7F9] transition-colors flex items-center justify-between text-left cursor-pointer"
+              className="w-full p-4 rounded-[12px] border border-[#E5E7EB] bg-white hover:bg-[#F6F7F9] transition-colors flex items-center justify-between text-left cursor-pointer"
             >
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 <FileSpreadsheet className="w-4 h-4 text-[#C96A09]" />
                 <div>
                   <div className="text-[13px] font-medium text-[#111315]">
@@ -505,9 +505,9 @@ export function ExhibitorReportsPanel({
                 });
                 notifyExport('Generated consolidated exhibition ZIP archive.');
               }}
-              className="w-full p-3.5 rounded-[12px] border border-[#111315] bg-[#111315] text-white hover:bg-[#1E2125] transition-colors flex items-center justify-between text-left cursor-pointer"
+              className="w-full p-4 rounded-[12px] border border-[#111315] bg-[#111315] text-white hover:bg-[#1E2125] transition-colors flex items-center justify-between text-left cursor-pointer"
             >
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 <Archive className="w-4 h-4 text-white" />
                 <div>
                   <div className="text-[13px] font-medium">Full consolidated ZIP bundle</div>

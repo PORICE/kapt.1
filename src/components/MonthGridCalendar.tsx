@@ -82,9 +82,9 @@ export function MonthGridCalendar({
   const todayIso = toIsoDate();
 
   return (
-    <div className="rounded-[16px] border border-[#E5E7EB] bg-white p-4 sm:p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5">
+    <div className="rounded-[16px] border border-[#E5E7EB] bg-white p-4 sm:p-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
           <UiButton variant="ghost" size="icon"
             type="button"
             aria-label="Previous month"
@@ -104,7 +104,7 @@ export function MonthGridCalendar({
           <UiButton variant="outline" size="sm"
             type="button"
             onClick={() => onMonthKeyChange(toMonthKey())}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-[8px] border border-[#E5E7EB] bg-white px-3 text-[12px] font-medium text-[#111315] hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+            className="inline-flex min-h-11 items-center gap-2 rounded-[8px] border border-[#E5E7EB] bg-white px-4 text-[12px] font-medium text-[#111315] hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Today
@@ -125,7 +125,7 @@ export function MonthGridCalendar({
               {cell.date === todayIso && ' · Today'}
             </h3>
             {eventsByDate.get(cell.date)?.map(ex => (
-              <UiButton variant="plain" size="custom" key={ex.id} type="button" className="block min-h-11 w-full rounded-xl bg-[#F2F4F7] p-3 text-left text-sm font-medium [overflow-wrap:anywhere] hover:bg-[#E5E7EB] focus-visible:ring-2" onClick={() => onOpenExhibition(ex)}>
+              <UiButton variant="plain" size="custom" key={ex.id} type="button" className="block min-h-11 w-full rounded-xl bg-[#F2F4F7] p-4 text-left text-sm font-medium [overflow-wrap:anywhere] hover:bg-[#E5E7EB] focus-visible:ring-2" onClick={() => onOpenExhibition(ex)}>
                 {ex.name}
                 <span className="block font-normal text-[#525866]">{ex.city}, {ex.country}</span>
               </UiButton>
@@ -158,7 +158,7 @@ export function MonthGridCalendar({
                   key={cell.date}
                   role="gridcell"
                   aria-label={cell.date}
-                  className={`min-h-[112px] bg-white p-1.5 ${cell.date === todayIso ? 'ring-1 ring-inset ring-[#111315]' : ''}`}
+                  className={`min-h-[112px] bg-white p-2 ${cell.date === todayIso ? 'ring-1 ring-inset ring-[#111315]' : ''}`}
                 >
                   <div
                     className={`mb-1 text-right text-[12px] tabular-nums ${
@@ -167,14 +167,14 @@ export function MonthGridCalendar({
                   >
                     {cell.day}
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-2">
                     {(eventsByDate.get(cell.date) ?? []).slice(0, 3).map((ex) => (
                       <UiButton variant="plain" size="custom"
                         key={ex.id}
                         type="button"
                         title={`${ex.name} · ${ex.city}, ${ex.country}`}
                         onClick={() => onOpenExhibition(ex)}
-                        className="block w-full truncate rounded-[4px] border border-[#E5E7EB] bg-[#F2F4F7] px-1.5 py-1.5 text-left text-[12px] font-medium text-[#111315] transition-colors hover:border-[#111315]/40 hover:bg-[#E5E7EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+                        className="block w-full truncate rounded-[4px] border border-[#E5E7EB] bg-[#F2F4F7] px-2 py-2 text-left text-[12px] font-medium text-[#111315] transition-colors hover:border-[#111315]/40 hover:bg-[#E5E7EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
                       >
                         {ex.name}
                       </UiButton>
@@ -186,7 +186,7 @@ export function MonthGridCalendar({
                           const first = (eventsByDate.get(cell.date) ?? [])[3];
                           if (first) onOpenExhibition(first);
                         }}
-                        className="block w-full truncate rounded-[4px] px-1.5 py-1.5 text-left text-[12px] font-medium text-[#525866] hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+                        className="block w-full truncate rounded-[4px] px-2 py-2 text-left text-[12px] font-medium text-[#525866] hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
                       >
                         +{(eventsByDate.get(cell.date) ?? []).length - 3} more
                       </UiButton>

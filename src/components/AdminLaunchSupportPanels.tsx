@@ -192,7 +192,7 @@ export function AdminSupportPanel({
                   aria-label="Filter tickets by status"
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value as 'All' | SupportTicketStatus)}
-                  className="min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px]"
+                  className="min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px]"
                 >
                   <option value="All">All statuses</option>
                   <option value="Open">Open</option>
@@ -205,7 +205,7 @@ export function AdminSupportPanel({
                   onChange={(e) =>
                     setPriorityFilter(e.target.value as 'All' | SupportTicketPriority)
                   }
-                  className="min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px]"
+                  className="min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px]"
                 >
                   <option value="All">All priorities</option>
                   <option value="Urgent">Urgent</option>
@@ -216,7 +216,7 @@ export function AdminSupportPanel({
           />
 
           {filtered.length === 0 ? (
-            <div className="py-10 text-center text-[13px] text-[#525866]">
+            <div className="py-6 text-center text-[13px] text-[#525866]">
               No support tickets match the active filter.
             </div>
           ) : (
@@ -226,7 +226,7 @@ export function AdminSupportPanel({
                   <UiButton variant="plain" size="custom"
                     type="button"
                     onClick={() => setSelectedId(t.id)}
-                    className={`w-full text-left py-3.5 px-3 -mx-3 rounded-[12px] transition-colors cursor-pointer ${
+                    className={`w-full text-left py-4 px-4 -mx-4 rounded-[12px] transition-colors cursor-pointer ${
                       selected?.id === t.id ? 'bg-[#F6F7F9]' : 'hover:bg-[#F6F7F9]/60'
                     }`}
                   >
@@ -234,7 +234,7 @@ export function AdminSupportPanel({
                       <div className="font-medium text-[13px] text-[#111315] truncate">
                         {t.subject}
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-2 shrink-0">
                         {t.priority === 'Urgent' && <SemanticStatus tone="danger" label="Urgent" />}
                         <SemanticStatus
                           tone={
@@ -273,13 +273,13 @@ export function AdminSupportPanel({
           />
 
           {!selected ? (
-            <div className="py-12 text-center text-[13px] text-[#5B6270] space-y-2">
+            <div className="py-6 text-center text-[13px] text-[#5B6270] space-y-2">
               <MessageSquare className="w-6 h-6 mx-auto" />
               <div>Select a support ticket to inspect details and respond.</div>
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="p-3.5 rounded-[12px] bg-[#F6F7F9] space-y-1.5">
+              <div className="p-4 rounded-[12px] bg-[#F6F7F9] space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="font-mono text-[12px] text-[#5B6270]">{selected.id}</div>
                   <SupportSlaBadge ticket={selected} />
@@ -304,7 +304,7 @@ export function AdminSupportPanel({
                 </div>
               </div>
 
-              <div className="border-t border-[#F2F4F7] pt-3">
+              <div className="border-t border-[#F2F4F7] pt-4">
                 <SupportComposer
                   ticket={selected}
                   authorRole="kapt"
@@ -318,7 +318,7 @@ export function AdminSupportPanel({
                 onSubmit={handleSaveTicket}
                 className="space-y-4 border-t border-[#F2F4F7] pt-4"
               >
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-status">
                       Status
@@ -327,7 +327,7 @@ export function AdminSupportPanel({
                       id="adm-tkt-status"
                       value={editStatus}
                       onChange={(e) => setEditStatus(e.target.value as SupportTicketStatus)}
-                      className="w-full h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                      className="w-full h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
                     >
                       <option value="Open">Open</option>
                       <option value="In progress">In progress</option>
@@ -342,7 +342,7 @@ export function AdminSupportPanel({
                       id="adm-tkt-prio"
                       value={editPriority}
                       onChange={(e) => setEditPriority(e.target.value as SupportTicketPriority)}
-                      className="w-full h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                      className="w-full h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
                     >
                       <option value="Normal">Normal</option>
                       <option value="Urgent">Urgent</option>
@@ -358,7 +358,7 @@ export function AdminSupportPanel({
                     id="adm-tkt-team"
                     value={editTeam}
                     onChange={(e) => setEditTeam(e.target.value)}
-                    className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                   />
                 </div>
 
@@ -372,7 +372,7 @@ export function AdminSupportPanel({
                     value={editNotes}
                     onChange={(e) => setEditNotes(e.target.value)}
                     placeholder="Summarise the outcome. This is added to the conversation when the ticket is marked Resolved."
-                    className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="w-full p-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                   />
                   <p className="mt-1 text-[13px] text-[#5B6270]">
                     Resolving with a summary posts it to the customer thread and logs a notice in-app
@@ -496,7 +496,7 @@ export function AdminLaunchReadinessPanel({
   return (
     <div className="space-y-6">
       {feedback && (
-        <div className="p-3.5 rounded-[12px] bg-[#F0FDF4] border border-[#BBF7D0] text-[13px] text-[#15803D]">
+        <div className="p-4 rounded-[12px] bg-[#F0FDF4] border border-[#BBF7D0] text-[13px] text-[#15803D]">
           {feedback}
         </div>
       )}
@@ -535,7 +535,7 @@ export function AdminLaunchReadinessPanel({
             <div className="divide-y divide-[#F2F4F7] text-[13px]">
               {unpaidBatches.map((b) => (
                 <MovingRow as="div" key={b.id}>
-                  <div className="py-3 flex items-center justify-between gap-3">
+                  <div className="py-4 flex items-center justify-between gap-2">
                     <div>
                       <div className="font-medium text-[#111315]">
                         {b.invoiceNumber} · {b.organiserName}
@@ -591,7 +591,7 @@ export function AdminLaunchReadinessPanel({
               return (
                 <MovingRow as="div" key={ex.id}>
                   <div
-                    className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                    className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                   >
                     <div>
                       <div className="font-medium text-[#111315]">{ex.name}</div>
@@ -697,10 +697,10 @@ export function AdminLaunchReadinessPanel({
       </div>
 
       {/* Row 2: Live 30-Point MVCP Launch Readiness Audit (§28) */}
-      <SurfaceCard className="space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <Rocket className="w-5 h-5 text-[#111315] mt-0.5 shrink-0" />
+      <SurfaceCard className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-start gap-2">
+            <Rocket className="w-5 h-5 text-[#111315] mt-1 shrink-0" />
             <div>
               <h2 className="font-display text-[17px] font-semibold text-[#111315]">
                 Commercial launch readiness
@@ -723,7 +723,7 @@ export function AdminLaunchReadinessPanel({
             return (
               <div
                 key={sec}
-                className="p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9]/70 space-y-3"
+                className="p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9]/70 space-y-2"
               >
                 <div className="flex items-center justify-between">
                   <div className="text-[13px] font-semibold text-[#111315]">{sec}</div>
@@ -736,9 +736,9 @@ export function AdminLaunchReadinessPanel({
                     <MovingRow as="div" key={item.id}>
                       <div className="flex items-start gap-2 text-[12px]">
                         {item.passed ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A] mt-0.5 shrink-0" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A] mt-1 shrink-0" />
                         ) : (
-                          <ShieldAlert className="w-3.5 h-3.5 text-[#C96A09] mt-0.5 shrink-0" />
+                          <ShieldAlert className="w-3.5 h-3.5 text-[#C96A09] mt-1 shrink-0" />
                         )}
                         <div>
                           <div className="font-medium text-[#111315]">{item.title}</div>

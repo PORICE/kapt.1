@@ -1,3 +1,4 @@
+import {timing} from './timing'
 import { useMotionPreference } from './useMotionPreference'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useInView } from 'motion/react'
@@ -31,7 +32,7 @@ export function CountUp({children}: {children: ReactNode}) {
     import('./tween').then(({tween}) => {
       if (cancelled) return
       const control = tween(start, target, {
-        duration: start === 0 ? .3 : .22, ease: [.22,1,.36,1],
+        duration: start === 0 ? timing.reveal / 1000 : timing.panel / 1000, ease: [.22,1,.36,1],
         onUpdate(value) {
           previous.current = value
           el.textContent = prefix + formatter.format(value) + suffix

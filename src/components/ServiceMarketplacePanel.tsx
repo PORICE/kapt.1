@@ -1,7 +1,7 @@
+import {ExclusivesStore, type Rentals} from './ExclusivesStore'
 import {useDraft} from './useDraft'
 import {RecordList} from '@/components/RecordList'
 import { MovingRow } from '@/components/motion/MovingRow'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ChoicePicker } from '@/components/ui/choice-picker'
 import { useId } from 'react'
 import { useForm } from 'react-hook-form'
@@ -18,7 +18,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { onSnapshot } from 'firebase/firestore';
 import type { Query } from 'firebase/firestore';
-import { Inbox, Search, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Inbox, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { EmptyState, ErrorState, Skeleton, Button, CardHeader, SemanticStatus, SurfaceCard } from '../design-system/components/Primitives';
 import type { UserProfile } from '../firebase/authContext';
 import type { ExhibitorWorkspace } from '../firebase/kaptService';
@@ -36,13 +36,13 @@ import {
 } from '../firebase/marketplaceService';
 import type { ServiceCategory, ServiceListing, ServiceQuoteRequest } from '../firebase/marketplaceService';
 
-const fieldClass = 'min-h-11 w-full rounded-[10px] border border-[#E5E7EB] bg-white px-3 py-2 text-[14px] font-normal text-[#111315]';
-const labelClass = 'grid min-w-0 gap-1.5 text-sm font-medium text-[#525866]';
+const fieldClass = 'min-h-11 w-full rounded-[10px] border border-[#E5E7EB] bg-white px-4 py-2 text-[14px] font-normal text-[#111315]';
+const labelClass = 'grid min-w-0 gap-2 text-sm font-medium text-[#525866]';
 const mutedClass = 'text-[13px] text-[#525866]';
 
 type Feed<T> = { state: 'loading' } | { state: 'error'; message: string; retry: () => void } | { state: 'ready'; records: T[] };
 
-function useFeed<T>(source: Query): Feed<T> {
+function useFeed<T>(source: Query, enabled = true): Feed<T> {
   const [result, setResult] = useState<{ source: Query; feed: Feed<T> }>();
 
   const [attempt, setAttempt] = useState(0);
@@ -51,7 +51,7 @@ function useFeed<T>(source: Query): Feed<T> {
     setAttempt(value => value + 1);
   }
 
-  useEffect(() => onSnapshot(
+  useEffect(() => !enabled ? undefined : onSnapshot(
     source,
     (snapshot) => setResult({
       source,
@@ -61,8 +61,9 @@ function useFeed<T>(source: Query): Feed<T> {
       error.code === 'permission-denied' ? 'Access was denied. Check your account permissions.' :
       error.code === 'unavailable' ? 'The service is offline. Check your connection.' : 'The service could not complete this request.'
     } }),
-  ), [source, attempt]);
+  ), [source, attempt, enabled]);
 
+  if (!enabled) return {state:'ready', records:[]}
   return result?.source === source ? result.feed : { state: 'loading' };
 }
 
@@ -91,12 +92,12 @@ function useMarketplaceWrite() {
   }
 
   const notice = feedback && (
-    <p role={feedback.error ? 'alert' : 'status'} className={`flex items-start gap-2 rounded-xl p-3 text-sm ${feedback.error ? 'bg-[#FEE4E2] text-[#B42318]' : 'bg-[#DCFCE7] text-[#166534]'}`}>
+    <p role={feedback.error ? 'alert' : 'status'} className={`flex items-start gap-2 rounded-xl p-4 text-sm ${feedback.error ? 'bg-[#FEE4E2] text-[#B42318]' : 'bg-[#DCFCE7] text-[#166534]'}`}>
       {feedback.error ? <AlertTriangle size={18} aria-hidden /> : <CheckCircle2 size={18} aria-hidden />}
       {feedback.message}
     </p>
   );
-  return { busy, notice, run, showError: (message: string) => setFeedback({ message, error: true }) };
+  return { busy, notice, run, clearNotice: () => setFeedback(undefined), showError: (message: string) => setFeedback({ message, error: true }) };
 }
 
 function CategoryOptions() {
@@ -112,7 +113,7 @@ function FeedContents<T>({
   children: (records: T[]) => ReactNode;
 }) {
   if (feed.state === 'loading') return (
-    <div role="status" className="space-y-3">
+    <div role="status" className="space-y-2">
       <p className={mutedClass}>Loading {label}…</p>
       <Skeleton className="h-6 w-1/3" />
       <Skeleton className="h-20 w-full" />
@@ -153,10 +154,10 @@ function QuoteRequestList({
                 </div>
                 <p className="whitespace-pre-wrap break-words text-sm text-[#525866]">{request.details}</p>
                 {request.quote && (
-                  <div className="rounded-xl bg-[#F6F7F9] p-3 text-sm">
+                  <div className="rounded-xl bg-[#F6F7F9] p-4 text-sm">
                     <p className={mutedClass}>Quoted amount</p>
                     <p className="text-2xl font-semibold tabular-nums tracking-tight">{formatMoneyCode(request.quote.amount, request.quote.currency)}</p>
-                    <p className="mt-3 border-t border-[#E5E7EB] pt-3 whitespace-pre-wrap break-words text-[#525866]">{request.quote.terms}</p>
+                    <p className="mt-4 border-t border-[#E5E7EB] pt-4 whitespace-pre-wrap break-words text-[#525866]">{request.quote.terms}</p>
                   </div>
                 )}
                 {request.status === 'Requested' && action?.(request)}
@@ -202,24 +203,62 @@ function RequestEditor({ initial, onDraft, onSend, busy, onCancel }: {
   )
 }
 
-export function ExhibitorServiceDirectory({ workspace, userId, canRequest }: {
+const examples: ServiceListing[] = [
+  ['staffing','Exhibition hostesses','Welcome guests, scan badges and help visitors find the right team member. Include shift times, languages and headcount.'],
+  ['accommodation','Hotel stays for exhibition teams','Request a room block close to the venue. Include your arrival and departure dates, room count and breakfast preferences.'],
+  ['transport','Airport & venue transfers','Arrange transport from the airport to your hotel or exhibition. Include pickup points, luggage and passenger numbers.'],
+  ['experiences','Guided safari & sundowner','Plan a guided wildlife excursion after the exhibition. Include your preferred date, group size and pickup point.'],
+  ['hospitality','Stand catering & canapés','Plan a selection of small bites for your stand. Share your guest count, service times and dietary requirements.'],
+  ['exhibition_services','Event photography','Capture your exhibition stand, product launches and team portraits. Specify coverage hours and your preferred delivery date.'],
+  ['logistics','Exhibition freight & storage','Coordinate collection, delivery to your stand and secure storage of empty cases. Include shipment dimensions and venue access times.'],
+  ['travel','Group flight planning','Compare flight options for your team. Include departure cities, arrival dates and preferred baggage allowances.'],
+  ['experiences','Coffee farm tasting tour','Visit a coffee estate for a guided walk, roasting demonstration and tasting. Specify your group size and available afternoon.', 'coffee'],
+  ['experiences','Nairobi food walk','Explore local markets and tasting stops with a guide. Include preferred times and any dietary needs.', 'food'],
+  ['experiences','Studio & gallery visits','Meet local artists and visit independent galleries. Tell the host which media interest your group.', 'gallery'],
+  ['experiences','Guided forest cycling','Explore forest trails by bicycle. Include group size, riding experience and preferred start time.', 'cycling'],
+  ['accommodation','Serviced apartments','Find apartments for longer team stays. Include preferred neighbourhoods, dates and bedroom count.', 'apartments'],
+  ['staffing','Multilingual interpreters','Arrange language support for trade meetings and stand demonstrations. Include the languages, sector and meeting schedule.', 'interpreters'],
+  ['car_rentals','Self-drive car hire','Find a vehicle for your team. Share the rental dates, seat count and preferred collection location.'],
+  ['exhibition_services','Stand graphics & printing','Request production and delivery of banners, backdrops and product brochures. Include sizes, quantities and artwork deadlines.', 'printing'],
+].map(([category,title,description,slug])=>({
+  id:'sample-'+(slug || category),category:category as ServiceCategory,title,description,active:true,
+  providerUid:'',providerName:'Demo listing',location:'Nairobi',
+}))
+
+export function ExhibitorServiceDirectory({ workspace, userId, canRequest, rentals, verified=true, demo=false }: {
   workspace: ExhibitorWorkspace;
   userId: string;
   canRequest: boolean;
+  rentals?: Rentals;
+  verified?: boolean;
+  demo?: boolean;
 }) {
   const listingsQuery = useMemo(() => serviceListingsQuery(false), []);
   const requestsQuery = useMemo(() => exhibitorServiceRequestsQuery(userId, workspace.id), [userId, workspace.id]);
-  const listings = useFeed<ServiceListing>(listingsQuery);
-  const requests = useFeed<ServiceQuoteRequest>(requestsQuery);
-  const [category, setCategory] = useState('');
-  const [search, setSearch] = useState('');
+  const listings = useFeed<ServiceListing>(listingsQuery,verified);
+  const requests = useFeed<ServiceQuoteRequest>(requestsQuery,verified);
+  const published = listings.state==='ready' ? listings.records : []
+  const samples = demo && verified ? examples.filter(sample=>!published.some(item=>item.category===sample.category)) : []
+  const [previews,setPreviews] = useState<ServiceQuoteRequest[]>([])
   const [selected, setSelected] = useState<string>();
-  const { busy, notice, run, showError } = useMarketplaceWrite();
+  const { busy, notice, run, showError, clearNotice } = useMarketplaceWrite();
   const confirm = useConfirm();
 
   const draft = useDraft('request.'+userId+'.'+workspace.id,{} as Record<string,string>)
   async function sendRequest(details: string, listing: ServiceListing) {
-    if (!canRequest) return;
+    if (samples.includes(listing)) {
+      setPreviews(prev=>[{
+        id:crypto.randomUUID(), listingId:listing.id, serviceTitle:listing.title, providerName:'Demo · local preview',
+        providerUid:'', requesterUid:userId, workspaceId:workspace.id, exhibitionName:workspace.exhibitionName,
+        companyName:workspace.companyName, details, status:'Requested',
+      },...prev])
+      draft.clear(listing.id)
+      setSelected(undefined)
+      notify.success('Demo request saved for this visit. No provider was contacted.')
+      window.location.hash = 'exhibitor/exclusives/activity'
+      return
+    }
+    if (!canRequest || !verified || listing.providerUid===userId) return;
     if (details.length < 10) {
       showError('Add at least 10 characters describing what you need.');
       return;
@@ -231,70 +270,37 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest }: {
     )) {
       draft.clear(listing.id)
       setSelected(undefined);
+      window.location.hash = "exhibitor/exclusives/activity";
     }
   }
 
-  return (
-    <div className="space-y-5">
-      <SurfaceCard>
-        <CardHeader title="Service directory" />
-        <div className="mb-5 grid gap-3 sm:grid-cols-[2fr_1fr]">
-          <label className={labelClass}>
-            Search services
-            <Input disabled={listings.state !== 'ready'} type="search" className={fieldClass} value={search} onChange={(event) => setSearch(event.target.value)} />
-          </label>
-          <div className={labelClass}>
-            <label htmlFor="service-category-filter">Category</label>
-            <Select disabled={listings.state !== 'ready'} value={category || 'all-categories'}
-              onValueChange={value => setCategory(value === 'all-categories' ? '' : value)}>
-              <SelectTrigger className="min-h-11 w-full bg-card" id="service-category-filter"><SelectValue /></SelectTrigger>
-              <SelectContent position="popper" className="max-h-[min(60dvh,320px)]">
-                <SelectItem className="min-h-11" value="all-categories">All categories</SelectItem>
-                {Object.entries(SERVICE_CATEGORIES).map(([id, label]) => <SelectItem className="min-h-11" key={id} value={id}>{label}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-        {!canRequest && <p className={`mb-4 ${mutedClass}`}>Quote requests require an active exhibition workspace.</p>}
-        {notice}
-        <FeedContents feed={listings} label="services" empty="No services have been published yet. Check back after a listing goes live or contact support.">
-          {(records) => {
-            const searchTerm = search.trim().toLowerCase();
-            const matches = records
-              .filter((item) => (!category || item.category === category) &&
-                [item.title, item.providerName, item.location, item.description, SERVICE_CATEGORIES[item.category]]
-                  .some((value) => value?.toLowerCase().includes(searchTerm)))
-              .sort((a, b) => a.title.localeCompare(b.title));
-            if (!matches.length) return <EmptyState icon={<Search size={36} aria-hidden />} title="No matching services" description="Try a different search or category." />;
-            return (
-              <div className="mt-4 grid items-start gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))]">
-                {matches.map((listing) => (
-                  <MovingRow as="article" key={listing.id}>
-                    <article className="min-w-0 space-y-4 rounded-2xl border border-[#E5E7EB] p-4">
-                      <p className={mutedClass}>{SERVICE_CATEGORIES[listing.category]} · {listing.location}</p>
-                      <div>
-                        <h4 className="text-lg font-semibold text-[#111315]">{listing.title}</h4>
-                        <p className={mutedClass}>{listing.providerName}</p>
-                      </div>
-                      <p className="whitespace-pre-wrap break-words text-sm text-[#525866]">{listing.description}</p>
-                      {canRequest && listing.providerUid !== userId && (selected === listing.id ? (
-                        <>
-                          {draft.notice(listing.id,()=>setSelected(undefined))}
-                          <RequestEditor key={listing.id} busy={busy} initial={draft.field(listing.id)[0] ?? ''}
-                            onDraft={draft.field(listing.id)[1]}
-                            onSend={details => sendRequest(details, listing)} onCancel={() => setSelected(undefined)} />
-                        </>
-                      ) : (
-                        <Button size="sm" variant="secondary" disabled={busy} data-magnetic="" onClick={() => setSelected(listing.id)}>Request a quote</Button>
-                      ))}
-                    </article>
-                  </MovingRow>
-                ))}
-              </div>
-            );
-          }}
-        </FeedContents>
-      </SurfaceCard>
+  return <ExclusivesStore services={[...samples,...published]} rentals={rentals} busy={busy} notice={notice}
+    onLeave={()=>{setSelected(undefined);clearNotice()}}
+    serviceStatus={!verified ? <p>Verify your email to browse services and experiences.</p>
+      : listings.state==='loading' ? <p role="status">Loading services…</p>
+      : listings.state==='error' ? <ErrorState title="Could not load services" description={listings.message} onRetry={listings.retry}/> : null}
+    editor={(listing,action)=>{
+      if (listing.providerUid===userId) return <p>This is your listing.</p>
+      if (!canRequest && !samples.includes(listing)) return <p>Quote requests require an active exhibition workspace.</p>
+      return <>
+        <p className={mutedClass}>{samples.includes(listing)
+          ? 'Demo only. This request stays in this preview and will not reach a provider.'
+          : 'Request a provider quote. No booking or payment is made.'}</p>
+        {selected===listing.id ? <>
+          {draft.notice(listing.id,()=>setSelected(undefined))}
+          <RequestEditor key={listing.id} busy={busy} initial={draft.field(listing.id)[0] ?? ''}
+            onDraft={draft.field(listing.id)[1]}
+            onSend={details=>sendRequest(details,listing)} onCancel={()=>setSelected(undefined)} />
+        </> : <Button disabled={busy} onClick={()=>setSelected(listing.id)}>{action}</Button>}
+      </>
+    }}
+    history={<>
+      {previews.length>0 && <SurfaceCard><CardHeader title="Demo requests · local preview"/>
+        {previews.map(preview=><div key={preview.id} className="space-y-2 py-2 break-words">
+          <strong>{preview.serviceTitle}</strong><p>{preview.details}</p>
+          <Button variant="secondary" onClick={()=>setPreviews(prev=>prev.filter(item=>item.id!==preview.id))}>Remove preview</Button>
+        </div>)}
+      </SurfaceCard>}
       <SurfaceCard>
         <CardHeader title="My quote requests" />
         <QuoteRequestList feed={requests} empty="No requests for this exhibition yet. Choose a published service to request a quote." action={canRequest ? (request) => (
@@ -315,8 +321,8 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest }: {
           }}>Withdraw request</Button>
         ) : undefined} />
       </SurfaceCard>
-    </div>
-  );
+    </>}
+  />
 }
 
 export function ProviderServiceQuotes({ userId }: { userId: string }) {
@@ -355,7 +361,7 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
         selected === request.id ? (
           <form data-reveal="" className="max-w-xl space-y-4 rounded-[14px] bg-[#F6F7F9] p-4" onSubmit={(event) => void sendQuote(event, request)}>
             {draft.notice(request.id,()=>setSelected(undefined))}
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-2 sm:grid-cols-2">
               <label className={labelClass}><span>Quote amount <span aria-hidden="true" className="text-[#B42318]">*</span></span>
                 <Input value={draft.field(request.id)[0]?.amount ?? ''} onChange={event => editDraft(request.id, 'amount', event.target.value)} name="amount" type="number" className={fieldClass} required min="0.01" max="1000000000" step="0.01" />
               </label>
@@ -419,12 +425,12 @@ export function AdminServiceMarketplace() {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="grid items-start gap-5 lg:grid-cols-2">
+    <div className="space-y-4">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <SurfaceCard>
           <CardHeader title={editing ? 'Edit service listing' : 'Add service listing'} />
           {notice}
-          <form key={editing?.id ?? 'new'} onSubmit={(event) => void saveListing(event)} className="space-y-3">
+          <form key={editing?.id ?? 'new'} onSubmit={(event) => void saveListing(event)} className="space-y-2">
             <label className={labelClass}><span>Service title <span aria-hidden="true" className="text-[#B42318]">*</span></span>
               <Input name="title" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.title} />
             </label>
@@ -469,7 +475,7 @@ export function AdminServiceMarketplace() {
               <ul className="divide-y divide-[#E5E7EB]">
                 {[...records].sort((a, b) => a.title.localeCompare(b.title)).map((listing) => (
                   <MovingRow as="li" key={listing.id}>
-                    <li className="flex flex-wrap items-center justify-between gap-2 py-3">
+                    <li className="flex flex-wrap items-center justify-between gap-2 py-4">
                       <div>
                         <p className="font-semibold">{listing.title}</p>
                         <p className={mutedClass}>{listing.providerName} · {listing.location}</p>

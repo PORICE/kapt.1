@@ -14,7 +14,7 @@ export function DateField({ value, onValueChange, label, ...props }: Omit<Compon
 }) {
   const [open, setOpen] = useState(false)
   const selected = value ? parseISO(value) : undefined
-  return <div className="flex min-w-0 gap-1">
+  return <div className="flex min-w-0 gap-2">
     <Input {...props} type="date" value={value} onChange={event => onValueChange(event.target.value)}
       className="min-w-0 flex-1 bg-card px-2 sm:[&::-webkit-calendar-picker-indicator]:hidden" />
     <Popover open={open} onOpenChange={setOpen}>

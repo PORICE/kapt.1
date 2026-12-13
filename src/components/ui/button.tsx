@@ -22,12 +22,12 @@ export const buttonVariants = cva(
     size: {
       default: 'min-h-11 min-w-11 px-4 py-2',
       sm: 'min-h-11 min-w-11 px-3 py-2 text-[13px]',
-      lg: 'min-h-12 px-5 py-2 text-[15px]',
+      lg: 'min-h-12 px-4 py-2 text-[15px]',
       icon: 'size-11',
-      'icon-sm': 'size-9',
-      'icon-xs': 'size-8',
+      'icon-sm': 'size-11',
+      'icon-xs': 'size-11',
       'icon-lg': 'size-12',
-      xs: 'min-h-9 px-2',
+      xs: 'min-h-11 px-2',
       custom: '',
     }
   }, defaultVariants: { variant: 'default', size: 'default' } }

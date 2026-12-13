@@ -227,7 +227,7 @@ export function OrganiserOperationsPanel({
   if (loadError) return <LoadFailure error={loadError} retry={loadOperations} />
   if (exhibitions.length === 0) {
     return (
-      <SurfaceCard className="py-10 text-center space-y-3">
+      <SurfaceCard className="py-6 text-center space-y-2">
         <h2 className="font-display text-[20px] font-semibold text-[#111315]">
           No exhibitions under this organiser workspace yet
         </h2>
@@ -396,12 +396,12 @@ export function OrganiserOperationsPanel({
           <p className="text-[13px] text-[#525866]">
             {orgName} · Organiser Portal
           </p>
-          <h1 className="font-display text-[30px] font-semibold tracking-[-0.025em] text-[#111315] mt-0.5">
+          <h1 className="font-display text-[30px] font-semibold tracking-[-0.025em] text-[#111315] mt-1">
             {tabHeading}
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <ChoicePicker id="org-ex-select" label="Active exhibition" value={selectedEx?.id ?? ''} onChange={setSelectedExId}
             options={exhibitions.map(event => ({value:event.id,label:event.name}))} />
           <Button variant="primary" size="sm" data-magnetic="" onClick={onNewExhibition}>
@@ -412,7 +412,7 @@ export function OrganiserOperationsPanel({
       </div>
 
       {feedback && (
-        <div className="p-3.5 rounded-[12px] bg-[#F0FDF4] border border-[#BBF7D0] text-[13px] text-[#15803D] flex items-center gap-2">
+        <div className="p-4 rounded-[12px] bg-[#F0FDF4] border border-[#BBF7D0] text-[13px] text-[#15803D] flex items-center gap-2">
           <Check className="w-4 h-4 shrink-0" />
           <span>{feedback}</span>
         </div>
@@ -420,11 +420,11 @@ export function OrganiserOperationsPanel({
 
       {/* TAB 0: Bento Overview Dashboard */}
       {activeTab === 'overview' && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <ActionQueue items={[['Pending invitations',invitations.filter(i=>i.status==='sent').length,()=>onTabChange('invitations')],
             ['Open invoices',batches.filter(b=>b.paymentStatus!=='Paid').length,()=>onTabChange('licences')],
             ['Incomplete checklists',orgWorkspaces.filter(w=>w.readinessPercent<100).length,()=>{setStage('incomplete');requestAnimationFrame(()=>document.getElementById('stage-detail')?.scrollIntoView({block:'center'}))}]]} />
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <div className="lg:col-span-8">
               <HatchedFunnelChart
                 title="Exhibitor onboarding funnel"
@@ -477,7 +477,7 @@ export function OrganiserOperationsPanel({
                   },
                 ]}
               />
-              {stage && <div id="stage-detail" className="mt-3 text-sm max-h-44 overflow-y-auto">
+              {stage && <div id="stage-detail" className="mt-4 text-sm max-h-44 overflow-y-auto">
                 {stage === 'expected' ? <Button variant="link" onClick={()=>onTabChange('exhibitions')}>View exhibitions</Button>
                   : stage === 'licences' || stage === 'invited' ? <Button variant="link" onClick={()=>onTabChange(stage === 'licences' ? 'licences' : 'invitations')}>View {stage === 'licences' ? 'licences' : 'invitations'}</Button>
                   : <ul>{orgWorkspaces.filter(w=>stage === 'incomplete' ? w.readinessPercent < 100 : stage !== 'ready' || w.readinessPercent >= 100).map(w=><li key={w.id}>{w.companyName} · {w.standNumber} · {w.readinessPercent}%</li>)}</ul>}
@@ -515,7 +515,7 @@ export function OrganiserOperationsPanel({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <div className="lg:col-span-4">
               <SteppedAreaChart
                 title="Workspace activations · 6 months"
@@ -594,7 +594,7 @@ export function OrganiserOperationsPanel({
               <div className="divide-y divide-[#F2F4F7] text-[13px]">
                 {invitations.slice(0, 4).map((inv) => (
                   <MovingRow as="div" key={inv.id}>
-                    <div className="py-3 flex items-center justify-between gap-3">
+                    <div className="py-4 flex items-center justify-between gap-2">
                       <div>
                         <div className="font-medium text-[#111315]">{inv.companyName}</div>
                         <div className="text-[12px] text-[#525866]">
@@ -631,16 +631,16 @@ export function OrganiserOperationsPanel({
             {exhibitions.map((ex) => (
               <MovingRow as="div" key={ex.id}>
                 <div
-                  className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                 >
                   <div>
                     <div className="text-[14px] font-semibold text-[#111315]">{ex.name}</div>
-                    <div className="text-[12px] text-[#525866] mt-0.5 tabular-nums">
+                    <div className="text-[12px] text-[#525866] mt-1 tabular-nums">
                       {formatDateRange(ex.startDate, ex.endDate)} · {ex.venue}, {ex.city}, {ex.country} ·{' '}
                       {formatNumber(ex.expectedExhibitors)} expected
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <SemanticStatus
                       tone={
                         ex.partnershipVerified
@@ -691,7 +691,7 @@ export function OrganiserOperationsPanel({
       {/* TAB 1: Invitations & CSV Import */}
       {activeTab === 'invitations' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <SurfaceCard className="lg:col-span-5 space-y-5">
+          <SurfaceCard className="lg:col-span-5 space-y-4">
             <CardHeader
               title="Invite exhibitor"
               subtitle="Send an individual workspace invitation or bulk import via CSV."
@@ -703,7 +703,7 @@ export function OrganiserOperationsPanel({
               }
             />
 
-            <p role="status" className="mb-3 text-sm text-muted-foreground">
+            <p role="status" className="mb-4 text-sm text-muted-foreground">
               Invitations are logged in KAPT without external email. {availableLicences} licences available for {selectedEx?.name}. {Math.min(availableLicences, inviteCount)} of {inviteCount} invitations covered.
               {inviteCount > availableLicences && ' Uncovered invitations will be recorded without a licence allocation.'}
             </p>
@@ -717,14 +717,14 @@ export function OrganiserOperationsPanel({
                   accept=".csv,text/csv"
                   onChange={handleCsvFileUpload}
                   aria-label="Upload exhibitor CSV"
-                  className="block w-full text-[12px] text-[#525866] file:mr-3 file:py-1.5 file:px-3 file:rounded-[8px] file:border file:border-[#E5E7EB] file:bg-white file:text-[12px] file:font-medium file:text-[#111315]"
+                  className="block w-full text-[12px] text-[#525866] file:mr-4 file:py-2 file:px-4 file:rounded-[8px] file:border file:border-[#E5E7EB] file:bg-white file:text-[12px] file:font-medium file:text-[#111315]"
                 />
                 <Textarea
                   rows={5}
                   value={csvText}
                   onChange={(e) => setCsvText(e.target.value)}
                   placeholder={'Company Name,Contact Name,contact@example.com,Stand\nExample Company,Example Person,example@example.com,C01'}
-                  className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                  className="w-full p-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                 />
                 <div className="flex items-center justify-between">
                   <span className="text-[12px] text-[#525866] tabular-nums">
@@ -741,7 +741,7 @@ export function OrganiserOperationsPanel({
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleSendSingleInvite} className="space-y-3.5">
+              <form onSubmit={handleSendSingleInvite} className="space-y-4">
                 {inviteDraft.notice()}
                 <div>
                   <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="inv-comp">
@@ -754,10 +754,10 @@ export function OrganiserOperationsPanel({
                     value={companyName}
                     onChange={(e) => setCompanyName(e.target.value)}
                     placeholder="Global Aviation Ltd"
-                    className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="inv-cname">
                       Contact person
@@ -768,7 +768,7 @@ export function OrganiserOperationsPanel({
                       value={contactName}
                       onChange={(e) => setContactName(e.target.value)}
                       placeholder="James Morgan"
-                      className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                      className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                     />
                   </div>
                   <div>
@@ -780,7 +780,7 @@ export function OrganiserOperationsPanel({
                       value={standNumber}
                       onChange={(e) => setStandNumber(e.target.value)}
                       placeholder="Stand B12"
-                      className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                      className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                     />
                   </div>
                 </div>
@@ -795,7 +795,7 @@ export function OrganiserOperationsPanel({
                     value={contactEmail}
                     onChange={(e) => setContactEmail(e.target.value)}
                     placeholder="exhibitor@company.com"
-                    className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                   />
                 </div>
                 <Button type="submit" disabled={loading} loading={sending} variant="primary" className="w-full">
@@ -814,7 +814,7 @@ export function OrganiserOperationsPanel({
             {loading ? (
               <div className="py-6 text-[13px] text-[#525866]">Loading invitations...</div>
             ) : invitations.length === 0 ? (
-              <div className="py-8 text-center text-[13px] text-[#525866]">
+              <div className="py-6 text-center text-[13px] text-[#525866]">
                 No invitations recorded yet. Use the invitation form to add an exhibitor.
               </div>
             ) : (
@@ -823,22 +823,22 @@ export function OrganiserOperationsPanel({
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
-                      <th className="py-2 pr-3">Company</th>
-                      <th className="py-2 px-3">Stand</th>
-                      <th className="py-2 px-3">Status</th>
-                      <th className="py-2 pl-3 text-right">Action</th>
+                      <th className="py-2 pr-4">Company</th>
+                      <th className="py-2 px-4">Stand</th>
+                      <th className="py-2 px-4">Status</th>
+                      <th className="py-2 pl-4 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
                     {visible.map((inv) => (
                       <MovingRow as="tr" key={inv.id}>
                         <tr className="h-[46px]">
-                          <td className="py-2.5 pr-3">
+                          <td className="py-2 pr-4">
                             <div className="font-medium text-[#111315]">{inv.companyName}</div>
                             <div className="text-[12px] text-[#5B6270]">{inv.contactEmail}</div>
                           </td>
-                          <td className="py-2.5 px-3 text-[#525866]">{inv.standNumber || 'TBD'}</td>
-                          <td className="py-2.5 px-3">
+                          <td className="py-2 px-4 text-[#525866]">{inv.standNumber || 'TBD'}</td>
+                          <td className="py-2 px-4">
                             <SemanticStatus
                               tone={inv.status === 'accepted' ? 'success' : 'warning'}
                               label={
@@ -848,7 +848,7 @@ export function OrganiserOperationsPanel({
                               }
                             />
                           </td>
-                          <td className="py-2.5 pl-3 text-right">
+                          <td className="py-2 pl-4 text-right">
                             {inv.status === 'sent' && (
                               <Button
                                 variant="secondary"
@@ -879,7 +879,7 @@ export function OrganiserOperationsPanel({
       {/* TAB 2: Licences & Billing (Batches of 50) */}
       {activeTab === 'licences' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <SurfaceCard className="lg:col-span-5 space-y-5">
+          <SurfaceCard className="lg:col-span-5 space-y-4">
             <CardHeader
               title="Order exhibitor licence batch"
               subtitle="Standard batches of 50 licences ($5,000 gross · 80% KAPT / 20% Organiser)."
@@ -896,7 +896,7 @@ export function OrganiserOperationsPanel({
                   max={20}
                   value={batchCount}
                   onChange={(e) => setBatchCount(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[14px] font-mono tabular-nums"
+                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[14px] font-mono tabular-nums"
                 />
               </div>
 
@@ -940,7 +940,7 @@ export function OrganiserOperationsPanel({
               subtitle="All outstanding invoices must be settled 1 day before the exhibition opens."
             />
             {batchHistory.length === 0 ? (
-              <div className="py-8 text-center text-[13px] text-[#525866]">
+              <div className="py-6 text-center text-[13px] text-[#525866]">
                 No licence batches purchased yet.
               </div>
             ) : (
@@ -949,28 +949,28 @@ export function OrganiserOperationsPanel({
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
-                      <th className="py-2 pr-3">Invoice</th>
-                      <th className="py-2 px-3">Licences</th>
-                      <th className="py-2 px-3">Deadline</th>
-                      <th className="py-2 px-3">Status</th>
-                      <th className="py-2 pl-3 text-right">KAPT Payable</th>
+                      <th className="py-2 pr-4">Invoice</th>
+                      <th className="py-2 px-4">Licences</th>
+                      <th className="py-2 px-4">Deadline</th>
+                      <th className="py-2 px-4">Status</th>
+                      <th className="py-2 pl-4 text-right">KAPT Payable</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
                     {visible.map((b) => (
                       <MovingRow as="tr" key={b.id}>
                         <tr className="h-[46px]">
-                          <td className="py-2.5 pr-3">
+                          <td className="py-2 pr-4">
                             <div className="font-mono font-medium text-[#111315]">{b.invoiceNumber}</div>
                             <div className="text-[12px] text-[#5B6270]">{b.exhibitionName}</div>
                           </td>
-                          <td className="py-2.5 px-3 tabular-nums text-[#525866]">
+                          <td className="py-2 px-4 tabular-nums text-[#525866]">
                             {formatNumber(b.assignedCount)} / {formatNumber(b.licenceQuantity)}
                           </td>
-                          <td className="py-2.5 px-3 font-mono text-[13px] text-[#525866] tabular-nums">
+                          <td className="py-2 px-4 font-mono text-[13px] text-[#525866] tabular-nums">
                             {formatDate(b.paymentDeadline)}
                           </td>
-                          <td className="py-2.5 px-3">
+                          <td className="py-2 px-4">
                             <SemanticStatus
                               tone={
                                 b.paymentStatus === 'Paid'
@@ -982,7 +982,7 @@ export function OrganiserOperationsPanel({
                               label={b.paymentStatus}
                             />
                           </td>
-                          <td className="py-2.5 pl-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
+                          <td className="py-2 pl-4 text-right font-mono font-semibold text-[#111315] tabular-nums">
                             {formatMoney(b.kaptShareAmount)}
                           </td>
                         </tr>
@@ -1017,7 +1017,7 @@ export function OrganiserOperationsPanel({
                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="br-color">
                   Primary exhibition colour
                 </label>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
                   <input
                     id="br-color"
                     type="color"
@@ -1036,7 +1036,7 @@ export function OrganiserOperationsPanel({
                   id="br-tag"
                   value={tagline}
                   onChange={(e) => setTagline(e.target.value)}
-                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                 />
               </div>
               <div>
@@ -1048,7 +1048,7 @@ export function OrganiserOperationsPanel({
                   rows={3}
                   value={welcomeMsg}
                   onChange={(e) => setWelcomeMsg(e.target.value)}
-                  className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                  className="w-full p-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                 />
               </div>
               <Button type="submit" variant="primary">
@@ -1069,10 +1069,10 @@ export function OrganiserOperationsPanel({
                   <span>{tagline}</span>
                   <span>Powered by KAPT</span>
                 </div>
-                <h4 className="font-display text-[22px] font-semibold mt-3">
+                <h4 className="font-display text-[22px] font-semibold mt-4">
                   {selectedEx.name}
                 </h4>
-                <p className="text-[13px] text-white/90 mt-1.5 leading-relaxed">{welcomeMsg}</p>
+                <p className="text-[13px] text-white/90 mt-2 leading-relaxed">{welcomeMsg}</p>
               </div>
               <div className="bg-white p-4 flex items-center justify-between text-[12px] text-[#525866]">
                 <span>{selectedEx.venue}, {selectedEx.city}</span>
@@ -1091,7 +1091,7 @@ export function OrganiserOperationsPanel({
               title="Publish announcement"
               subtitle="Broadcast operational deadlines and shipping updates to all exhibitors."
             />
-            <form onSubmit={handlePublishAnnouncement} className="space-y-3.5">
+            <form onSubmit={handlePublishAnnouncement} className="space-y-4">
               {announcementDraft.notice()}
               <div>
                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="ann-title">
@@ -1104,7 +1104,7 @@ export function OrganiserOperationsPanel({
                   value={annTitle}
                   onChange={(e) => setAnnTitle(e.target.value)}
                   placeholder="Build-up pass collection schedule"
-                  className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                  className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                 />
               </div>
               <div>
@@ -1119,7 +1119,7 @@ export function OrganiserOperationsPanel({
                   value={annBody}
                   onChange={(e) => setAnnBody(e.target.value)}
                   placeholder="Loading bay slots open 48 hours prior to opening..."
-                  className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                  className="w-full p-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                 />
               </div>
               <Button type="submit" variant="primary" className="w-full">
@@ -1135,14 +1135,14 @@ export function OrganiserOperationsPanel({
               subtitle="Displayed inside every linked exhibitor workspace."
             />
             {announcements.length === 0 ? (
-              <div className="py-8 text-center text-[13px] text-[#525866]">
+              <div className="py-6 text-center text-[13px] text-[#525866]">
                 No announcements published for this exhibition yet.
               </div>
             ) : (
               <div className="divide-y divide-[#F2F4F7]">
                 {announcements.map((a) => (
                   <MovingRow as="div" key={a.id}>
-                    <div className="py-3.5">
+                    <div className="py-4">
                       <div className="font-display text-[15px] font-semibold text-[#111315]">
                         {a.title}
                       </div>
@@ -1160,9 +1160,9 @@ export function OrganiserOperationsPanel({
       {activeTab === 'analytics' && (
         <div className="space-y-6">
           <SurfaceCard padding="p-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <ShieldCheck className="w-4 h-4 text-[#15803D] mt-0.5 shrink-0" />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#15803D] mt-1 shrink-0" />
                 <div className="text-[13px] text-[#525866]">
                   <span className="font-semibold text-[#111315]">Privacy boundary enforced: </span>
                   Organisers see aggregate interaction volumes, QR check-in counts, and stand appointment totals only. Confidential exhibitor leads, contact PII, budgets, and builder quotes remain strictly private.
@@ -1210,7 +1210,7 @@ export function OrganiserOperationsPanel({
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <SurfaceCard padding="p-4">
               <div className="text-[12px] text-[#525866]">Recorded visitor interactions</div>
-              <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+              <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
                 <CountUp>{formatNumber(totalInteractions)}</CountUp>
               </div>
               <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
@@ -1220,7 +1220,7 @@ export function OrganiserOperationsPanel({
 
             <SurfaceCard padding="p-4">
               <div className="text-[12px] text-[#525866]">Unique recorded visitors</div>
-              <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+              <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
                 <CountUp>{formatNumber(totalUniqueVisitors)}</CountUp>
               </div>
               <div className="text-[12px] text-[#5B6270] mt-1">
@@ -1230,7 +1230,7 @@ export function OrganiserOperationsPanel({
 
             <SurfaceCard padding="p-4">
               <div className="text-[12px] text-[#525866]">Appointments booked</div>
-              <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+              <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
                 <CountUp>{formatNumber(totalBookedMeetings)}</CountUp>
               </div>
               <div className="text-[12px] text-[#5B6270] mt-1">
@@ -1240,7 +1240,7 @@ export function OrganiserOperationsPanel({
 
             <SurfaceCard padding="p-4">
               <div className="text-[12px] text-[#525866]">Active engaged stands</div>
-              <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+              <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
                 <CountUp>{formatNumber(engagementStats.length)}</CountUp>
               </div>
               <div className="text-[12px] text-[#5B6270] mt-1 truncate">
@@ -1249,7 +1249,7 @@ export function OrganiserOperationsPanel({
             </SurfaceCard>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <div className="lg:col-span-6">
               <HatchedBreakdownCard
                 title="Most engaged exhibition stands"
@@ -1316,7 +1316,7 @@ export function OrganiserOperationsPanel({
               subtitle="Non-PII interaction counts across participating exhibitors in this exhibition."
             />
             {engagementStats.length === 0 ? (
-              <div className="py-8 text-center text-[13px] text-[#525866]">
+              <div className="py-6 text-center text-[13px] text-[#525866]">
                 No stand engagement counts recorded for this exhibition yet. Visitors connecting via Stand QR or public booking links will appear here automatically.
               </div>
             ) : (
@@ -1324,32 +1324,32 @@ export function OrganiserOperationsPanel({
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
-                      <th className="py-2 pr-3">Stand</th>
-                      <th className="py-2 px-3">Exhibitor</th>
-                      <th className="py-2 px-3 text-right">Unique visitors</th>
-                      <th className="py-2 px-3 text-right">QR scans</th>
-                      <th className="py-2 px-3 text-right">Appointments</th>
-                      <th className="py-2 pl-3 text-right">Total interactions</th>
+                      <th className="py-2 pr-4">Stand</th>
+                      <th className="py-2 px-4">Exhibitor</th>
+                      <th className="py-2 px-4 text-right">Unique visitors</th>
+                      <th className="py-2 px-4 text-right">QR scans</th>
+                      <th className="py-2 px-4 text-right">Appointments</th>
+                      <th className="py-2 pl-4 text-right">Total interactions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
                     {engagementStats.map((st) => (
                       <MovingRow as="tr" key={st.id}>
                         <tr className="h-[46px]">
-                          <td className="py-2.5 pr-3 font-mono font-semibold text-[#111315]">
+                          <td className="py-2 pr-4 font-mono font-semibold text-[#111315]">
                             {st.standNumber}
                           </td>
-                          <td className="py-2.5 px-3 font-medium text-[#111315]">{st.companyName}</td>
-                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#525866]">
+                          <td className="py-2 px-4 font-medium text-[#111315]">{st.companyName}</td>
+                          <td className="py-2 px-4 text-right font-mono tabular-nums text-[#525866]">
                             {formatNumber(st.uniqueVisitorsCount)}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#525866]">
+                          <td className="py-2 px-4 text-right font-mono tabular-nums text-[#525866]">
                             {formatNumber(st.qrScansCount)}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#525866]">
+                          <td className="py-2 px-4 text-right font-mono tabular-nums text-[#525866]">
                             {formatNumber(st.appointmentsCount)}
                           </td>
-                          <td className="py-2.5 pl-3 text-right font-mono font-semibold tabular-nums text-[#111315]">
+                          <td className="py-2 pl-4 text-right font-mono font-semibold tabular-nums text-[#111315]">
                             {formatNumber(st.interactionsCount)}
                           </td>
                         </tr>

@@ -3,7 +3,7 @@ import {build} from 'esbuild'
 import assert from 'node:assert/strict'
 const compiled=await build({
   stdin:{resolveDir:process.cwd(),contents:`
-    export {sendExhibitorInvitation,bulkImportInvitations} from './src/firebase/phase2Service'
+    export {toggleWorkspaceTask,sendExhibitorInvitation,bulkImportInvitations} from './src/firebase/phase2Service'
     export {downloadAppointmentIcs} from './src/firebase/phase4Service'
   `},
   bundle:true,write:false,platform:'node',format:'cjs',
@@ -11,7 +11,7 @@ const compiled=await build({
     b.onResolve({filter:/^firebase\/firestore$/},()=>({path:'store',namespace:'mock'}))
     b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:`
       module.exports = {
-        serverTimestamp:()=>new Date(), increment:n=>n,
+        serverTimestamp:()=>new Date(), increment:n=>n, writeBatch:()=>globalThis.mockBatch(),
         doc:(_,path,id)=>({path,id}),runTransaction:(_,execute)=>globalThis.mockTransaction(execute)
       }
     `}))
@@ -49,3 +49,17 @@ URL.createObjectURL=blob=>{ics=blob;return 'blob:example'}
 api.downloadAppointmentIcs({slotDate:'2030-05-01',slotTime:'10:00',durationMinutes:30},'Africa/Nairobi')
 assert.match(await ics.text(),/DTSTART:20300501T070000Z\r\nDTEND:20300501T073000Z/)
 console.log('PASS — single and bulk invitations, atomic log, capacity conflict and UTC calendar file')
+
+const updates=[]
+let saved=false
+globalThis.mockBatch=()=>({
+  update:(ref,data)=>updates.push([ref,data]),
+  commit:async()=>{saved=true}
+})
+const task={id:'one',completed:false}
+assert.equal(await api.toggleWorkspaceTask('test',task,[task,{id:'two',completed:false}]),50)
+assert.ok(saved)
+assert.deepEqual(updates.map(([ref,data])=>[ref.path,data.completed??data.readinessPercent]),[['workspaces/test/tasks/one',true],['workspaces',50]])
+globalThis.mockBatch=()=>({update(){},commit:async()=>{throw Error('Rejected')}})
+await assert.rejects(()=>api.toggleWorkspaceTask('test',task,[task]),/Rejected/)
+console.log('PASS checklist write and rejection')

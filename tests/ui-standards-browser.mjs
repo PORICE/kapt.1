@@ -1,0 +1,57 @@
+import {chromium} from '@playwright/test'
+import {workspaceBundle} from './workspace-fixture.mjs'
+import {readdirSync} from 'node:fs'
+import assert from 'node:assert/strict'
+
+const bundle = await workspaceBundle()
+const browser = await chromium.launch({channel:process.env.CHROME_CHANNEL || 'chrome'})
+try {
+  const page = await browser.newPage({viewport:{width:1458,height:947},reducedMotion:'no-preference'})
+  page.setDefaultTimeout(5000)
+  await page.route('**/*', route => route.request().isNavigationRequest()
+    ? route.fulfill({contentType:'text/html',body:'<!doctype html><div id="root"></div>'}) : route.abort())
+  async function open(role) {
+    await page.goto('http://localhost:3000/'+role)
+    await page.addStyleTag({path:'dist/assets/'+readdirSync('dist/assets').find(x=>x.endsWith('.css'))})
+    await page.addScriptTag({content:bundle.outputFiles[0].text})
+  }
+  const gaps = () => page.locator('main').evaluate(root => {
+    const sizes = new Set()
+    for (const element of root.querySelectorAll('*')) {
+      if (!element.getClientRects().length) continue
+      const style = getComputedStyle(element)
+      if (/grid|flex/.test(style.display)) {
+        for (const value of [style.rowGap, style.columnGap]) if (parseFloat(value)) sizes.add(value)
+      }
+    }
+    return [...sizes]
+  })
+  await open('organiser')
+  await page.waitForSelector('#org-ex-select')
+  assert.ok((await gaps()).length <= 3)
+  await page.keyboard.press('Control+k')
+  const command = page.locator('[data-instant]')
+  await command.waitFor()
+  assert.equal(await command.evaluate(e=>getComputedStyle(e).transitionDuration),'0s')
+  assert.equal(await page.locator('[data-slot=dialog-overlay]').evaluate(e=>getComputedStyle(e).backdropFilter),'blur(4px)')
+  await page.keyboard.press('Escape')
+  await page.locator('#org-ex-select').click()
+  assert.equal(await page.locator('[data-slot=popover-content]').evaluate(e=>getComputedStyle(e).transitionDuration),'0s')
+  await open('public')
+  const hero = page.locator('h1.kapt-reveal')
+  await hero.waitFor()
+  assert.ok((await gaps()).length <= 3)
+  assert.equal(await hero.evaluate(e=>getComputedStyle(e).animationDuration),'0.24s')
+  await page.emulateMedia({reducedMotion:'reduce'})
+  assert.equal(await hero.evaluate(e=>getComputedStyle(e).animationName),'none')
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  const card = page.locator('[style*="view-transition-name"]').first()
+  const name = await card.evaluate(e=>getComputedStyle(e).viewTransitionName)
+  assert.ok(name.startsWith('event-'))
+  await page.getByRole('button',{name:'Exhibition details'}).click()
+  await page.getByRole('heading',{name:'Design preview'}).waitFor()
+  assert.equal(await card.evaluate(e=>getComputedStyle(e).viewTransitionName),name)
+  console.log('PASS rendered gaps, focus overlay, instant menus, reduced motion and shared card')
+} finally {
+  await browser.close()
+}

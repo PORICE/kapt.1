@@ -316,7 +316,7 @@ export function SuperAdminPage({
   ])
   if (!isSuperAdmin || !user) {
     return (
-      <SurfaceCard className="max-w-xl mx-auto py-12 text-center space-y-3">
+      <SurfaceCard className="max-w-xl mx-auto py-6 text-center space-y-2">
         <ShieldCheck className="w-8 h-8 text-[#5B6270] mx-auto" />
         <h1 className="font-display text-[22px] font-semibold text-[#111315]">
           Super Admin access restricted
@@ -474,7 +474,7 @@ export function SuperAdminPage({
         <p className="text-[13px] font-medium text-[#525866]">
           KAPT Central Operations · Commercial Billing, Verification & Logistics
         </p>
-        <h1 className="font-display text-[26px] sm:text-[28px] font-semibold tracking-[-0.025em] text-[#111315] mt-0.5">
+        <h1 className="font-display text-[26px] sm:text-[28px] font-semibold tracking-[-0.025em] text-[#111315] mt-1">
           {tabTitles[activeTab]}
         </h1>
       </div>
@@ -482,7 +482,7 @@ export function SuperAdminPage({
       {activeTab === 'marketplace' ? (
         <AdminServiceMarketplace />
       ) : loadError ? <LoadFailure error={loadError} retry={loadAll} /> : loading ? (
-        <SurfaceCard className="py-12 text-center text-[14px] text-[#525866]">
+        <SurfaceCard className="py-6 text-center text-[14px] text-[#525866]">
           Loading platform records...
         </SurfaceCard>
       ) : activeTab === 'overview' ? (
@@ -492,35 +492,35 @@ export function SuperAdminPage({
             ['Open licence invoices',unpaidBatches.length,()=>onTabChange('billing')],
             ['Unpaid commissions',unpaidCommissions.length,()=>onTabChange('commissions')]]} />
           {/* Bento Row 1: KPI Strip + SteppedAreaChart (7-col) & Three-Pillar Revenue (5-col) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <div className="lg:col-span-7 flex flex-col gap-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <SurfaceCard padding="p-5">
+                <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Total exhibitions</div>
-                  <div className="font-display text-[30px] font-semibold tabular-nums text-[#111315] mt-1.5">
+                  <div className="font-display text-[30px] font-semibold tabular-nums text-[#111315] mt-2">
                     <CountUp>{formatNumber(exhibitions.length)}</CountUp>
                   </div>
-                  <div className="text-[12px] text-[#5B6270] mt-1.5 tabular-nums">
+                  <div className="text-[12px] text-[#5B6270] mt-2 tabular-nums">
                     {formatNumber(verifiedPartnerships)} official partners · {formatNumber(orgs.length)} orgs
                   </div>
                 </SurfaceCard>
 
-                <SurfaceCard padding="p-5">
+                <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Exclusives & Builds</div>
-                  <div className="font-display text-[30px] font-semibold tabular-nums text-[#111315] mt-1.5">
+                  <div className="font-display text-[30px] font-semibold tabular-nums text-[#111315] mt-2">
                     <CountUp>{formatNumber(rentalOrders.length + projects.length)}</CountUp>
                   </div>
-                  <div className="text-[12px] text-[#5B6270] mt-1.5 tabular-nums">
+                  <div className="text-[12px] text-[#5B6270] mt-2 tabular-nums">
                     {formatNumber(rentalOrders.length)} rentals · {formatNumber(projects.length)} stand builds
                   </div>
                 </SurfaceCard>
 
-                <SurfaceCard padding="p-5">
+                <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Action queue</div>
-                  <div className="font-display text-[30px] font-semibold tabular-nums text-[#111315] mt-1.5">
+                  <div className="font-display text-[30px] font-semibold tabular-nums text-[#111315] mt-2">
                     <CountUp>{formatNumber(pendingAccounts.length + pendingExhibitions.length + unpaidBatches.length)}</CountUp>
                   </div>
-                  <div className="text-[12px] text-[#5B6270] mt-1.5 tabular-nums">
+                  <div className="text-[12px] text-[#5B6270] mt-2 tabular-nums">
                     {formatNumber(pendingAccounts.length)} accounts · {formatNumber(unpaidBatches.length)} open invoices
                   </div>
                 </SurfaceCard>
@@ -537,7 +537,7 @@ export function SuperAdminPage({
                   highlightValue={formatMoney(periodTotal)}
                   points={steppedTrendPoints}
                   formatValue={formatMoney}
-                /> : <p className="py-5 text-sm">No dated commercial activity in this period.</p>}
+                /> : <p className="py-4 text-sm">No dated commercial activity in this period.</p>}
                 <p className="mt-2 text-xs text-muted-foreground">All-time KAPT invoice shares · Paid {invoiceTotal('Paid')} · Open {invoiceTotal('Issued','Overdue')} · Partially paid or disputed (face value) {invoiceTotal('Partially paid','Disputed')}. Rental orders are included in volume, not payment totals.
                   {undated > 0 && ` Excluded ${undated} undated records from the chart.`}
                 </p>
@@ -580,7 +580,7 @@ export function SuperAdminPage({
           </div>
 
           {/* Bento Row 2: Action Required Queue (7-col) + Atmospheric Insight Card (5-col) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <SurfaceCard className="kapt-priority lg:col-span-7 space-y-4">
               <CardHeader
                 title="Operations requiring attention"
@@ -588,7 +588,7 @@ export function SuperAdminPage({
               />
 
               <div className="divide-y divide-[#F2F4F7] text-[13px]">
-                <div className="py-3 flex items-center justify-between gap-4">
+                <div className="py-4 flex items-center justify-between gap-4">
                   <div>
                     <div className="font-medium text-[#111315]">
                       Pending account verifications ({formatNumber(pendingAccounts.length)})
@@ -603,7 +603,7 @@ export function SuperAdminPage({
                   </Button>
                 </div>
 
-                <div className="py-3 flex items-center justify-between gap-4">
+                <div className="py-4 flex items-center justify-between gap-4">
                   <div>
                     <div className="font-medium text-[#111315]">
                       Exhibitions & partnership verification ({formatNumber(pendingExhibitions.length)} pending)
@@ -619,7 +619,7 @@ export function SuperAdminPage({
                   </Button>
                 </div>
 
-                <div className="py-3 flex items-center justify-between gap-4">
+                <div className="py-4 flex items-center justify-between gap-4">
                   <div>
                     <div className="font-medium text-[#111315]">
                       Open licence batch invoices ({formatNumber(unpaidBatches.length)})
@@ -634,7 +634,7 @@ export function SuperAdminPage({
                   </Button>
                 </div>
 
-                <div className="py-3 flex items-center justify-between gap-4">
+                <div className="py-4 flex items-center justify-between gap-4">
                   <div>
                     <div className="font-medium text-[#111315]">
                       Exclusives dispatch & partner commissions ({formatNumber(unpaidCommissions.length)} unpaid)
@@ -654,7 +654,7 @@ export function SuperAdminPage({
                   </div>
                 </div>
 
-                <div className="py-3 flex items-center justify-between gap-4">
+                <div className="py-4 flex items-center justify-between gap-4">
                   <div>
                     <div className="font-medium text-[#111315]">
                       Support queue ({tickets.filter((t) => t.status !== 'Resolved').length} open) & Launch audit
@@ -687,7 +687,7 @@ export function SuperAdminPage({
             subtitle="Control event lifecycle statuses and official KAPT partnership status."
           />
           {exhibitions.length === 0 ? (
-            <div className="py-8 text-center text-[14px] text-[#525866]">
+            <div className="py-6 text-center text-[14px] text-[#525866]">
               No exhibitions found. Create an exhibition, or enable Demo mode in the account menu to populate sample data.
             </div>
           ) : (
@@ -808,7 +808,7 @@ export function SuperAdminPage({
                           result.reason
                         );
                       }}
-                      className="min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium text-[#111315]"
+                      className="min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium text-[#111315]"
                     >
                       {ALL_EVENT_STATUSES.map((st) => (
                         <option key={st} value={st}>
@@ -860,14 +860,14 @@ export function SuperAdminPage({
               ]}
               emptyMessage="No exhibitions match the current filters."
               renderDetail={(ex) => (
-                <div className="space-y-5">
+                <div className="space-y-4">
                   <div>
                     <h2 className="font-display text-[18px] font-semibold text-[#111315]">{ex.name}</h2>
                     <p className="mt-1 text-[13px] text-[#525866]">
                       {ex.city}, {ex.country} · {ex.industry}
                     </p>
                   </div>
-                  <dl className="grid grid-cols-2 gap-3 text-[13px]">
+                  <dl className="grid grid-cols-2 gap-2 text-[13px]">
                     {[
                       ['Organiser', ex.organiserName],
                       ['Dates', formatDateRange(ex.startDate, ex.endDate)],
@@ -876,9 +876,9 @@ export function SuperAdminPage({
                       ['Expected exhibitors', formatNumber(ex.expectedExhibitors)],
                       ['Official website', ex.officialWebsite ?? '—'],
                     ].map(([label, value]) => (
-                      <div key={label} className="rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] p-3">
+                      <div key={label} className="rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] p-4">
                         <dt className="text-[13px] text-[#525866]">{label}</dt>
-                        <dd className="mt-0.5 font-medium text-[#111315] break-words">{value}</dd>
+                        <dd className="mt-1 font-medium text-[#111315] break-words">{value}</dd>
                       </div>
                     ))}
                   </dl>
@@ -890,7 +890,7 @@ export function SuperAdminPage({
                   ) : null}
                   <div>
                     <h3 className="text-[13px] font-semibold text-[#111315]">Related records</h3>
-                    <ul className="mt-1.5 space-y-1 text-[13px] text-[#525866]">
+                    <ul className="mt-2 space-y-2 text-[13px] text-[#525866]">
                       <li>
                         {formatPlural(
                           workspaces.filter((ws) => ws.exhibitionId === ex.id).length,
@@ -913,7 +913,7 @@ export function SuperAdminPage({
                   </div>
                   <div>
                     <h3 className="text-[13px] font-semibold text-[#111315]">History</h3>
-                    <ul className="mt-1.5 space-y-1.5 text-[13px] text-[#525866]">
+                    <ul className="mt-2 space-y-2 text-[13px] text-[#525866]">
                       {auditLogs
                         .filter((log) => log.targetType === 'exhibition' && log.targetId === ex.id)
                         .slice(0, 8)
@@ -940,7 +940,7 @@ export function SuperAdminPage({
             subtitle="Organisers and service partners must be verified before commercial activation."
           />
           {users.length === 0 ? (
-            <div className="py-8 text-center text-[14px] text-[#525866]">
+            <div className="py-6 text-center text-[14px] text-[#525866]">
               No accounts yet. Accounts appear here when users finish onboarding.
             </div>
           ) : (
@@ -1001,7 +1001,7 @@ export function SuperAdminPage({
                           {formatPlural(rows.length, 'account')} will move to verified
                           status. Verified accounts can activate commercial workspace features.
                         </p>
-                        <ul className="mt-2 space-y-0.5 text-[13px]">
+                        <ul className="mt-2 space-y-2 text-[13px]">
                           {rows.slice(0, 8).map((row) => (
                             <li key={row.uid}>
                               {row.displayName} — {row.organisationName} ({row.role})
@@ -1077,7 +1077,7 @@ export function SuperAdminPage({
                           and cannot activate commercial features until re-verified. The reason is
                           recorded in the audit log.
                         </p>
-                        <ul className="mt-2 space-y-0.5 text-[13px]">
+                        <ul className="mt-2 space-y-2 text-[13px]">
                           {rows.slice(0, 8).map((row) => (
                             <li key={row.uid}>
                               {row.displayName} — {row.organisationName} ({row.role})
@@ -1232,14 +1232,14 @@ export function SuperAdminPage({
               ]}
               emptyMessage="No accounts match the current filters."
               renderDetail={(u) => (
-                <div className="space-y-5">
+                <div className="space-y-4">
                   <div>
                     <h2 className="font-display text-[18px] font-semibold text-[#111315]">
                       {u.displayName}
                     </h2>
                     <p className="mt-1 text-[13px] text-[#525866]">{u.organisationName}</p>
                   </div>
-                  <dl className="grid grid-cols-2 gap-3 text-[13px]">
+                  <dl className="grid grid-cols-2 gap-2 text-[13px]">
                     {[
                       ['Role', u.role],
                       ['Verification', u.verificationStatus],
@@ -1249,18 +1249,18 @@ export function SuperAdminPage({
                         formatTimestamp(u.createdAt, 'Not recorded'),
                       ],
                     ].map(([label, value]) => (
-                      <div key={label} className="rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] p-3">
+                      <div key={label} className="rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] p-4">
                         <dt className="text-[13px] text-[#525866]">{label}</dt>
-                        <dd className="mt-0.5 font-medium text-[#111315] break-words">{value}</dd>
+                        <dd className="mt-1 font-medium text-[#111315] break-words">{value}</dd>
                       </div>
                     ))}
                   </dl>
                   <div>
                     <h3 className="text-[13px] font-semibold text-[#111315]">Legal acceptance</h3>
-                    <dl className="mt-1.5 grid grid-cols-2 gap-3 text-[13px]">
-                      <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] p-3">
+                    <dl className="mt-2 grid grid-cols-2 gap-2 text-[13px]">
+                      <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] p-4">
                         <dt className="text-[13px] text-[#525866]">Terms of Service</dt>
-                        <dd className="mt-0.5 font-medium text-[#111315]">
+                        <dd className="mt-1 font-medium text-[#111315]">
                           {u.termsVersion ?? 'Not accepted'}
                           {u.termsVersion ? (
                             <span className="block text-[12px] font-normal text-[#525866]">
@@ -1269,9 +1269,9 @@ export function SuperAdminPage({
                           ) : null}
                         </dd>
                       </div>
-                      <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] p-3">
+                      <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] p-4">
                         <dt className="text-[13px] text-[#525866]">Privacy Policy</dt>
-                        <dd className="mt-0.5 font-medium text-[#111315]">
+                        <dd className="mt-1 font-medium text-[#111315]">
                           {u.privacyVersion ?? 'Not accepted'}
                           {u.privacyVersion ? (
                             <span className="block text-[12px] font-normal text-[#525866]">
@@ -1281,14 +1281,14 @@ export function SuperAdminPage({
                         </dd>
                       </div>
                     </dl>
-                    <p className="mt-1.5 text-[13px] text-[#525866]">
+                    <p className="mt-2 text-[13px] text-[#525866]">
                       The version and timestamp are written by the server when the account holder accepts the
                       published legal documents.
                     </p>
                   </div>
                   <div>
                     <h3 className="text-[13px] font-semibold text-[#111315]">Related records</h3>
-                    <ul className="mt-1.5 space-y-1 text-[13px] text-[#525866]">
+                    <ul className="mt-2 space-y-2 text-[13px] text-[#525866]">
                       <li>
                         {formatPlural(
                           workspaces.filter((ws) => ws.ownerUid === u.uid).length,
@@ -1311,7 +1311,7 @@ export function SuperAdminPage({
                   </div>
                   <div>
                     <h3 className="text-[13px] font-semibold text-[#111315]">History</h3>
-                    <ul className="mt-1.5 space-y-1.5 text-[13px] text-[#525866]">
+                    <ul className="mt-2 space-y-2 text-[13px] text-[#525866]">
                       {auditLogs
                         .filter((log) => log.targetType === 'user' && log.targetId === u.uid)
                         .slice(0, 8)
@@ -1354,7 +1354,7 @@ export function SuperAdminPage({
             }
           />
           {batches.length === 0 ? (
-            <div className="py-8 text-center text-[14px] text-[#525866]">
+            <div className="py-6 text-center text-[14px] text-[#525866]">
               No organiser licence batches issued yet.
             </div>
           ) : (
@@ -1405,7 +1405,7 @@ export function SuperAdminPage({
                           reminder recorded in the in-app email log. Paid or cancelled invoices are
                           skipped.
                         </p>
-                        <ul className="mt-2 space-y-0.5 text-[13px]">
+                        <ul className="mt-2 space-y-2 text-[13px]">
                           {rows.slice(0, 8).map((row) => (
                             <MovingRow as="li" key={row.id}>
                               <li>
@@ -1554,7 +1554,7 @@ export function SuperAdminPage({
                           }
                           await handleInvoiceStatus(b, nextStatus, result.reason);
                         }}
-                        className="min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium text-[#111315]"
+                        className="min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium text-[#111315]"
                       >
                         {INVOICE_STATUSES.map((st) => (
                           <option key={st} value={st}>
@@ -1568,14 +1568,14 @@ export function SuperAdminPage({
               ]}
               emptyMessage="No invoices match the current filters."
               renderDetail={(b) => (
-                <div className="space-y-5">
+                <div className="space-y-4">
                   <div>
                     <h2 className="font-display text-[18px] font-semibold text-[#111315]">
                       {b.invoiceNumber}
                     </h2>
                     <p className="mt-1 text-[13px] text-[#525866]">{b.exhibitionName}</p>
                   </div>
-                  <dl className="grid grid-cols-2 gap-3 text-[13px]">
+                  <dl className="grid grid-cols-2 gap-2 text-[13px]">
                     {[
                       ['Organiser', b.organiserName],
                       ['Licences', `${formatNumber(b.assignedCount)} / ${formatNumber(b.licenceQuantity)}`],
@@ -1586,15 +1586,15 @@ export function SuperAdminPage({
                       ['Payment status', b.paymentStatus],
                       ['Issued', formatTimestamp(b.createdAt, 'Not recorded')],
                     ].map(([label, value]) => (
-                      <div key={label} className="rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] p-3">
+                      <div key={label} className="rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] p-4">
                         <dt className="text-[13px] text-[#525866]">{label}</dt>
-                        <dd className="mt-0.5 font-medium text-[#111315] break-words">{value}</dd>
+                        <dd className="mt-1 font-medium text-[#111315] break-words">{value}</dd>
                       </div>
                     ))}
                   </dl>
                   <div>
                     <h3 className="text-[13px] font-semibold text-[#111315]">History</h3>
-                    <ul className="mt-1.5 space-y-1.5 text-[13px] text-[#525866]">
+                    <ul className="mt-2 space-y-2 text-[13px] text-[#525866]">
                       {auditLogs
                         .filter((log) => log.targetType === 'licenceBatch' && log.targetId === b.id)
                         .slice(0, 8)
@@ -1622,7 +1622,7 @@ export function SuperAdminPage({
               subtitle="Advance equipment dispatch from Confirmed through Delivered, Returned, and Closed."
             />
             {rentalOrders.length === 0 ? (
-              <div className="py-8 text-center text-[13px] text-[#525866]">
+              <div className="py-6 text-center text-[13px] text-[#525866]">
                 No Exclusives rental orders yet.
               </div>
             ) : (
@@ -1632,7 +1632,7 @@ export function SuperAdminPage({
                     <div
                       className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                     >
-                      <div className="space-y-1">
+                      <div className="space-y-2">
                         <div className="font-semibold text-[#111315]">
                           {ord.orderNumber} · {ord.companyName} (Stand {ord.standNumber})
                         </div>
@@ -1646,7 +1646,7 @@ export function SuperAdminPage({
                               setConditionNotesMap((prev) => ({ ...prev, [ord.id]: e.target.value }))
                             }
                             placeholder="Inspection / delivery notes..."
-                            className="min-h-11 w-64 px-3 rounded-[8px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                            className="min-h-11 w-64 px-4 rounded-[8px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                           />
                           <Button
                             variant="secondary"
@@ -1676,7 +1676,7 @@ export function SuperAdminPage({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-3 shrink-0">
+                      <div className="flex items-center gap-2 shrink-0">
                         <span className="font-mono font-semibold text-[#111315] tabular-nums">
                           {formatMoney(ord.subtotal)}
                         </span>
@@ -1730,7 +1730,7 @@ export function SuperAdminPage({
                               setBusyId(null);
                             }
                           }}
-                          className="min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
+                          className="min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
                         >
                           {RENTAL_ORDER_STATUSES.map((st) => (
                             <option key={st} value={st}>
@@ -1746,24 +1746,24 @@ export function SuperAdminPage({
             )}
           </SurfaceCard>
 
-          <SurfaceCard className="space-y-5">
+          <SurfaceCard className="space-y-4">
             <CardHeader
               title="Exclusives equipment inventory & SKU creation"
               subtitle="Control stock quantities, pricing, and maintenance/retirement status across the catalogue."
             />
 
-            <form onSubmit={handleAddSku} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <form onSubmit={handleAddSku} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
               <Input
                 required
                 value={skuName}
                 onChange={(e) => setSkuName(e.target.value)}
                 placeholder="New SKU name..."
-                className="sm:col-span-3 h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[12px]"
+                className="sm:col-span-3 h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[12px]"
               />
               <select
                 value={skuCat}
                 onChange={(e) => setSkuCat(e.target.value as ExclusivesCategory)}
-                className="sm:col-span-3 h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white text-[12px]"
+                className="sm:col-span-3 h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white text-[12px]"
               >
                 {EXCLUSIVES_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -1775,7 +1775,7 @@ export function SuperAdminPage({
                 value={skuDim}
                 onChange={(e) => setSkuDim(e.target.value)}
                 placeholder="Dimensions"
-                className="sm:col-span-2 h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[12px]"
+                className="sm:col-span-2 h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[12px]"
               />
               <Input
                 type="number"
@@ -1783,7 +1783,7 @@ export function SuperAdminPage({
                 value={skuPrice}
                 onChange={(e) => setSkuPrice(e.target.value)}
                 placeholder="$ Price"
-                className="sm:col-span-1 h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
+                className="sm:col-span-1 h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
               />
               <Input
                 type="number"
@@ -1791,7 +1791,7 @@ export function SuperAdminPage({
                 value={skuStock}
                 onChange={(e) => setSkuStock(e.target.value)}
                 placeholder="Stock"
-                className="sm:col-span-1 h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
+                className="sm:col-span-1 h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
               />
               <Button data-magnetic="" type="submit" variant="primary" size="sm" className="sm:col-span-2" disabled={busyId === 'add-sku'}>
                 Add SKU
@@ -1802,25 +1802,25 @@ export function SuperAdminPage({
               <table className="w-full text-left border-collapse text-[13px]">
                 <thead>
                   <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
-                    <th className="py-2 pr-3">Product & Category</th>
-                    <th className="py-2 px-3">Price</th>
-                    <th className="py-2 px-3">Stock</th>
-                    <th className="py-2 pl-3 text-right">Status</th>
+                    <th className="py-2 pr-4">Product & Category</th>
+                    <th className="py-2 px-4">Price</th>
+                    <th className="py-2 px-4">Stock</th>
+                    <th className="py-2 pl-4 text-right">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F2F4F7]">
                   {products.map((prod) => (
                     <MovingRow as="tr" key={prod.id}>
                       <tr className="h-[46px]">
-                        <td className="py-2.5 pr-3">
+                        <td className="py-2 pr-4">
                           <div className="font-medium text-[#111315]">{prod.name}</div>
                           <div className="text-[12px] text-[#5B6270]">
                             {prod.category} · {prod.dimensions}
                           </div>
                         </td>
-                        <td className="py-2.5 px-3 font-mono tabular-nums">${prod.rentalPrice}</td>
-                        <td className="py-2.5 px-3 font-mono tabular-nums">{prod.totalStock} units</td>
-                        <td className="py-2.5 pl-3 text-right">
+                        <td className="py-2 px-4 font-mono tabular-nums">${prod.rentalPrice}</td>
+                        <td className="py-2 px-4 font-mono tabular-nums">{prod.totalStock} units</td>
+                        <td className="py-2 pl-4 text-right">
                           <select
                             aria-label={`Inventory status for ${prod.name}`}
                             value={prod.inventoryStatus}
@@ -1864,7 +1864,7 @@ export function SuperAdminPage({
                                 setBusyId(null);
                               }
                             }}
-                            className="min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
+                            className="min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
                           >
                             {PRODUCT_INVENTORY_STATUSES.map((st) => (
                               <option key={st} value={st}>
@@ -1888,7 +1888,7 @@ export function SuperAdminPage({
             subtitle="Reconcile platform commissions generated automatically from confirmed stand construction contracts."
           />
           {commissions.length === 0 ? (
-            <div className="py-8 text-center text-[13px] text-[#525866]">
+            <div className="py-6 text-center text-[13px] text-[#525866]">
               No stand builder commission invoices generated yet.
             </div>
           ) : (
@@ -1896,29 +1896,29 @@ export function SuperAdminPage({
               <table className="w-full text-left border-collapse text-[13px]">
                 <thead>
                   <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
-                    <th className="py-2.5 pr-4">Invoice & Exhibition</th>
-                    <th className="py-2.5 px-3">Stand Builder</th>
-                    <th className="py-2.5 px-3 text-right">Contract Value</th>
-                    <th className="py-2.5 px-3 text-right">KAPT 10% Fee</th>
-                    <th className="py-2.5 pl-3 text-right">Payment Status</th>
+                    <th className="py-2 pr-4">Invoice & Exhibition</th>
+                    <th className="py-2 px-4">Stand Builder</th>
+                    <th className="py-2 px-4 text-right">Contract Value</th>
+                    <th className="py-2 px-4 text-right">KAPT 10% Fee</th>
+                    <th className="py-2 pl-4 text-right">Payment Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F2F4F7]">
                   {commissions.map((c) => (
                     <MovingRow as="tr" key={c.id}>
                       <tr className="h-[52px]">
-                        <td className="py-3 pr-4">
+                        <td className="py-4 pr-4">
                           <div className="font-mono font-medium text-[#111315]">{c.invoiceNumber}</div>
                           <div className="text-[12px] text-[#5B6270]">{c.exhibitionName}</div>
                         </td>
-                        <td className="py-3 px-3 text-[#525866]">{c.partnerName}</td>
-                        <td className="py-3 px-3 text-right font-mono tabular-nums text-[#525866]">
+                        <td className="py-4 px-4 text-[#525866]">{c.partnerName}</td>
+                        <td className="py-4 px-4 text-right font-mono tabular-nums text-[#525866]">
                           {formatMoney(c.contractValue)}
                         </td>
-                        <td className="py-3 px-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
+                        <td className="py-4 px-4 text-right font-mono font-semibold text-[#111315] tabular-nums">
                           {formatMoney(c.commissionAmount)}
                         </td>
-                        <td className="py-3 pl-3 text-right">
+                        <td className="py-4 pl-4 text-right">
                           <select
                             aria-label={`Commission status for ${c.invoiceNumber}`}
                             disabled={busyId === c.id}
@@ -1966,7 +1966,7 @@ export function SuperAdminPage({
                                 setBusyId(null);
                               }
                             }}
-                            className="min-h-11 px-3 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
+                            className="min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
                           >
                             {COMMISSION_STATUSES.map((st) => (
                               <option key={st} value={st}>
@@ -1991,7 +1991,7 @@ export function SuperAdminPage({
               subtitle="Recorded in KAPT. Log entries do not confirm external delivery."
             />
             {notifications.length === 0 ? (
-              <div className="py-8 text-center text-[14px] text-[#525866]">
+              <div className="py-6 text-center text-[14px] text-[#525866]">
                 No transactional emails logged yet. Send an invitation or issue a licence invoice to generate logs.
               </div>
             ) : (
@@ -2001,11 +2001,11 @@ export function SuperAdminPage({
                     <UiButton variant="plain" size="custom"
                       type="button"
                       onClick={() => setSelectedMail(mail)}
-                      className="w-full text-left py-3 px-2 -mx-2 rounded-[10px] hover:bg-[#F6F7F9] flex items-start justify-between gap-4 cursor-pointer"
+                      className="w-full text-left py-4 px-2 -mx-2 rounded-[10px] hover:bg-[#F6F7F9] flex items-start justify-between gap-4 cursor-pointer"
                     >
                       <div className="min-w-0">
                         <div className="font-medium text-[#111315] truncate">{mail.subject}</div>
-                        <div className="text-[12px] text-[#525866] truncate mt-0.5">
+                        <div className="text-[12px] text-[#525866] truncate mt-1">
                           From {mail.senderIdentity} → {mail.recipientEmail} · {mail.triggerEvent}
                         </div>
                       </div>
@@ -2023,8 +2023,8 @@ export function SuperAdminPage({
               subtitle="Recorded message preview. No delivery confirmation."
             />
             {selectedMail ? (
-              <div className="rounded-[16px] border border-[#E5E7EB] bg-[#F6F7F9] p-5 space-y-4">
-                <div className="text-[12px] text-[#525866] space-y-1 border-b border-[#E5E7EB] pb-3">
+              <div className="rounded-[16px] border border-[#E5E7EB] bg-[#F6F7F9] p-4 space-y-4">
+                <div className="text-[12px] text-[#525866] space-y-2 border-b border-[#E5E7EB] pb-4">
                   <div>
                     <span className="text-[#5B6270]">From:</span>{' '}
                     <span className="font-mono text-[#111315]">{selectedMail.senderIdentity}</span>
@@ -2038,20 +2038,20 @@ export function SuperAdminPage({
                     <span className="font-medium text-[#111315]">{selectedMail.subject}</span>
                   </div>
                 </div>
-                <div className="bg-white rounded-[12px] p-4 border border-[#E5E7EB]/80 space-y-3">
+                <div className="bg-white rounded-[12px] p-4 border border-[#E5E7EB]/80 space-y-2">
                   <div className="text-[14px] font-semibold text-[#111315]">
                     Hello {selectedMail.recipientName},
                   </div>
                   <p className="text-[13px] text-[#525866] leading-relaxed">
                     {selectedMail.bodyPreview}
                   </p>
-                  <div className="pt-3 border-t border-[#F2F4F7] text-[12px] text-[#5B6270]">
+                  <div className="pt-4 border-t border-[#F2F4F7] text-[12px] text-[#5B6270]">
                     Powered by KAPT · {selectedMail.exhibitionName || 'KAPT Platform'}
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="py-12 text-center text-[13px] text-[#5B6270] space-y-2">
+              <div className="py-6 text-center text-[13px] text-[#5B6270] space-y-2">
                 <Mail className="w-6 h-6 mx-auto" />
                 <div>Select an email from the log to inspect its rendered template.</div>
               </div>
@@ -2092,7 +2092,7 @@ export function SuperAdminPage({
             subtitle="Every verification, invoice reconciliation, and lifecycle action is recorded with actor identity."
           />
           {auditLogs.length === 0 ? (
-            <div className="py-8 text-center text-[14px] text-[#525866]">
+            <div className="py-6 text-center text-[14px] text-[#525866]">
               No entries yet. Verification and lifecycle changes will appear here.
             </div>
           ) : (

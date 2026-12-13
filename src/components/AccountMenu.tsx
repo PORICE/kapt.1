@@ -63,12 +63,13 @@ export function AccountMenu({
   onOpenDesignSystem,
   onSignOut,
 }: AccountMenuProps) {
-  const item = 'min-h-11 cursor-pointer gap-2.5 rounded-lg px-3 text-sm focus:bg-secondary focus:text-foreground'
+  const [more, setMore] = React.useState(false)
+  const item = 'min-h-11 cursor-pointer gap-2 rounded-lg px-4 text-sm focus:bg-secondary focus:text-foreground'
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={open => { if (!open) setMore(false) }}>
       <DropdownMenuTrigger asChild>
         <UiButton variant="plain" size="custom" type="button" aria-label={`Account menu for ${name || email || 'your account'}`}
-          className={`relative flex min-h-11 items-center gap-2 rounded-full border border-border bg-card hover:bg-secondary focus-visible:ring-2 ${compact ? "w-11 justify-center" : "pl-1 pr-2.5"}`}>
+          className={`relative flex min-h-11 items-center gap-2 rounded-full border border-border bg-card hover:bg-secondary focus-visible:ring-2 ${compact ? "w-11 justify-center" : "pl-1 pr-2"}`}>
           <Avatar className="size-8"><AvatarFallback className="bg-primary text-xs font-semibold text-white">{initials(name, email)}</AvatarFallback></Avatar>
           {onReviewTerms && <span aria-hidden className="absolute right-0 top-0 size-2.5 rounded-full bg-blue-600 ring-2 ring-white" />}
           {!compact && <span className="hidden max-w-[120px] truncate text-xs font-medium sm:block">{name || email}</span>}
@@ -76,9 +77,9 @@ export function AccountMenu({
         </UiButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent aria-label="Account" align="end" sideOffset={8}
-        className="max-h-[min(80dvh,var(--radix-dropdown-menu-content-available-height))] w-[min(92vw,288px)] overflow-y-auto rounded-2xl border border-border p-1.5 shadow-xl">
+        className="max-h-[min(80dvh,var(--radix-dropdown-menu-content-available-height))] w-[min(92vw,288px)] overflow-y-auto rounded-2xl border border-border p-2 shadow-xl">
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="space-y-1 px-3 py-2 [overflow-wrap:anywhere]">
+          <DropdownMenuLabel className="space-y-2 px-4 py-2 [overflow-wrap:anywhere]">
             <p className="text-sm font-semibold text-foreground">{name || 'KAPT account'}</p>
             {email && <p>{email}</p>}
             <p>{roleLabel}{organisationName && ' · ' + organisationName}</p>
@@ -88,23 +89,31 @@ export function AccountMenu({
         <DropdownMenuItem className={item} onSelect={onOpenCalendar}><CalendarDays />Exhibition calendar</DropdownMenuItem>
         <DropdownMenuItem className={item} onSelect={onOpenDashboard}><LayoutDashboard />My dashboard</DropdownMenuItem>
         {onReviewTerms && <DropdownMenuItem className={item} onSelect={onReviewTerms}><BookOpen />Review terms & privacy</DropdownMenuItem>}
-        <DropdownMenuItem className={item} onSelect={onOpenDesignSystem}><BookOpen />Design system reference</DropdownMenuItem>
-        {isSuperAdmin && <>
-          <DropdownMenuSeparator />
-          {!dashboard && <DropdownMenuGroup className="md:hidden">
-            <DropdownMenuLabel>Switch role view</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={demoRoleValue} onValueChange={onRoleChange}>
-              {roleOptions.map(opt => <DropdownMenuRadioItem key={opt.id} value={opt.id} className="min-h-11">{opt.label}</DropdownMenuRadioItem>)}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuGroup>}
-          <DropdownMenuCheckboxItem className="min-h-11" checked={demoMode} onCheckedChange={onToggleDemoMode}>
-            <FlaskConical />Demo mode
-          </DropdownMenuCheckboxItem>
-          {demoMode && <>
-            <DropdownMenuItem className={item} disabled={seeding} onSelect={event => { event.preventDefault(); onSeedDemo() }}>
-              {seedDone ? <Check /> : <Database />}{seedDone ? 'Demo data seeded' : seeding ? 'Seeding demo data…' : 'Seed demo data'}
-            </DropdownMenuItem>
-            <p className="px-3 pb-2 text-xs text-muted-foreground">Demo mode shows sample records. It never affects production data.</p>
+        <DropdownMenuItem className={item} aria-expanded={more} onSelect={event => {
+          event.preventDefault()
+          setMore(value => !value)
+        }}>
+          <ChevronDown />{more ? 'Show less' : 'More'}
+        </DropdownMenuItem>
+        {more && <>
+          <DropdownMenuItem className={item} onSelect={onOpenDesignSystem}><BookOpen />Design system reference</DropdownMenuItem>
+          {isSuperAdmin && <>
+            <DropdownMenuSeparator />
+            {!dashboard && <DropdownMenuGroup className="md:hidden">
+              <DropdownMenuLabel>Switch role view</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={demoRoleValue} onValueChange={onRoleChange}>
+                {roleOptions.map(opt => <DropdownMenuRadioItem key={opt.id} value={opt.id} className="min-h-11">{opt.label}</DropdownMenuRadioItem>)}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>}
+            <DropdownMenuCheckboxItem className="min-h-11" checked={demoMode} onCheckedChange={onToggleDemoMode}>
+              <FlaskConical />Demo mode
+            </DropdownMenuCheckboxItem>
+            {demoMode && <>
+              <DropdownMenuItem className={item} disabled={seeding} onSelect={event => { event.preventDefault(); onSeedDemo() }}>
+                {seedDone ? <Check /> : <Database />}{seedDone ? 'Demo data seeded' : seeding ? 'Seeding demo data…' : 'Seed demo data'}
+              </DropdownMenuItem>
+              <p className="px-4 pb-2 text-xs text-muted-foreground">Demo mode shows sample records. It never affects production data.</p>
+            </>}
           </>}
         </>}
         <DropdownMenuSeparator />

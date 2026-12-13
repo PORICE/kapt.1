@@ -1,3 +1,4 @@
+import {Confirmation} from './motion/feedback'
 import { LoadFailure } from '@/components/LoadFailure'
 import { venueZone } from '../utils/venueTime'
 import { MovingRow } from '@/components/motion/MovingRow'
@@ -294,16 +295,25 @@ export function ExhibitorConnectPanel({
     await onMutated();
   };
 
-  const handleCopyUrl = () => {
-    navigator.clipboard?.writeText(publicUrl).catch(() => {});
-    setCopiedUrl(true);
-    setTimeout(() => setCopiedUrl(false), 1800);
+  const [copying, setCopying] = useState(false)
+  const handleCopyUrl = async () => {
+    setCopying(true)
+    try {
+      await navigator.clipboard.writeText(publicUrl)
+      setCopiedUrl(true)
+      setTimeout(() => setCopiedUrl(false), 1800)
+    } catch {
+      setCopiedUrl(false)
+      notify.error('Copy failed. Select the link above and copy it manually.')
+    } finally {
+      setCopying(false)
+    }
   };
 
   if (loadError) return <LoadFailure error={loadError} retry={loadConnect} />
   if (loading || !profile) {
     return (
-      <SurfaceCard className="py-12 text-center text-[14px] text-[#525866]">
+      <SurfaceCard className="py-6 text-center text-[14px] text-[#525866]">
         Loading Stand Connect & booking engine...
       </SurfaceCard>
     );
@@ -315,7 +325,7 @@ export function ExhibitorConnectPanel({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Upcoming meetings</div>
-          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
             <CountUp>{scheduledCount}</CountUp>
           </div>
           <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
@@ -325,7 +335,7 @@ export function ExhibitorConnectPanel({
 
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Checked in & completed</div>
-          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
+          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
             <CountUp>{checkedInCount}</CountUp>
           </div>
           <div className="text-[12px] text-[#5B6270] mt-1">
@@ -358,7 +368,7 @@ export function ExhibitorConnectPanel({
       </div>
 
       {savedBanner && (
-        <div className="p-3 rounded-[12px] bg-[#DCFCE7] text-[#15803D] text-[13px] font-medium flex items-center justify-between">
+        <div className="p-4 rounded-[12px] bg-[#DCFCE7] text-[#15803D] text-[13px] font-medium flex items-center justify-between">
           <span>{savedBanner}</span>
           <UiButton variant="plain" size="custom"
             type="button"
@@ -379,22 +389,21 @@ export function ExhibitorConnectPanel({
               subtitle="Visitors scan this QR plaque or open your link with zero account required."
             />
 
-            <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-[16px] bg-[#F6F7F9] border border-[#E5E7EB]">
+            <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-[16px] bg-[#F6F7F9] border border-[#E5E7EB]">
               <QrCodeSvg value={publicUrl} size={132} label={`QR code for ${profile.companyName} Stand ${profile.standNumber}`} />
-              <div className="space-y-2.5 flex-1 min-w-0">
+              <div className="space-y-2 flex-1 min-w-0">
                 <div className="text-[14px] font-semibold text-[#111315]">
                   {profile.companyName}
                 </div>
                 <div className="text-[12px] text-[#525866] leading-relaxed">
                   {profile.tagline || 'Meet our specialists directly at the exhibition stand.'}
                 </div>
-                <div className="text-[12px] font-mono text-[#525866] truncate bg-white px-2.5 py-1.5 rounded-[8px] border border-[#E5E7EB]">
+                <div className="text-[12px] font-mono text-[#525866] truncate bg-white px-2 py-2 rounded-[8px] border border-[#E5E7EB]">
                   {publicUrl}
                 </div>
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <Button variant="secondary" size="sm" onClick={handleCopyUrl}>
-                    {copiedUrl ? <Check className="w-3.5 h-3.5 text-[#15803D]" /> : <Copy className="w-3.5 h-3.5" />}
-                    {copiedUrl ? 'Copied link' : 'Copy link'}
+                  <Button variant="secondary" size="sm" onClick={handleCopyUrl} disabled={copying || copiedUrl}>
+                    <Confirmation done={copiedUrl} icon={Copy} success="Copied link">{copying ? "Copying…" : "Copy link"}</Confirmation>
                   </Button>
                   {onOpenVisitorPreview && (
                     <Button variant="primary" size="sm" onClick={() => onOpenVisitorPreview(publicUrl)}>
@@ -427,8 +436,8 @@ export function ExhibitorConnectPanel({
             </div>
 
             {showSettingsForm && (
-              <form data-reveal="" onSubmit={handleSaveSettings} className="pt-4 border-t border-[#F2F4F7] space-y-3.5">
-                <div className="grid grid-cols-2 gap-3">
+              <form data-reveal="" onSubmit={handleSaveSettings} className="pt-4 border-t border-[#F2F4F7] space-y-4">
+                <div className="grid grid-cols-2 gap-2">
                   <label className="flex items-center gap-2 text-[13px] font-medium text-[#111315] cursor-pointer">
                     <input
                       type="checkbox"
@@ -449,7 +458,7 @@ export function ExhibitorConnectPanel({
                   </label>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-[13px] font-medium text-[#525866] mb-1">
                       Stand number
@@ -458,7 +467,7 @@ export function ExhibitorConnectPanel({
                       required
                       value={standNumber}
                       onChange={(e) => setStandNumber(e.target.value)}
-                      className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                      className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                     />
                   </div>
                   <div>
@@ -468,7 +477,7 @@ export function ExhibitorConnectPanel({
                     <select
                       value={durationMinutes}
                       onChange={(e) => setDurationMinutes(Number(e.target.value) as 15 | 30 | 45 | 60)}
-                      className="w-full h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                      className="w-full h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
                     >
                       <option value={15}>15 minutes</option>
                       <option value={30}>30 minutes</option>
@@ -478,7 +487,7 @@ export function ExhibitorConnectPanel({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-[13px] font-medium text-[#525866] mb-1">
                       Buffer (mins)
@@ -489,7 +498,7 @@ export function ExhibitorConnectPanel({
                       max={60}
                       value={bufferMinutes}
                       onChange={(e) => setBufferMinutes(Number(e.target.value) || 0)}
-                      className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px]"
+                      className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px]"
                     />
                   </div>
                   <div>
@@ -502,7 +511,7 @@ export function ExhibitorConnectPanel({
                       max={100}
                       value={maxDailyBookings}
                       onChange={(e) => setMaxDailyBookings(Number(e.target.value) || 1)}
-                      className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px]"
+                      className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px]"
                     />
                   </div>
                 </div>
@@ -515,7 +524,7 @@ export function ExhibitorConnectPanel({
                     required
                     value={meetingLocation}
                     onChange={(e) => setMeetingLocation(e.target.value)}
-                    className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                   />
                 </div>
 
@@ -526,7 +535,7 @@ export function ExhibitorConnectPanel({
                   <Input
                     value={datesCsv}
                     onChange={(e) => setDatesCsv(e.target.value)}
-                    className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
+                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
                   />
                 </div>
 
@@ -537,7 +546,7 @@ export function ExhibitorConnectPanel({
                   <Input
                     value={slotsCsv}
                     onChange={(e) => setSlotsCsv(e.target.value)}
-                    className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
+                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
                   />
                 </div>
 
@@ -548,7 +557,7 @@ export function ExhibitorConnectPanel({
                   <Input
                     value={repsCsv}
                     onChange={(e) => setRepsCsv(e.target.value)}
-                    className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                   />
                 </div>
 
@@ -559,7 +568,7 @@ export function ExhibitorConnectPanel({
                   <Input
                     value={tagline}
                     onChange={(e) => setTagline(e.target.value)}
-                    className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                   />
                 </div>
 
@@ -570,7 +579,7 @@ export function ExhibitorConnectPanel({
                   <Input
                     value={cancellationPolicy}
                     onChange={(e) => setCancellationPolicy(e.target.value)}
-                    className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                   />
                 </div>
 
@@ -582,20 +591,20 @@ export function ExhibitorConnectPanel({
             )}
 
             {showManualForm && (
-              <form data-reveal="" onSubmit={handleManualBook} className="pt-4 border-t border-[#F2F4F7] space-y-3">
+              <form data-reveal="" onSubmit={handleManualBook} className="pt-4 border-t border-[#F2F4F7] space-y-2">
                 <div className="text-[13px] font-semibold text-[#111315]">
                   Schedule internal appointment
                 </div>
                 {bookingError && (
-                  <div className="p-2.5 rounded-[10px] bg-[#FEE2E2] text-[#DC2626] text-[12px]">
+                  <div className="p-2 rounded-[10px] bg-[#FEE2E2] text-[#DC2626] text-[12px]">
                     {bookingError}
                   </div>
                 )}
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-2">
                   <select
                     value={manDate}
                     onChange={(e) => setManDate(e.target.value)}
-                    className="h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
+                    className="h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
                   >
                     {profile.availableDates.map((d) => (
                       <option key={d} value={d}>
@@ -606,7 +615,7 @@ export function ExhibitorConnectPanel({
                   <select
                     value={manTime}
                     onChange={(e) => setManTime(e.target.value)}
-                    className="h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
+                    className="h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
                   >
                     {profile.timeSlots.map((t) => {
                       const taken = bookedKeySet.has(makeSlotKey(manDate, t));
@@ -625,29 +634,29 @@ export function ExhibitorConnectPanel({
                   value={manName}
                   onChange={(e) => setManName(e.target.value)}
                   placeholder="Visitor full name"
-                  className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                  className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                 />
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-2">
                   <Input
                     required
                     type="email"
                     value={manEmail}
                     onChange={(e) => setManEmail(e.target.value)}
                     placeholder="Work email"
-                    className="h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                   />
                   <Input
                     required
                     value={manCompany}
                     onChange={(e) => setManCompany(e.target.value)}
                     placeholder="Company name"
-                    className="h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                   />
                 </div>
                 <select
                   value={manRep}
                   onChange={(e) => setManRep(e.target.value)}
-                  className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                  className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
                 >
                   {profile.representatives.map((r) => (
                     <option key={r} value={r}>
@@ -659,7 +668,7 @@ export function ExhibitorConnectPanel({
                   value={manNotes}
                   onChange={(e) => setManNotes(e.target.value)}
                   placeholder="Agenda or preparation notes"
-                  className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                  className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                 />
                 <Button type="submit" variant="primary" size="sm" loading={bookingBusy} className="w-full">
                   {bookingBusy ? 'Booking slot...' : 'Confirm & lock time slot'}
@@ -680,7 +689,7 @@ export function ExhibitorConnectPanel({
                   aria-label="Filter appointments by date"
                   value={dateFilter}
                   onChange={(e) => setDateFilter(e.target.value)}
-                  className="h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
+                  className="h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
                 >
                   <option value="All dates">All dates</option>
                   {profile.availableDates.map((d) => (
@@ -707,7 +716,7 @@ export function ExhibitorConnectPanel({
             </div>
 
             {filteredAppointments.length === 0 ? (
-              <div className="py-10 text-center space-y-2">
+              <div className="py-6 text-center space-y-2">
                 <Calendar className="w-6 h-6 text-[#5B6270] mx-auto" />
                 <div className="text-[13px] font-medium text-[#111315]">
                   No appointments in this view
@@ -723,17 +732,17 @@ export function ExhibitorConnectPanel({
                   return (
                     <MovingRow as="div" key={apt.id}>
                       <div
-                        className={`py-3.5 px-3 -mx-3 rounded-[12px] transition-colors ${
+                        className={`py-4 px-4 -mx-4 rounded-[12px] transition-colors ${
                           isSelected ? 'bg-[#F6F7F9]' : 'hover:bg-[#F9FAFB]'
                         }`}
                       >
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                           <UiButton variant="plain" size="custom"
                             type="button"
                             onClick={() => setSelectedAptId(isSelected ? null : apt.id)}
                             className="text-left min-w-0 flex-1 cursor-pointer"
                           >
-                            <div className="flex items-center gap-2.5 flex-wrap">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-mono text-[12px] font-semibold text-[#111315] tabular-nums">
                                 {formatDate(apt.slotDate)} · {apt.slotTime} {apt.timeZone || venueZone(exhibition)}
                               </span>
@@ -756,7 +765,7 @@ export function ExhibitorConnectPanel({
                             <div className="text-[14px] font-semibold text-[#111315] mt-1">
                               {apt.visitorName} · {apt.visitorCompany}
                             </div>
-                            <div className="text-[12px] text-[#525866] mt-0.5">
+                            <div className="text-[12px] text-[#525866] mt-1">
                               Rep: {apt.assignedRep} · {apt.visitorEmail}
                             </div>
                             {apt.notes && (
@@ -766,7 +775,7 @@ export function ExhibitorConnectPanel({
                             )}
                           </UiButton>
 
-                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
                             {apt.status === 'Scheduled' || apt.status === 'Rescheduled' ? (
                               <Button
                                 variant="secondary"
@@ -810,9 +819,9 @@ export function ExhibitorConnectPanel({
                         {isSelected && (
                           <form data-reveal=""
                             onSubmit={handleSaveAppointmentChanges}
-                            className="mt-3 pt-3 border-t border-[#E5E7EB] space-y-3"
+                            className="mt-4 pt-4 border-t border-[#E5E7EB] space-y-2"
                           >
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                               <div>
                                 <label className="block text-[13px] font-medium text-[#525866] mb-1">
                                   Reschedule date
@@ -820,7 +829,7 @@ export function ExhibitorConnectPanel({
                                 <select
                                   value={rescheduleDate}
                                   onChange={(e) => setRescheduleDate(e.target.value)}
-                                  className="w-full h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
+                                  className="w-full h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
                                 >
                                   {profile.availableDates.map((d) => (
                                     <option key={d} value={d}>
@@ -836,7 +845,7 @@ export function ExhibitorConnectPanel({
                                 <select
                                   value={rescheduleTime}
                                   onChange={(e) => setRescheduleTime(e.target.value)}
-                                  className="w-full h-9 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
+                                  className="w-full h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
                                 >
                                   {profile.timeSlots.map((t) => (
                                     <option key={t} value={t}>
@@ -856,7 +865,7 @@ export function ExhibitorConnectPanel({
                                 value={editNotes}
                                 onChange={(e) => setEditNotes(e.target.value)}
                                 placeholder="Capture discussion outcome, agreed next steps, or technical specs..."
-                                className="w-full p-2.5 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                                className="w-full p-2 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
                               />
                             </div>
 

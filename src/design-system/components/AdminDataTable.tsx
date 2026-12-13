@@ -376,7 +376,7 @@ export function AdminDataTable<T>({
   const tableContent = (
     <div className="space-y-4">
       {/* Toolbar */}
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[220px] flex-1">
             <Search
@@ -393,7 +393,7 @@ export function AdminDataTable<T>({
               }}
               placeholder={searchPlaceholder}
               aria-label={`${caption}: search`}
-              className="min-h-11 w-full rounded-[10px] border border-[#E5E7EB] bg-white pl-9 pr-3 text-[13px] text-[#111315] placeholder:text-[#5B6270] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+              className="min-h-11 w-full rounded-[10px] border border-[#E5E7EB] bg-white pl-8 pr-3 text-[13px] text-[#111315] placeholder:text-[#5B6270] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
             />
           </div>
 
@@ -453,7 +453,7 @@ export function AdminDataTable<T>({
             {savedViews.map((view) => (
               <span
                 key={view.id}
-                className={`inline-flex min-h-11 items-center gap-1 rounded-[999px] border pl-3 pr-1 ${
+                className={`inline-flex min-h-11 items-center gap-2 rounded-[999px] border pl-3 pr-1 ${
                   activeViewId === view.id
                     ? 'border-[#111315] bg-[#111315] text-white'
                     : 'border-[#E5E7EB] bg-white text-[#111315]'
@@ -478,7 +478,7 @@ export function AdminDataTable<T>({
             ))}
 
             {savingView ? (
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center gap-2">
                 <Input
                   value={viewName}
                   onChange={(event) => setViewName(event.target.value)}
@@ -523,7 +523,7 @@ export function AdminDataTable<T>({
         <div
           role="region"
           aria-label={`${caption}: bulk actions`}
-          className="flex flex-wrap items-center gap-2 rounded-[12px] border border-[#E5E7EB] bg-[#F6F7F9] px-3 py-2.5"
+          className="flex flex-wrap items-center gap-2 rounded-[12px] border border-[#E5E7EB] bg-[#F6F7F9] px-3 py-2"
         >
           <span className="text-[13px] font-medium text-[#111315]">
             {formatNumber(selectedRows.length)} selected
@@ -563,7 +563,7 @@ export function AdminDataTable<T>({
           <TableHeader>
             <TableRow className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
               {selectable && (
-                <TableHead scope="col" className="w-10 py-2.5 pr-2">
+                <TableHead scope="col" className="w-10 py-2 pr-2">
                   <input
                     type="checkbox"
                     checked={allFilteredSelected}
@@ -581,13 +581,13 @@ export function AdminDataTable<T>({
                     key={column.key}
                     scope="col"
                     aria-sort={isSorted ? (sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
-                    className={`py-2.5 ${alignRight ? 'px-3 text-right' : 'px-3 first:pl-0'} ${column.headerClassName ?? ''}`}
+                    className={`py-2 ${alignRight ? 'px-3 text-right' : 'px-3 first:pl-0'} ${column.headerClassName ?? ''}`}
                   >
                     {column.sortValue ? (
                       <UiButton variant="plain" size="custom"
                         type="button"
                         onClick={() => toggleSort(column.key)}
-                        className={`inline-flex min-h-11 items-center gap-1 rounded-[6px] px-1 text-[12px] font-medium hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
+                        className={`inline-flex min-h-11 items-center gap-2 rounded-[6px] px-1 text-[12px] font-medium hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
                           alignRight ? 'flex-row-reverse' : ''
                         }`}
                       >
@@ -655,7 +655,7 @@ export function AdminDataTable<T>({
       </div>
 
       {/* Pagination */}
-      <div className="flex flex-wrap items-center justify-between gap-3 text-[12px] text-[#525866]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#525866]">
         <label className="inline-flex items-center gap-2">
           Rows per page
           <select

@@ -24,7 +24,7 @@ export function KaptLogo({
   const textSize = size === 'sm' ? 'text-[17px]' : size === 'lg' ? 'text-[24px]' : 'text-[20px]';
 
   return (
-    <span className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 select-none">
+    <span className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 select-none">
       <span
         className={`${iconSize} inline-flex items-center justify-center bg-gradient-to-br from-[#F59E0B] via-[#E5851A] to-[#C96A09] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]`}
         aria-hidden="true"
@@ -73,7 +73,7 @@ export function KaptTopBar({
 }) {
   return (
     <header className="w-full bg-white/95 backdrop-blur-md border-b border-[#E5E7EB]/80 sticky top-0 z-30">
-      <div className="max-w-[1380px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-8">
+      <div className="max-w-[1380px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-6">
         <a
           href="#top"
           onClick={(e) => {
@@ -87,7 +87,7 @@ export function KaptTopBar({
 
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-1"
+          className="hidden md:flex items-center gap-2"
         >
           {navItems.map((item) => {
             const isActive = item.id === activeId;
@@ -96,7 +96,7 @@ export function KaptTopBar({
                 key={item.id}
                 type="button"
                 onClick={() => onSelect(item.id)}
-                className={`px-3.5 py-2 rounded-[10px] text-[13px] font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
+                className={`px-4 py-2 rounded-[10px] text-[13px] font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
                   isActive
                     ? 'bg-[#111315] text-white'
                     : 'text-[#525866] hover:text-[#111315] hover:bg-[#F2F4F7]'
@@ -108,7 +108,7 @@ export function KaptTopBar({
           })}
         </nav>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <Button variant="primary" size="sm" onClick={onPrimaryAction}>
             {primaryActionLabel}
           </Button>
@@ -149,13 +149,13 @@ export function CardHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
+    <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
       <div>
         <h3 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
           {title}
         </h3>
         {subtitle && (
-          <p className="text-[13px] text-[#525866] mt-0.5">{subtitle}</p>
+          <p className="text-[13px] text-[#525866] mt-1">{subtitle}</p>
         )}
       </div>
       {action && <div className="min-w-0 max-w-full">{action}</div>}
@@ -188,12 +188,12 @@ export function SegmentedTabs<T extends string>({
 }) {
   const group = React.useId()
   return (
-    <ToggleGroup type="single" value={value} aria-label={ariaLabel} spacing={1}
+    <ToggleGroup type="single" value={value} aria-label={ariaLabel} spacing={2}
       onValueChange={next => { if (next) onChange(next as T) }}
       className={`max-w-full flex-wrap rounded-xl border border-border bg-muted p-1 ${className}`}>
       {options.map(opt => (
         <ToggleGroupItem key={opt.value} value={opt.value}
-          className="h-auto min-h-11 whitespace-normal rounded-lg px-3.5 text-[13px] font-medium text-muted-foreground hover:text-foreground relative isolate data-[state=on]:bg-transparent data-[state=on]:text-foreground">
+          className="h-auto min-h-11 whitespace-normal rounded-lg px-4 text-[13px] font-medium text-muted-foreground hover:text-foreground relative isolate data-[state=on]:bg-transparent data-[state=on]:text-foreground">
           {value === opt.value && <Indicator group={group} className="bg-card shadow-xs" />}
           {opt.label}
         </ToggleGroupItem>
@@ -287,7 +287,7 @@ export function SemanticStatus({
   const { color, icon } = config[tone];
 
   return (
-    <Badge variant="outline" className={`h-auto max-w-full gap-1.5 whitespace-normal break-words rounded-lg border-transparent px-2 py-1 text-[13px] ${color}`}>{icon}<span>{label}</span></Badge>
+    <Badge variant="outline" className={`h-auto max-w-full gap-2 whitespace-normal break-words rounded-lg border-transparent px-2 py-1 text-[13px] ${color}`}>{icon}<span>{label}</span></Badge>
   );
 }
 
@@ -331,11 +331,11 @@ export function Field({
     <div className={className}>
       <FieldLabel
         htmlFor={id}
-        className="mb-1.5 block text-sm font-medium text-[#525866]"
+        className="mb-2 block text-sm font-medium text-[#525866]"
       >
         {label}
         {required && (
-          <span aria-hidden="true" className="ml-0.5 text-[#DC2626]">
+          <span aria-hidden="true" className="ml-1 text-[#DC2626]">
             *
           </span>
         )}
@@ -383,7 +383,7 @@ export function LoadingState({
     <div
       role="status"
       aria-live="polite"
-      className={`flex items-center justify-center gap-2 py-10 text-[13px] text-[#525866] ${className}`}
+      className={`flex items-center justify-center gap-2 py-8 text-[13px] text-[#525866] ${className}`}
     >
       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
       <span>{label}</span>
@@ -406,7 +406,7 @@ export function EmptyState({
 }) {
   return (
     <div
-      className={`flex flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-[#E5E7EB] bg-[#F9FAFB] px-6 py-10 text-center ${className}`}
+      className={`flex flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-[#E5E7EB] bg-[#F9FAFB] px-6 py-8 text-center ${className}`}
     >
       {icon && <div className="text-[#525866]">{icon}</div>}
       <h3 className="font-display text-[16px] font-semibold text-[#111315]">{title}</h3>
@@ -432,7 +432,7 @@ export function ErrorState({
   return (
     <Alert
       role="alert"
-      className={`flex flex-col items-center justify-center gap-2 rounded-[14px] border border-[#FECACA] bg-[#FEF2F2] px-6 py-10 text-center ${className}`}
+      className={`flex flex-col items-center justify-center gap-2 rounded-[14px] border border-[#FECACA] bg-[#FEF2F2] px-6 py-8 text-center ${className}`}
     >
       <AlertTriangle className="h-5 w-5 text-[#DC2626]" aria-hidden="true" />
       <h3 className="font-display text-[16px] font-semibold text-[#111315]">{title}</h3>

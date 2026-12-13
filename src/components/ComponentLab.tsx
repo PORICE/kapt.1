@@ -28,7 +28,7 @@ export default function ComponentLab() {
   const [busy, setBusy] = useState(false)
   return <LazyMotion features={domAnimation}>
     <m.section initial={reduced ? false : {opacity:0,y:4}} animate={{opacity:1,y:0}} transition={{duration:0.18}}
-      className="space-y-4 rounded-[20px] border border-border bg-card p-5 sm:p-6">
+      className="space-y-4 rounded-[20px] border border-border bg-card p-4 sm:p-6">
       <h2 className="text-xl font-semibold">Component preview</h2>
       <p className="text-sm text-muted-foreground">Try these sample controls without changing any records.</p>
       <Tabs value={tab} onValueChange={setTab}>
@@ -36,7 +36,7 @@ export default function ComponentLab() {
           <TabsTrigger className="min-h-11 isolate data-active:bg-transparent data-active:shadow-none" value="actions">{tab === "actions" && <Indicator group="lab" className="bg-background shadow-sm" />}Actions</TabsTrigger>
           <TabsTrigger className="min-h-11 isolate data-active:bg-transparent data-active:shadow-none" value="feedback">{tab === "feedback" && <Indicator group="lab" className="bg-background shadow-sm" />}Feedback</TabsTrigger>
         </TabsList>
-        <TabsContent value="actions" className="space-y-5 py-3">
+        <TabsContent value="actions" className="space-y-4 py-4">
           <div className="flex flex-wrap gap-2">
             {(['default','secondary','outline','ghost','destructive','link'] as const).map(variant =>
               <Button key={variant} variant={variant} className="capitalize" onClick={()=>toast.info('Sample action: '+variant)}>{variant}</Button>)}
@@ -45,7 +45,7 @@ export default function ComponentLab() {
           <label className="flex min-h-11 items-center gap-2 text-sm"><Switch checked={busy} onCheckedChange={setBusy}/>Preview loading</label>
           <Button loading={busy} onClick={()=>toast.success('Sample quote sent')}>{busy?'Sending…':'Send sample quote'}</Button>
         </TabsContent>
-        <TabsContent value="feedback" className="flex flex-wrap items-center gap-5 py-4">
+        <TabsContent value="feedback" className="flex flex-wrap items-center gap-4 py-4">
           <SampleCount />
           <Dialog>
             <DialogTrigger asChild><Button variant="outline">Open example dialog</Button></DialogTrigger>

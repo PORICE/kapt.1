@@ -1,3 +1,4 @@
+import {timing} from './timing'
 import { useMotionPreference } from './useMotionPreference'
 import { m as motion, useIsPresent } from 'motion/react'
 import { useRef, type ReactElement } from 'react'
@@ -23,7 +24,7 @@ export function MovingRow({as, children}: {as: keyof typeof rows; children: Reac
     const box = node.getBoundingClientRect()
     if (box.bottom < 0 || box.top > innerHeight) return
     flash.current?.cancel()
-    flash.current = node.animate([{opacity: .72}, {opacity: 1}], {duration: 250})
+    flash.current = node.animate([{opacity: .72}, {opacity: 1}], {duration: timing.feedback, easing: timing.ease})
   }
   return <Row {...(children.props as object)} ref={(node: HTMLElement | null) => { ref.current = node }}
     {...(!present ? { inert: true } : {})}

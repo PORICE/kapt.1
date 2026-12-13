@@ -1,3 +1,4 @@
+import {timing} from './timing'
 import { usePointerEffects } from './usePointerEffects'
 import { useEffect, type PropsWithChildren } from 'react'
 import { LazyMotion, MotionConfig, springValue, type MotionValue } from 'motion/react'
@@ -14,7 +15,7 @@ export function MotionProvider({ children }: PropsWithChildren) {
     function spring(button: HTMLElement, target: number) {
       let control = running.get(button)
       if (!control) {
-        const scale = springValue<number>(1, {stiffness: 500, damping: 30, mass: .6})
+        const scale = springValue<number>(1, {...timing.spring, duration: timing.spring.duration / 1000})
         scale.on('change', value => { button.style.scale = String(value) })
         scale.on('animationComplete', () => {
           if (held === button) return

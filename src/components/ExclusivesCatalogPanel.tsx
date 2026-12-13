@@ -1,7 +1,8 @@
+import {RentalPackageEditor} from './RentalPackageEditor'
 import { AnimatePresence } from 'motion/react'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { Button as UiButton } from '@/components/ui/button'
-import { Input } from '@/components/ui/input';
+import { ExhibitorServiceDirectory } from './ServiceMarketplacePanel';
 import { notify, useConfirm } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import { formatDateRange, formatMoney, formatNumber, formatPercent, formatPlural } from '../utils/format';
@@ -13,14 +14,11 @@ import {
   Trash2,
   Package,
   CheckCircle2,
-  Search,
-  Calendar,
 } from 'lucide-react';
 import { Exhibition, ExhibitorWorkspace } from '../firebase/kaptService';
 import {
   computeAvailableStockForDates,
-  EXCLUSIVES_CATEGORIES,
-  ExclusivesCategory,
+  demoRentalProducts,
   ExclusivesProduct,
   listActiveRentalOrdersForAvailability,
   listExclusivesProducts,
@@ -48,30 +46,37 @@ export function ExclusivesCatalogPanel({
   workspace,
   exhibition,
   onOrderCompleted,
+  canRequest,
 }: {
   workspace: ExhibitorWorkspace;
   exhibition: Exhibition | null;
+  canRequest: boolean;
   onOrderCompleted: () => Promise<void>;
 }) {
-  const { user } = useAuth();
+  const { user, demoRole } = useAuth();
   const confirm = useConfirm();
-  const [products, setProducts] = useState<ExclusivesProduct[]>([]);
+  const [inventory, setProducts] = useState<ExclusivesProduct[]>([]);
   const [activeOrders, setActiveOrders] = useState<RentalOrder[]>([]);
   const [myOrders, setMyOrders] = useState<RentalOrder[]>([]);
-  const [categoryFilter, setCategoryFilter] = useState<'All' | ExclusivesCategory>('All');
-  const [searchTerm, setSearchTerm] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [cart, setCart] = useState<CartEntry[]>([]);
   const [selectedPackageName, setSelectedPackageName] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [confirmMessage, setConfirmMessage] = useState<string | null>(null);
 
-  const startDate = exhibition?.startDate || '2027-04-14';
-  const endDate = exhibition?.endDate || '2027-04-16';
+  const preview = demoRole==='exhibitor' && !inventory.length && !loading
+  const products = preview ? demoRentalProducts : inventory
+  const [editing,setEditing] = useState<RentalPackageSpec>()
+  const [cartPackage,setCartPackage] = useState<RentalPackageSpec>()
+
+  const startDate = exhibition?.startDate || '';
+  const endDate = exhibition?.endDate || '';
 
   const loadData = async () => {
     if (!user) return;
     setLoading(true);
+    setLoadError('');
     try {
       const [prods, availOrders, mine] = await Promise.all([
         listExclusivesProducts(false),
@@ -82,7 +87,7 @@ export function ExclusivesCatalogPanel({
       setActiveOrders(availOrders);
       setMyOrders(mine.filter((o) => o.workspaceId === workspace.id));
     } catch (err) {
-      notify.error(getErrorMessage(err));
+      setLoadError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -100,22 +105,11 @@ export function ExclusivesCatalogPanel({
     return map;
   }, [products, activeOrders, startDate, endDate]);
 
-  const filteredProducts = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    return products.filter((p) => {
-      const matchesCat = categoryFilter === 'All' || p.category === categoryFilter;
-      const matchesSearch =
-        !q ||
-        p.name.toLowerCase().includes(q) ||
-        p.description.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q);
-      return matchesCat && matchesSearch;
-    });
-  }, [products, categoryFilter, searchTerm]);
-
   const addToCart = (product: ExclusivesProduct) => {
     const avail = availabilityMap.get(product.id) ?? 0;
     setConfirmMessage(null);
+    setSelectedPackageName(undefined);
+    setCartPackage(undefined);
     setCart((prev) => {
       const existing = prev.find((item) => item.product.id === product.id);
       const currentQty = existing?.quantity ?? 0;
@@ -127,20 +121,6 @@ export function ExclusivesCatalogPanel({
       }
       return [...prev, { product, quantity: 1 }];
     });
-  };
-
-  const handleSelectPackage = (pkg: RentalPackageSpec) => {
-    const entries: CartEntry[] = [];
-    for (const pid of pkg.productIds) {
-      const prod = products.find((p) => p.id === pid);
-      if (prod && (availabilityMap.get(prod.id) ?? 0) >= 1) {
-        entries.push({ product: prod, quantity: 1 });
-      }
-    }
-    if (entries.length === 0) return;
-    setSelectedPackageName(pkg.name);
-    setCart(entries);
-    setConfirmMessage(null);
   };
 
   const adjustQty = (productId: string, delta: number) => {
@@ -170,15 +150,20 @@ export function ExclusivesCatalogPanel({
   const depositAmount = Math.round(subtotal * 0.2);
   const totalPayable = subtotal + depositAmount;
 
+  // Rental orders store up to twenty individual inventory references.
+  const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const handleCheckout = async () => {
-    if (!user || !exhibition || cart.length === 0) return;
-    const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+    if (!user || !exhibition || !startDate || !endDate || !itemCount || itemCount > 20 || submitting) return;
     const result = await confirm({
       title: 'Confirm rental checkout',
       description: `Confirm ordering ${formatPlural(itemCount, 'rental item')}? A 20% deposit totalling ${formatMoney(depositAmount)} will be invoiced; balance settles against your exhibition ledger.`,
       confirmLabel: 'Confirm order',
     });
     if (!result.confirmed) return;
+    if (cart.some(entry=>demoRentalProducts.includes(entry.product))) {
+      setConfirmMessage('Demo preview complete. No order was placed or billed.')
+      return
+    }
     setSubmitting(true);
     try {
       await placeRentalOrder({
@@ -191,6 +176,7 @@ export function ExclusivesCatalogPanel({
         subtotal,
       });
       setCart([]);
+      setCartPackage(undefined);
       setSelectedPackageName(undefined);
       setConfirmMessage(
         'Rental order confirmed and automatically synced to your Exhibition Budget under Equipment rentals.'
@@ -216,199 +202,66 @@ export function ExclusivesCatalogPanel({
     await loadData();
   };
 
-  return (
-    <div className="space-y-6">
-      {/* Predefined Packages Strip */}
-      <SurfaceCard>
-        <CardHeader
-          title="KAPT Exclusives rental packages"
-          subtitle={`Date-locked availability for ${formatDateRange(startDate, endDate)} · Delivered directly to Stand ${workspace.standNumber || 'TBD'}.`}
-        />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {RENTAL_PACKAGES.map((pkg) => {
+  if (!user) return null
+  return <>
+  <ExhibitorServiceDirectory workspace={workspace} userId={user.uid} canRequest={canRequest}
+    verified={user.emailVerified} demo={demoRole === 'exhibitor'}
+    rentals={{
+      products, loading, loadError, retry: loadData,
+      dates: startDate && endDate ? formatDateRange(startDate,endDate) : '',
+      remaining: product => startDate && endDate
+        ? Math.max(0, (availabilityMap.get(product.id) ?? 0) - (cart.find(item => item.product.id === product.id)?.quantity ?? 0))
+        : 0,
+      add: addToCart, count: itemCount,
+      bundles: () => <>
+      {RENTAL_PACKAGES.map((pkg) => {
             const pkgItems = pkg.productIds
               .map((pid) => products.find((p) => p.id === pid))
               .filter((p): p is ExclusivesProduct => Boolean(p));
             const rawSum = pkgItems.reduce((s, p) => s + p.rentalPrice, 0);
-            const bundlePrice = Math.round(rawSum * (1 - pkg.bundleDiscountPct / 100));
-            const allInStock =
-              pkgItems.length > 0 &&
-              pkgItems.every((p) => (availabilityMap.get(p.id) ?? 0) >= 1);
-
-            return (
-              <MovingRow as="div" key={pkg.id}>
-                <div
-                  className="rounded-[16px] border border-[#E5E7EB] bg-[#F6F7F9] p-4 flex flex-col justify-between gap-3"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-display text-[15px] font-semibold text-[#111315]">
-                        {pkg.name}
-                      </span>
-                      <span className="font-mono text-[12px] font-semibold text-[#15803D]">
-                        Save {formatPercent(pkg.bundleDiscountPct)}
-                      </span>
-                    </div>
-                    <p className="text-[13px] text-[#525866] mt-1.5 leading-relaxed">{pkg.subtitle}</p>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-3 border-t border-[#E5E7EB]/80">
-                    <div>
-                      <span className="font-mono text-[18px] font-semibold text-[#111315] tabular-nums">
-                        {formatMoney(bundlePrice)}
-                      </span>
-                      <span className="text-[12px] text-[#5B6270] ml-1.5">/ event</span>
-                    </div>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={!allInStock || loading}
-                      onClick={() => handleSelectPackage(pkg)}
-                    >
-                      <Package className="w-3.5 h-3.5" />
-                      Load bundle
-                    </Button>
-                  </div>
-                </div>
-              </MovingRow>
-            );
+            const bundlePrice = rawSum - Math.round(rawSum * pkg.bundleDiscountPct / 100)
+            const complete = pkgItems.length === pkg.productIds.length &&
+              pkgItems.every(p=>(availabilityMap.get(p.id)??0)>0)
+            return <button type="button" key={pkg.id} disabled={loading || submitting}
+              onClick={()=>setEditing(pkg)}
+              className="group flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-4 text-left hover:border-foreground/40 focus-visible:ring-2">
+              <span className="flex w-full flex-wrap items-center justify-between gap-2">
+                <span className="font-display font-semibold">{pkg.name}</span>
+                <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-800">Save {formatPercent(pkg.bundleDiscountPct)}</span>
+              </span>
+              <span className="text-sm text-muted-foreground">{pkg.subtitle}</span>
+              <span className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+                <span className="text-sm font-semibold">{preview && 'Demo · '}{loading ? 'Checking stock…' : complete ? formatMoney(bundlePrice)+' / event' : 'Limited availability'}</span>
+                <span className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm text-white"><Package size={16}/>Customize</span>
+              </span>
+            </button>
           })}
-        </div>
-      </SurfaceCard>
-
-      {/* Main Catalog + Cart Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <SurfaceCard className="lg:col-span-8 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="font-display text-[18px] font-semibold text-[#111315]">
-                Equipment & furniture catalogue
-              </h2>
-              <p className="text-[13px] text-[#525866] mt-0.5 flex items-center gap-1.5 tabular-nums">
-                <Calendar className="w-3.5 h-3.5" />
-                Live stock checked against overlapping bookings for {formatDateRange(startDate, endDate)}
-              </p>
-            </div>
-            <div className="relative w-full sm:w-56">
-              <Search className="w-3.5 h-3.5 text-[#5B6270] absolute left-3 top-1/2 -translate-y-1/2" />
-              <Input
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search equipment..."
-                className="w-full h-9 pl-8 pr-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[12px]"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {(['All', ...EXCLUSIVES_CATEGORIES] as const).map((cat) => {
-              const active = categoryFilter === cat;
-              return (
-                <UiButton variant="plain" size="custom"
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategoryFilter(cat)}
-                  className={`min-h-11 px-3 rounded-[10px] text-[12px] font-medium transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[#111315] text-white'
-                      : 'bg-[#F2F4F7] text-[#525866] hover:text-[#111315]'
-                  }`}
-                >
-                  {cat}
-                </UiButton>
-              );
-            })}
-          </div>
-
-          {loading ? (
-            <div className="py-10 text-center text-[13px] text-[#525866]">
-              Checking live KAPT Exclusives inventory...
-            </div>
-          ) : filteredProducts.length === 0 ? (
-            <div className="py-10 text-center text-[13px] text-[#525866]">
-              No equipment SKUs found in this category yet.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {filteredProducts.map((product) => {
-                const avail = availabilityMap.get(product.id) ?? 0;
-                const inCartQty = cart.find((c) => c.product.id === product.id)?.quantity ?? 0;
-                const remainingSelectable = Math.max(0, avail - inCartQty);
-
-                return (
-                  <MovingRow as="div" key={product.id}>
-                    <div
-                      className="rounded-[16px] border border-[#E5E7EB] p-4 flex flex-col justify-between gap-3 bg-white"
-                    >
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-[12px] font-medium text-[#525866]">
-                            {product.category}
-                          </span>
-                          <SemanticStatus
-                            tone={avail > 2 ? 'success' : avail > 0 ? 'warning' : 'danger'}
-                            label={avail > 0 ? `${formatNumber(avail)} available` : 'Unavailable'}
-                          />
-                        </div>
-                        <h3 className="font-display text-[15px] font-semibold text-[#111315] mt-1.5">
-                          {product.name}
-                        </h3>
-                        <p className="text-[13px] text-[#525866] mt-1 leading-relaxed">
-                          {product.description}
-                        </p>
-                        <div className="text-[12px] font-mono text-[#5B6270] mt-2">
-                          {product.dimensions}
-                        </div>
-                      </div>
-
-                      <div className="pt-3 border-t border-[#F2F4F7] flex items-center justify-between gap-2">
-                        <div>
-                          <span className="font-mono text-[17px] font-semibold text-[#111315] tabular-nums">
-                            {formatMoney(product.rentalPrice)}
-                          </span>
-                          <span className="text-[12px] text-[#5B6270] ml-1">/ event</span>
-                        </div>
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          disabled={remainingSelectable <= 0}
-                          onClick={() => addToCart(product)}
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          {inCartQty > 0 ? `Add (${formatNumber(inCartQty)} in cart)` : 'Add'}
-                        </Button>
-                      </div>
-                    </div>
-                  </MovingRow>
-                );
-              })}
-            </div>
-          )}
-        </SurfaceCard>
-
-        {/* Cart & Checkout Summary */}
-        <SurfaceCard className="lg:col-span-4 space-y-5 sticky top-20">
+      </>,
+      cart: <>
+        <SurfaceCard className="space-y-4">
           <CardHeader
             title="Rental order cart"
             subtitle={`Delivering to ${workspace.companyName} · Stand ${workspace.standNumber || 'TBD'}`}
           />
 
+          {preview && <p className="text-sm">Demo inventory · No orders or payments will be made.</p>}
+          {cartPackage && cart.length>0 && <Button variant="secondary" disabled={submitting} onClick={()=>setEditing(cartPackage)}>Edit package</Button>}
           {confirmMessage && (
-            <div className="rounded-[12px] bg-[#F0FDF4] border border-[#BBF7D0] p-3 text-[12px] text-[#15803D] flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="rounded-[12px] bg-[#F0FDF4] border border-[#BBF7D0] p-4 text-[12px] text-[#15803D] flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-1" />
               <span>{confirmMessage}</span>
             </div>
           )}
 
           <AnimatePresence initial={false}>{cart.length === 0 ? (
-            <div className="py-8 text-center text-[13px] text-[#5B6270] space-y-2">
+            <div className="py-6 text-center text-[13px] text-[#5B6270] space-y-2">
               <ShoppingBag className="w-6 h-6 mx-auto" />
               <div>Add furniture, electronics, or a turnkey package to reserve inventory.</div>
             </div>
           ) : (
             <React.Fragment key="filled">
               {selectedPackageName && (
-                <div className="text-[12px] font-medium text-[#15803D] bg-[#F0FDF4] px-3 py-1.5 rounded-[8px]">
+                <div className="text-[12px] font-medium text-[#15803D] bg-[#F0FDF4] px-4 py-2 rounded-[8px]">
                   {selectedPackageName} applied (-{formatPercent(activePkgSpec?.bundleDiscountPct ?? 0)})
                 </div>
               )}
@@ -416,17 +269,17 @@ export function ExclusivesCatalogPanel({
               <div className="divide-y divide-[#F2F4F7] text-[13px]">
                 <AnimatePresence propagate initial={false}>{cart.map((entry) => (
                   <MovingRow as="div" key={entry.product.id}>
-                    <div className="py-2.5 flex items-center justify-between gap-2">
+                    <div className="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="min-w-0">
                         <div className="font-medium text-[#111315] truncate">{entry.product.name}</div>
                         <div className="font-mono text-[12px] text-[#525866] tabular-nums">
                           {formatMoney(entry.product.rentalPrice)} × {entry.quantity}
                         </div>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center gap-2 shrink-0">
                         <UiButton variant="ghost" size="icon"
                           type="button"
-                          aria-label="Decrease quantity"
+                          aria-label="Decrease quantity" disabled={submitting}
                           onClick={() => adjustQty(entry.product.id, -1)}
                           className="h-11 w-11 rounded-[8px] border border-[#E5E7EB] flex items-center justify-center hover:bg-[#F6F7F9] cursor-pointer"
                         >
@@ -438,6 +291,7 @@ export function ExclusivesCatalogPanel({
                         <UiButton variant="ghost" size="icon"
                           type="button"
                           aria-label="Increase quantity"
+                          disabled={submitting || itemCount >= 20 || entry.quantity >= (availabilityMap.get(entry.product.id) ?? 0)}
                           onClick={() => adjustQty(entry.product.id, 1)}
                           className="h-11 w-11 rounded-[8px] border border-[#E5E7EB] flex items-center justify-center hover:bg-[#F6F7F9] cursor-pointer"
                         >
@@ -445,7 +299,7 @@ export function ExclusivesCatalogPanel({
                         </UiButton>
                         <UiButton variant="ghost" size="icon"
                           type="button"
-                          aria-label="Remove item"
+                          aria-label="Remove item" disabled={submitting}
                           onClick={() => adjustQty(entry.product.id, -entry.quantity)}
                           className="h-11 w-11 rounded-[8px] flex items-center justify-center text-[#5B6270] hover:text-[#DC2626] cursor-pointer"
                         >
@@ -481,7 +335,7 @@ export function ExclusivesCatalogPanel({
               <Button
                 variant="primary"
                 className="w-full"
-                disabled={submitting || !exhibition}
+                disabled={submitting || !exhibition || !startDate || !endDate}
                 onClick={handleCheckout}
               >
                 {submitting ? 'Reserving equipment...' : 'Confirm rental order & sync budget'}
@@ -489,8 +343,8 @@ export function ExclusivesCatalogPanel({
             </React.Fragment>
           )}</AnimatePresence>
         </SurfaceCard>
-      </div>
-
+      </>,
+      orders: <>
       {/* Exhibitor Active Orders & Receipt Confirmation */}
       <SurfaceCard>
         <CardHeader
@@ -498,7 +352,7 @@ export function ExclusivesCatalogPanel({
           subtitle="Track logistics dispatch and confirm equipment condition on stand arrival."
         />
         {myOrders.length === 0 ? (
-          <div className="py-8 text-center text-[13px] text-[#525866]">
+          <div className="py-6 text-center text-[13px] text-[#525866]">
             No equipment rental orders placed for this exhibition yet.
           </div>
         ) : (
@@ -508,7 +362,7 @@ export function ExclusivesCatalogPanel({
                 <div
                   className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
                 >
-                  <div className="space-y-1">
+                  <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono font-semibold text-[#111315]">{ord.orderNumber}</span>
                       {ord.packageName && (
@@ -524,7 +378,7 @@ export function ExclusivesCatalogPanel({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <div className="text-right">
                       <div className="font-mono font-semibold text-[#111315] tabular-nums">
                         {formatMoney(ord.totalAmount)}
@@ -559,6 +413,21 @@ export function ExclusivesCatalogPanel({
           </div>
         )}
       </SurfaceCard>
-    </div>
-  );
+      </>,
+    }}
+  />
+  {editing && <RentalPackageEditor pkg={editing} products={products}
+    stock={startDate && endDate ? availabilityMap : new Map()}
+    initial={cartPackage===editing && cart.length ? cart : undefined}
+    preview={preview} replacing={cart.length>0}
+    onClose={()=>setEditing(undefined)}
+    onApply={(entries,standard)=>{
+      setCart(entries)
+      setCartPackage(editing)
+      setSelectedPackageName(standard ? editing.name : undefined)
+      setConfirmMessage(null)
+      setEditing(undefined)
+      window.location.hash='exhibitor/exclusives/cart'
+    }}/>}
+  </>
 }

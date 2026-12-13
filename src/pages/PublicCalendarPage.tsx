@@ -1,3 +1,5 @@
+import {Confirmation, sharedCard, sharedDetail} from '@/components/motion/feedback'
+import {cleanName, cleanEmail, cleanPhone} from '@/utils/contact'
 import { LoadFailure } from '@/components/LoadFailure'
 import { venueZone, slotInstant } from '../utils/venueTime'
 import { CountUp } from '@/components/motion/CountUp'
@@ -474,7 +476,7 @@ export function PublicCalendarPage({
 
   /** Open an exhibition as a routed detail view, pushing a history entry. */
   const openExhibition = (ex: Exhibition) => {
-    setSelectedExhibition(ex);
+    sharedDetail(() => setSelectedExhibition(ex));
     const url = new URL(window.location.href);
     url.searchParams.set('exhibition', ex.id);
     window.history.pushState(null, '', url.toString());
@@ -482,7 +484,7 @@ export function PublicCalendarPage({
 
   /** Close the exhibition detail, popping the query params that scoped it. */
   const closeExhibitionDetail = () => {
-    setSelectedExhibition(null);
+    sharedDetail(() => setSelectedExhibition(null));
     const url = new URL(window.location.href);
     url.searchParams.delete('exhibition');
     url.searchParams.delete('ws');
@@ -581,7 +583,7 @@ export function PublicCalendarPage({
 
   const validateBookingDetails = (): Record<string, string> => {
     const errs: Record<string, string> = {};
-    if (visitorName.trim().length < 2) errs.visitorName = 'Enter your full name.';
+    if (cleanName(visitorName).length < 2) errs.visitorName = 'Enter your full name.';
     if (!isEmailValid(visitorEmail)) errs.visitorEmail = 'Enter a valid work email.';
     if (!visitorCompany.trim()) errs.visitorCompany = 'Enter your company / organisation.';
     if (!bookingConsent) errs.consent = 'Please consent to share your details with this exhibitor.';
@@ -589,7 +591,7 @@ export function PublicCalendarPage({
   };
 
   const detailsValid =
-    visitorName.trim().length >= 2 && isEmailValid(visitorEmail) && visitorCompany.trim().length > 0;
+    cleanName(visitorName).length >= 2 && isEmailValid(visitorEmail) && visitorCompany.trim().length > 0;
 
   const advanceBooking = () => {
     if (bookingStep === 'datetime') {
@@ -662,11 +664,11 @@ export function PublicCalendarPage({
         slotDate: selectedDate,
         slotTime: selectedTime,
         assignedRep: selectedRep || activeBookingProfile.representatives[0] || 'Stand Lead',
-        visitorName: visitorName.trim(),
-        visitorEmail: visitorEmail.trim(),
+        visitorName: cleanName(visitorName),
+        visitorEmail: cleanEmail(visitorEmail),
         visitorCompany: visitorCompany.trim(),
         visitorJobTitle: visitorJobTitle.trim(),
-        visitorPhone: visitorPhone.trim(),
+        visitorPhone: cleanPhone(visitorPhone),
         notes: visitorNotes.trim(),
         source: 'public_link',
         isNewVisitorForStand,
@@ -676,11 +678,11 @@ export function PublicCalendarPage({
       const updatedSession = saveVisitorSession({
         exhibitionId: selectedExhibition.id,
         exhibitionEndDate: selectedExhibition.endDate,
-        fullName: visitorName.trim(),
-        email: visitorEmail.trim(),
+        fullName: cleanName(visitorName),
+        email: cleanEmail(visitorEmail),
         company: visitorCompany.trim(),
         jobTitle: visitorJobTitle.trim(),
-        phone: visitorPhone.trim(),
+        phone: cleanPhone(visitorPhone),
         sharedWorkspaceId: activeBookingProfile.workspaceId,
       });
 
@@ -707,7 +709,7 @@ export function PublicCalendarPage({
   const handleQrFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedExhibition || !activeBookingProfile) return;
-    if (!visitorName.trim() || !visitorEmail.trim() || !visitorCompany.trim()) {
+    if (!cleanName(visitorName) || !cleanEmail(visitorEmail) || !visitorCompany.trim()) {
       setBookingError('Full name, work email, and company are required.');
       return;
     }
@@ -726,11 +728,11 @@ export function PublicCalendarPage({
 
       await recordQrLeadCheckIn({
         profile: activeBookingProfile,
-        fullName: visitorName.trim(),
-        email: visitorEmail.trim(),
+        fullName: cleanName(visitorName),
+        email: cleanEmail(visitorEmail),
         company: visitorCompany.trim(),
         jobTitle: visitorJobTitle.trim(),
-        phone: visitorPhone.trim(),
+        phone: cleanPhone(visitorPhone),
         interestCategory: qrInterest,
         notes: visitorNotes.trim(),
         isNewVisitorForStand,
@@ -739,11 +741,11 @@ export function PublicCalendarPage({
       const updatedSession = saveVisitorSession({
         exhibitionId: selectedExhibition.id,
         exhibitionEndDate: selectedExhibition.endDate,
-        fullName: visitorName.trim(),
-        email: visitorEmail.trim(),
+        fullName: cleanName(visitorName),
+        email: cleanEmail(visitorEmail),
         company: visitorCompany.trim(),
         jobTitle: visitorJobTitle.trim(),
-        phone: visitorPhone.trim(),
+        phone: cleanPhone(visitorPhone),
         sharedWorkspaceId: activeBookingProfile.workspaceId,
       });
 
@@ -867,23 +869,13 @@ export function PublicCalendarPage({
             size="sm"
             onClick={() => handleCopyShareLink(selectedExhibition)}
           >
-            {copiedId === selectedExhibition.id ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-[#16A34A]" />
-                Link copied
-              </>
-            ) : (
-              <>
-                <Share2 className="w-3.5 h-3.5" />
-                Share exhibition
-              </>
-            )}
+            <Confirmation done={copiedId === selectedExhibition.id} icon={Share2} success="Link copied">Share exhibition</Confirmation>
           </Button>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          <SurfaceCard className="lg:col-span-8 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <SurfaceCard style={sharedCard(selectedExhibition.id)} className="lg:col-span-8 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-[13px] text-[#525866]">
                 <span>{selectedExhibition.industry}</span>
                 <span aria-hidden="true" className="mx-2">·</span>
@@ -905,7 +897,7 @@ export function PublicCalendarPage({
               <h1 className="font-display text-[32px] font-semibold tracking-[-0.025em] text-[#111315] [text-wrap:balance]">
                 {selectedExhibition.name}
               </h1>
-              <p className="text-[15px] text-[#525866] mt-3 leading-relaxed">
+              <p className="text-[15px] text-[#525866] mt-4 leading-relaxed">
                 {selectedExhibition.description ||
                   'Exhibition preparation, commercial rentals, stand construction requests, and visitor appointment scheduling.'}
               </p>
@@ -972,18 +964,18 @@ export function PublicCalendarPage({
             </div>
           </SurfaceCard>
 
-          <SurfaceCard className="lg:col-span-4 flex flex-col justify-between space-y-5">
+          <SurfaceCard className="lg:col-span-4 flex flex-col justify-between space-y-4">
             <div>
               <h2 className="font-display text-[18px] font-semibold text-[#111315]">
                 Participate in this exhibition
               </h2>
-              <p className="text-[13px] text-[#525866] mt-1.5 leading-relaxed">
+              <p className="text-[13px] text-[#525866] mt-2 leading-relaxed">
                 {selectedExhibition.partnershipVerified
                   ? 'This exhibition is an official KAPT partner. Access your exhibitor workspace or request direct onboarding.'
                   : 'This listing is independent and does not imply an official organiser partnership. Exhibitors may still request direct workspace access.'}
               </p>
 
-              <div className="mt-5 space-y-3">
+              <div className="mt-4 space-y-2">
                 <label className="block text-[13px] font-medium text-[#525866]" htmlFor="stand-num-input">
                   Stand number (optional)
                 </label>
@@ -993,14 +985,14 @@ export function PublicCalendarPage({
                   value={standInput}
                   onChange={(e) => setStandInput(e.target.value)}
                   placeholder="e.g. Stand B12"
-                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#111315] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#111315] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                 />
               </div>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-2">
               {actionMessage && (
-                <div className="p-3 rounded-[10px] bg-[#F0FDF4] border border-[#BBF7D0] text-[13px] text-[#15803D]">
+                <div className="p-4 rounded-[10px] bg-[#F0FDF4] border border-[#BBF7D0] text-[13px] text-[#15803D]">
                   {actionMessage}
                 </div>
               )}
@@ -1032,12 +1024,12 @@ export function PublicCalendarPage({
 
         {/* Phase 4: Zero-Account Visitor Appointment Booking & Reusable Stand QR Session (§13 & §14) */}
         <SurfaceCard className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#F2F4F7]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#F2F4F7]">
             <div>
               <p className="text-[13px] font-medium text-[#525866]">
                 Exhibitor Directory & Visitor Access · No visitor account required
               </p>
-              <h2 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[#111315] mt-0.5">
+              <h2 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[#111315] mt-1">
                 Book a stand meeting or scan Stand QR
               </h2>
             </div>
@@ -1056,11 +1048,11 @@ export function PublicCalendarPage({
           </div>
 
           {loadingDirectory ? (
-            <div className="py-10 text-center text-[13px] text-[#525866]">
+            <div className="py-6 text-center text-[13px] text-[#525866]">
               Loading participating exhibitor stands...
             </div>
           ) : directoryError ? <LoadFailure error={directoryError} retry={()=>retryDirectory(n=>n+1)} /> : bookingProfiles.length === 0 ? (
-            <div className="py-10 text-center space-y-2">
+            <div className="py-6 text-center space-y-2">
               <QrCode className="w-7 h-7 text-[#5B6270] mx-auto" />
               <div className="text-[15px] font-medium text-[#111315]">
                 No public stand booking links active yet
@@ -1073,7 +1065,7 @@ export function PublicCalendarPage({
             <div className="space-y-6">
               {/* Participating Exhibitor Selector */}
               <div>
-                <div className="flex items-center justify-between gap-2 mb-2.5">
+                <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="text-[12px] font-medium text-[#525866]">
                     Participating exhibitor stands ({formatNumber(bookingProfiles.length)})
                   </span>
@@ -1083,7 +1075,7 @@ export function PublicCalendarPage({
                     </span>
                   )}
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                   {bookingProfiles.map((bp) => {
                     const selected = bp.workspaceId === activeBookingProfile?.workspaceId;
                     const alreadyCheckedIn = visitorSession?.sharedWorkspaceIds.includes(bp.workspaceId);
@@ -1109,7 +1101,7 @@ export function PublicCalendarPage({
                         <p className="text-[13px] text-[#525866] mt-1 line-clamp-1">
                           {bp.meetingLocation}
                         </p>
-                        <div className="mt-2.5 flex items-center justify-between text-[12px] text-[#5B6270]">
+                        <div className="mt-2 flex items-center justify-between text-[12px] text-[#5B6270]">
                           <span className="tabular-nums">{bp.durationMinutes} min slots</span>
                           {alreadyCheckedIn && (
                             <span className="text-[#15803D] font-medium">Details shared</span>
@@ -1124,13 +1116,13 @@ export function PublicCalendarPage({
               {activeBookingProfile && (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                   {/* Main Interactive Engagement Form */}
-                  <div className="lg:col-span-8 space-y-5">
-                    <div className="p-4 rounded-[14px] bg-[#F6F7F9] border border-[#E5E7EB]/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="lg:col-span-8 space-y-4">
+                    <div className="p-4 rounded-[14px] bg-[#F6F7F9] border border-[#E5E7EB]/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
                         <div className="text-[15px] font-semibold text-[#111315]">
                           {activeBookingProfile.companyName} · Stand {activeBookingProfile.standNumber}
                         </div>
-                        <p className="text-[13px] text-[#525866] mt-0.5">
+                        <p className="text-[13px] text-[#525866] mt-1">
                           {activeBookingProfile.tagline || activeBookingProfile.meetingLocation}
                         </p>
                       </div>
@@ -1148,23 +1140,13 @@ export function PublicCalendarPage({
                             }
                           }}
                         >
-                          {copiedStandLink ? (
-                            <>
-                              <Check className="w-3.5 h-3.5 text-[#16A34A]" />
-                              Copied
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3.5 h-3.5" />
-                              Copy stand link
-                            </>
-                          )}
+                          <Confirmation done={copiedStandLink} icon={Copy} success="Copied">Copy stand link</Confirmation>
                         </Button>
                       </div>
                     </div>
 
                     {bookingError && (
-                      <div className="p-3 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#B91C1C]">
+                      <div className="p-4 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#B91C1C]">
                         {bookingError}
                       </div>
                     )}
@@ -1175,11 +1157,11 @@ export function PublicCalendarPage({
                             e.preventDefault();
                             if (bookingStep === 'review') { void handleBookAppointment(e); } else { advanceBooking(); }
                           }}
-                          className="space-y-5"
+                          className="space-y-4"
                           noValidate
                         >
                           {/* Wizard progress */}
-                          <ol aria-label="Booking progress" className="flex items-center gap-3 text-[13px]">
+                          <ol aria-label="Booking progress" className="flex items-center gap-2 text-[13px]">
                             {[
                               { id: 'datetime', label: 'Date & time', n: 1 },
                               { id: 'details', label: 'Your details', n: 2 },
@@ -1213,7 +1195,7 @@ export function PublicCalendarPage({
                           {bookingError && (
                             <div
                               role="alert"
-                              className="p-3 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#B91C1C]"
+                              className="p-4 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#B91C1C]"
                             >
                               {bookingError}
                             </div>
@@ -1222,12 +1204,12 @@ export function PublicCalendarPage({
                           {/* Persistent summary */}
                           <section
                             aria-label="Booking summary"
-                            className="rounded-[12px] border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 text-[13px] space-y-1.5"
+                            className="rounded-[12px] border border-[#E5E7EB] bg-[#F9FAFB] p-4 text-[13px] space-y-2"
                           >
-                            <h3 className="mb-1.5 font-display text-[14px] font-semibold text-[#111315]">
+                            <h3 className="mb-2 font-display text-[14px] font-semibold text-[#111315]">
                               Booking summary
                             </h3>
-                            <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center justify-between gap-2">
                               <span className="text-[#525866]">Date &amp; time</span>
                               <span className="max-w-[60%] break-words text-right font-mono text-[#111315]">
                                 {selectedDate && selectedTime
@@ -1236,25 +1218,25 @@ export function PublicCalendarPage({
                                 {timeZoneName}
                               </span>
                             </div>
-                            <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center justify-between gap-2">
                               <span className="text-[#525866]">Exhibitor</span>
                               <span className="max-w-[60%] truncate text-right font-medium text-[#111315]">
                                 {activeBookingProfile.companyName} · Stand {activeBookingProfile.standNumber}
                               </span>
                             </div>
-                            <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center justify-between gap-2">
                               <span className="text-[#525866]">Duration</span>
                               <span className="text-right font-mono text-[#111315]">
                                 {activeBookingProfile.durationMinutes} min
                               </span>
                             </div>
-                            <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center justify-between gap-2">
                               <span className="text-[#525866]">Visitor</span>
                               <span className="max-w-[60%] truncate text-right font-medium text-[#111315]">
-                                {visitorName.trim() || 'Not entered'}
+                                {cleanName(visitorName) || 'Not entered'}
                               </span>
                             </div>
-                            <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center justify-between gap-2">
                               <span className="text-[#525866]">Consent</span>
                               <span className="text-right font-medium text-[#111315]">
                                 {bookingConsent ? 'Given' : 'Not given'}
@@ -1265,7 +1247,7 @@ export function PublicCalendarPage({
                           {bookingStep === 'datetime' && (
                             <>
                               {/* Date & Slot Picker */}
-                              <div className="space-y-3">
+                              <div className="space-y-2">
                                 <div className="flex items-center justify-between">
                                   <span className="text-[12px] font-medium text-[#525866]">
                                     Select exhibition date
@@ -1284,7 +1266,7 @@ export function PublicCalendarPage({
                                         setSelectedTime('');
                                         setBookingError(null);
                                       }}
-                                      className={`min-h-11 px-3.5 rounded-[10px] border font-mono text-[12px] font-medium transition-colors cursor-pointer ${
+                                      className={`min-h-11 px-4 rounded-[10px] border font-mono text-[12px] font-medium transition-colors cursor-pointer ${
                                         selectedDate === d
                                           ? 'bg-[#111315] text-white border-[#111315]'
                                           : 'bg-white text-[#111315] border-[#E5E7EB] hover:border-[#111315]/40'
@@ -1296,7 +1278,7 @@ export function PublicCalendarPage({
                                 </div>
                               </div>
 
-                              <div className="space-y-2.5">
+                              <div className="space-y-2">
                                 <div className="flex items-center justify-between">
                                   <span className="text-[12px] font-medium text-[#525866]">
                                     Select open meeting time
@@ -1312,7 +1294,7 @@ export function PublicCalendarPage({
                                   {selectedTime && localSlot(selectedDate,selectedTime)}
                                 </p>
                                 {dailyCapReached ? (
-                                  <div className="p-3 rounded-[10px] bg-[#FFFBEB] border border-[#FDE68A] text-[13px] text-[#B45309]">
+                                  <div className="p-4 rounded-[10px] bg-[#FFFBEB] border border-[#FDE68A] text-[13px] text-[#B45309]">
                                     Daily booking limit reached for {formatDate(selectedDate)}. Select another exhibition date above.
                                   </div>
                                 ) : (
@@ -1330,7 +1312,7 @@ export function PublicCalendarPage({
                                             setSelectedTime(slot);
                                             setBookingError(null);
                                           }}
-                                          className={`min-h-11 rounded-[10px] border font-mono text-[12px] font-medium flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                                          className={`min-h-11 rounded-[10px] border font-mono text-[12px] font-medium flex flex-col items-center justify-center gap-2 transition-colors ${
                                             isBooked
                                               ? 'bg-[#F2F4F7] text-[#5B6270] border-[#E5E7EB] line-through cursor-not-allowed'
                                               : isSelected
@@ -1338,7 +1320,7 @@ export function PublicCalendarPage({
                                               : 'bg-white text-[#111315] border-[#E5E7EB] hover:border-[#111315] cursor-pointer'
                                           }`}
                                         >
-                                          <span className="inline-flex items-center gap-1">
+                                          <span className="inline-flex items-center gap-2">
                                             <Clock className="w-3 h-3" />
                                             <span>{isBooked ? `${slot} Taken` : slot}</span>
                                           </span>
@@ -1355,7 +1337,7 @@ export function PublicCalendarPage({
                           )}
 
                           {bookingStep === 'details' && (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-[#F2F4F7]">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#F2F4F7]">
                               <div>
                                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="vis-name">
                                   Full name *
@@ -1367,7 +1349,7 @@ export function PublicCalendarPage({
                                   placeholder="Dr. Grace Muthoni"
                                   aria-invalid={bookingFieldErrors.visitorName ? true : undefined}
                                   aria-describedby={bookingFieldErrors.visitorName ? 'vis-name-error' : undefined}
-                                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                                 />
                                 {bookingFieldErrors.visitorName && (
                                   <p id="vis-name-error" role="alert" className="mt-1 text-[13px] font-medium text-[#DC2626]">
@@ -1387,7 +1369,7 @@ export function PublicCalendarPage({
                                   placeholder="name@company.com"
                                   aria-invalid={bookingFieldErrors.visitorEmail ? true : undefined}
                                   aria-describedby={bookingFieldErrors.visitorEmail ? 'vis-email-error' : undefined}
-                                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                                 />
                                 {bookingFieldErrors.visitorEmail && (
                                   <p id="vis-email-error" role="alert" className="mt-1 text-[13px] font-medium text-[#DC2626]">
@@ -1406,7 +1388,7 @@ export function PublicCalendarPage({
                                   placeholder="Kenya Regional Carriers"
                                   aria-invalid={bookingFieldErrors.visitorCompany ? true : undefined}
                                   aria-describedby={bookingFieldErrors.visitorCompany ? 'vis-company-error' : undefined}
-                                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                                 />
                                 {bookingFieldErrors.visitorCompany && (
                                   <p id="vis-company-error" role="alert" className="mt-1 text-[13px] font-medium text-[#DC2626]">
@@ -1423,7 +1405,7 @@ export function PublicCalendarPage({
                                   value={visitorJobTitle}
                                   onChange={(e) => setVisitorJobTitle(e.target.value)}
                                   placeholder="VP Fleet Engineering"
-                                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                                 />
                               </div>
                               <div>
@@ -1435,7 +1417,7 @@ export function PublicCalendarPage({
                                   value={visitorPhone}
                                   onChange={(e) => setVisitorPhone(e.target.value)}
                                   placeholder="+254 712 000 000"
-                                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                                 />
                               </div>
                               <div>
@@ -1446,7 +1428,7 @@ export function PublicCalendarPage({
                                   id="vis-rep"
                                   value={selectedRep}
                                   onChange={(e) => setSelectedRep(e.target.value)}
-                                  className="w-full h-10 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
                                 >
                                   {activeBookingProfile.representatives.map((rep) => (
                                     <option key={rep} value={rep}>
@@ -1464,18 +1446,18 @@ export function PublicCalendarPage({
                                   value={visitorNotes}
                                   onChange={(e) => setVisitorNotes(e.target.value)}
                                   placeholder="Avionics upgrade RFQ, technical specification briefing..."
-                                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                                 />
                               </div>
 
                               <div className="sm:col-span-2 pt-1">
-                                <div className="flex items-start gap-2.5">
+                                <div className="flex items-start gap-2">
                                   <input
                                     id="vis-consent"
                                     type="checkbox"
                                     checked={bookingConsent}
                                     onChange={(e) => setBookingConsent(e.target.checked)}
-                                    className="mt-0.5 h-4 w-4 rounded border-[#E5E7EB]"
+                                    className="mt-1 h-4 w-4 rounded border-[#E5E7EB]"
                                   />
                                   <label htmlFor="vis-consent" className="cursor-pointer text-[13px] text-[#525866]">
                                     I consent to sharing my details listed above with{' '}
@@ -1488,7 +1470,7 @@ export function PublicCalendarPage({
                                   </label>
                                 </div>
                                 {bookingFieldErrors.consent && (
-                                  <p role="alert" className="mt-1.5 text-[13px] font-medium text-[#DC2626]">
+                                  <p role="alert" className="mt-2 text-[13px] font-medium text-[#DC2626]">
                                     {bookingFieldErrors.consent}
                                   </p>
                                 )}
@@ -1511,48 +1493,48 @@ export function PublicCalendarPage({
                                 Confirm your appointment
                               </h3>
                               <dl className="divide-y divide-[#F2F4F7] rounded-[12px] border border-[#E5E7EB]">
-                                <div className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
+                                <div className="flex items-start justify-between gap-4 px-4 py-4 text-[13px]">
                                   <dt className="text-[#525866]">Date &amp; time</dt>
                                   <dd className="max-w-[60%] text-right font-mono font-medium text-[#111315]">
                                     {formatDate(selectedDate)} {selectedTime} {timeZoneName}{localSlot(selectedDate,selectedTime)}
                                   </dd>
                                 </div>
-                                <div className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
+                                <div className="flex items-start justify-between gap-4 px-4 py-4 text-[13px]">
                                   <dt className="text-[#525866]">Exhibitor / stand</dt>
                                   <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
                                     {activeBookingProfile.companyName} · Stand {activeBookingProfile.standNumber}
                                   </dd>
                                 </div>
-                                <div className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
+                                <div className="flex items-start justify-between gap-4 px-4 py-4 text-[13px]">
                                   <dt className="text-[#525866]">Meeting rep + location</dt>
                                   <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
                                     {selectedRep || activeBookingProfile.representatives[0] || 'Stand Lead'} ·{' '}
                                     {activeBookingProfile.meetingLocation}
                                   </dd>
                                 </div>
-                                <div className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
+                                <div className="flex items-start justify-between gap-4 px-4 py-4 text-[13px]">
                                   <dt className="text-[#525866]">Visitor</dt>
                                   <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
-                                    {visitorName.trim()} · {visitorEmail.trim()}
+                                    {cleanName(visitorName)} · {cleanEmail(visitorEmail)}
                                   </dd>
                                 </div>
-                                <div className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
+                                <div className="flex items-start justify-between gap-4 px-4 py-4 text-[13px]">
                                   <dt className="text-[#525866]">Company</dt>
                                   <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
                                     {visitorCompany.trim()}
                                     {visitorJobTitle.trim() ? ` · ${visitorJobTitle.trim()}` : ''}
                                   </dd>
                                 </div>
-                                {visitorPhone.trim() && (
-                                  <div className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
+                                {cleanPhone(visitorPhone) && (
+                                  <div className="flex items-start justify-between gap-4 px-4 py-4 text-[13px]">
                                     <dt className="text-[#525866]">Phone</dt>
                                     <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
-                                      {visitorPhone.trim()}
+                                      {cleanPhone(visitorPhone)}
                                     </dd>
                                   </div>
                                 )}
                                 {visitorNotes.trim() && (
-                                  <div className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
+                                  <div className="flex items-start justify-between gap-4 px-4 py-4 text-[13px]">
                                     <dt className="text-[#525866]">Topic</dt>
                                     <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
                                       {visitorNotes.trim()}
@@ -1561,10 +1543,10 @@ export function PublicCalendarPage({
                                 )}
                               </dl>
 
-                              <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F9FAFB] p-3 text-[12px] leading-relaxed text-[#525866]">
+                              <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F9FAFB] p-4 text-[12px] leading-relaxed text-[#525866]">
                                 <strong className="font-semibold text-[#111315]">Consent confirmed.</strong>{' '}
                                 {activeBookingProfile.companyName} will receive your details listed above to run this
-                                meeting; a confirmation is emailed to {visitorEmail.trim() || 'your email'}.{' '}
+                                meeting; a confirmation is emailed to {cleanEmail(visitorEmail) || 'your email'}.{' '}
                                 {activeBookingProfile.cancellationPolicy && (
                                   <>
                                     {' '}
@@ -1576,7 +1558,7 @@ export function PublicCalendarPage({
                             </div>
                           )}
 
-                          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                             <div className="flex items-center gap-2">
                               {bookingStep !== 'datetime' ? (
                                 <Button
@@ -1616,8 +1598,8 @@ export function PublicCalendarPage({
                       </div>
                     ) : visitorSession && !editingSession ? (
                       /* Returning Exhibition Visitor 1-Tap QR Session (§14) */
-                      <div className="p-5 rounded-[16px] border border-[#E5E7EB] bg-[#F6F7F9] space-y-4">
-                        <div className="flex items-start justify-between gap-3">
+                      <div className="p-4 rounded-[16px] border border-[#E5E7EB] bg-[#F6F7F9] space-y-4">
+                        <div className="flex items-start justify-between gap-2">
                           <div>
                             <SemanticStatus tone="info" label="Reusable exhibition pass active" />
                             <h3 className="font-display text-[19px] font-semibold text-[#111315] mt-2">
@@ -1631,7 +1613,7 @@ export function PublicCalendarPage({
                           <UserCheck className="w-6 h-6 text-[#2563EB] shrink-0" />
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-[12px] bg-white border border-[#E5E7EB] text-[13px]">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-4 rounded-[12px] bg-white border border-[#E5E7EB] text-[13px]">
                           <div>
                             <span className="text-[12px] text-[#5B6270] block">Visitor</span>
                             <span className="font-medium text-[#111315]">{visitorSession.fullName}</span>
@@ -1648,7 +1630,7 @@ export function PublicCalendarPage({
                             <span className="font-mono text-[12px] text-[#111315]">{visitorSession.email}</span>
                           </div>
                           <div>
-                            <label className="text-[13px] text-[#5B6270] block mb-0.5" htmlFor="qr-topic-return">
+                            <label className="text-[13px] text-[#5B6270] block mb-1" htmlFor="qr-topic-return">
                               Topic of interest
                             </label>
                             <select
@@ -1666,7 +1648,7 @@ export function PublicCalendarPage({
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2.5">
+                        <div className="flex flex-wrap items-center gap-2">
                           <Button
                             type="button"
                             variant="primary"
@@ -1696,7 +1678,7 @@ export function PublicCalendarPage({
                     ) : (
                       /* First-time or Editing Visitor Stand QR Check-In Form (§14) */
                       <form onSubmit={handleQrFormSubmit} className="space-y-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div>
                             <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="qr-name">
                               Full name *
@@ -1708,7 +1690,7 @@ export function PublicCalendarPage({
                               value={visitorName}
                               onChange={(e) => setVisitorName(e.target.value)}
                               placeholder="Lina Al-Harbi"
-                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                              className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                             />
                           </div>
                           <div>
@@ -1722,7 +1704,7 @@ export function PublicCalendarPage({
                               value={visitorEmail}
                               onChange={(e) => setVisitorEmail(e.target.value)}
                               placeholder="name@company.com"
-                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                              className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                             />
                           </div>
                           <div>
@@ -1735,7 +1717,7 @@ export function PublicCalendarPage({
                               value={visitorCompany}
                               onChange={(e) => setVisitorCompany(e.target.value)}
                               placeholder="Red Sea Executive Jets"
-                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                              className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                             />
                           </div>
                           <div>
@@ -1747,7 +1729,7 @@ export function PublicCalendarPage({
                               value={visitorJobTitle}
                               onChange={(e) => setVisitorJobTitle(e.target.value)}
                               placeholder="Technical Operations Manager"
-                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                              className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                             />
                           </div>
                           <div>
@@ -1759,7 +1741,7 @@ export function PublicCalendarPage({
                               value={visitorPhone}
                               onChange={(e) => setVisitorPhone(e.target.value)}
                               placeholder="+966 50 000 0000"
-                              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                              className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                             />
                           </div>
                           <div>
@@ -1770,7 +1752,7 @@ export function PublicCalendarPage({
                               id="qr-topic"
                               value={qrInterest}
                               onChange={(e) => setQrInterest(e.target.value)}
-                              className="w-full h-10 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                              className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
                             >
                               <option value="Product enquiry">Product enquiry</option>
                               <option value="Partnership / distribution">Partnership / distribution</option>
@@ -1781,12 +1763,12 @@ export function PublicCalendarPage({
                           </div>
                         </div>
 
-                        <label className="flex items-start gap-2.5 p-3 rounded-[10px] bg-[#F6F7F9] border border-[#E5E7EB] text-[13px] text-[#525866] cursor-pointer">
+                        <label className="flex items-start gap-2 p-4 rounded-[10px] bg-[#F6F7F9] border border-[#E5E7EB] text-[13px] text-[#525866] cursor-pointer">
                           <input
                             type="checkbox"
                             checked={qrConsent}
                             onChange={(e) => setQrConsent(e.target.checked)}
-                            className="mt-0.5 rounded border-[#D1D5DB]"
+                            className="mt-1 rounded border-[#D1D5DB]"
                           />
                           <span>
                             I consent to share my contact details with{' '}
@@ -1795,7 +1777,7 @@ export function PublicCalendarPage({
                           </span>
                         </label>
 
-                        <div className="flex flex-wrap items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-2">
                           <Button type="submit" variant="primary" loading={submittingBooking}>
                             <QrCode className="w-4 h-4" />
                             {submittingBooking ? 'Recording check-in...' : 'Check in & share details'}
@@ -1813,7 +1795,7 @@ export function PublicCalendarPage({
                   {/* Right Column: Live Confirmation, QR Pass, .ics & Email Preview */}
                   <div className="lg:col-span-4 space-y-4">
                     {confirmedAppointment ? (
-                      <div className="rounded-[16px] border border-[#BBF7D0] bg-[#F0FDF4]/60 p-5 space-y-4">
+                      <div className="rounded-[16px] border border-[#BBF7D0] bg-[#F0FDF4]/60 p-4 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <SemanticStatus tone="success" label="Appointment confirmed" />
                           <span className="font-mono text-[12px] font-medium tabular-nums text-[#111315]">
@@ -1822,7 +1804,7 @@ export function PublicCalendarPage({
                         </div>
 
                         {/* Booking reference + confirmation */}
-                        <div className="flex items-center justify-between gap-3 rounded-[10px] border border-[#BBF7D0] bg-white p-3 text-[12px]">
+                        <div className="flex items-center justify-between gap-2 rounded-[10px] border border-[#BBF7D0] bg-white p-4 text-[12px]">
                           <div className="min-w-0">
                             <div className="font-medium text-[#525866]">Booking reference</div>
                             <div className="font-mono text-[14px] font-semibold text-[#111315] break-all">
@@ -1848,8 +1830,7 @@ export function PublicCalendarPage({
                               }
                             }}
                           >
-                            {copiedBookingRef ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                            {copiedBookingRef ? 'Copied' : 'Copy'}
+                            <Confirmation done={copiedBookingRef} icon={Copy} success="Copied">Copy</Confirmation>
                           </Button>
                         </div>
 
@@ -1859,7 +1840,7 @@ export function PublicCalendarPage({
                             size={88}
                             label={`Appointment pass ${confirmedAppointment.passCode}`}
                           />
-                          <div className="min-w-0 space-y-1 text-[12px] text-[#525866]">
+                          <div className="min-w-0 space-y-2 text-[12px] text-[#525866]">
                             <div className="text-[14px] font-semibold text-[#111315] truncate">
                               {confirmedAppointment.companyName}
                             </div>
@@ -1881,8 +1862,8 @@ export function PublicCalendarPage({
                           Download calendar invite (.ics)
                         </Button>
 
-                        <div className="p-3.5 rounded-[12px] bg-white border border-[#E5E7EB] space-y-1.5 text-[12px]">
-                          <div className="flex items-center gap-1.5 font-medium text-[#111315]">
+                        <div className="p-4 rounded-[12px] bg-white border border-[#E5E7EB] space-y-2 text-[12px]">
+                          <div className="flex items-center gap-2 font-medium text-[#111315]">
                             <Mail className="w-3.5 h-3.5 text-[#2563EB]" />
                             <span>Confirmation email (preview)</span>
                           </div>
@@ -1892,14 +1873,14 @@ export function PublicCalendarPage({
                           <p className="text-[#525866] leading-relaxed">
                             Your meeting at Stand {confirmedAppointment.standNumber} ({confirmedAppointment.meetingLocation}) with {confirmedAppointment.assignedRep} is confirmed. Pass code: {confirmedAppointment.passCode}.
                           </p>
-                          <p className="border-t border-[#F2F4F7] pt-1.5 text-[#5B6270] leading-relaxed">
+                          <p className="border-t border-[#F2F4F7] pt-2 text-[#5B6270] leading-relaxed">
                             Demo build: this confirmation is written to the in-app notification log. No external
                             email is sent until a mail provider is connected.
                           </p>
                         </div>
                       </div>
                     ) : qrCheckInDone ? (
-                      <div className="rounded-[16px] border border-[#BBF7D0] bg-[#F0FDF4]/60 p-5 space-y-3">
+                      <div className="rounded-[16px] border border-[#BBF7D0] bg-[#F0FDF4]/60 p-4 space-y-2">
                         <SemanticStatus tone="success" label="Stand check-in recorded" />
                         <h3 className="font-display text-[17px] font-semibold text-[#111315]">
                           Details shared with {qrCheckInDone.companyName}
@@ -1912,7 +1893,7 @@ export function PublicCalendarPage({
                         </p>
                       </div>
                     ) : (
-                      <div className="rounded-[16px] border border-[#E5E7EB] bg-[#F6F7F9] p-5 space-y-4">
+                      <div className="rounded-[16px] border border-[#E5E7EB] bg-[#F6F7F9] p-4 space-y-4">
                         <div className="flex items-center justify-between">
                           <span className="text-[12px] font-semibold text-[#111315]">
                             Stand QR & Visitor Pass
@@ -1949,7 +1930,7 @@ export function PublicCalendarPage({
           widthClass="w-[min(94vw,560px)]"
         >
           {activationReview && (
-            <div className="h-full space-y-5 overflow-y-auto p-6 text-[13px]">
+            <div className="h-full space-y-4 overflow-y-auto p-6 text-[13px]">
               <div>
                 <p className="text-[12px] font-semibold uppercase tracking-wide text-[#525866]">
                   Exhibitor workspace activation
@@ -1960,44 +1941,44 @@ export function PublicCalendarPage({
               </div>
 
               <dl className="divide-y divide-[#F2F4F7] rounded-[12px] border border-[#E5E7EB]">
-                <div className="flex items-start justify-between gap-4 px-4 py-3">
+                <div className="flex items-start justify-between gap-4 px-4 py-4">
                   <dt className="text-[#525866]">Exhibition</dt>
                   <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
                     {activationReview.name}
                   </dd>
                 </div>
-                <div className="flex items-start justify-between gap-4 px-4 py-3">
+                <div className="flex items-start justify-between gap-4 px-4 py-4">
                   <dt className="text-[#525866]">Dates</dt>
                   <dd className="max-w-[60%] text-right font-medium text-[#111315]">
                     {formatMonthBadge(activationReview.startDate).full} –{' '}
                     {formatMonthBadge(activationReview.endDate).full}
                   </dd>
                 </div>
-                <div className="flex items-start justify-between gap-4 px-4 py-3">
+                <div className="flex items-start justify-between gap-4 px-4 py-4">
                   <dt className="text-[#525866]">Venue</dt>
                   <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
                     {activationReview.venue}, {activationReview.city}, {activationReview.country}
                   </dd>
                 </div>
-                <div className="flex items-start justify-between gap-4 px-4 py-3">
+                <div className="flex items-start justify-between gap-4 px-4 py-4">
                   <dt className="text-[#525866]">Organiser</dt>
                   <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
                     {activationReview.organiserName}
                   </dd>
                 </div>
-                <div className="flex items-start justify-between gap-4 px-4 py-3">
+                <div className="flex items-start justify-between gap-4 px-4 py-4">
                   <dt className="text-[#525866]">Your organisation</dt>
                   <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
                     {profile?.organisationName || 'Your organisation'}
                   </dd>
                 </div>
-                <div className="flex items-start justify-between gap-4 px-4 py-3">
+                <div className="flex items-start justify-between gap-4 px-4 py-4">
                   <dt className="text-[#525866]">Stand number</dt>
                   <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">
                     {standInput || 'Pending allocation'}
                   </dd>
                 </div>
-                <div className="flex items-start justify-between gap-4 px-4 py-3">
+                <div className="flex items-start justify-between gap-4 px-4 py-4">
                   <dt className="text-[#525866]">Price</dt>
                   <dd className="text-right font-semibold text-[#111315]">USD 100 per event</dd>
                 </div>
@@ -2007,7 +1988,7 @@ export function PublicCalendarPage({
                 <h3 className="font-display text-[15px] font-semibold text-[#111315] mb-2">
                   What&rsquo;s included
                 </h3>
-                <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {[
                     'Stand preparation checklist + readiness tracking',
                     'Budget, expenses, and invoices register',
@@ -2019,7 +2000,7 @@ export function PublicCalendarPage({
                     'ROI reporting + post-show window',
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-2 text-[13px] text-[#525866]">
-                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#16A34A]" aria-hidden="true" />
+                      <Check className="mt-1 h-3.5 w-3.5 shrink-0 text-[#16A34A]" aria-hidden="true" />
                       {item}
                     </li>
                   ))}
@@ -2028,7 +2009,7 @@ export function PublicCalendarPage({
 
               <section
                 role="note"
-                className="rounded-[12px] border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-[13px] leading-relaxed text-[#B45309]"
+                className="rounded-[12px] border border-[#FDE68A] bg-[#FFFBEB] p-4 text-[13px] leading-relaxed text-[#B45309]"
               >
                 <strong className="font-semibold">Payment &amp; terms.</strong> The commercial term is{' '}
                 <strong className="font-semibold">USD 100 per exhibition workspace</strong>.{' '}
@@ -2040,11 +2021,11 @@ export function PublicCalendarPage({
                 approvals before committing.
               </section>
 
-              <details className="rounded-[12px] border border-[#E5E7EB] bg-[#F9FAFB] p-3">
+              <details className="rounded-[12px] border border-[#E5E7EB] bg-[#F9FAFB] p-4">
                 <summary className="cursor-pointer text-[12px] font-semibold text-[#111315]">
                   Key terms summary
                 </summary>
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] text-[#525866]">
+                <ul className="mt-2 list-disc space-y-2 pl-4 text-[13px] text-[#525866]">
                   <li>One USD 100 workspace per exhibition per exhibitor, unless otherwise confirmed in writing.</li>
                   <li>KAPT and organiser share arrangements follow published licence terms.</li>
                   <li>Rentals, stand construction, services, and exclusives are separate ordered items with their own terms.</li>
@@ -2054,12 +2035,12 @@ export function PublicCalendarPage({
               </details>
 
               <div className="pt-1">
-                <label className="flex items-start gap-2.5 text-[13px] text-[#525866]">
+                <label className="flex items-start gap-2 text-[13px] text-[#525866]">
                   <input
                     type="checkbox"
                     checked={activationConsent}
                     onChange={(event) => setActivationConsent(event.target.checked)}
-                    className="mt-0.5 h-4 w-4 rounded border-[#E5E7EB]"
+                    className="mt-1 h-4 w-4 rounded border-[#E5E7EB]"
                   />
                   <span>
                     I have reviewed the price, inclusions, payment/invoicing terms, cancellation, privacy, and
@@ -2089,17 +2070,17 @@ export function PublicCalendarPage({
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* Hero Discovery Header */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end rounded-[20px] border border-[#E5E7EB] bg-linear-to-br from-white via-white to-[#FEF3C7] p-5 sm:p-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end rounded-[20px] border border-[#E5E7EB] bg-linear-to-br from-white via-white to-[#FEF3C7] p-4 sm:p-6">
         <div className="lg:col-span-8">
           <p className="text-[13px] font-medium text-[#525866]">
             Global Exhibition Discovery Calendar
           </p>
-          <h1 className="font-display text-[32px] sm:text-[42px] font-semibold tracking-[-0.03em] leading-[1.1] text-[#111315] mt-2 [text-wrap:balance]">
+          <h1 className="kapt-reveal font-display text-[32px] sm:text-[42px] font-semibold tracking-[-0.03em] leading-[1.1] text-[#111315] mt-2 [text-wrap:balance]">
             Your next exhibition starts here.
           </h1>
-          <p className="text-base leading-relaxed text-[#525866] mt-3 max-w-2xl">
+          <p className="text-base leading-relaxed text-[#525866] mt-4 max-w-2xl">
             Discover exhibitions, verify organiser partnerships, and launch your exhibitor workspace in one search.
           </p>
         </div>
@@ -2118,7 +2099,7 @@ export function PublicCalendarPage({
 
       {/* Search & Multi-Facet Filter Bar */}
       <SurfaceCard padding="p-4">
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-[#5B6270] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <Input
@@ -2127,11 +2108,11 @@ export function PublicCalendarPage({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search exhibitions by name, city, venue, or industry..."
               aria-label="Search exhibitions"
-              className="w-full h-10 pl-10 pr-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#111315] placeholder:text-[#5B6270] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+              className="w-full h-10 pl-8 pr-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#111315] placeholder:text-[#5B6270] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <ToolbarDropdown
               icon={<MapPin className="w-3.5 h-3.5" />}
               label="Filter by country"
@@ -2157,7 +2138,7 @@ export function PublicCalendarPage({
               aria-label="Sort exhibitions"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as 'date' | 'name' | 'country')}
-              className="min-h-11 px-2.5 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px] font-medium text-[#111315] focus:outline-none focus:ring-2 focus:ring-[#111315]"
+              className="min-h-11 px-2 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px] font-medium text-[#111315] focus:outline-none focus:ring-2 focus:ring-[#111315]"
             >
               <option value="date">Sort: Date</option>
               <option value="name">Sort: Name</option>
@@ -2173,7 +2154,7 @@ export function PublicCalendarPage({
                 key={chip.id}
                 type="button"
                 onClick={chip.clear}
-                className="inline-flex min-h-11 items-center gap-1 rounded-full border border-[#E5E7EB] bg-white px-3 text-[12px] font-medium text-[#525866] hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-4 text-[12px] font-medium text-[#525866] hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
               >
                 {chip.label}
                 <span aria-hidden="true">×</span>
@@ -2200,7 +2181,7 @@ export function PublicCalendarPage({
       {copyNotice && (
         <div
           role="alert"
-          className="p-3 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#B91C1C]"
+          className="p-4 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#B91C1C]"
         >
           Could not copy automatically. Select the text and copy it manually.
         </div>
@@ -2208,10 +2189,10 @@ export function PublicCalendarPage({
 
       {/* Loading State */}
       {loadError ? <LoadFailure error={loadError} retry={loadExhibitions} /> : loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {Array.from({ length: getSkeletonCount() }, (_, n) => (
             <SurfaceCard key={n} className="h-56 animate-pulse flex flex-col justify-between">
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <div className="h-4 w-24 bg-[#F2F4F7] rounded" />
                 <div className="h-6 w-3/4 bg-[#F2F4F7] rounded" />
                 <div className="h-4 w-1/2 bg-[#F2F4F7] rounded" />
@@ -2221,9 +2202,9 @@ export function PublicCalendarPage({
           ))}
         </div>
       ) : filteredExhibitions.length === 0 ? (
-        <SurfaceCard className="py-12 text-center space-y-4">
+        <SurfaceCard className="py-6 text-center space-y-4">
           <CalendarIcon className="w-8 h-8 text-[#5B6270] mx-auto" />
-          <div className="space-y-1">
+          <div className="space-y-2">
             <h2 className="font-display text-[18px] font-semibold text-[#111315]">
               {exhibitions.length === 0
                 ? 'No published exhibitions yet'
@@ -2235,7 +2216,7 @@ export function PublicCalendarPage({
                 : 'Clear your search query or reset country, industry, and date filters.'}
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             {exhibitions.length > 0 && (
               <Button
                 variant="secondary"
@@ -2257,13 +2238,13 @@ export function PublicCalendarPage({
           </div>
         </SurfaceCard>
       ) : viewMode === 'list' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredExhibitions.map((ex) => {
             const fmt = formatMonthBadge(ex.startDate);
             return (
               <MovingRow as="SurfaceCard" key={ex.id}>
-                <SurfaceCard
-                  padding="p-5"
+                <SurfaceCard style={sharedCard(ex.id)}
+                  padding="p-4"
                   className="flex flex-col justify-between hover:border-[#111315]/25 transition-colors"
                 >
                   <div
@@ -2271,7 +2252,7 @@ export function PublicCalendarPage({
                     className="cursor-pointer"
                   >
                     <div className="flex items-start justify-between gap-4 mb-4">
-                      <div className="px-3 py-2 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/80 text-center min-w-[56px]">
+                      <div className="px-4 py-2 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/80 text-center min-w-[56px]">
                         <div className="text-[12px] font-semibold text-[#525866] tracking-wide">
                           {fmt.month}
                         </div>
@@ -2282,7 +2263,7 @@ export function PublicCalendarPage({
 
                       <div className="text-right text-[12px] text-[#525866]">
                         <div>{ex.industry}</div>
-                        <div className="text-[#5B6270] mt-0.5 tabular-nums">
+                        <div className="text-[#5B6270] mt-1 tabular-nums">
                           {formatNumber(ex.expectedExhibitors)} exhibitors
                         </div>
                       </div>
@@ -2294,12 +2275,12 @@ export function PublicCalendarPage({
 
                     <div className="text-[13px] text-[#525866] mt-2">
                       <span>{ex.city}, {ex.country}</span>
-                      <span aria-hidden="true" className="mx-1.5">·</span>
+                      <span aria-hidden="true" className="mx-2">·</span>
                       <span>{ex.venue}</span>
                     </div>
                   </div>
 
-                  <div className="mt-5 pt-4 border-t border-[#F2F4F7] flex items-center justify-between gap-2">
+                  <div className="mt-4 pt-4 border-t border-[#F2F4F7] flex items-center justify-between gap-2">
                     <SemanticStatus
                       tone={ex.partnershipVerified ? 'success' : 'neutral'}
                       label={ex.partnershipVerified ? 'Official Partner' : ex.status}
@@ -2307,7 +2288,7 @@ export function PublicCalendarPage({
                     <UiButton variant="outline" size="sm"
                       type="button"
                       onClick={() => openExhibition(ex)}
-                      className="inline-flex min-h-11 items-center gap-1 text-[13px] font-medium text-[#111315] hover:underline cursor-pointer"
+                      className="inline-flex min-h-11 items-center gap-2 text-[13px] font-medium text-[#111315] hover:underline cursor-pointer"
                     >
                       Exhibition details
                       <ArrowRight className="w-3.5 h-3.5" />

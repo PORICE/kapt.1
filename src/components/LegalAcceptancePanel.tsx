@@ -90,7 +90,7 @@ export function LegalAcceptancePanel({
                 type="button"
                 onClick={() => setTab(id)}
                 aria-pressed={active}
-                className={`inline-flex min-h-[44px] flex-1 items-center justify-center rounded-[10px] border px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-1 ${
+                className={`inline-flex min-h-[44px] flex-1 items-center justify-center rounded-[10px] border px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-1 ${
                   active
                     ? 'border-[#111315] bg-[#111315] text-white'
                     : 'border-[#E5E7EB] bg-white text-[#111315] hover:bg-[#F2F4F7]'
@@ -108,12 +108,12 @@ export function LegalAcceptancePanel({
         <LegalDocumentView document={document} />
 
         <div className="mt-6 rounded-[12px] border border-[#E5E7EB] bg-[#F9FAFB] p-4">
-          <label className="flex items-start gap-2.5 text-[13px] text-[#525866]">
+          <label className="flex items-start gap-2 text-[13px] text-[#525866]">
             <input
               type="checkbox"
               checked={accepted}
               onChange={(event) => setAccepted(event.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-[#E5E7EB] accent-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+              className="mt-1 h-4 w-4 rounded border-[#E5E7EB] accent-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
             />
             <span>
               I have read the Terms of Service (version {termsVersion}) and the Privacy Policy (version{' '}

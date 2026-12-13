@@ -307,7 +307,7 @@ export function OnboardingView({
       </div>
 
       {/* Progress */}
-      <ol aria-label="Onboarding progress" className="flex items-center gap-3 text-[13px]">
+      <ol aria-label="Onboarding progress" className="flex items-center gap-2 text-[13px]">
         {[
           { n: 1, label: 'Role', id: 'role' },
           { n: 2, label: 'Organisation', id: 'details' },
@@ -352,20 +352,20 @@ export function OnboardingView({
                       : 'bg-white border-[#E5E7EB]/85 hover:border-[#111315]/30'
                   }`}
                 >
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="p-2.5 rounded-[10px] bg-[#F6F7F9] border border-[#E5E7EB]/70">{r.icon}</span>
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="p-2 rounded-[10px] bg-[#F6F7F9] border border-[#E5E7EB]/70">{r.icon}</span>
                     <span className="text-[12px] text-[#525866]">{r.commercial}</span>
                   </div>
                   <div className="font-display text-[17px] font-semibold text-[#111315]">{r.title}{active && <span className="ml-2 text-sm font-medium">✓ Selected</span>}</div>
-                  <p className="text-base text-[#525866] mt-1.5 leading-relaxed">{r.subtitle}</p>
+                  <p className="text-base text-[#525866] mt-2 leading-relaxed">{r.subtitle}</p>
                 </Radio.Item>
               );
             })}
             </RadioGroup>
             {/* Visitor path is deliberately distinct from a selectable role. */}
-            <div className="md:col-span-2 rounded-[20px] border border-dashed border-[#E5E7EB] bg-[#F9FAFB] p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="md:col-span-2 rounded-[20px] border border-dashed border-[#E5E7EB] bg-[#F9FAFB] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
-                <div className="flex items-center gap-2.5 mb-1">
+                <div className="flex items-center gap-2 mb-1">
                   <span className="p-2 rounded-[10px] bg-white border border-[#E5E7EB]/70">
                     <Compass className="w-5 h-5 text-[#111315]" aria-hidden="true" />
                   </span>
@@ -396,13 +396,13 @@ export function OnboardingView({
 
       {step === 'details' && (
         <SurfaceCard>
-          <form onSubmit={goToReview} className="space-y-5" noValidate>
+          <form onSubmit={goToReview} className="space-y-4" noValidate>
             <p className="text-[13px] text-[#525866]">
               Contact details are stored in a private, owner-only subcollection.
             </p>
 
             {errorMsg && (
-              <div role="alert" className="p-3 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#DC2626]">
+              <div role="alert" className="p-4 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#DC2626]">
                 {errorMsg}
               </div>
             )}
@@ -413,7 +413,7 @@ export function OnboardingView({
                   id="onb-name"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315] aria-[invalid=true]:border-[#DC2626]"
+                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315] aria-[invalid=true]:border-[#DC2626]"
                   {...fieldControlProps('onb-name', { error: fieldErrors.displayName })}
                 />
               </Field>
@@ -424,7 +424,7 @@ export function OnboardingView({
                   value={organisationName}
                   onChange={(e) => setOrganisationName(e.target.value)}
                   placeholder="e.g. Acme Manufacturing Ltd"
-                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                   {...fieldControlProps('onb-org', { error: fieldErrors.organisationName })}
                 />
               </Field>
@@ -434,7 +434,7 @@ export function OnboardingView({
                   id="onb-country"
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
-                  className="w-full h-10 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                   {...fieldControlProps('onb-country', { error: fieldErrors.country })}
                 >
                   {!COUNTRIES.includes(country) && country ? (
@@ -455,7 +455,7 @@ export function OnboardingView({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+254 700 000 000"
-                  className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                   {...fieldControlProps('onb-phone', { error: fieldErrors.phone })}
                 />
               </Field>
@@ -468,7 +468,7 @@ export function OnboardingView({
                     value={website}
                     onChange={(e) => setWebsite(e.target.value)}
                     placeholder="https://company.com"
-                    className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                     {...fieldControlProps('onb-web', { error: fieldErrors.website })}
                   />
                 </Field>
@@ -481,20 +481,20 @@ export function OnboardingView({
                     value={serviceLocations}
                     onChange={(e) => setServiceLocations(e.target.value)}
                     placeholder="Nairobi, Dubai, Johannesburg"
-                    className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                   />
                 </Field>
               )}
             </div>
 
             <div className="pt-1">
-              <div className="flex items-start gap-2.5 text-[13px] text-[#525866]">
+              <div className="flex items-start gap-2 text-[13px] text-[#525866]">
                 <input
                   id="onb-consent"
                   type="checkbox"
                   checked={consentAccepted}
                   onChange={(e) => setConsentAccepted(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-[#E5E7EB] accent-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+                  className="mt-1 h-4 w-4 rounded border-[#E5E7EB] accent-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
                 />
                 <span>
                   <label htmlFor="onb-consent" className="cursor-pointer">
@@ -520,7 +520,7 @@ export function OnboardingView({
                 </span>
               </div>
               {fieldErrors.consent && (
-                <p role="alert" className="mt-1.5 text-[13px] font-medium text-[#DC2626]">
+                <p role="alert" className="mt-2 text-[13px] font-medium text-[#DC2626]">
                   {fieldErrors.consent}
                 </p>
               )}
@@ -542,10 +542,10 @@ export function OnboardingView({
 
       {step === 'review' && (
         <SurfaceCard>
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-4">
             <h2 className="font-display text-[18px] font-semibold text-[#111315]">Review your details</h2>
             {errorMsg && (
-              <div role="alert" className="p-3 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#DC2626]">
+              <div role="alert" className="p-4 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#DC2626]">
                 {errorMsg}
               </div>
             )}
@@ -568,7 +568,7 @@ export function OnboardingView({
                   )})`,
                 },
               ].map((row) => (
-                <div key={row.label} className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
+                <div key={row.label} className="flex items-start justify-between gap-4 px-4 py-4 text-[13px]">
                   <dt className="text-[#525866]">{row.label}</dt>
                   <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">{row.value}</dd>
                 </div>
@@ -612,7 +612,7 @@ export function OnboardingView({
           ) : (
             <LegalDocumentView document={legalDocs.privacy} />
           )}
-          <p className="mt-6 rounded-[10px] border border-[#E5E7EB] bg-[#F9FAFB] p-3 text-[13px] leading-relaxed text-[#525866]">
+          <p className="mt-6 rounded-[10px] border border-[#E5E7EB] bg-[#F9FAFB] p-4 text-[13px] leading-relaxed text-[#525866]">
             The version shown here is the version currently in force. When you accept, the version and a
             server-generated timestamp are recorded on your account, and we keep the record so the acceptance can
             be shown to you later.

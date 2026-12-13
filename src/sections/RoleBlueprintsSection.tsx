@@ -90,9 +90,9 @@ export function RoleBlueprintsSection() {
       </div>
 
       {/* Role specification bar (clean unboxed metadata) */}
-      <SurfaceCard padding="p-5">
+      <SurfaceCard padding="p-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
+          <div className="space-y-2">
             <div className="text-[13px] text-[#525866]">
               <span>{roleMeta.accountModel}</span>
               <span aria-hidden="true" className="mx-2">·</span>
@@ -109,7 +109,7 @@ export function RoleBlueprintsSection() {
       {/* Interactive preview frame styled like the reference shell */}
       <div className="rounded-[24px] border border-[#E5E7EB] bg-[#F6F7F9] p-4 sm:p-6 shadow-[0_4px_20px_rgba(17,19,21,0.04)]">
         {/* Simulated workspace top bar */}
-        <div className="bg-white rounded-[16px] border border-[#E5E7EB]/85 px-5 h-14 flex items-center justify-between gap-6 mb-5">
+        <div className="bg-white rounded-[16px] border border-[#E5E7EB]/85 px-4 h-14 flex items-center justify-between gap-6 mb-4">
           <KaptLogo
             size="sm"
             variant={
@@ -120,11 +120,11 @@ export function RoleBlueprintsSection() {
                 : 'default'
             }
           />
-          <div className="hidden min-w-0 overflow-x-auto md:flex items-center gap-1">
+          <div className="hidden min-w-0 overflow-x-auto md:flex items-center gap-2">
             {roleMeta.primaryNav.map((item, idx) => (
               <span
                 key={item}
-                className={`px-3 py-1.5 rounded-[8px] text-[12px] font-medium whitespace-nowrap ${
+                className={`px-4 py-2 rounded-[8px] text-[12px] font-medium whitespace-nowrap ${
                   idx === 0 ? 'bg-[#111315] text-white' : 'text-[#525866]'
                 }`}
               >
@@ -157,33 +157,33 @@ export function RoleBlueprintsSection() {
                   onChange={(e) => setCalendarSearch(e.target.value)}
                   placeholder="Search exhibitions..."
                   aria-label="Search exhibitions"
-                  className="w-full h-10 pl-9 pr-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#111315] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                  className="w-full h-10 pl-8 pr-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#111315] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                 />
               </div>
             </SurfaceCard>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {exhibitions.map((ex) => (
-                <SurfaceCard key={ex.name} padding="p-5" className="flex flex-col justify-between">
+                <SurfaceCard key={ex.name} padding="p-4" className="flex flex-col justify-between">
                   <div>
-                    <div className="flex items-center justify-between text-[12px] text-[#525866] mb-3">
+                    <div className="flex items-center justify-between text-[12px] text-[#525866] mb-4">
                       <span className="font-mono font-semibold text-[#111315]">{ex.date}</span>
                       <span>{ex.industry}</span>
                     </div>
                     <h4 className="font-display text-[17px] font-semibold text-[#111315] leading-snug">
                       {ex.name}
                     </h4>
-                    <div className="flex items-center gap-1.5 text-[13px] text-[#525866] mt-2">
+                    <div className="flex items-center gap-2 text-[13px] text-[#525866] mt-2">
                       <MapPin className="w-3.5 h-3.5 shrink-0" />
                       <span>{ex.location}</span>
                     </div>
                   </div>
-                  <div className="mt-5 pt-4 border-t border-[#F2F4F7] flex items-center justify-between">
+                  <div className="mt-4 pt-4 border-t border-[#F2F4F7] flex items-center justify-between">
                     <SemanticStatus
                       tone={ex.verified ? 'success' : 'neutral'}
                       label={ex.verified ? 'Official Partner' : 'Direct Access'}
                     />
-                    <span className="text-[13px] font-medium text-[#111315] inline-flex items-center gap-1">
+                    <span className="text-[13px] font-medium text-[#111315] inline-flex items-center gap-2">
                       View <ArrowRight className="w-3.5 h-3.5" />
                     </span>
                   </div>
@@ -200,7 +200,7 @@ export function RoleBlueprintsSection() {
                 <div className="text-[12px] text-[#525866]">
                   International Aviation Expo · Stand B12 · 126 days remaining
                 </div>
-                <div className="flex items-baseline justify-between mt-3 mb-4">
+                <div className="flex items-baseline justify-between mt-4 mb-4">
                   <h3 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[#111315]">
                     Exhibition readiness
                   </h3>
@@ -212,7 +212,7 @@ export function RoleBlueprintsSection() {
                   <div className="h-full w-[65%] kapt-hatch-emerald rounded-[6px]" />
                 </div>
 
-                <div className="space-y-2.5">
+                <div className="space-y-2">
                   {[
                     { task: 'Confirm stand construction quotation', status: 'Pending approval', tone: 'warning' as const },
                     { task: 'Reserve KAPT Exclusives Business package', status: 'Confirmed', tone: 'success' as const },
@@ -220,7 +220,7 @@ export function RoleBlueprintsSection() {
                   ].map((item) => (
                     <div
                       key={item.task}
-                      className="flex items-center justify-between py-2.5 border-b border-[#F2F4F7] last:border-b-0 text-[13px]"
+                      className="flex items-center justify-between py-2 border-b border-[#F2F4F7] last:border-b-0 text-[13px]"
                     >
                       <span className="text-[#111315] font-medium">{item.task}</span>
                       <SemanticStatus tone={item.tone} label={item.status} />
@@ -253,7 +253,7 @@ export function RoleBlueprintsSection() {
               { label: 'Available licences', value: '50', meta: '1 batch remaining' },
               { label: 'Organiser earnings (20%)', value: '$5,700', meta: 'Settles 1d pre-show' },
             ].map((kpi) => (
-              <SurfaceCard key={kpi.label} padding="p-5">
+              <SurfaceCard key={kpi.label} padding="p-4">
                 <div className="text-[13px] text-[#525866]">{kpi.label}</div>
                 <div className="font-display text-[32px] font-semibold tracking-[-0.03em] text-[#111315] tabular-nums mt-2">
                   {kpi.value}
@@ -277,7 +277,7 @@ export function RoleBlueprintsSection() {
                   </p>
                 </div>
               </div>
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {[
                   { builder: 'Stand Builder A', quote: '$5,000', commission: '$500', spec: 'Custom fabrication · Installation included' },
                   { builder: 'Stand Builder B', quote: '$5,800', commission: '$580', spec: 'Custom fabrication · Lighting included' },
@@ -285,7 +285,7 @@ export function RoleBlueprintsSection() {
                 ].map((b) => (
                   <div
                     key={b.builder}
-                    className="flex items-center justify-between py-2.5 border-b border-[#F2F4F7] last:border-b-0"
+                    className="flex items-center justify-between py-2 border-b border-[#F2F4F7] last:border-b-0"
                   >
                     <div>
                       <div className="text-[14px] font-medium text-[#111315]">{b.builder}</div>
@@ -315,7 +315,7 @@ export function RoleBlueprintsSection() {
                   </p>
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-3 gap-2">
                 {(['Essential', 'Business', 'Executive'] as const).map((pkg) => {
                   const active = selectedPackage === pkg;
                   return (
@@ -323,7 +323,7 @@ export function RoleBlueprintsSection() {
                       key={pkg}
                       type="button"
                       onClick={() => setSelectedPackage(pkg)}
-                      className={`p-3.5 rounded-[14px] border text-left transition-all cursor-pointer ${
+                      className={`p-4 rounded-[14px] border text-left transition-all cursor-pointer ${
                         active
                           ? 'bg-[#111315] text-white border-[#111315]'
                           : 'bg-[#F6F7F9] text-[#111315] border-[#E5E7EB] hover:bg-white'
@@ -369,7 +369,7 @@ export function RoleBlueprintsSection() {
                       setSelectedDate(d);
                       setBookingConfirmed(false);
                     }}
-                    className={`px-3.5 py-2 rounded-[10px] text-[13px] font-medium border cursor-pointer transition-colors ${
+                    className={`px-4 py-2 rounded-[10px] text-[13px] font-medium border cursor-pointer transition-colors ${
                       selectedDate === d
                         ? 'bg-[#111315] text-white border-[#111315]'
                         : 'bg-white text-[#111315] border-[#E5E7EB] hover:bg-[#F6F7F9]'
@@ -400,8 +400,8 @@ export function RoleBlueprintsSection() {
                 ))}
               </div>
 
-              <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <span className="text-[13px] text-[#525866] inline-flex items-center gap-1.5 tabular-nums">
+              <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span className="text-[13px] text-[#525866] inline-flex items-center gap-2 tabular-nums">
                   <Clock className="w-3.5 h-3.5" />
                   Selected: {selectedDate} · {selectedSlot} EAT · 30 min
                 </span>
@@ -425,7 +425,7 @@ export function RoleBlueprintsSection() {
             {/* Returning Visitor One-Tap QR Connect */}
             <SurfaceCard className="lg:col-span-5 flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between mb-4">
                   <span className="text-[12px] text-[#525866]">
                     Reusable visitor session · Stand B12
                   </span>
@@ -438,7 +438,7 @@ export function RoleBlueprintsSection() {
                   Share your saved business details with Exhibitor A in one tap.
                 </p>
 
-                <div className="mt-4 p-3.5 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB] flex items-center gap-3">
+                <div className="mt-4 p-4 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB] flex items-center gap-2">
                   <div className="w-9 h-9 rounded-full bg-[#111315] text-white text-[12px] font-semibold flex items-center justify-center shrink-0">
                     BW
                   </div>
@@ -472,7 +472,7 @@ export function RoleBlueprintsSection() {
               { title: 'KAPT Exclusives Inventory', metric: '94.2% utilisation', detail: 'Date-locked stock across 6 equipment categories' },
               { title: 'Billing & Audit Logs', metric: '$550,000 YTD', detail: 'Licences ($320k) · Rentals ($180k) · Commissions ($50k)' },
             ].map((mod) => (
-              <SurfaceCard key={mod.title} padding="p-5">
+              <SurfaceCard key={mod.title} padding="p-4">
                 <div className="flex items-center gap-2 text-[13px] text-[#525866]">
                   <Building2 className="w-4 h-4 text-[#111315]" />
                   <span>{mod.title}</span>

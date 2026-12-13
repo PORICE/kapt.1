@@ -138,7 +138,7 @@ export function StandMarketplacePanel({
   return (
     <div className="space-y-6">
       {awardNotice && (
-        <div className="rounded-[14px] bg-[#F0FDF4] border border-[#BBF7D0] p-4 text-[13px] text-[#15803D] flex items-center gap-2.5">
+        <div className="rounded-[14px] bg-[#F0FDF4] border border-[#BBF7D0] p-4 text-[13px] text-[#15803D] flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{awardNotice}</span>
         </div>
@@ -163,7 +163,7 @@ export function StandMarketplacePanel({
                 value={dimensions}
                 onChange={(e) => setDimensions(e.target.value)}
                 placeholder="e.g. 6m × 4m (Corner)"
-                className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
               />
             </div>
             <div>
@@ -176,7 +176,7 @@ export function StandMarketplacePanel({
                 value={budgetRange}
                 onChange={(e) => setBudgetRange(e.target.value)}
                 placeholder="$5,000 – $8,000"
-                className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
               />
             </div>
             <div>
@@ -191,7 +191,7 @@ export function StandMarketplacePanel({
                 value={preferences}
                 onChange={(e) => setPreferences(e.target.value)}
                 placeholder="Describe fascia branding, private meeting alcove, storage closet, and lighting..."
-                className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                className="w-full p-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
               />
             </div>
             <Button type="submit" variant="primary" className="w-full" loading={submitting}>
@@ -213,13 +213,13 @@ export function StandMarketplacePanel({
                 {projects.map((proj) => (
                   <MovingRow as="div" key={proj.id}>
                     <div
-                      className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                     >
                       <div>
                         <div className="font-semibold text-[#111315]">
                           {proj.partnerName} · {proj.exhibitionName}
                         </div>
-                        <div className="text-[12px] text-[#525866] mt-0.5 tabular-nums">
+                        <div className="text-[12px] text-[#525866] mt-1 tabular-nums">
                           Contract {formatMoney(proj.contractValue)} · Builder net{' '}
                           {formatMoney(proj.builderNetProceeds)} · KAPT commission (10%){' '}
                           {formatMoney(proj.commissionAmount)}
@@ -239,9 +239,9 @@ export function StandMarketplacePanel({
               subtitle="Compare verified stand builder quotations side-by-side and confirm your contractor."
             />
             {loading ? (
-              <div className="py-8 text-[13px] text-[#525866]">Loading briefs and quotations...</div>
+              <div className="py-6 text-[13px] text-[#525866]">Loading briefs and quotations...</div>
             ) : briefs.length === 0 ? (
-              <div className="py-8 text-center text-[13px] text-[#525866]">
+              <div className="py-6 text-center text-[13px] text-[#525866]">
                 No stand briefs submitted yet. Publish a brief on the left to request quotes.
               </div>
             ) : (
@@ -253,12 +253,12 @@ export function StandMarketplacePanel({
                       <div
                         className="rounded-[16px] border border-[#E5E7EB] p-4 space-y-4 bg-[#F6F7F9]/50"
                       >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
                             <div className="font-display text-[16px] font-semibold text-[#111315]">
                               {brief.exhibitionName} · {brief.standDimensions}
                             </div>
-                            <div className="text-[12px] text-[#525866] mt-0.5">
+                            <div className="text-[12px] text-[#525866] mt-1">
                               Budget {brief.budgetRange} · {brief.designPreferences}
                             </div>
                           </div>
@@ -279,12 +279,12 @@ export function StandMarketplacePanel({
                             Awaiting quotations from verified stand builders. Partners can submit a quote against this brief in their dashboard.
                           </div>
                         ) : (
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                             {briefQuotes.map((q) => {
                               const isAccepted = q.status === 'Accepted';
                               return (
                                 <MovingRow as="div" key={q.id}><div
-                                  className={`rounded-[14px] border p-3.5 bg-white flex flex-col justify-between gap-3 ${
+                                  className={`rounded-[14px] border p-4 bg-white flex flex-col justify-between gap-2 ${
                                     isAccepted ? 'border-[#16A34A]' : 'border-[#E5E7EB]'
                                   }`}
                                 >
@@ -351,7 +351,7 @@ export function StandMarketplacePanel({
           subtitle="Zero registration fees for builders · 10% commission applied only on awarded contracts."
         />
         {partners.length === 0 ? (
-          <div className="py-8 text-center text-[13px] text-[#525866]">
+          <div className="py-6 text-center text-[13px] text-[#525866]">
             No verified stand builders listed yet.
           </div>
         ) : (
@@ -359,25 +359,25 @@ export function StandMarketplacePanel({
             {partners.map((p) => (
               <MovingRow as="div" key={p.id}>
                 <div
-                  className="rounded-[16px] border border-[#E5E7EB] p-4 space-y-2.5 bg-white"
+                  className="rounded-[16px] border border-[#E5E7EB] p-4 space-y-2 bg-white"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="font-display text-[15px] font-semibold text-[#111315]">
                       {p.companyName}
                     </div>
-                    <span className="inline-flex items-center gap-1 text-[12px] font-mono text-[#111315] tabular-nums">
+                    <span className="inline-flex items-center gap-2 text-[12px] font-mono text-[#111315] tabular-nums">
                       <Star className="w-3.5 h-3.5 text-[#D97706] fill-[#D97706]" />
                       {p.rating.toFixed(1)}
                     </span>
                   </div>
-                  <div className="text-[12px] text-[#525866] flex items-center gap-1.5">
+                  <div className="text-[12px] text-[#525866] flex items-center gap-2">
                     <MapPin className="w-3.5 h-3.5 shrink-0" />
                     <span>{p.serviceLocations}</span>
                   </div>
                   <div className="text-[12px] text-[#111315] font-medium">{p.capabilities}</div>
                   <p className="text-[13px] text-[#525866] leading-relaxed">{p.portfolioHighlight}</p>
                   <div className="pt-2 border-t border-[#F2F4F7] flex items-center justify-between text-[12px] text-[#5B6270] tabular-nums">
-                    <span className="inline-flex items-center gap-1 text-[#15803D] font-medium">
+                    <span className="inline-flex items-center gap-2 text-[#15803D] font-medium">
                       <ShieldCheck className="w-3.5 h-3.5" />
                       Verified Partner
                     </span>

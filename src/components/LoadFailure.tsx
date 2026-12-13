@@ -5,7 +5,7 @@ export function LoadFailure({error,retry}:{error:string;retry:()=>void}) {
     : /offline|network|connect|unavailable/i.test(error)
       ? 'Check your connection, then retry.'
       : 'The data could not be loaded. Retry or contact support if the problem continues.'
-  return <div role="alert" className="my-4 rounded-xl border bg-card p-5 text-sm">
+  return <div role="alert" className="my-4 rounded-xl border bg-card p-4 text-sm">
     <strong>Unable to load this view</strong>
     <p className="my-2 break-words">{message}</p>
     <Button variant="outline" onClick={retry}>Retry</Button>

@@ -78,8 +78,8 @@ export function FoundationsSection() {
       </div>
 
       {/* 60-30-10 visual allocation bar */}
-      <SurfaceCard padding="p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+      <SurfaceCard padding="p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <span className="text-[13px] font-medium text-[#111315]">
             Viewport color allocation ratio
           </span>
@@ -87,7 +87,7 @@ export function FoundationsSection() {
             60% Neutral Canvas · 30% Surfaces & Inks · 10% Brand & Analytic Accents
           </span>
         </div>
-        <div className="h-3 w-full rounded-[6px] overflow-hidden flex gap-1">
+        <div className="h-3 w-full rounded-[6px] overflow-hidden flex gap-2">
           <div className="w-[60%] bg-[#F6F7F9] border border-[#E5E7EB] rounded-l-[6px]" title="60% Canvas (#F6F7F9)" />
           <div className="w-[30%] bg-[#111315]" title="30% Surfaces & Primary Inks (#FFFFFF / #111315)" />
           <div className="w-[5%] bg-[#E5851A]" title="Brand Amber (#E5851A)" />
@@ -108,9 +108,9 @@ export function FoundationsSection() {
             >
               <div
                 style={{ backgroundColor: token.hex }}
-                className="h-20 w-full rounded-[12px] border border-black/5 mb-3.5 flex items-end justify-end p-2.5"
+                className="h-20 w-full rounded-[12px] border border-black/5 mb-4 flex items-end justify-end p-2"
               >
-                <span className="inline-flex items-center gap-1 bg-white/95 backdrop-blur-sm text-[#111315] text-[12px] font-mono font-medium px-2 py-1 rounded-[6px] shadow-xs">
+                <span className="inline-flex items-center gap-2 bg-white/95 backdrop-blur-sm text-[#111315] text-[12px] font-mono font-medium px-2 py-1 rounded-[6px] shadow-xs">
                   {isCopied ? (
                     <>
                       <Check className="w-3 h-3 text-[#16A34A]" />
@@ -131,9 +131,9 @@ export function FoundationsSection() {
                 </span>
                 <span className="text-[12px] text-[#5B6270]">{token.allocation}</span>
               </div>
-              <div className="font-mono text-[12px] text-[#525866] mt-0.5">{token.cssVar}</div>
+              <div className="font-mono text-[12px] text-[#525866] mt-1">{token.cssVar}</div>
               <p className="text-[13px] text-[#525866] mt-2 leading-relaxed">{token.usage}</p>
-              <p className="text-[13px] text-[#5B6270] mt-1.5">{token.contrastNote}</p>
+              <p className="text-[13px] text-[#5B6270] mt-2">{token.contrastNote}</p>
             </UiButton>
           );
         })}
@@ -170,7 +170,7 @@ export function TypographyAndSpatialSection() {
 
             <div className="divide-y divide-[#F2F4F7]">
               {KAPT_TYPOGRAPHY_SCALE.map((item) => (
-                <div key={item.role} className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+                <div key={item.role} className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-[12px] text-[#5B6270]">
                       {item.role} · {item.fontFamily}
@@ -199,7 +199,7 @@ export function TypographyAndSpatialSection() {
             </div>
           </div>
 
-          <div className="mt-6 pt-5 border-t border-[#E5E7EB]/80">
+          <div className="mt-6 pt-4 border-t border-[#E5E7EB]/80">
             <label htmlFor="live-type-tester" className="block text-[13px] font-medium text-[#525866] mb-2">
               Live display headline preview (Plus Jakarta Sans · text-wrap: balance)
             </label>
@@ -208,9 +208,9 @@ export function TypographyAndSpatialSection() {
               type="text"
               value={sampleHeadline}
               onChange={(e) => setSampleHeadline(e.target.value)}
-              className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[14px] text-[#111315] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+              className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[14px] text-[#111315] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
             />
-            <p className="font-display text-[28px] font-semibold tracking-[-0.025em] text-[#111315] mt-3 leading-tight [text-wrap:balance]">
+            <p className="font-display text-[28px] font-semibold tracking-[-0.025em] text-[#111315] mt-4 leading-tight [text-wrap:balance]">
               {sampleHeadline || 'Everything exhibition. One place.'}
             </p>
           </div>
@@ -223,13 +223,13 @@ export function TypographyAndSpatialSection() {
               title="Nested radius & single-elevation geometry"
               subtitle="Use 20px for main cards, 16px on mobile and 12px for inset sections."
             />
-            <div className="space-y-3">
+            <div className="space-y-2">
               {KAPT_RADIUS_SYSTEM.map((r) => (
                 <div
                   key={r.token}
                   className="flex items-center justify-between gap-4 py-2 border-b border-[#F2F4F7] last:border-b-0"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
                     <div
                       className={`w-9 h-9 shrink-0 bg-[#EFF6FF] border border-[#2563EB]/40 ${r.tailwind}`}
                     />
@@ -251,8 +251,8 @@ export function TypographyAndSpatialSection() {
               subtitle="Use muted metadata and labelled status icons on tinted surfaces."
             />
             <div className="space-y-4">
-              <div className="p-3.5 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/80">
-                <div className="text-[12px] font-medium text-[#DC2626] mb-1.5">
+              <div className="p-4 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/80">
+                <div className="text-[12px] font-medium text-[#DC2626] mb-2">
                   Avoid: Static pill sandwiches & hue-only status dots
                 </div>
                 <div className="text-[12px] text-[#5B6270] line-through">
@@ -260,8 +260,8 @@ export function TypographyAndSpatialSection() {
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-[12px] bg-white border border-[#E5E7EB]">
-                <div className="text-[12px] font-medium text-[#15803D] mb-1.5">
+              <div className="p-4 rounded-[12px] bg-white border border-[#E5E7EB]">
+                <div className="text-[12px] font-medium text-[#15803D] mb-2">
                   KAPT Standard: Clean unboxed metadata + semantic label
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -405,7 +405,7 @@ export function SignatureDataVizSection() {
       </div>
 
       <Suspense fallback={<div className="h-[320px]" role="status">Loading chart…</div>}><FunnelComparison stages={funnelStages} /></Suspense>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         <div className="lg:col-span-8">
           <HatchedFunnelChart
             title="Exhibitor lifecycle funnel"
@@ -466,7 +466,7 @@ export function SignatureDataVizSection() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5 items-stretch">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 items-stretch">
         <div className="lg:col-span-3">
           <SteppedAreaChart
             title="Stand readiness"
@@ -483,7 +483,7 @@ export function SignatureDataVizSection() {
           />
         </div>
 
-        <div className="lg:col-span-5 flex flex-col gap-5">
+        <div className="lg:col-span-5 flex flex-col gap-4">
           <DotMatrixActivityChart
             title="Recorded visitor QR scans"
             heroValue="12,480"
@@ -580,7 +580,7 @@ export function ComponentsAndTablesSection() {
         </h2>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Controls & Brand Lockups */}
         <SurfaceCard className="lg:col-span-5 space-y-6">
           <div>
@@ -596,10 +596,10 @@ export function ComponentsAndTablesSection() {
           </div>
 
           <div className="pt-4 border-t border-[#F2F4F7]">
-            <h4 className="text-[13px] font-medium text-[#525866] mb-3">
+            <h4 className="text-[13px] font-medium text-[#525866] mb-4">
               Action hierarchy (1 primary CTA per viewport frame)
             </h4>
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <Button variant="primary">
                 <Plus className="w-4 h-4" />
                 Invite exhibitors
@@ -614,7 +614,7 @@ export function ComponentsAndTablesSection() {
           </div>
 
           <div className="pt-4 border-t border-[#F2F4F7]">
-            <h4 className="text-[13px] font-medium text-[#525866] mb-3">
+            <h4 className="text-[13px] font-medium text-[#525866] mb-4">
               Contextual filter toolbar (replaces AI prompt bar)
             </h4>
             <div className="flex flex-wrap items-center gap-2">
@@ -639,12 +639,12 @@ export function ComponentsAndTablesSection() {
         {/* High-density tabular data grid */}
         <SurfaceCard className="lg:col-span-7 flex flex-col justify-between">
           <div>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
               <div>
                 <h3 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
                   Exhibitor lead qualification table
                 </h3>
-                <p className="text-[13px] text-[#525866] mt-0.5">
+                <p className="text-[13px] text-[#525866] mt-1">
                   Left-aligned entities · right-aligned tabular currency · 42px compact rows
                 </p>
               </div>
@@ -668,7 +668,7 @@ export function ComponentsAndTablesSection() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter leads by contact or company..."
                 aria-label="Filter leads by contact or company"
-                className="w-full h-9 pl-9 pr-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#111315] placeholder:text-[#5B6270] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                className="w-full h-9 pl-8 pr-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#111315] placeholder:text-[#5B6270] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
               />
             </div>
 
@@ -676,30 +676,30 @@ export function ComponentsAndTablesSection() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
-                    <th className="py-2.5 pr-4">Contact</th>
-                    <th className="py-2.5 px-3">Source</th>
-                    <th className="py-2.5 px-3">Owner</th>
-                    <th className="py-2.5 px-3">Qualification</th>
-                    <th className="py-2.5 pl-3 text-right">Est. Pipeline</th>
+                    <th className="py-2 pr-4">Contact</th>
+                    <th className="py-2 px-4">Source</th>
+                    <th className="py-2 px-4">Owner</th>
+                    <th className="py-2 px-4">Qualification</th>
+                    <th className="py-2 pl-4 text-right">Est. Pipeline</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
                   {sampleLeads.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-[#525866]">
+                      <td colSpan={5} className="py-6 text-center text-[#525866]">
                         No matching leads in this filter. Clear search to view all records.
                       </td>
                     </tr>
                   ) : (
                     sampleLeads.map((lead) => (
                       <tr key={lead.name} className="h-[44px] hover:bg-[#F9FAFB] transition-colors">
-                        <td className="py-2.5 pr-4">
+                        <td className="py-2 pr-4">
                           <div className="font-medium text-[#111315]">{lead.name}</div>
                           <div className="text-[12px] text-[#5B6270]">{lead.company}</div>
                         </td>
-                        <td className="py-2.5 px-3 text-[#525866] whitespace-nowrap">{lead.source}</td>
-                        <td className="py-2.5 px-3 text-[#525866] whitespace-nowrap">{lead.owner}</td>
-                        <td className="py-2.5 px-3 whitespace-nowrap">
+                        <td className="py-2 px-4 text-[#525866] whitespace-nowrap">{lead.source}</td>
+                        <td className="py-2 px-4 text-[#525866] whitespace-nowrap">{lead.owner}</td>
+                        <td className="py-2 px-4 whitespace-nowrap">
                           <SemanticStatus
                             tone={
                               lead.rating === 'Hot'
@@ -711,7 +711,7 @@ export function ComponentsAndTablesSection() {
                             label={lead.rating}
                           />
                         </td>
-                        <td className="py-2.5 pl-3 text-right font-mono font-medium text-[#111315] tabular-nums whitespace-nowrap">
+                        <td className="py-2 pl-4 text-right font-mono font-medium text-[#111315] tabular-nums whitespace-nowrap">
                           {lead.value}
                         </td>
                       </tr>

@@ -8,7 +8,7 @@ const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL || 'chro
 const css='dist/assets/'+readdirSync('dist/assets').find(f=>f.endsWith('.css'))
 const failures=[]
 try {
- for(const [role,count] of Object.entries({organiser:7,exhibitor:11,partner:7,super_admin:11})){
+ for(const [role,count] of Object.entries({organiser:7,exhibitor:10,partner:7,super_admin:11})){
   const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:process.env.KAPT_MOTION === 'on' ? 'no-preference' : 'reduce'})
   page.setDefaultTimeout(4000)
   page.on('pageerror',err=>failures.push([role,err.message]))
@@ -31,12 +31,46 @@ try {
       if (process.env.KAPT_MOTION === "on") await page.waitForTimeout(300)
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
       const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)
+      const gaps=await page.locator('main').evaluate(root => {
+        const sizes = new Set()
+        for (const element of root.querySelectorAll('*')) {
+          if (!element.getClientRects().length) continue
+          const style = getComputedStyle(element)
+          if (/grid|flex/.test(style.display)) {
+            for (const value of [style.rowGap, style.columnGap]) if (parseFloat(value)) sizes.add(value)
+          }
+        }
+        return [...sizes]
+      })
+      if(gaps.length>3) failures.push([role,label,width,'gaps',gaps])
       if(overflow>1) failures.push([role,label,width,overflow,await page.evaluate(()=>[...document.querySelectorAll('main *')].filter(el=>el.getBoundingClientRect().right>innerWidth && el.clientWidth).slice(-2).map(el=>el.tagName+' '+el.className.toString().slice(0,65)))])
     }
     await page.setViewportSize({width:1440,height:900})
   }
   console.log(role, count,'destinations')
   const switcher = page.getByRole('combobox',{name:'Switch role view'})
+  if(role==='exhibitor'){
+    const overview=page.locator('aside nav').getByRole('button',{name:'Overview'})
+    const main=page.locator('main')
+    await overview.click()
+    await main.getByText('Open ROI report').waitFor()
+    assert.equal(await page.locator('footer, [aria-label="Next actions"], [aria-label="Switch active exhibition workspace"]').count(),0)
+    assert.equal(await main.getByRole('button',{name:'Join exhibition'}).count(),0)
+    for(const [name,destination,slide=0] of [
+      ['Open readiness checklist','Checklist'],['Open checklist','Checklist'],
+      ['Open budget','Budget'],['Open Exclusives','Exclusives'],['Open stand builders','Stand builders'],
+      [/Order furniture/,'Exclusives'],[/Find builder/,'Stand builders'],[/Connect & QR/,'Connect'],
+      [/Leads CRM/,'Leads'],['Open budget breakdown','Budget'],['Open ROI report','Reports'],
+      ['Open checklist','Checklist',1],['Open leads','Leads',2],['Open budget','Budget',3]
+    ]){
+      if(slide) await main.getByRole('button',{name:new RegExp('View insight '+slide+' of')}).click()
+      const buttons=main.getByRole('button',{name,exact:true})
+      await (slide?buttons.last():buttons.first()).click()
+      await page.locator('aside nav button[aria-current="page"][aria-label="'+destination+'"]').waitFor()
+      await overview.click()
+      await main.getByText('Open ROI report').waitFor()
+    }
+  }
   if(role==='super_admin'){
     await switcher.selectOption('exhibitor')
     await page.locator('aside nav').getByRole('button',{name:'Checklist',exact:true}).waitFor()
@@ -46,7 +80,7 @@ try {
       for (const height of [947,768,600]) {
         await page.setViewportSize({width:1458,height})
         await page.waitForFunction(h=>document.querySelector('aside').offsetHeight===h-32,height)
-        assert.equal(await nav.count(),11)
+        assert.equal(await nav.count(),10)
         assert.ok(await page.locator('aside nav').evaluate(n=>n.scrollHeight<=n.clientHeight))
       }
     }
@@ -95,6 +129,7 @@ try {
     await page.keyboard.press('Escape')
     await page.waitForFunction(()=>document.activeElement.getAttribute('aria-haspopup')==='menu')
     await account.click()
+    await page.getByRole('menuitem',{name:'More',exact:true}).click()
     await page.getByRole('menuitem',{name:'Design system reference'}).click()
     await page.getByText('Component preview',{exact:true}).waitFor()
     await page.getByText('Exhibitor counts by stage').waitFor()

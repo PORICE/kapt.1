@@ -163,7 +163,7 @@ export function SupportCenterPanel({
   };
 
   return (
-    <SurfaceCard className="space-y-5 border border-[#111315]/15">
+    <SurfaceCard className="space-y-4 border border-[#111315]/15">
       <CardHeader
         title="KAPT Help Centre & Customer Support"
         subtitle="Search operational FAQs, open a request, and follow the conversation with the KAPT operations desk."
@@ -187,7 +187,7 @@ export function SupportCenterPanel({
       />
 
       {view === 'faq' && (
-        <div className="space-y-3">
+        <div className="space-y-2">
           <div className="relative">
             <Search className="w-4 h-4 text-[#5B6270] absolute left-3 top-2.5" aria-hidden="true" />
             <Input
@@ -195,7 +195,7 @@ export function SupportCenterPanel({
               onChange={(e) => setFaqQuery(e.target.value)}
               placeholder="Search help articles (e.g. ZIP export, 80/20 billing, QR, rentals)…"
               aria-label="Search help centre"
-              className="w-full h-9 pl-9 pr-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+              className="w-full h-9 pl-8 pr-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
             />
           </div>
 
@@ -211,11 +211,11 @@ export function SupportCenterPanel({
               }
             />
           ) : (
-            <div className="grid grid-cols-1 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
+            <div className="grid grid-cols-1 gap-2 max-h-[420px] overflow-y-auto pr-1">
               {filteredFaqs.map((faq) => (
                 <MovingRow as="div" key={faq.id}>
                   <div
-                    className="p-3 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70 space-y-1"
+                    className="p-4 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70 space-y-2"
                   >
                     <div className="text-[12px] font-medium text-[#2563EB]">{faq.category}</div>
                     <div className="text-[12px] font-semibold text-[#111315]">{faq.question}</div>
@@ -229,19 +229,19 @@ export function SupportCenterPanel({
       )}
 
       {view === 'new' && (
-        <form onSubmit={handleSubmit} noValidate className="space-y-3">
+        <form onSubmit={handleSubmit} noValidate className="space-y-2">
           {ticketDraft.notice()}
           {attachments.length>0 && <p className="text-xs">Reattach files after a reload. Only text is saved.</p>}
           {submittedNotice && (
             <div
               role="status"
-              className="rounded-[10px] border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-[12px] text-[#15803D]"
+              className="rounded-[10px] border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-2 text-[12px] text-[#15803D]"
             >
               {submittedNotice}
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
               <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="sup-cat">
                 Category
@@ -250,7 +250,7 @@ export function SupportCenterPanel({
                 id="sup-cat"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as SupportTicketCategory)}
-                className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
               >
                 {SUPPORT_TICKET_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -267,7 +267,7 @@ export function SupportCenterPanel({
                 id="sup-prio"
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as SupportTicketPriority)}
-                className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
               >
                 <option value="Normal">Normal</option>
                 <option value="Urgent">Urgent (Live exhibition issue)</option>
@@ -286,7 +286,7 @@ export function SupportCenterPanel({
               onChange={(e) => setSubject(e.target.value)}
               placeholder="Brief summary of the assistance needed"
               aria-invalid={formError ? true : undefined}
-              className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+              className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
             />
           </div>
 
@@ -302,7 +302,7 @@ export function SupportCenterPanel({
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Include stand number, invoice reference, or rental order number if applicable…"
               aria-invalid={formError ? true : undefined}
-              className="w-full p-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+              className="w-full p-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
             />
           </div>
 
@@ -319,7 +319,7 @@ export function SupportCenterPanel({
             </p>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <span className="text-[12px] text-[#5B6270]">
               Routed automatically to the specialist team · receipts are logged in-app.
             </span>
@@ -332,7 +332,7 @@ export function SupportCenterPanel({
       )}
 
       {view === 'tickets' && (
-        <div className="space-y-3">
+        <div className="space-y-2">
           <div className="flex items-center justify-between">
             <div className="text-[13px] font-semibold text-[#111315]">
               Your support tickets ({formatNumber(tickets.length)})
@@ -365,7 +365,7 @@ export function SupportCenterPanel({
               }
             />
           ) : selectedTicket ? (
-            <div className="space-y-3">
+            <div className="space-y-2">
               <UiButton variant="plain" size="custom"
                 type="button"
                 onClick={() => setSelectedTicketId('')}
@@ -374,7 +374,7 @@ export function SupportCenterPanel({
                 ← All tickets
               </UiButton>
 
-              <div className="rounded-[12px] border border-[#E5E7EB] bg-[#F6F7F9] p-3 space-y-2">
+              <div className="rounded-[12px] border border-[#E5E7EB] bg-[#F6F7F9] p-4 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="font-mono text-[12px] text-[#5B6270]">{selectedTicket.id}</div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -408,7 +408,7 @@ export function SupportCenterPanel({
                 <SupportThread ticket={selectedTicket} />
               </div>
 
-              <div className="border-t border-[#F2F4F7] pt-3">
+              <div className="border-t border-[#F2F4F7] pt-4">
                 <SupportComposer
                   ticket={selectedTicket}
                   authorRole="customer"
@@ -427,21 +427,21 @@ export function SupportCenterPanel({
                     onClick={() => {
                       setSelectedTicketId(ticket.id);
                     }}
-                    className="w-full text-left py-3.5 px-2 -mx-2 rounded-[10px] transition-colors hover:bg-[#F6F7F9] cursor-pointer"
+                    className="w-full text-left py-4 px-2 -mx-2 rounded-[10px] transition-colors hover:bg-[#F6F7F9] cursor-pointer"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="font-medium text-[13px] text-[#111315] truncate">
                           {ticket.subject}
                         </div>
-                        <div className="text-[12px] text-[#525866] mt-0.5">
+                        <div className="text-[12px] text-[#525866] mt-1">
                           {ticket.category} · {ticket.assignedTeam || 'Support Desk'}
                         </div>
                         <div className="mt-1">
                           <SupportSlaBadge ticket={ticket} />
                         </div>
                       </div>
-                      <div className="flex flex-col items-end gap-1 shrink-0">
+                      <div className="flex flex-col items-end gap-2 shrink-0">
                         {ticket.priority === 'Urgent' && (
                           <SemanticStatus tone="danger" label="Urgent" />
                         )}

@@ -1,6 +1,19 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* The light shell must not inherit dark control fills from the operating system. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tailwind spacing tokens. Numeric utility names retain their standard meaning. */
+@theme static {
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-6: 24px;
+  --spacing-8: 32px;
+}
+
 :root {
   /* 60% Dominant Neutral Canvas */
   --kapt-canvas: #F6F7F9;
@@ -39,6 +52,11 @@
   --kapt-danger: #DC2626;
 
   /* Motion */
+  --feedback-time: 150ms;
+  --icon-time: 180ms;
+  --panel-time: 240ms;
+  --ease-enter: cubic-bezier(.2, 0, 0, 1);
+  --ease-leave: cubic-bezier(.4, 0, 1, 1);
   --kapt-ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Typography */
@@ -165,7 +183,7 @@ body { font-size: 1rem; line-height: 1.5; }
 :where(table, output) { font-variant-numeric: tabular-nums; }
 
 .kapt-card { min-width: 0; }
-.kapt-card .kapt-card { border-radius: 12px; box-shadow: none; padding: 16px; }
+.kapt-card .kapt-card { border-radius: 12px; box-shadow: none; padding: var(--spacing-4); }
 
 /* Exclude compact switches and choice controls from text field geometry. */
 :where(main,dialog) :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=range],[type=color],[type=file]), select, textarea) {
@@ -184,7 +202,7 @@ main table thead { background: var(--kapt-surface-muted); color: var(--kapt-ink-
 main table th { font-size: .8125rem; font-weight: 600; }
 main table tbody tr:hover { background-color: #F8FAFC; }
 .kapt-table thead { position: sticky; top: 0; z-index: 1; }
-.kapt-table td, .kapt-table th { padding-inline: 16px; }
+.kapt-table td, .kapt-table th { padding-inline: var(--spacing-4); }
 .kapt-table td { height: 56px; font-size: .875rem; }
 .kapt-table .text-right { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
@@ -212,7 +230,7 @@ main[data-dashboard] .grid > * { min-width: 0; }
 .kapt-drawer button[aria-label^="Close"] { min-width: 44px; min-height: 44px; }
 @media (max-width: 639px) {
   .kapt-drawer { width: 100vw; }
-  .kapt-drawer .p-6 { padding: 16px; }
+  .kapt-drawer .p-6 { padding: var(--spacing-4); }
 }
 
 @keyframes kapt-enter {
@@ -227,7 +245,7 @@ main[data-dashboard] .grid > * { min-width: 0; }
   main > * { animation: kapt-enter 180ms var(--kapt-ease-settle); }
   .pointer-events-auto:is([role=status],[role=alert]) { animation: kapt-enter 200ms var(--kapt-ease-settle); }
   .kapt-drawer[open] { animation: kapt-slide 240ms var(--kapt-ease-settle); }
-  button, input, select, textarea { transition: background-color 150ms, border-color 150ms, box-shadow 150ms; }
+  button, input, select, textarea { transition: background-color var(--feedback-time), border-color var(--feedback-time), box-shadow var(--feedback-time); }
   nav button { transition-duration: 180ms; }
 }
 
@@ -318,7 +336,7 @@ nav button > svg.lucide, button[aria-label]:has(> svg:only-child) > svg.lucide {
     &[data-slot$="-overlay"] { --travel: none }
     &[data-slot$="dialog-content"] { --travel: scale(.98); --speed: 200ms }
     &[data-slot="sheet-content"] {
-      --speed: 260ms;
+      --speed: var(--panel-time);
       --travel: translateX(24px);
       &[data-side="left"] { --travel: translateX(-24px) }
       &[data-side="top"] { --travel: translateY(-24px) }
@@ -351,9 +369,8 @@ nav button > svg.lucide, button[aria-label]:has(> svg:only-child) > svg.lucide {
 .kapt-morph > svg { grid-area: 1 / 1 }
 .kapt-morph[data-active=true] > :first-child, .kapt-morph[data-active=false] > :last-child { opacity: 0 }
 @media (prefers-reduced-motion: no-preference) {
-  .kapt-morph > svg { transition: opacity 160ms, rotate 260ms var(--kapt-ease-settle) }
-  .kapt-morph[data-active=true] > :first-child { rotate: 45deg }
-  .kapt-morph[data-active=false] > :last-child { rotate: -45deg }
+  .kapt-morph > svg { transition: opacity var(--icon-time), scale var(--icon-time) var(--ease-enter), filter var(--icon-time) var(--ease-enter) }
+  .kapt-morph[data-active=true] > :first-child, .kapt-morph[data-active=false] > :last-child { scale: .65; filter: blur(4px) }
   button .lucide-chevron-down, .kapt-plus { transition: rotate 260ms var(--kapt-ease-settle) }
   button[aria-expanded=true] .lucide-chevron-down { rotate: 180deg }
 }
@@ -370,12 +387,12 @@ nav button > svg.lucide, button[aria-label]:has(> svg:only-child) > svg.lucide {
 button[data-compact-label]::after {
   content: attr(data-compact-label);
   position: fixed;
-  left: 84px;
+  left: calc(var(--dock-clearance) + var(--spacing-2));
   background: var(--primary);
   color: var(--primary-foreground);
   border-radius: 6px;
   font-size: 12px;
-  padding: 4px 8px;
+  padding: var(--spacing-1) var(--spacing-2);
   pointer-events: none;
   clip-path: inset(0 100% 0 0);
   transition: clip-path 200ms var(--kapt-ease-settle);
@@ -454,5 +471,71 @@ button[data-compact-label]:focus-visible::after { clip-path: inset(0) }
 }
 @media (max-height: 679px) {
   aside.kapt-dock > div:first-child { max-height: 44px; }
-  aside.kapt-dock nav { padding-block: 2px; gap: 0; }
+  aside.kapt-dock nav { padding-block: 0; gap: 0; }
+}
+
+/* Focus overlay and instant high-frequency controls */
+[data-slot$="-overlay"], dialog::backdrop {
+  background-color: rgb(0 0 0 / 38%);
+  backdrop-filter: blur(4px);
+}
+:is([data-slot^="dropdown-menu-"],[data-slot="popover-content"],[data-slot="select-content"],
+    [data-slot="dialog-content"][data-instant], [data-slot="dialog-overlay"]:has(+ [data-instant]))[data-state] {
+  animation: none !important;
+  transition: none !important;
+}
+[data-slot="command-item"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"] {
+  min-height: 44px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="command-list"] {
+    overscroll-behavior: none;
+    transition: translate var(--panel-time) cubic-bezier(.2,.9,.3,1.2);
+  }
+  button:has([data-confirmed="true"]) {
+    animation: kapt-confirm var(--panel-time) var(--ease-enter);
+  }
+  [data-confirmed=true] .lucide-check path {
+    stroke-dasharray: 28;
+    animation: kapt-draw var(--icon-time) var(--ease-enter);
+  }
+  .kapt-reveal { animation: kapt-reveal var(--panel-time) var(--ease-enter); }
+  ::view-transition-group(*) { animation-duration: var(--panel-time); animation-timing-function: var(--ease-enter); }
+  ::view-transition-old(*), ::view-transition-new(*) { animation-duration: var(--feedback-time); }
+  ::view-transition-group(root) { animation: none; }
+}
+@keyframes kapt-confirm {
+  from { box-shadow: 0 0 0 0 rgb(22 163 74 / 45%); }
+  to { box-shadow: 0 0 0 6px transparent; }
+}
+@keyframes kapt-draw { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }
+@keyframes kapt-reveal { from { clip-path: inset(0 16% 0 0); } to { clip-path: inset(0); } }
+
+@media (min-width: 768px) {
+  .dock-compact { --dock-width: 64px; }
+  .dock-expanded { --dock-width: 232px; }
+  :is(.dock-compact, .dock-expanded) {
+    --dock-clearance: calc(var(--dock-width) + var(--spacing-4));
+    padding-left: var(--dock-clearance);
+  }
+}
+
+/* Leave part of the next card visible to invite a swipe. */
+.shop-rail {
+  grid-auto-columns: min(86%, 320px);
+  scrollbar-width: none;
+}
+.shop-rail::-webkit-scrollbar { display: none; }
+.shop-rail > * { scroll-snap-align: start; min-width: 0; }
+.shop-rail > :focus-visible { outline: 2px solid var(--ring); outline-offset: -3px; }
+@media (min-width: 768px) {
+  .shop-rail { grid-auto-columns: calc(31% - var(--spacing-4)); }
+  .shop-rail-wide { grid-auto-columns: 55%; }
+}
+@media (min-width: 1024px) {
+  .shop-rail { grid-auto-columns: calc(24% - var(--spacing-4)); }
+  .shop-rail-wide { grid-auto-columns: 38%; }
+}
+@media (min-width: 1536px) {
+  .shop-rail:not(.shop-rail-wide) { grid-auto-columns: calc(19% - var(--spacing-4)); }
 }

@@ -57,14 +57,14 @@ export function ChartDataTable({
 
       <div id={tableId} className={expanded ? 'mt-2 overflow-x-auto' : 'sr-only'}>
         <table className="w-full border-collapse text-left text-[13px]">
-          <caption className="pb-1.5 text-left text-[13px] font-medium text-[#525866]">{caption}</caption>
+          <caption className="pb-2 text-left text-[13px] font-medium text-[#525866]">{caption}</caption>
           <thead>
             <tr className="border-b border-[#E5E7EB] text-[#525866]">
               {columns.map((column) => (
                 <th
                   key={column.key}
                   scope="col"
-                  className={`py-1.5 pr-3 font-medium ${column.align === 'right' ? 'text-right' : 'text-left'}`}
+                  className={`py-2 pr-3 font-medium ${column.align === 'right' ? 'text-right' : 'text-left'}`}
                 >
                   {column.label}
                 </th>
@@ -77,7 +77,7 @@ export function ChartDataTable({
                 {columns.map((column) => (
                   <td
                     key={column.key}
-                    className={`py-1.5 pr-3 text-[#111315] tabular-nums ${
+                    className={`py-2 pr-3 text-[#111315] tabular-nums ${
                       column.align === 'right' ? 'text-right' : 'text-left'
                     }`}
                   >
@@ -152,7 +152,7 @@ export function HatchedFunnelChart({
                   {stage.label}
                 </div>
                 <div
-                  className={`font-display text-[22px] sm:text-[24px] font-semibold tracking-[-0.025em] tabular-nums mt-0.5 transition-colors ${
+                  className={`font-display text-[22px] sm:text-[24px] font-semibold tracking-[-0.025em] tabular-nums mt-1 transition-colors ${
                     isActive ? 'text-[#111315]' : 'text-[#525866] group-hover:text-[#111315]'
                   }`}
                 >
@@ -212,7 +212,7 @@ export function HatchedFunnelChart({
 
           {/* Floating frosted glass detail callout */}
           <div
-            className="pointer-events-none absolute left-1/2 -translate-x-1/2 top-2 z-10 bg-white/95 backdrop-blur-md border border-[#E5E7EB] rounded-[12px] px-3.5 py-2 shadow-[0_8px_24px_rgba(17,19,21,0.08)] flex items-center gap-2.5 text-[13px] whitespace-nowrap"
+            className="pointer-events-none absolute left-1/2 -translate-x-1/2 top-2 z-10 bg-white/95 backdrop-blur-md border border-[#E5E7EB] rounded-[12px] px-4 py-2 shadow-[0_8px_24px_rgba(17,19,21,0.08)] flex items-center gap-2 text-[13px] whitespace-nowrap"
             aria-hidden="true"
           >
             <span className="font-semibold text-[#111315] tabular-nums">{activeStage.metricDetail}</span>
@@ -261,6 +261,7 @@ export interface BreakdownRow {
 }
 
 export function HatchedBreakdownCard({
+  action,
   title,
   heroAmount,
   deltaLabel,
@@ -269,6 +270,7 @@ export function HatchedBreakdownCard({
   title: string;
   heroAmount: string;
   deltaLabel: string;
+  action?: React.ReactNode;
   rows: BreakdownRow[];
 }) {
   const headingId = useId();
@@ -280,13 +282,14 @@ export function HatchedBreakdownCard({
           <h3 id={headingId} className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
             {title}
           </h3>
+          {action}
         </div>
 
-        <div className="flex items-baseline gap-3 mb-6">
+        <div className="flex items-baseline gap-2 mb-6">
           <span className="font-display text-[clamp(1.5rem,4vw,2.25rem)] break-words font-semibold tracking-[-0.03em] text-[#111315] tabular-nums leading-none">
             <CountUp>{heroAmount}</CountUp>
           </span>
-          <span className="inline-flex items-center gap-1 text-[13px] font-medium text-[#15803D] tabular-nums">
+          <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#15803D] tabular-nums">
             <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
             {deltaLabel}
           </span>
@@ -295,8 +298,8 @@ export function HatchedBreakdownCard({
 
       <div className="space-y-4">
         {rows.map((row) => (
-          <div key={row.label} className="space-y-1.5">
-            <div className="flex items-center justify-between gap-3 text-[13px]">
+          <div key={row.label} className="space-y-2">
+            <div className="flex items-center justify-between gap-2 text-[13px]">
               <span className="text-[#525866]">{row.label}</span>
               <span className="flex items-center gap-2 font-medium text-[#111315] tabular-nums">
                 {row.amountLabel}
@@ -312,7 +315,7 @@ export function HatchedBreakdownCard({
             >
               <div
                 style={{ width: `${Math.min(100, Math.max(6, row.percent))}%` }}
-                className={`h-full rounded-[6px] ${row.hatchClass} transition-all duration-300`}
+                className={`h-full rounded-[6px] ${row.hatchClass} transition-all duration-200`}
                 aria-hidden="true"
               />
             </div>
@@ -391,7 +394,7 @@ export function DotMatrixActivityChart({
           <div className="text-[13px] text-[#525866] mt-2 tabular-nums">{comparisonText}</div>
         </div>
 
-        <div className="flex min-w-0 max-w-full items-end gap-1 overflow-x-auto pt-2 sm:gap-2.5" role="group" aria-labelledby={headingId}>
+        <div className="flex min-w-0 max-w-full items-end gap-2 overflow-x-auto pt-2 sm:gap-2" role="group" aria-labelledby={headingId}>
           {columns.map((col) => {
             const isHighlighted = activeLabel ? activeLabel === col.label : col.isPeak;
             return (
@@ -404,7 +407,7 @@ export function DotMatrixActivityChart({
                 onBlur={() => setActiveLabel(null)}
                 aria-label={`${col.label}: ${col.count}`}
                 aria-describedby={summaryId}
-                className="flex flex-col items-center gap-[4px] cursor-pointer rounded-[8px] px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                className="flex flex-col items-center gap-2 cursor-pointer rounded-[8px] px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
               >
                 {Array.from({ length: maxDots }).map((_, idx) => {
                   const rowFromBottom = maxDots - idx;
@@ -545,6 +548,7 @@ export function SteppedAreaChart({
 }
 
 export interface InsightSlide {
+  action?: React.ReactNode;
   kicker: string;
   metric: string;
   headline: string;
@@ -603,9 +607,10 @@ export function AtmosphericInsightCard({
 
       <div className="relative z-10 flex items-center justify-between">
         <span className="text-[13px] font-medium text-white/90 tracking-tight">{current.kicker}</span>
-        <span className="text-[13px] text-white/75 tabular-nums">
+        <div className="flex items-center gap-2 text-[13px] text-white/75 tabular-nums">
           {index + 1} / {slides.length}
-        </span>
+          {current.action}
+        </div>
       </div>
 
       <div ref={slide} className="relative z-10 my-4">
@@ -613,13 +618,13 @@ export function AtmosphericInsightCard({
           <CountUp>{current.metric}</CountUp>
         </div>
         <p className="font-display text-[15px] font-medium text-white mt-3 leading-snug">{current.headline}</p>
-        <p className="text-[13px] text-white/80 mt-1.5 leading-relaxed">{current.detail}</p>
+        <p className="text-[13px] text-white/80 mt-2 leading-relaxed">{current.detail}</p>
         <p aria-live="polite" className="sr-only">
           Insight {index + 1} of {slides.length}: {current.headline}. {current.detail}
         </p>
       </div>
 
-      <div className="relative z-10 flex items-center justify-between gap-3 pt-2">
+      <div className="relative z-10 flex items-center justify-between gap-2 pt-2">
         <div className="flex items-center gap-2">
           <UiButton variant="plain" size="custom"
             type="button"

@@ -69,7 +69,7 @@ export function QrCodeSvg({
 
   return (
     <div
-      className="inline-flex items-center justify-center p-2.5 bg-white border border-[#E5E7EB] rounded-[14px]"
+      className="inline-flex items-center justify-center p-2 bg-white border border-[#E5E7EB] rounded-[14px]"
       role="img"
       aria-label={label}
     >

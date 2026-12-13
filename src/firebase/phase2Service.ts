@@ -14,6 +14,7 @@ import {
   updateDoc,
   where,
   runTransaction,
+  writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './config';
 import { appendAuditLog, Exhibition } from './kaptService';
@@ -678,7 +679,8 @@ export async function toggleWorkspaceTask(
   const path = `workspaces/${workspaceId}/tasks/${task.id}`;
   const nextCompleted = !task.completed;
   try {
-    await updateDoc(doc(db, path), {
+    const batch = writeBatch(db);
+    batch.update(doc(db, path), {
       completed: nextCompleted,
       updatedAt: serverTimestamp(),
     });
@@ -689,10 +691,11 @@ export async function toggleWorkspaceTask(
     const pct = updated.length
       ? Math.round((updated.filter((t) => t.completed).length / updated.length) * 100)
       : 0;
-    await updateDoc(doc(db, 'workspaces', workspaceId), {
+    batch.update(doc(db, 'workspaces', workspaceId), {
       readinessPercent: pct,
       updatedAt: serverTimestamp(),
     });
+    await batch.commit();
     return pct;
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
