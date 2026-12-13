@@ -496,7 +496,6 @@ export function ExhibitorPlanWorkspace({
     await loadAll();
   };
 
-  const brandColor = exhibition?.primaryColor || '#111315';
   const activeProject = workspaceProjects[0] ?? null;
 
   const scheduledMeetingsCount = useMemo(
@@ -622,36 +621,6 @@ export function ExhibitorPlanWorkspace({
         </SurfaceCard>
       ) : activeTab === 'overview' ? (
         <div className="space-y-6">
-          <div className="rounded-[20px] overflow-hidden border border-[#E5E7EB] bg-white">
-            <div style={{ backgroundColor: brandColor, backgroundImage: 'linear-gradient(#111315a8, #111315a8)' }} className="px-6 py-4 text-white">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                  <div className="text-[12px] text-white/80">
-                    {exhibition?.bannerTagline || 'Official Exhibitor Portal'} · Stand{' '}
-                    {workspace.standNumber || 'TBD'}
-                  </div>
-                  <p className="text-[14px] text-white/95 mt-1 max-w-2xl">
-                    {exhibition?.welcomeMessage ||
-                      'Coordinate stand preparation, Exclusives equipment rentals, and builder quotations from one workspace.'}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="text-left md:text-right">
-                    <div className="text-[12px] text-white/80">Readiness</div>
-                    <div className="font-display text-[36px] font-semibold tabular-nums leading-none mt-1">
-                      <CountUp>{formatPercent(readiness)}</CountUp>
-                    </div>
-                  </div>
-                  <div className="w-24 sm:w-32">
-                    <Progress aria-label="Exhibition readiness" value={readiness} className="h-2 bg-white/25 [&>div]:bg-white" />
-                  </div>
-                  {follow('tasks', 'readiness checklist', true)}
-                </div>
-              </div>
-            </div>
-          </div>
-
           {/* Bento Row 1: KPI Strip + Quick Actions (7-col) & Committed Budget Breakdown (5-col) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <div className="lg:col-span-7 flex flex-col gap-4">
@@ -832,7 +801,6 @@ export function ExhibitorPlanWorkspace({
             <SurfaceCard className="space-y-4">
               <CardHeader
                 title="Preparation milestones"
-                subtitle="Toggle items directly to update your exhibition readiness score."
                 action={
                   <Button variant="secondary" size="sm" onClick={() => onTabChange('tasks')}>
                     Open checklist
@@ -840,6 +808,16 @@ export function ExhibitorPlanWorkspace({
                   </Button>
                 }
               />
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <span className="text-muted-foreground">Exhibition readiness</span>
+                  <span className="font-display text-xl font-semibold tabular-nums">
+                    <CountUp>{formatPercent(readiness)}</CountUp>
+                  </span>
+                </div>
+                <Progress aria-label="Exhibition readiness" value={readiness} className="h-2" />
+              </div>
 
               {tasks.length === 0 ? (
                 <div className="py-6 text-center space-y-2">
