@@ -1,7 +1,6 @@
 import {useDraft} from './useDraft'
 import {useSearchSource} from '@/components/WorkspaceSearch'
 import {RecordList} from '@/components/RecordList'
-import {ActionQueue} from '@/components/ActionQueue'
 import {useSelection} from './useSelection'
 import { LoadFailure } from '@/components/LoadFailure'
 import { zones, venueZone } from '../utils/venueTime'
@@ -71,7 +70,6 @@ import {
   SurfaceCard,
 } from '../design-system/components/Primitives';
 import {
-  AtmosphericInsightCard,
   DotMatrixActivityChart,
   HatchedBreakdownCard,
   HatchedFunnelChart,
@@ -257,6 +255,9 @@ export function OrganiserOperationsPanel({
     label, count: invitations.filter(inv=>asDate(inv.createdAt)?.getUTCDay() === i).length
   }))
   const peak = Math.max(...days.map(d=>d.count),1)
+  const incomplete = orgWorkspaces.filter(w=>w.readinessPercent<100)
+  const openInvoices = batches.filter(b=>b.paymentStatus!=='Paid').length
+  const activations = monthly(orgWorkspaces.map(w=>({createdAt:w.createdAt,amount:1})),6)
   const handleSendSingleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEx || !companyName.trim() || !contactEmail.trim()) return;
@@ -421,11 +422,8 @@ export function OrganiserOperationsPanel({
       {/* TAB 0: Bento Overview Dashboard */}
       {activeTab === 'overview' && (
         <div className="space-y-4">
-          <ActionQueue items={[['Pending invitations',invitations.filter(i=>i.status==='sent').length,()=>onTabChange('invitations')],
-            ['Open invoices',batches.filter(b=>b.paymentStatus!=='Paid').length,()=>onTabChange('licences')],
-            ['Incomplete checklists',orgWorkspaces.filter(w=>w.readinessPercent<100).length,()=>{setStage('incomplete');requestAnimationFrame(()=>document.getElementById('stage-detail')?.scrollIntoView({block:'center'}))}]]} />
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <div className="lg:col-span-8">
+            <div className="lg:col-span-8 flex flex-col items-start [&>.kapt-card]:w-full">
               <HatchedFunnelChart
                 title="Exhibitor onboarding funnel"
                 initialActiveId="workspaces" key={currentId} onStageSelect={setStage}
@@ -477,6 +475,12 @@ export function OrganiserOperationsPanel({
                   },
                 ]}
               />
+              {incomplete.length > 0 && (
+                <Button size="sm" variant="link" aria-expanded={stage==='incomplete'}
+                  onClick={()=>setStage(stage==='incomplete' ? '' : 'incomplete')}>
+                  Incomplete checklists ({incomplete.length})
+                </Button>
+              )}
               {stage && <div id="stage-detail" className="mt-4 text-sm max-h-44 overflow-y-auto">
                 {stage === 'expected' ? <Button variant="link" onClick={()=>onTabChange('exhibitions')}>View exhibitions</Button>
                   : stage === 'licences' || stage === 'invited' ? <Button variant="link" onClick={()=>onTabChange(stage === 'licences' ? 'licences' : 'invitations')}>View {stage === 'licences' ? 'licences' : 'invitations'}</Button>
@@ -487,6 +491,9 @@ export function OrganiserOperationsPanel({
             <div className="lg:col-span-4">
               <HatchedBreakdownCard
                 title="Organiser 20% licence share"
+                action={openInvoices > 0 && <Button variant="link" size="sm" onClick={()=>onTabChange('licences')}>
+                  Open invoices ({openInvoices})
+                </Button>}
                 heroAmount={formatMoney(organiserEarnings)}
                 deltaLabel={`${formatNumber(totalPurchased)} total licences`}
                 rows={[
@@ -516,15 +523,22 @@ export function OrganiserOperationsPanel({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <div className="lg:col-span-4">
-              <SteppedAreaChart
-                title="Workspace activations · 6 months"
-                highlightValue={`${formatNumber(orgWorkspaces.length)} total`}
-                points={monthly(orgWorkspaces.map(w=>({createdAt:w.createdAt,amount:1})),6)}
-              />
+            <div className="lg:col-span-6">
+              {activations.some(point=>point.value>0) ? (
+                <SteppedAreaChart
+                  title="Workspace activations · 6 months"
+                  highlightValue={formatNumber(activations.reduce((sum,point)=>sum+point.value,0))}
+                  points={activations}
+                />
+              ) : (
+                <SurfaceCard className="h-full">
+                  <h3 className="font-display font-semibold">Workspace activations · 6 months</h3>
+                  <p className="mt-4 text-sm text-muted-foreground">No dated activations in this period.</p>
+                </SurfaceCard>
+              )}
             </div>
 
-            <div className="lg:col-span-4">
+            <div className="lg:col-span-6">
               <DotMatrixActivityChart
                 title="Exhibitor invitations"
                 heroValue={`${formatNumber(invitations.length)}`}
@@ -535,36 +549,12 @@ export function OrganiserOperationsPanel({
               />
             </div>
 
-            <div className="lg:col-span-4">
-              <AtmosphericInsightCard
-                slides={[
-                  {
-                    kicker: 'Organiser revenue',
-                    metric: formatMoney(organiserEarnings),
-                    headline: '20% share earned on every licence batch',
-                    detail: `Each 50-licence batch (${formatMoney(5000)} gross) allocates ${formatMoney(1000)} directly to your organiser account.`,
-                  },
-                  {
-                    kicker: 'Active exhibition',
-                    metric: `${formatNumber(selectedEx?.expectedExhibitors ?? 0)}`,
-                    headline: selectedEx?.name || 'Exhibition readiness',
-                    detail: `${selectedEx?.venue || 'Venue'} · ${selectedEx?.startDate ? formatDate(selectedEx.startDate) : 'TBD'}`,
-                  },
-                  {
-                    kicker: 'White-label portal',
-                    metric: 'Live',
-                    headline: 'Branded workspaces carry your colours',
-                    detail: 'Update portal colours and announcements anytime from the Branding tab.',
-                  },
-                ]}
-              />
-            </div>
           </div>
 
           <SurfaceCard>
             <CardHeader
               title="Quick actions & recent invitations"
-              subtitle="Jump directly into invitations, batch ordering, or branding."
+              subtitle={[selectedEx?.venue, selectedEx?.startDate && formatDate(selectedEx.startDate)].filter(Boolean).join(' · ')}
               action={
                 <div className="flex flex-wrap gap-2">
                   <Button variant="secondary" size="sm" onClick={() => onTabChange('invitations')}>

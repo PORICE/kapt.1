@@ -1,5 +1,4 @@
 import {useSearchSource} from '@/components/WorkspaceSearch'
-import {ActionQueue} from '@/components/ActionQueue'
 import { LoadFailure } from '@/components/LoadFailure'
 import { asDate, monthly } from '@/utils/phase9'
 import { MovingRow } from '@/components/motion/MovingRow'
@@ -70,7 +69,6 @@ import {
   SurfaceCard,
 } from '../design-system/components/Primitives';
 import {
-  AtmosphericInsightCard,
   HatchedBreakdownCard,
   SteppedAreaChart,
 } from '../design-system/components/DataViz';
@@ -447,27 +445,6 @@ export function SuperAdminPage({
     audit: 'Immutable audit trail',
   };
 
-  const insightSlides = [
-    {
-      kicker: 'Commercial yield',
-      metric: formatMoney(totalCommercialRevenue),
-      headline: `${formatPlural(batches.length, 'licence batch')}, ${formatPlural(rentalOrders.length, 'rental')}, ${formatPlural(commissions.length, 'commission')}`,
-      detail: 'Combined KAPT 80% licence share, Exclusives rental revenue, and 10% builder fees.',
-    },
-    {
-      kicker: 'Verification queue',
-      metric: `${formatNumber(pendingAccounts.length + pendingExhibitions.length)}`,
-      headline: `${formatNumber(pendingAccounts.length)} pending accounts · ${formatNumber(pendingExhibitions.length)} pending shows`,
-      detail: `${formatNumber(verifiedPartnerships)} official verified exhibition partnerships active on the calendar.`,
-    },
-    {
-      kicker: 'Notification log',
-      metric: `${formatNumber(notifications.length)}`,
-      headline: 'Internal notification log · external delivery unconfirmed',
-      detail: `${formatPlural(auditLogs.length, 'immutable governance event')} recorded in the audit log.`,
-    },
-  ];
-
   return (
     <div className="space-y-6">
       <div>
@@ -487,14 +464,9 @@ export function SuperAdminPage({
         </SurfaceCard>
       ) : activeTab === 'overview' ? (
         <div className="space-y-6">
-          <ActionQueue items={[['Pending accounts',pendingAccounts.length,()=>onTabChange('accounts')],
-            ['Pending exhibitions',pendingExhibitions.length,()=>onTabChange('exhibitions')],
-            ['Open licence invoices',unpaidBatches.length,()=>onTabChange('billing')],
-            ['Unpaid commissions',unpaidCommissions.length,()=>onTabChange('commissions')]]} />
-          {/* Bento Row 1: KPI Strip + SteppedAreaChart (7-col) & Three-Pillar Revenue (5-col) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <div className="lg:col-span-7 flex flex-col gap-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Total exhibitions</div>
                   <div className="font-display text-[30px] font-semibold tabular-nums text-[#111315] mt-2">
@@ -512,16 +484,6 @@ export function SuperAdminPage({
                   </div>
                   <div className="text-[12px] text-[#5B6270] mt-2 tabular-nums">
                     {formatNumber(rentalOrders.length)} rentals · {formatNumber(projects.length)} stand builds
-                  </div>
-                </SurfaceCard>
-
-                <SurfaceCard padding="p-4">
-                  <div className="text-[12px] text-[#525866]">Action queue</div>
-                  <div className="font-display text-[30px] font-semibold tabular-nums text-[#111315] mt-2">
-                    <CountUp>{formatNumber(pendingAccounts.length + pendingExhibitions.length + unpaidBatches.length)}</CountUp>
-                  </div>
-                  <div className="text-[12px] text-[#5B6270] mt-2 tabular-nums">
-                    {formatNumber(pendingAccounts.length)} accounts · {formatNumber(unpaidBatches.length)} open invoices
                   </div>
                 </SurfaceCard>
               </div>
@@ -548,7 +510,7 @@ export function SuperAdminPage({
               <HatchedBreakdownCard
                 title="All-time commercial volume"
                 heroAmount={formatMoney(totalCommercialRevenue)}
-                deltaLabel={`${formatNumber(notifications.length)} notifications logged`}
+                deltaLabel={formatPlural(batches.filter(b=>b.paymentStatus!=='Cancelled').length,'licence batch','licence batches')+' · '+formatPlural(commissions.length,'commission')}
                 rows={[
                   {
                     label: 'Organiser Licences (80%)',
@@ -579,106 +541,109 @@ export function SuperAdminPage({
             </div>
           </div>
 
-          {/* Bento Row 2: Action Required Queue (7-col) + Atmospheric Insight Card (5-col) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <SurfaceCard className="kapt-priority lg:col-span-7 space-y-4">
-              <CardHeader
-                title="Operations requiring attention"
-                subtitle="Jump directly to pending verifications, licence reconciliations, and rental dispatch."
-              />
+          <SurfaceCard className="space-y-4">
+            <CardHeader
+              title="Operations requiring attention"
+              subtitle="Review pending verifications, invoices, dispatch and support requests."
+            />
 
-              <div className="divide-y divide-[#F2F4F7] text-[13px]">
-                <div className="py-4 flex items-center justify-between gap-4">
-                  <div>
-                    <div className="font-medium text-[#111315]">
-                      Pending account verifications ({formatNumber(pendingAccounts.length)})
-                    </div>
-                    <div className="text-[12px] text-[#525866]">
-                      Organisers and service partners awaiting commercial activation
-                    </div>
+            <div className="divide-y divide-[#F2F4F7] text-[13px]">
+              <div className="py-4 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <div className="font-medium text-[#111315]">
+                    Pending account verifications ({formatNumber(pendingAccounts.length)})
                   </div>
-                  <Button variant="secondary" size="sm" onClick={() => onTabChange('accounts')}>
-                    Review
-                    <ArrowRight className="w-3.5 h-3.5" />
+                  <div className="text-[12px] text-[#525866]">
+                    Organisers and service partners awaiting commercial activation
+                  </div>
+                </div>
+                <Button variant="secondary" size="sm" onClick={() => onTabChange('accounts')}>
+                  Review
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </div>
+
+              <div className="py-4 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <div className="font-medium text-[#111315]">
+                    Exhibitions & partnership verification ({formatNumber(pendingExhibitions.length)} pending)
+                  </div>
+                  <div className="text-[12px] text-[#525866]">
+                    Review exhibition details and partnership requests
+                  </div>
+                </div>
+                <Button variant="secondary" size="sm" onClick={() => onTabChange('exhibitions')}>
+                  Manage
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </div>
+
+              <div className="py-4 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <div className="font-medium text-[#111315]">
+                    Open licence batch invoices ({formatNumber(unpaidBatches.length)})
+                  </div>
+                  <div className="text-[12px] text-[#525866]">
+                    Reconcile 50-licence batches before exhibition opening deadlines
+                  </div>
+                </div>
+                <Button variant="secondary" size="sm" onClick={() => onTabChange('billing')}>
+                  Licences
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </div>
+
+              <div className="py-4 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <div className="font-medium text-[#111315]">
+                    Exclusives dispatch & partner commissions ({formatNumber(unpaidCommissions.length)} unpaid)
+                  </div>
+                  <div className="text-[12px] text-[#525866]">
+                    Track equipment dispatch and reconcile builder fees
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="secondary" size="sm" onClick={() => onTabChange('exclusives')}>
+                    Exclusives
                   </Button>
-                </div>
-
-                <div className="py-4 flex items-center justify-between gap-4">
-                  <div>
-                    <div className="font-medium text-[#111315]">
-                      Exhibitions & partnership verification ({formatNumber(pendingExhibitions.length)} pending)
-                    </div>
-                    <div className="text-[12px] text-[#525866]">
-                      {formatPlural(exhibitions.length, 'total event')} ·{' '}
-                      {formatPlural(verifiedPartnerships, 'official KAPT partner')}
-                    </div>
-                  </div>
-                  <Button variant="secondary" size="sm" onClick={() => onTabChange('exhibitions')}>
-                    Manage
-                    <ArrowRight className="w-3.5 h-3.5" />
+                  <Button variant="secondary" size="sm" onClick={() => onTabChange('commissions')}>
+                    Commissions
                   </Button>
-                </div>
-
-                <div className="py-4 flex items-center justify-between gap-4">
-                  <div>
-                    <div className="font-medium text-[#111315]">
-                      Open licence batch invoices ({formatNumber(unpaidBatches.length)})
-                    </div>
-                    <div className="text-[12px] text-[#525866]">
-                      Reconcile 50-licence batches before exhibition opening deadlines
-                    </div>
-                  </div>
-                  <Button variant="secondary" size="sm" onClick={() => onTabChange('billing')}>
-                    Licences
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Button>
-                </div>
-
-                <div className="py-4 flex items-center justify-between gap-4">
-                  <div>
-                    <div className="font-medium text-[#111315]">
-                      Exclusives dispatch & partner commissions ({formatNumber(unpaidCommissions.length)} unpaid)
-                    </div>
-                    <div className="text-[12px] text-[#525866]">
-                      {formatPlural(rentalOrders.length, 'active rental order')} ·{' '}
-                      {formatPlural(commissions.length, 'commission record')}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button variant="secondary" size="sm" onClick={() => onTabChange('exclusives')}>
-                      Exclusives
-                    </Button>
-                    <Button variant="secondary" size="sm" onClick={() => onTabChange('commissions')}>
-                      Commissions
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="py-4 flex items-center justify-between gap-4">
-                  <div>
-                    <div className="font-medium text-[#111315]">
-                      Support queue ({tickets.filter((t) => t.status !== 'Resolved').length} open) & Launch audit
-                    </div>
-                    <div className="text-[12px] text-[#525866]">
-                      Triage customer tickets, manage 5-day reporting expirations & export ledger CSVs
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button variant="secondary" size="sm" onClick={() => onTabChange('support')}>
-                      Support
-                    </Button>
-                    <Button variant="secondary" size="sm" onClick={() => onTabChange('launch')}>
-                      Launch audit
-                    </Button>
-                  </div>
                 </div>
               </div>
-            </SurfaceCard>
 
-            <div className="lg:col-span-5">
-              <AtmosphericInsightCard slides={insightSlides} />
+              <div className="py-4 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <div className="font-medium text-[#111315]">
+                    Support queue ({tickets.filter((t) => t.status !== 'Resolved').length} open) & Launch audit
+                  </div>
+                  <div className="text-[12px] text-[#525866]">
+                    Triage customer tickets, manage 5-day reporting expirations & export ledger CSVs
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="secondary" size="sm" onClick={() => onTabChange('support')}>
+                    Support
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => onTabChange('launch')}>
+                    Launch audit
+                  </Button>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-4 py-4">
+                <div>
+                  <div className="font-medium">Activity logs</div>
+                  <div className="text-xs text-muted-foreground">
+                    {formatPlural(notifications.length,'recorded notification')} · {formatPlural(auditLogs.length,'audit event')}. Delivery is unconfirmed.
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="secondary" size="sm" onClick={()=>onTabChange('communications')}>Emails</Button>
+                  <Button variant="secondary" size="sm" onClick={()=>onTabChange('audit')}>Audit</Button>
+                </div>
+              </div>
             </div>
-          </div>
+          </SurfaceCard>
         </div>
       ) : activeTab === 'exhibitions' ? (
         <SurfaceCard>

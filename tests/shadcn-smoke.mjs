@@ -26,6 +26,22 @@ try {
     await page.waitForFunction(()=>!document.querySelector('main')?.innerText.includes('Loading workspace…'))
     await page.waitForTimeout(process.env.KAPT_MOTION === 'on' ? 350 : 150)
     assert.ok(await page.locator('main').count(),role+' '+label)
+    if(i===0){
+      const main=page.locator('main')
+      const retained={
+        organiser:'Exhibitor onboarding funnel',partner:'Partner revenue split (90 / 10)',
+        super_admin:'Operations requiring attention',exhibitor:'Preparation milestones'
+      }
+      await main.getByText(retained[role],{exact:true}).first().waitFor()
+      assert.equal(await main.locator('[aria-label="Next actions"]').count(),0)
+      assert.equal(await main.getByText(/^(Action queue|New stand briefs|Quotes sent|10% KAPT fee)$/).count(),0)
+      assert.equal(await page.locator('aside.kapt-dock').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(0, 0, 0)')
+      if(role==='organiser'){
+        await main.getByRole('button',{name:/Incomplete checklists/}).click()
+        await main.locator('#stage-detail').getByText(/Example Ltd/).waitFor()
+      }
+      if(role==='partner') await main.getByText(/No quotations yet/).waitFor()
+    }
     for(const width of [1440,820,390,320]){
       await page.setViewportSize({width,height:900})
       if (process.env.KAPT_MOTION === "on") await page.waitForTimeout(300)

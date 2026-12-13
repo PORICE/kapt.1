@@ -1,8 +1,8 @@
+import { asDate } from '@/utils/phase9'
 import {Confirmation} from './motion/feedback'
 import {useDraft} from './useDraft'
 import {useSearchSource} from '@/components/WorkspaceSearch'
 import {RecordList} from '@/components/RecordList'
-import {ActionQueue} from '@/components/ActionQueue'
 import { LoadFailure } from '@/components/LoadFailure'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { CountUp } from '@/components/motion/CountUp'
@@ -39,7 +39,6 @@ import {
   SurfaceCard,
 } from '../design-system/components/Primitives';
 import {
-  AtmosphericInsightCard,
   DotMatrixActivityChart,
   HatchedBreakdownCard,
 } from '../design-system/components/DataViz';
@@ -206,6 +205,16 @@ export function PartnerDashboardPanel({
     }
   };
 
+  const openCommissions = commissions.filter(c=>c.paymentStatus!=='Paid').length
+  const activeBuilds = projects.filter(project=>project.stage!=='Completed').length
+  const revised = quotations.filter(q=>q.status==='Revised').length
+  const weekdays = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(label=>({label,count:0}))
+  for (const quote of quotations) {
+    const date = asDate(quote.createdAt)
+    if (date) weekdays[date.getUTCDay()].count++
+  }
+  const peak = Math.max(...weekdays.map(day=>day.count))
+  const undated = quotations.length - weekdays.reduce((sum,day)=>sum+day.count,0)
   const totalContractValue = projects.reduce((s, p) => s + p.contractValue, 0);
   const totalCommissionDue = commissions.reduce((s, c) => s + c.commissionAmount, 0);
   const netBuilderRevenue = projects.reduce((s, p) => s + p.builderNetProceeds, 0);
@@ -228,7 +237,11 @@ export function PartnerDashboardPanel({
             tone={isVerifiedPartner ? 'success' : 'warning'}
             label={isVerifiedPartner ? 'Verified Stand Builder' : 'Pending verification'}
           />
-          {activeTab !== 'enquiries' && (
+          {activeTab === 'overview' ? (
+            <Button variant="primary" size="sm" onClick={()=>onTabChange('quotations')}>
+              View quotations
+            </Button>
+          ) : activeTab !== 'enquiries' && (
             <Button variant="primary" size="sm" onClick={() => onTabChange('enquiries')}>
               View stand briefs ({formatNumber(briefs.length)})
             </Button>
@@ -258,64 +271,33 @@ export function PartnerDashboardPanel({
         </SurfaceCard>
       ) : activeTab === 'overview' ? (
         <div className="space-y-4">
-          <ActionQueue items={[['Open briefs',briefs.length,()=>onTabChange('enquiries')],
-            ['Revised quotations',quotations.filter(q=>q.status==='Revised').length,()=>onTabChange('quotations')],
-            ['Open commissions',commissions.filter(c=>c.paymentStatus!=='Paid').length,()=>onTabChange('commissions')]]} />
-          {/* Bento Row 1: 4 KPIs + 90/10 Revenue Breakdown */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <div className="lg:col-span-7 flex flex-col gap-4 justify-between">
-              <div className="kapt-metrics grid gap-4">
-                <SurfaceCard padding="p-4" className="kapt-priority">
-                  <div className="text-[13px] font-medium text-[#525866]">New stand briefs</div>
-                  <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
-                    <CountUp>{formatNumber(briefs.length)}</CountUp>
-                  </div>
-                  <div className="text-[12px] text-[#5B6270] mt-1">Open RFQ briefs</div>
+            <div className="lg:col-span-7">
+              {peak ? (
+                <DotMatrixActivityChart
+                  title="Quotation activity · UTC"
+                  heroValue={formatPlural(quotations.length, 'quote')}
+                  comparisonText={formatNumber(revised)+' revised'+(undated ? ' · '+undated+' undated' : '')}
+                  peakLabel={weekdays.filter(day=>day.count===peak).map(day=>day.label).join(', ')}
+                  accent="cobalt"
+                  columns={weekdays.map(day=>({...day,dots:Math.ceil(6*day.count/peak),isPeak:day.count===peak}))}
+                />
+              ) : (
+                <SurfaceCard className="h-full space-y-4">
+                  <h2 className="font-display font-semibold">Quotation activity</h2>
+                  <p className="text-sm text-muted-foreground">{quotations.length
+                    ? formatPlural(quotations.length,'quote')+' · '+revised+' revised. No submission dates recorded.'
+                    : 'No quotations yet. Open a stand brief to prepare your first quote.'}</p>
                 </SurfaceCard>
-                <SurfaceCard padding="p-4">
-                  <div className="text-[12px] text-[#525866]">Quotes sent</div>
-                  <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
-                    <CountUp>{formatNumber(quotations.length)}</CountUp>
-                  </div>
-                  <div className="text-[12px] text-[#5B6270] mt-1">Active tenders</div>
-                </SurfaceCard>
-                <SurfaceCard padding="p-4">
-                  <div className="text-[12px] text-[#525866]">Active builds</div>
-                  <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
-                    <CountUp>{formatNumber(projects.length)}</CountUp>
-                  </div>
-                  <div className="text-[12px] text-[#15803D] mt-1">In progress</div>
-                </SurfaceCard>
-                <SurfaceCard padding="p-4">
-                  <div className="text-[12px] text-[#525866]">10% KAPT fee</div>
-                  <div className="font-display text-[26px] font-semibold tabular-nums text-[#111315] mt-2">
-                    <CountUp>{formatMoney(totalCommissionDue)}</CountUp>
-                  </div>
-                  <div className="text-[12px] text-[#5B6270] mt-1">Success fee only</div>
-                </SurfaceCard>
-              </div>
-
-              <DotMatrixActivityChart
-                title="Quotation & tender activity"
-                heroValue={`${formatNumber(quotations.length)} quotes`}
-                comparisonText={`${formatNumber(briefs.length)} open exhibitor RFQs ready to bid`}
-                peakLabel="Zero listing fee"
-                accent="cobalt"
-                columns={[
-                  { label: 'Mon', count: 2, dots: 2 },
-                  { label: 'Tue', count: 4, dots: 4 },
-                  { label: 'Wed', count: 6, dots: 6, isPeak: true },
-                  { label: 'Thu', count: 3, dots: 3 },
-                  { label: 'Fri', count: 5, dots: 5 },
-                  { label: 'Sat', count: 2, dots: 2 },
-                  { label: 'Sun', count: 1, dots: 1 },
-                ]}
-              />
+              )}
             </div>
 
             <div className="lg:col-span-5 flex flex-col gap-4">
               <HatchedBreakdownCard
                 title="Partner revenue split (90 / 10)"
+                action={openCommissions > 0 && <Button size="sm" variant="link" onClick={()=>onTabChange('commissions')}>
+                  {openCommissions} unpaid
+                </Button>}
                 heroAmount={formatMoney(netBuilderRevenue)}
                 deltaLabel={`${formatMoney(totalContractValue)} total contracts`}
                 rows={[
@@ -336,11 +318,10 @@ export function PartnerDashboardPanel({
             </div>
           </div>
 
-          {/* Bento Row 2: Open RFQs Action Queue + Insight Card */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <SurfaceCard className="lg:col-span-8">
               <CardHeader
-                title="Incoming RFQ briefs ready for quotation"
+                title={'Stand briefs ('+formatNumber(briefs.length)+')'}
                 subtitle="Respond to exhibitor stand briefs with competitive pricing and delivery timelines."
                 action={
                   <Button variant="secondary" size="sm" onClick={() => onTabChange('enquiries')}>
@@ -385,30 +366,18 @@ export function PartnerDashboardPanel({
               )}
             </SurfaceCard>
 
-            <div className="lg:col-span-4">
-              <AtmosphericInsightCard
-                slides={[
-                  {
-                    kicker: 'Commercial terms',
-                    metric: '90%',
-                    headline: 'Zero subscription or listing fees',
-                    detail: 'Builders only pay a 10% platform commission after an exhibitor awards a contract.',
-                  },
-                  {
-                    kicker: 'Portfolio rating',
-                    metric: `${(activePartner?.rating ?? 4.9).toFixed(1)}`,
-                    headline: `${activePartner?.completedProjects ?? 28} verified builds completed`,
-                    detail: 'High ratings rank your profile at the top of Exhibitor RFQ comparisons.',
-                  },
-                  {
-                    kicker: 'Active builds',
-                    metric: formatNumber(projects.length),
-                    headline: 'Stage tracking keeps exhibitors synced',
-                    detail: 'Update fabrication and installation stages to trigger automated progress updates.',
-                  },
-                ]}
-              />
-            </div>
+            <SurfaceCard className="lg:col-span-4 space-y-4">
+              <CardHeader title="Active builds" action={
+                <Button variant="secondary" size="sm" onClick={()=>onTabChange('projects')}>Projects <ArrowRight size={16}/></Button>
+              }/>
+              <div className="font-display text-[28px] font-semibold tabular-nums">
+                <CountUp>{formatNumber(activeBuilds)}</CountUp>
+              </div>
+              {activePartner && <div className="text-sm text-muted-foreground">
+                {formatPlural(activePartner.completedProjects ?? projects.filter(p=>p.stage==='Completed').length,'completed build')}
+                {activePartner.rating != null && ' · '+activePartner.rating.toFixed(1)+' rating'}
+              </div>}
+            </SurfaceCard>
           </div>
         </div>
       ) : activeTab === 'enquiries' ? (

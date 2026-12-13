@@ -252,3 +252,11 @@ Add dedicated tests for registry permissions, date boundaries, widget placement,
 
 - **00 · Baseline** — Four role inventories above. Local comparison uses isolated sample records and the same 25,000 cap, 16,000 committed, five of eight tasks complete and 24 leads. Browser layout checks passed from 320px to 1458px. Existing task and expense reads are capped at 50 and leads at 100. Keep the existing authenticated data owners and show loaded-record scope. Never infer spend history from current balances.
 - **Rollback** — Restored all dashboard source and tests to 4e53b04. The white sidebar and redesigned overview are shelved. [Open restored Overview](http://localhost:3000/#exhibitor/overview).
+
+## Current dashboard cleanup · 14 December 2026
+
+The original black sidebar and existing card styles remain in use. The archived redesign above stays shelved.
+
+- **Organiser** — Removed the repeated action strip and revenue carousel. Invoice and incomplete checklist shortcuts now sit with the relevant figures. Activation and invitation charts share the row. The six-month total uses the plotted months.
+- **Partner** — Consolidated briefs, quote totals and the KAPT fee into the existing list, activity and revenue cards. Kept projects and actual portfolio details together. Weekday counts use creation dates in UTC. No placeholder ratings or fabricated activity.
+- **Super Admin** — Removed Next actions, the duplicate Action queue counter and the recap carousel. Operations retains all queue links and gains notification and audit access. Exhibition and rental/build totals share the top row.
