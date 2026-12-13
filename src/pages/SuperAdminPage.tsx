@@ -66,6 +66,22 @@ import {
   HatchedBreakdownCard,
   SteppedAreaChart,
 } from '../design-system/components/DataViz';
+import { AdminDataTable } from '../design-system/components/AdminDataTable';
+import { formatTimestamp, toTimestampMillis } from '../utils/format';
+
+const AUDIT_TARGET_TYPES: AuditLog['targetType'][] = [
+  'exhibition',
+  'user',
+  'organisation',
+  'workspace',
+  'licenceBatch',
+  'invitation',
+  'rentalOrder',
+  'project',
+  'commission',
+  'product',
+  'supportTicket',
+];
 
 import { AdminServiceMarketplace } from '../components/ServiceMarketplacePanel';
 
@@ -306,11 +322,20 @@ export function SuperAdminPage({
     }
   };
 
+  /**
+   * Apply a verification change to one account.
+   *
+   * Returns `true` when the write succeeded so bulk actions can report an
+   * accurate count and only offer "Undo" for records that actually changed.
+   * Pass `reload = false` when several records are updated in one pass —
+   * the caller refreshes the lists once at the end instead of per record.
+   */
   const handleVerifyUser = async (
     targetUid: string,
-    status: 'verified' | 'rejected',
-    reason?: string
-  ) => {
+    status: 'verified' | 'rejected' | 'pending',
+    reason?: string,
+    reload = true
+  ): Promise<boolean> => {
     setBusyId(targetUid);
     try {
       await verifyUserAccount({
@@ -320,9 +345,11 @@ export function SuperAdminPage({
         actorName: user.displayName || user.email || 'Super Admin',
         reason,
       });
-      await loadAll();
+      if (reload) await loadAll();
+      return true;
     } catch (err) {
       notify.error(getErrorMessage(err));
+      return false;
     } finally {
       setBusyId(null);
     }
@@ -619,118 +646,236 @@ export function SuperAdminPage({
               No exhibitions found. Create an exhibition, or enable Demo mode in the account menu to populate sample data.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
-                    <th className="py-2.5 pr-4">Exhibition</th>
-                    <th className="py-2.5 px-3">Organiser</th>
-                    <th className="py-2.5 px-3">Dates</th>
-                    <th className="py-2.5 px-3">Lifecycle Status</th>
-                    <th className="py-2.5 pl-3 text-right">Partnership</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
-                  {exhibitions.map((ex) => (
-                    <tr key={ex.id} className="h-[52px]">
-                      <td className="py-3 pr-4">
-                        <div className="font-medium text-[#111315]">{ex.name}</div>
-                        <div className="text-[12px] text-[#6B7280]">
-                          {ex.city}, {ex.country}
-                        </div>
-                      </td>
-                      <td className="py-3 px-3 text-[#525866]">{ex.organiserName}</td>
-                      <td className="py-3 px-3 font-mono text-[12px] text-[#525866] tabular-nums whitespace-nowrap">
-                        {ex.startDate}
-                      </td>
-                      <td className="py-3 px-3">
-                        <select
-                          aria-label={`Status for ${ex.name}`}
-                          disabled={busyId === ex.id}
-                          value={ex.status}
-                          onChange={async (e) => {
-                            const select = e.currentTarget;
-                            const nextStatus = e.target.value as ExhibitionStatus;
-                            if (nextStatus === ex.status) return;
-                            const destructive =
-                              nextStatus === 'Closed' ||
-                              nextStatus === 'Archived' ||
-                              nextStatus === 'Cancelled';
-                            const result = await confirm({
-                              title: destructive
-                                ? `Move ${ex.name} to ${nextStatus}?`
-                                : `Change ${ex.name} to ${nextStatus}?`,
-                              description: destructive
-                                ? `${ex.name} will be marked ${nextStatus}. Exhibitors may lose access to booking and workspace editing. This change is recorded in the audit log.${
-                                    ex.status === 'Live' ? ' The exhibition is currently Live.' : ''
-                                  }`
-                                : `${ex.name} will move from ${ex.status} to ${nextStatus}. This change is recorded in the audit log.`,
-                              confirmLabel: `Set ${nextStatus}`,
-                              tone: destructive ? 'danger' : 'primary',
-                              requireReason: destructive,
-                              reasonLabel: 'Reason for status change (required)',
-                              reasonPlaceholder:
-                                'e.g. Organiser requested postponement pending venue confirmation',
-                            });
-                            if (!result.confirmed) {
-                              // Restore the controlled select if the operator cancelled.
-                              select.value = ex.status;
-                              return;
-                            }
-                            await handleExhibitionUpdate(
-                              ex,
-                              nextStatus,
-                              ex.partnershipVerified,
-                              result.reason
-                            );
-                          }}
-                          className="h-8 px-2.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px] font-medium text-[#111315]"
-                        >
-                          {ALL_EVENT_STATUSES.map((st) => (
-                            <option key={st} value={st}>
-                              {st}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-3 pl-3 text-right">
-                        <Button
-                          variant={ex.partnershipVerified ? 'secondary' : 'primary'}
-                          size="sm"
-                          disabled={busyId === ex.id}
-                          onClick={async () => {
-                            const nextVerified = !ex.partnershipVerified;
-                            const result = await confirm({
-                              title: nextVerified
-                                ? `Verify ${ex.name} as a KAPT partner?`
-                                : `Remove verified-partner status from ${ex.name}?`,
-                              description: nextVerified
-                                ? 'The verified-partner badge becomes visible on the public exhibition calendar and the organiser can activate commercial features.'
-                                : 'The public verified-partner badge is removed and partnership claims are no longer verified. The audit log keeps the reason.',
-                              confirmLabel: nextVerified ? 'Verify partner' : 'Remove verification',
-                              tone: nextVerified ? 'primary' : 'danger',
-                              requireReason: !nextVerified,
-                              reasonLabel: 'Reason for removing verification (required)',
-                              reasonPlaceholder:
-                                'e.g. Partnership agreement expired; pending renewed contract',
-                            });
-                            if (!result.confirmed) return;
-                            await handleExhibitionUpdate(
-                              ex,
-                              ex.status,
-                              nextVerified,
-                              result.reason
-                            );
-                          }}
-                        >
-                          {ex.partnershipVerified ? 'Verified partner' : 'Verify partner'}
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <AdminDataTable
+              id="admin-exhibitions"
+              caption="Manage exhibitions & partnership verification"
+              rows={exhibitions}
+              rowKey={(ex) => ex.id}
+              searchPlaceholder="Search exhibitions, organiser, city…"
+              searchText={(ex) =>
+                `${ex.name} ${ex.organiserName} ${ex.city} ${ex.country} ${ex.status}`.toLowerCase()
+              }
+              defaultSortKey="name"
+              defaultPageSize={10}
+              savedViewsStorageKey="kapt.admin.exhibitions.views"
+              facets={[
+                {
+                  key: 'status',
+                  label: 'Status',
+                  options: ALL_EVENT_STATUSES.map((status) => ({ value: status, label: status })),
+                  match: (ex, value) => ex.status === value,
+                },
+                {
+                  key: 'partnership',
+                  label: 'Partnership',
+                  options: [
+                    { value: 'verified', label: 'Verified partner' },
+                    { value: 'unverified', label: 'Not verified' },
+                  ],
+                  match: (ex, value) =>
+                    value === 'verified' ? ex.partnershipVerified : !ex.partnershipVerified,
+                },
+              ]}
+              csv={{
+                filename: 'kapt-admin-exhibitions.csv',
+                columns: [
+                  { header: 'Exhibition', value: (ex) => ex.name },
+                  { header: 'Organiser', value: (ex) => ex.organiserName },
+                  { header: 'City', value: (ex) => ex.city },
+                  { header: 'Country', value: (ex) => ex.country },
+                  { header: 'Start date', value: (ex) => ex.startDate },
+                  { header: 'Status', value: (ex) => ex.status },
+                  { header: 'Verified partner', value: (ex) => (ex.partnershipVerified ? 'Yes' : 'No') },
+                ],
+              }}
+              columns={[
+                {
+                  key: 'name',
+                  header: 'Exhibition',
+                  sortValue: (ex) => ex.name,
+                  render: (ex) => (
+                    <div>
+                      <div className="font-medium text-[#111315]">{ex.name}</div>
+                      <div className="text-[12px] text-[#6B7280]">
+                        {ex.city}, {ex.country}
+                      </div>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'organiser',
+                  header: 'Organiser',
+                  sortValue: (ex) => ex.organiserName,
+                  render: (ex) => <span className="text-[#525866]">{ex.organiserName}</span>,
+                },
+                {
+                  key: 'dates',
+                  header: 'Dates',
+                  sortValue: (ex) => ex.startDate,
+                  render: (ex) => (
+                    <span className="font-mono text-[12px] text-[#525866] tabular-nums whitespace-nowrap">
+                      {ex.startDate}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'status',
+                  header: 'Lifecycle Status',
+                  sortValue: (ex) => ex.status,
+                  render: (ex) => (
+                    <select
+                      aria-label={`Status for ${ex.name}`}
+                      disabled={busyId === ex.id}
+                      value={ex.status}
+                      onChange={async (e) => {
+                        const select = e.currentTarget;
+                        const nextStatus = e.target.value as ExhibitionStatus;
+                        if (nextStatus === ex.status) return;
+                        const destructive =
+                          nextStatus === 'Closed' ||
+                          nextStatus === 'Archived' ||
+                          nextStatus === 'Cancelled';
+                        const result = await confirm({
+                          title: destructive
+                            ? `Move ${ex.name} to ${nextStatus}?`
+                            : `Change ${ex.name} to ${nextStatus}?`,
+                          description: destructive
+                            ? `${ex.name} will be marked ${nextStatus}. Exhibitors may lose access to booking and workspace editing. This change is recorded in the audit log.${
+                                ex.status === 'Live' ? ' The exhibition is currently Live.' : ''
+                              }`
+                            : `${ex.name} will move from ${ex.status} to ${nextStatus}. This change is recorded in the audit log.`,
+                          confirmLabel: `Set ${nextStatus}`,
+                          tone: destructive ? 'danger' : 'primary',
+                          requireReason: destructive,
+                          reasonLabel: 'Reason for status change (required)',
+                          reasonPlaceholder:
+                            'e.g. Organiser requested postponement pending venue confirmation',
+                        });
+                        if (!result.confirmed) {
+                          // Restore the controlled select if the operator cancelled.
+                          select.value = ex.status;
+                          return;
+                        }
+                        await handleExhibitionUpdate(
+                          ex,
+                          nextStatus,
+                          ex.partnershipVerified,
+                          result.reason
+                        );
+                      }}
+                      className="h-8 px-2.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px] font-medium text-[#111315]"
+                    >
+                      {ALL_EVENT_STATUSES.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                    </select>
+                  ),
+                },
+                {
+                  key: 'partnership',
+                  header: 'Partnership',
+                  align: 'right',
+                  sortValue: (ex) => (ex.partnershipVerified ? 'Verified' : 'Unverified'),
+                  render: (ex) => (
+                    <Button
+                      variant={ex.partnershipVerified ? 'secondary' : 'primary'}
+                      size="sm"
+                      disabled={busyId === ex.id}
+                      onClick={async () => {
+                        const nextVerified = !ex.partnershipVerified;
+                        const result = await confirm({
+                          title: nextVerified
+                            ? `Verify ${ex.name} as a KAPT partner?`
+                            : `Remove verified-partner status from ${ex.name}?`,
+                          description: nextVerified
+                            ? 'The verified-partner badge becomes visible on the public exhibition calendar and the organiser can activate commercial features.'
+                            : 'The public verified-partner badge is removed and partnership claims are no longer verified. The audit log keeps the reason.',
+                          confirmLabel: nextVerified ? 'Verify partner' : 'Remove verification',
+                          tone: nextVerified ? 'primary' : 'danger',
+                          requireReason: !nextVerified,
+                          reasonLabel: 'Reason for removing verification (required)',
+                          reasonPlaceholder:
+                            'e.g. Partnership agreement expired; pending renewed contract',
+                        });
+                        if (!result.confirmed) return;
+                        await handleExhibitionUpdate(
+                          ex,
+                          ex.status,
+                          nextVerified,
+                          result.reason
+                        );
+                      }}
+                    >
+                      {ex.partnershipVerified ? 'Verified partner' : 'Verify partner'}
+                    </Button>
+                  ),
+                },
+              ]}
+              emptyMessage="No exhibitions match the current filters."
+              renderDetail={(ex) => (
+                <div className="space-y-5">
+                  <div>
+                    <h2 className="font-display text-[18px] font-semibold text-[#111315]">{ex.name}</h2>
+                    <p className="mt-1 text-[13px] text-[#525866]">
+                      {ex.city}, {ex.country} · {ex.industry}
+                    </p>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3 text-[13px]">
+                    {[
+                      ['Organiser', ex.organiserName],
+                      ['Dates', `${ex.startDate} → ${ex.endDate}`],
+                      ['Status', ex.status],
+                      ['Partnership', ex.partnershipVerified ? 'Verified partner' : 'Not verified'],
+                      ['Expected exhibitors', String(ex.expectedExhibitors)],
+                      ['Official website', ex.officialWebsite ?? '—'],
+                    ].map(([label, value]) => (
+                      <div key={label} className="rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] p-3">
+                        <dt className="text-[12px] text-[#525866]">{label}</dt>
+                        <dd className="mt-0.5 font-medium text-[#111315] break-words">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {ex.description ? (
+                    <div>
+                      <h3 className="text-[13px] font-semibold text-[#111315]">Description</h3>
+                      <p className="mt-1 text-[13px] leading-relaxed text-[#525866]">{ex.description}</p>
+                    </div>
+                  ) : null}
+                  <div>
+                    <h3 className="text-[13px] font-semibold text-[#111315]">Related records</h3>
+                    <ul className="mt-1.5 space-y-1 text-[13px] text-[#525866]">
+                      <li>
+                        {workspaces.filter((ws) => ws.exhibitionId === ex.id).length} exhibitor
+                        workspace(s)
+                      </li>
+                      <li>
+                        {batches.filter((b) => b.exhibitionId === ex.id).length} licence batch(es)
+                      </li>
+                      <li>
+                        {tickets.filter((t) => t.exhibitionName === ex.name).length} support ticket(s)
+                      </li>
+                    </ul>
+                  </div>
+                  <div>
+                    <h3 className="text-[13px] font-semibold text-[#111315]">History</h3>
+                    <ul className="mt-1.5 space-y-1.5 text-[12px] text-[#525866]">
+                      {auditLogs
+                        .filter((log) => log.targetType === 'exhibition' && log.targetId === ex.id)
+                        .slice(0, 8)
+                        .map((log) => (
+                          <li key={log.id}>
+                            {formatTimestamp(log.createdAt)} — {log.action} · {log.actorName}
+                          </li>
+                        ))}
+                      {auditLogs.filter((log) => log.targetType === 'exhibition' && log.targetId === ex.id)
+                        .length === 0 && <li>No recorded changes yet.</li>}
+                    </ul>
+                  </div>
+                </div>
+              )}
+            />
           )}
         </SurfaceCard>
       ) : activeTab === 'accounts' ? (
@@ -744,84 +889,350 @@ export function SuperAdminPage({
               No onboarded user accounts yet.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
-                    <th className="py-2.5 pr-4">User & Organisation</th>
-                    <th className="py-2.5 px-3">Role</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 pl-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
-                  {users.map((u) => (
-                    <tr key={u.uid} className="h-[52px]">
-                      <td className="py-3 pr-4">
-                        <div className="font-medium text-[#111315]">{u.displayName}</div>
-                        <div className="text-[12px] text-[#6B7280]">{u.organisationName}</div>
-                      </td>
-                      <td className="py-3 px-3 text-[#525866] capitalize">{u.role}</td>
-                      <td className="py-3 px-3">
-                        <SemanticStatus
-                          tone={
-                            u.verificationStatus === 'verified'
-                              ? 'success'
-                              : u.verificationStatus === 'rejected'
-                              ? 'danger'
-                              : 'warning'
+            <AdminDataTable
+              id="admin-accounts"
+              caption="Organiser, exhibitor & partner verification"
+              rows={users}
+              rowKey={(u) => u.uid}
+              searchPlaceholder="Search name, organisation or email…"
+              searchText={(u) =>
+                `${u.displayName ?? ''} ${u.organisationName ?? ''} ${u.role} ${u.verificationStatus}`.toLowerCase()
+              }
+              defaultSortKey="name"
+              defaultPageSize={10}
+              savedViewsStorageKey="kapt.admin.accounts.views"
+              selectable
+              facets={[
+                {
+                  key: 'role',
+                  label: 'Role',
+                  options: [
+                    { value: 'organiser', label: 'Organiser' },
+                    { value: 'exhibitor', label: 'Exhibitor' },
+                    { value: 'partner', label: 'Partner' },
+                    { value: 'super_admin', label: 'Super Admin' },
+                  ],
+                  match: (u, value) => u.role === value,
+                },
+                {
+                  key: 'status',
+                  label: 'Status',
+                  options: [
+                    { value: 'pending', label: 'Pending' },
+                    { value: 'verified', label: 'Verified' },
+                    { value: 'rejected', label: 'Rejected' },
+                  ],
+                  match: (u, value) => u.verificationStatus === value,
+                },
+              ]}
+              csv={{
+                filename: 'kapt-admin-accounts.csv',
+                columns: [
+                  { header: 'Name', value: (u) => u.displayName ?? '' },
+                  { header: 'Organisation', value: (u) => u.organisationName ?? '' },
+                  { header: 'Role', value: (u) => u.role },
+                  { header: 'Verification status', value: (u) => u.verificationStatus },
+                ],
+              }}
+              bulkActions={[
+                {
+                  id: 'verify-selected',
+                  label: 'Verify selected',
+                  confirm: {
+                    title: 'Verify the selected accounts?',
+                    description: (rows) => (
+                      <div>
+                        <p>
+                          {rows.length} account{rows.length === 1 ? '' : 's'} will move to verified
+                          status. Verified accounts can activate commercial workspace features.
+                        </p>
+                        <ul className="mt-2 space-y-0.5 text-[12px]">
+                          {rows.slice(0, 8).map((row) => (
+                            <li key={row.uid}>
+                              {row.displayName} — {row.organisationName} ({row.role})
+                            </li>
+                          ))}
+                          {rows.length > 8 && <li>…and {rows.length - 8} more</li>}
+                        </ul>
+                      </div>
+                    ),
+                    confirmLabel: 'Verify accounts',
+                  },
+                  onRun: async (rows) => {
+                    // Capture the pre-action status so "Undo" restores each
+                    // account exactly as it was, not to a blanket default.
+                    const targets = rows.filter((row) => row.verificationStatus !== 'verified');
+                    if (targets.length === 0) {
+                      notify.info(
+                        'No accounts needed verification',
+                        'Every selected account is already verified.'
+                      );
+                      return;
+                    }
+                    const originals = targets.map((row) => ({
+                      uid: row.uid,
+                      status: row.verificationStatus,
+                    }));
+                    let verified = 0;
+                    for (const row of targets) {
+                      const ok = await handleVerifyUser(row.uid, 'verified', undefined, false);
+                      if (ok) verified += 1;
+                    }
+                    await loadAll();
+                    if (verified === 0) {
+                      notify.error(
+                        'No accounts were verified',
+                        'The server rejected every write. Check your permissions and try again.'
+                      );
+                      return;
+                    }
+                    notify.successWithAction(
+                      `${verified} account${verified === 1 ? '' : 's'} verified`,
+                      {
+                        label: 'Undo',
+                        onClick: async () => {
+                          for (const original of originals) {
+                            await handleVerifyUser(
+                              original.uid,
+                              original.status,
+                              'Bulk verification undone',
+                              false
+                            );
                           }
-                          label={u.verificationStatus}
-                        />
-                      </td>
-                      <td className="py-3 pl-3 text-right">
-                        <div className="inline-flex items-center gap-2">
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            disabled={busyId === u.uid || u.verificationStatus === 'verified'}
-                            onClick={async () => {
-                              const result = await confirm({
-                                title: `Verify ${u.displayName}?`,
-                                description: `Grant verified status to ${u.organisationName} (${u.role}). Verified accounts can activate commercial workspace features.`,
-                                confirmLabel: 'Verify account',
-                              });
-                              if (result.confirmed) await handleVerifyUser(u.uid, 'verified');
-                            }}
-                          >
-                            <Check className="w-3.5 h-3.5 text-[#16A34A]" />
-                            Verify
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={busyId === u.uid || u.verificationStatus === 'rejected'}
-                            onClick={async () => {
-                              const result = await confirm({
-                                title: `Reject ${u.displayName}?`,
-                                description: `${u.organisationName} (${u.role}) will be marked rejected and cannot activate commercial features until re-verified. The reason is recorded in the audit log.`,
-                                confirmLabel: 'Reject account',
-                                tone: 'danger',
-                                requireReason: true,
-                                reasonLabel: 'Reason for rejection (required)',
-                                reasonPlaceholder:
-                                  'e.g. Organisation documents could not be verified',
-                              });
-                              if (result.confirmed) {
-                                await handleVerifyUser(u.uid, 'rejected', result.reason);
-                              }
-                            }}
-                          >
-                            <XCircle className="w-3.5 h-3.5 text-[#DC2626]" />
-                            Reject
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                          await loadAll();
+                          notify.info(
+                            'Bulk verification undone',
+                            'The affected accounts are back to their previous status. The audit log keeps both entries.'
+                          );
+                        },
+                      },
+                      'Each verification is recorded in the audit log.'
+                    );
+                  },
+                },
+                {
+                  id: 'reject-selected',
+                  label: 'Reject selected',
+                  confirm: {
+                    title: 'Reject the selected accounts?',
+                    description: (rows) => (
+                      <div>
+                        <p>
+                          {rows.length} account{rows.length === 1 ? '' : 's'} will be marked rejected
+                          and cannot activate commercial features until re-verified. The reason is
+                          recorded in the audit log.
+                        </p>
+                        <ul className="mt-2 space-y-0.5 text-[12px]">
+                          {rows.slice(0, 8).map((row) => (
+                            <li key={row.uid}>
+                              {row.displayName} — {row.organisationName} ({row.role})
+                            </li>
+                          ))}
+                          {rows.length > 8 && <li>…and {rows.length - 8} more</li>}
+                        </ul>
+                      </div>
+                    ),
+                    confirmLabel: 'Reject accounts',
+                    tone: 'danger',
+                  },
+                  onRun: async (rows) => {
+                    const targets = rows.filter((row) => row.verificationStatus !== 'rejected');
+                    if (targets.length === 0) {
+                      notify.info(
+                        'No accounts needed rejection',
+                        'Every selected account is already rejected.'
+                      );
+                      return;
+                    }
+                    const originals = targets.map((row) => ({
+                      uid: row.uid,
+                      status: row.verificationStatus,
+                    }));
+                    let rejected = 0;
+                    for (const row of targets) {
+                      const ok = await handleVerifyUser(
+                        row.uid,
+                        'rejected',
+                        'Bulk rejection from the accounts table',
+                        false
+                      );
+                      if (ok) rejected += 1;
+                    }
+                    await loadAll();
+                    if (rejected === 0) {
+                      notify.error(
+                        'No accounts were rejected',
+                        'The server rejected every write. Check your permissions and try again.'
+                      );
+                      return;
+                    }
+                    notify.successWithAction(
+                      `${rejected} account${rejected === 1 ? '' : 's'} rejected`,
+                      {
+                        label: 'Undo',
+                        onClick: async () => {
+                          for (const original of originals) {
+                            await handleVerifyUser(
+                              original.uid,
+                              original.status,
+                              'Bulk rejection undone',
+                              false
+                            );
+                          }
+                          await loadAll();
+                          notify.info(
+                            'Bulk rejection undone',
+                            'The affected accounts are back to their previous status. The audit log keeps both entries.'
+                          );
+                        },
+                      },
+                      'Each rejection is recorded in the audit log.'
+                    );
+                  },
+                },
+              ]}
+              columns={[
+                {
+                  key: 'name',
+                  header: 'User & Organisation',
+                  sortValue: (u) => u.displayName ?? '',
+                  render: (u) => (
+                    <div>
+                      <div className="font-medium text-[#111315]">{u.displayName}</div>
+                      <div className="text-[12px] text-[#6B7280]">{u.organisationName}</div>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'role',
+                  header: 'Role',
+                  sortValue: (u) => u.role,
+                  render: (u) => <span className="text-[#525866] capitalize">{u.role}</span>,
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  sortValue: (u) => u.verificationStatus,
+                  render: (u) => (
+                    <SemanticStatus
+                      tone={
+                        u.verificationStatus === 'verified'
+                          ? 'success'
+                          : u.verificationStatus === 'rejected'
+                          ? 'danger'
+                          : 'warning'
+                      }
+                      label={u.verificationStatus}
+                    />
+                  ),
+                },
+                {
+                  key: 'actions',
+                  header: 'Actions',
+                  align: 'right',
+                  render: (u) => (
+                    <div className="inline-flex items-center justify-end gap-2">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={busyId === u.uid || u.verificationStatus === 'verified'}
+                        onClick={async () => {
+                          const result = await confirm({
+                            title: `Verify ${u.displayName}?`,
+                            description: `Grant verified status to ${u.organisationName} (${u.role}). Verified accounts can activate commercial workspace features.`,
+                            confirmLabel: 'Verify account',
+                          });
+                          if (result.confirmed) await handleVerifyUser(u.uid, 'verified');
+                        }}
+                      >
+                        <Check className="w-3.5 h-3.5 text-[#16A34A]" />
+                        Verify
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busyId === u.uid || u.verificationStatus === 'rejected'}
+                        onClick={async () => {
+                          const result = await confirm({
+                            title: `Reject ${u.displayName}?`,
+                            description: `${u.organisationName} (${u.role}) will be marked rejected and cannot activate commercial features until re-verified. The reason is recorded in the audit log.`,
+                            confirmLabel: 'Reject account',
+                            tone: 'danger',
+                            requireReason: true,
+                            reasonLabel: 'Reason for rejection (required)',
+                            reasonPlaceholder:
+                              'e.g. Organisation documents could not be verified',
+                          });
+                          if (result.confirmed) {
+                            await handleVerifyUser(u.uid, 'rejected', result.reason);
+                          }
+                        }}
+                      >
+                        <XCircle className="w-3.5 h-3.5 text-[#DC2626]" />
+                        Reject
+                      </Button>
+                    </div>
+                  ),
+                },
+              ]}
+              emptyMessage="No accounts match the current filters."
+              renderDetail={(u) => (
+                <div className="space-y-5">
+                  <div>
+                    <h2 className="font-display text-[18px] font-semibold text-[#111315]">
+                      {u.displayName}
+                    </h2>
+                    <p className="mt-1 text-[13px] text-[#525866]">{u.organisationName}</p>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3 text-[13px]">
+                    {[
+                      ['Role', u.role],
+                      ['Verification', u.verificationStatus],
+                      ['User id', u.uid],
+                      [
+                        'Joined',
+                        formatTimestamp(u.createdAt, 'Not recorded'),
+                      ],
+                    ].map(([label, value]) => (
+                      <div key={label} className="rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] p-3">
+                        <dt className="text-[12px] text-[#525866]">{label}</dt>
+                        <dd className="mt-0.5 font-medium text-[#111315] break-words">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <div>
+                    <h3 className="text-[13px] font-semibold text-[#111315]">Related records</h3>
+                    <ul className="mt-1.5 space-y-1 text-[13px] text-[#525866]">
+                      <li>
+                        {workspaces.filter((ws) => ws.ownerUid === u.uid).length} exhibitor
+                        workspace(s)
+                      </li>
+                      <li>
+                        {exhibitions.filter((ex) => ex.organiserUid === u.uid).length} exhibition(s)
+                      </li>
+                      <li>
+                        {tickets.filter((t) => t.requesterUid === u.uid).length} support ticket(s)
+                      </li>
+                    </ul>
+                  </div>
+                  <div>
+                    <h3 className="text-[13px] font-semibold text-[#111315]">History</h3>
+                    <ul className="mt-1.5 space-y-1.5 text-[12px] text-[#525866]">
+                      {auditLogs
+                        .filter((log) => log.targetType === 'user' && log.targetId === u.uid)
+                        .slice(0, 8)
+                        .map((log) => (
+                          <li key={log.id}>
+                            {formatTimestamp(log.createdAt)} — {log.action} · {log.actorName}
+                          </li>
+                        ))}
+                      {auditLogs.filter((log) => log.targetType === 'user' && log.targetId === u.uid)
+                        .length === 0 && <li>No recorded changes yet.</li>}
+                    </ul>
+                  </div>
+                </div>
+              )}
+            />
           )}
         </SurfaceCard>
       ) : activeTab === 'billing' ? (
@@ -851,109 +1262,256 @@ export function SuperAdminPage({
               No organiser licence batches issued yet.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
-                    <th className="py-2.5 pr-4">Invoice & Exhibition</th>
-                    <th className="py-2.5 px-3">Organiser</th>
-                    <th className="py-2.5 px-3">Licences</th>
-                    <th className="py-2.5 px-3">Deadline</th>
-                    <th className="py-2.5 px-3 text-right">KAPT 80%</th>
-                    <th className="py-2.5 pl-3 text-right">Payment Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
-                  {batches.map((b) => (
-                    <tr key={b.id} className="h-[52px]">
-                      <td className="py-3 pr-4">
-                        <div className="font-mono font-medium text-[#111315]">{b.invoiceNumber}</div>
-                        <div className="text-[12px] text-[#6B7280]">{b.exhibitionName}</div>
-                      </td>
-                      <td className="py-3 px-3 text-[#525866]">{b.organiserName}</td>
-                      <td className="py-3 px-3 tabular-nums text-[#525866]">
-                        {b.assignedCount} / {b.licenceQuantity}
-                      </td>
-                      <td className="py-3 px-3 font-mono text-[12px] text-[#525866] tabular-nums">
-                        {b.paymentDeadline}
-                      </td>
-                      <td className="py-3 px-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
-                        ${b.kaptShareAmount.toLocaleString()}
-                      </td>
-                      <td className="py-3 pl-3 text-right">
-                        <div className="inline-flex items-center gap-2 justify-end">
-                          {b.paymentStatus !== 'Paid' && b.paymentStatus !== 'Cancelled' && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              disabled={busyId === `rem-${b.id}`}
-                              onClick={async () => {
-                                setBusyId(`rem-${b.id}`);
-                                try {
-                                  await sendLicencePaymentReminderAdmin({
-                                    batch: b,
-                                    actorUid: user.uid,
-                                    actorName: user.displayName || 'Super Admin',
-                                  });
-                                  await loadAll();
-                                } catch (err) {
-                                  notify.error(getErrorMessage(err));
-                                } finally {
-                                  setBusyId(null);
-                                }
-                              }}
-                            >
-                              Remind
-                            </Button>
-                          )}
-                          <select
-                            aria-label={`Payment status for ${b.invoiceNumber}`}
-                            disabled={busyId === b.id}
-                            value={b.paymentStatus}
-                            onChange={async (e) => {
-                              const select = e.currentTarget;
-                              const nextStatus = e.target.value as InvoicePaymentStatus;
-                              if (nextStatus === b.paymentStatus) return;
-                              const financial =
-                                nextStatus === 'Paid' || nextStatus === 'Cancelled';
-                              const result = await confirm({
-                                title: `Mark ${b.invoiceNumber} ${nextStatus}?`,
-                                description:
-                                  nextStatus === 'Paid'
-                                    ? `Record the $${b.kaptShareAmount.toLocaleString()} KAPT share for ${b.exhibitionName} as received. Only do this after the bank transfer clears; a receipt is logged for the organiser.`
-                                    : nextStatus === 'Cancelled'
-                                    ? `Cancelling stops collection of ${b.invoiceNumber}. Financial records and the audit history are preserved.`
-                                    : `${b.invoiceNumber} will change from ${b.paymentStatus} to ${nextStatus}.`,
-                                confirmLabel: `Mark ${nextStatus}`,
-                                tone: nextStatus === 'Cancelled' ? 'danger' : 'primary',
-                                requireReason: financial,
-                                reasonLabel: 'Reason for payment status change (required)',
-                                reasonPlaceholder:
-                                  nextStatus === 'Paid'
-                                    ? 'e.g. Bank transfer received, reference KAPT-88213'
-                                    : 'e.g. Invoice superseded by a revised licence batch',
+            <AdminDataTable
+              id="admin-billing"
+              caption="Organiser licence batch invoices"
+              rows={batches}
+              rowKey={(b) => b.id}
+              searchPlaceholder="Search invoice, exhibition or organiser…"
+              searchText={(b) =>
+                `${b.invoiceNumber} ${b.exhibitionName} ${b.organiserName} ${b.paymentStatus}`.toLowerCase()
+              }
+              defaultSortKey="deadline"
+              defaultPageSize={10}
+              savedViewsStorageKey="kapt.admin.billing.views"
+              selectable
+              facets={[
+                {
+                  key: 'payment',
+                  label: 'Payment',
+                  options: INVOICE_STATUSES.map((status) => ({ value: status, label: status })),
+                  match: (b, value) => b.paymentStatus === value,
+                },
+              ]}
+              csv={{
+                filename: 'kapt-admin-invoices.csv',
+                columns: [
+                  { header: 'Invoice', value: (b) => b.invoiceNumber },
+                  { header: 'Exhibition', value: (b) => b.exhibitionName },
+                  { header: 'Organiser', value: (b) => b.organiserName },
+                  { header: 'Licences assigned', value: (b) => b.assignedCount },
+                  { header: 'Licences total', value: (b) => b.licenceQuantity },
+                  { header: 'Payment deadline', value: (b) => b.paymentDeadline },
+                  { header: 'KAPT 80% share', value: (b) => b.kaptShareAmount },
+                  { header: 'Payment status', value: (b) => b.paymentStatus },
+                ],
+              }}
+              bulkActions={[
+                {
+                  id: 'remind-selected',
+                  label: 'Send payment reminders',
+                  confirm: {
+                    title: 'Send payment reminders for the selected invoices?',
+                    description: (rows) => (
+                      <div>
+                        <p>
+                          {rows.length} invoice{rows.length === 1 ? '' : 's'} will get a payment
+                          reminder recorded in the in-app email log. Paid or cancelled invoices are
+                          skipped.
+                        </p>
+                        <ul className="mt-2 space-y-0.5 text-[12px]">
+                          {rows.slice(0, 8).map((row) => (
+                            <li key={row.id}>
+                              {row.invoiceNumber} — {row.exhibitionName} ({row.paymentStatus})
+                            </li>
+                          ))}
+                          {rows.length > 8 && <li>…and {rows.length - 8} more</li>}
+                        </ul>
+                      </div>
+                    ),
+                    confirmLabel: 'Send reminders',
+                  },
+                  onRun: async (rows) => {
+                    let sent = 0;
+                    for (const row of rows) {
+                      if (row.paymentStatus === 'Paid' || row.paymentStatus === 'Cancelled') continue;
+                      try {
+                        await sendLicencePaymentReminderAdmin({
+                          batch: row,
+                          actorUid: user.uid,
+                          actorName: user.displayName || 'Super Admin',
+                        });
+                        sent += 1;
+                      } catch (err) {
+                        notify.error(getErrorMessage(err));
+                      }
+                    }
+                    notify.success(
+                      `${sent} reminder${sent === 1 ? '' : 's'} logged`,
+                      'Reminders are written to the in-app email log; no external email is sent.'
+                    );
+                  },
+                },
+              ]}
+              columns={[
+                {
+                  key: 'invoice',
+                  header: 'Invoice & Exhibition',
+                  sortValue: (b) => b.invoiceNumber,
+                  render: (b) => (
+                    <div>
+                      <div className="font-mono font-medium text-[#111315]">{b.invoiceNumber}</div>
+                      <div className="text-[12px] text-[#6B7280]">{b.exhibitionName}</div>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'organiser',
+                  header: 'Organiser',
+                  sortValue: (b) => b.organiserName,
+                  render: (b) => <span className="text-[#525866]">{b.organiserName}</span>,
+                },
+                {
+                  key: 'licences',
+                  header: 'Licences',
+                  sortValue: (b) => b.assignedCount,
+                  render: (b) => (
+                    <span className="tabular-nums text-[#525866]">
+                      {b.assignedCount} / {b.licenceQuantity}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'deadline',
+                  header: 'Deadline',
+                  sortValue: (b) => b.paymentDeadline,
+                  render: (b) => (
+                    <span className="font-mono text-[12px] text-[#525866] tabular-nums">
+                      {b.paymentDeadline}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'share',
+                  header: 'KAPT 80%',
+                  align: 'right',
+                  sortValue: (b) => b.kaptShareAmount,
+                  render: (b) => (
+                    <span className="font-mono font-semibold text-[#111315] tabular-nums">
+                      ${b.kaptShareAmount.toLocaleString()}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'payment',
+                  header: 'Payment Status',
+                  align: 'right',
+                  sortValue: (b) => b.paymentStatus,
+                  render: (b) => (
+                    <div className="inline-flex items-center gap-2 justify-end">
+                      {b.paymentStatus !== 'Paid' && b.paymentStatus !== 'Cancelled' && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={busyId === `rem-${b.id}`}
+                          onClick={async () => {
+                            setBusyId(`rem-${b.id}`);
+                            try {
+                              await sendLicencePaymentReminderAdmin({
+                                batch: b,
+                                actorUid: user.uid,
+                                actorName: user.displayName || 'Super Admin',
                               });
-                              if (!result.confirmed) {
-                                select.value = b.paymentStatus;
-                                return;
-                              }
-                              await handleInvoiceStatus(b, nextStatus, result.reason);
-                            }}
-                            className="h-8 px-2.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px] font-medium text-[#111315]"
-                          >
-                            {INVOICE_STATUSES.map((st) => (
-                              <option key={st} value={st}>
-                                {st}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                              await loadAll();
+                            } catch (err) {
+                              notify.error(getErrorMessage(err));
+                            } finally {
+                              setBusyId(null);
+                            }
+                          }}
+                        >
+                          Remind
+                        </Button>
+                      )}
+                      <select
+                        aria-label={`Payment status for ${b.invoiceNumber}`}
+                        disabled={busyId === b.id}
+                        value={b.paymentStatus}
+                        onChange={async (e) => {
+                          const select = e.currentTarget;
+                          const nextStatus = e.target.value as InvoicePaymentStatus;
+                          if (nextStatus === b.paymentStatus) return;
+                          const financial =
+                            nextStatus === 'Paid' || nextStatus === 'Cancelled';
+                          const result = await confirm({
+                            title: `Mark ${b.invoiceNumber} ${nextStatus}?`,
+                            description:
+                              nextStatus === 'Paid'
+                                ? `Record the $${b.kaptShareAmount.toLocaleString()} KAPT share for ${b.exhibitionName} as received. Only do this after the bank transfer clears; a receipt is logged for the organiser.`
+                                : nextStatus === 'Cancelled'
+                                ? `Cancelling stops collection of ${b.invoiceNumber}. Financial records and the audit history are preserved.`
+                                : `${b.invoiceNumber} will change from ${b.paymentStatus} to ${nextStatus}.`,
+                            confirmLabel: `Mark ${nextStatus}`,
+                            tone: nextStatus === 'Cancelled' ? 'danger' : 'primary',
+                            requireReason: financial,
+                            reasonLabel: 'Reason for payment status change (required)',
+                            reasonPlaceholder:
+                              nextStatus === 'Paid'
+                                ? 'e.g. Bank transfer received, reference KAPT-88213'
+                                : 'e.g. Invoice superseded by a revised licence batch',
+                          });
+                          if (!result.confirmed) {
+                            select.value = b.paymentStatus;
+                            return;
+                          }
+                          await handleInvoiceStatus(b, nextStatus, result.reason);
+                        }}
+                        className="h-8 px-2.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px] font-medium text-[#111315]"
+                      >
+                        {INVOICE_STATUSES.map((st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ),
+                },
+              ]}
+              emptyMessage="No invoices match the current filters."
+              renderDetail={(b) => (
+                <div className="space-y-5">
+                  <div>
+                    <h2 className="font-display text-[18px] font-semibold text-[#111315]">
+                      {b.invoiceNumber}
+                    </h2>
+                    <p className="mt-1 text-[13px] text-[#525866]">{b.exhibitionName}</p>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3 text-[13px]">
+                    {[
+                      ['Organiser', b.organiserName],
+                      ['Licences', `${b.assignedCount} / ${b.licenceQuantity}`],
+                      ['Gross amount', `$${b.grossAmount.toLocaleString()}`],
+                      ['KAPT 80% share', `$${b.kaptShareAmount.toLocaleString()}`],
+                      ['Organiser 20% share', `$${b.organiserShareAmount.toLocaleString()}`],
+                      ['Payment deadline', b.paymentDeadline],
+                      ['Payment status', b.paymentStatus],
+                      ['Issued', formatTimestamp(b.createdAt, 'Not recorded')],
+                    ].map(([label, value]) => (
+                      <div key={label} className="rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] p-3">
+                        <dt className="text-[12px] text-[#525866]">{label}</dt>
+                        <dd className="mt-0.5 font-medium text-[#111315] break-words">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <div>
+                    <h3 className="text-[13px] font-semibold text-[#111315]">History</h3>
+                    <ul className="mt-1.5 space-y-1.5 text-[12px] text-[#525866]">
+                      {auditLogs
+                        .filter((log) => log.targetType === 'licenceBatch' && log.targetId === b.id)
+                        .slice(0, 8)
+                        .map((log) => (
+                          <li key={log.id}>
+                            {formatTimestamp(log.createdAt)} — {log.action} · {log.actorName}
+                          </li>
+                        ))}
+                      {auditLogs.filter((log) => log.targetType === 'licenceBatch' && log.targetId === b.id)
+                        .length === 0 && <li>No recorded changes yet.</li>}
+                    </ul>
+                  </div>
+                </div>
+              )}
+            />
           )}
         </SurfaceCard>
       ) : activeTab === 'exclusives' ? (
@@ -1432,21 +1990,80 @@ export function SuperAdminPage({
               No audit log entries recorded yet.
             </div>
           ) : (
-            <div className="divide-y divide-[#F2F4F7] text-[13px]">
-              {auditLogs.map((log) => (
-                <div
-                  key={log.id}
-                  className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                >
-                  <div>
-                    <div className="font-medium text-[#111315]">{log.action}</div>
-                    <div className="text-[12px] text-[#525866]">
-                      {log.actorName} · {log.targetType}/{log.targetId} · {log.details}
+            <AdminDataTable
+              id="admin-audit"
+              caption="Immutable administrative audit logs"
+              rows={auditLogs}
+              rowKey={(log) => log.id}
+              searchPlaceholder="Search action, actor, target or details…"
+              searchText={(log) =>
+                `${log.action} ${log.actorName} ${log.targetType} ${log.targetId} ${log.details}`.toLowerCase()
+              }
+              defaultSortKey="when"
+              defaultPageSize={10}
+              savedViewsStorageKey="kapt.admin.audit.views"
+              facets={[
+                {
+                  key: 'target',
+                  label: 'Target',
+                  options: AUDIT_TARGET_TYPES.map((target) => ({ value: target, label: target })),
+                  match: (log, value) => log.targetType === value,
+                },
+              ]}
+              csv={{
+                filename: 'kapt-admin-audit-log.csv',
+                columns: [
+                  { header: 'Recorded at', value: (log) => formatTimestamp(log.createdAt) },
+                  { header: 'Action', value: (log) => log.action },
+                  { header: 'Actor', value: (log) => log.actorName },
+                  { header: 'Target type', value: (log) => log.targetType },
+                  { header: 'Target id', value: (log) => log.targetId },
+                  { header: 'Details', value: (log) => log.details },
+                ],
+              }}
+              columns={[
+                {
+                  key: 'when',
+                  header: 'Recorded',
+                  sortValue: (log) => toTimestampMillis(log.createdAt) ?? 0,
+                  render: (log) => (
+                    <span className="text-[12px] text-[#525866] tabular-nums whitespace-nowrap">
+                      {formatTimestamp(log.createdAt)}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'action',
+                  header: 'Action',
+                  sortValue: (log) => log.action,
+                  render: (log) => (
+                    <div>
+                      <div className="font-medium text-[#111315]">{log.action}</div>
+                      <div className="text-[12px] text-[#525866]">{log.details}</div>
                     </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+                  ),
+                },
+                {
+                  key: 'actor',
+                  header: 'Actor',
+                  sortValue: (log) => log.actorName,
+                  render: (log) => (
+                    <span className="text-[#525866]">{log.actorName}</span>
+                  ),
+                },
+                {
+                  key: 'target',
+                  header: 'Target',
+                  sortValue: (log) => `${log.targetType}/${log.targetId}`,
+                  render: (log) => (
+                    <span className="font-mono text-[12px] text-[#525866]">
+                      {log.targetType}/{log.targetId}
+                    </span>
+                  ),
+                },
+              ]}
+              emptyMessage="No audit entries match the current filters."
+            />
           )}
         </SurfaceCard>
       )}

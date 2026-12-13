@@ -121,6 +121,43 @@ export function formatRelative(value: string | number | Date): string {
   return 'just now';
 }
 
+/**
+ * Convert an unknown timestamp-ish value (ISO string, epoch millis, `Date`,
+ * Firestore `Timestamp`) to epoch milliseconds. Returns null when the value
+ * cannot be interpreted.
+ */
+export function toTimestampMillis(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.getTime();
+  }
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+  if (typeof value === 'object') {
+    const candidate = value as { toDate?: () => Date; seconds?: number };
+    if (typeof candidate.toDate === 'function') {
+      try {
+        const date = candidate.toDate();
+        return date instanceof Date && !Number.isNaN(date.getTime()) ? date.getTime() : null;
+      } catch {
+        return null;
+      }
+    }
+    if (typeof candidate.seconds === 'number') return candidate.seconds * 1000;
+  }
+  return null;
+}
+
+/** Format any timestamp-ish value for display, including Firestore timestamps. */
+export function formatTimestamp(value: unknown, fallback = '—'): string {
+  const millis = toTimestampMillis(value);
+  if (millis === null) return fallback;
+  return formatDateTime(new Date(millis));
+}
+
 /** Normalise a website value to an https URL, or return null when invalid. */
 export function normaliseUrl(value: string): string | null {
   const trimmed = value.trim();

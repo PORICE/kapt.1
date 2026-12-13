@@ -7,10 +7,17 @@ import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 
 export type ToastTone = 'success' | 'error' | 'info';
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void | Promise<void>;
+}
+
 export interface ToastOptions {
   description?: string;
   /** Milliseconds before auto-dismiss. Errors default to 8000, others to 4500. */
   duration?: number;
+  /** Optional inline action, e.g. "Undo". */
+  action?: ToastAction;
 }
 
 interface ToastRecord extends ToastOptions {
@@ -42,6 +49,15 @@ export const notify = {
     globalToastApi?.error(message, description ? { description } : undefined),
   info: (message: string, description?: string) =>
     globalToastApi?.info(message, description ? { description } : undefined),
+  /**
+   * Success toast with an inline action (used for undo of reversible bulk
+   * actions). The action runs when the operator presses the button.
+   */
+  successWithAction: (message: string, action: ToastAction, description?: string) =>
+    globalToastApi?.success(
+      message,
+      description ? { description, action, duration: 10000 } : { action, duration: 10000 }
+    ),
 };
 
 export function useToast(): ToastApi {
@@ -103,6 +119,18 @@ function ToastItem({
             <p className="mt-0.5 text-[12px] text-[#525866] leading-relaxed break-words">
               {toast.description}
             </p>
+          )}
+          {toast.action && (
+            <button
+              type="button"
+              onClick={() => {
+                toast.action?.onClick();
+                onDismiss(toast.id);
+              }}
+              className="mt-2 inline-flex h-8 items-center rounded-[8px] border border-[#E5E7EB] bg-white px-2.5 text-[12px] font-medium text-[#111315] transition-colors hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+            >
+              {toast.action.label}
+            </button>
           )}
         </div>
       </div>
