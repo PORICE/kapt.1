@@ -1,19 +1,19 @@
 import {useState} from 'react'
 import {Minus, Plus, RotateCcw} from 'lucide-react'
-import {Button, Drawer} from '../design-system/components/Primitives'
+import {ExclusivesArt} from './ExclusivesArt'
+import {Button} from '../design-system/components/Primitives'
 import type {ExclusivesProduct, RentalPackageSpec} from '../firebase/phase3Service'
 import {formatMoney, formatPercent, formatPlural} from '../utils/format'
 
 type Entry = {product: ExclusivesProduct; quantity: number}
 
-export function RentalPackageEditor({pkg, products, stock, initial, preview, replacing, onClose, onApply}: {
+export function RentalPackageEditor({pkg, products, stock, initial, preview, replacing, onApply}: {
   pkg: RentalPackageSpec
   products: ExclusivesProduct[]
   stock: Map<string,number>
   initial?: Entry[]
   preview: boolean
   replacing: boolean
-  onClose: () => void
   onApply: (entries: Entry[], standard: boolean) => void
 }) {
   const included = products.filter(p=>pkg.productIds.includes(p.id))
@@ -36,7 +36,8 @@ export function RentalPackageEditor({pkg, products, stock, initial, preview, rep
     function change(delta:number) {
       setQty(prev=>({...prev,[product.id]:Math.max(0,Math.min(available,value+delta))}))
     }
-    return <div key={product.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-4">
+    return <div key={product.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4">
+      <div className="w-full sm:w-40"><ExclusivesArt product={product} title={product.name} category={product.category}/></div>
       <div className="min-w-0 flex-1 basis-40">
         <div className="text-sm font-medium">{product.name}</div>
         <div className="text-xs text-muted-foreground">{formatMoney(product.rentalPrice)} each · {available ? available+' available':'Unavailable'}</div>
@@ -49,8 +50,9 @@ export function RentalPackageEditor({pkg, products, stock, initial, preview, rep
     </div>
   }
 
-  return <Drawer open onClose={onClose} title={'Customize '+pkg.name}>
-    <div className="space-y-4">
+  return <section className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="min-w-0 space-y-4">
+      <h2 className="font-display text-2xl font-semibold">Customize {pkg.name}</h2>
       {preview && <p className="rounded-xl bg-secondary p-4 text-sm">Demo inventory · Preview only. No order will be placed.</p>}
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-semibold">Package items</h3>
@@ -58,9 +60,11 @@ export function RentalPackageEditor({pkg, products, stock, initial, preview, rep
       </div>
       <p className="text-sm text-muted-foreground">Set a quantity to zero to remove an item. The {formatPercent(pkg.bundleDiscountPct)} discount applies only to the original package.</p>
       {included.length<pkg.productIds.length && <p role="status">Some package items are unavailable. Choose from the available equipment below.</p>}
-      <div>{included.map(row)}</div>
-      {!!extras.length && <div><h3 className="font-semibold">Additional equipment</h3>{extras.map(row)}</div>}
-      <div className="sticky bottom-0 space-y-2 border-t border-border bg-card py-4">
+      <div className="space-y-2">{included.map(row)}</div>
+      {!!extras.length && <div className="space-y-2"><h3 className="font-semibold">Recommended equipment</h3>{extras.map(row)}</div>}
+    </div>
+    <aside className="space-y-4 rounded-2xl border border-border bg-card p-6 lg:sticky lg:top-6">
+        <h3 className="font-semibold">Package summary</h3>
         <div aria-live="polite" className="space-y-2 text-sm">
           <div className="flex justify-between"><span>{formatPlural(count,'item')} · Rental subtotal</span><strong>{formatMoney(subtotal)}</strong></div>
           {standard && <p className="text-emerald-700">Package savings of {formatMoney(discount)} included</p>}
@@ -71,7 +75,6 @@ export function RentalPackageEditor({pkg, products, stock, initial, preview, rep
         <Button disabled={!valid} className="w-full" onClick={()=>onApply(entries,standard)}>
           {replacing ? 'Replace cart' : 'Add to cart'} · {formatMoney(subtotal+Math.round(subtotal*.2))}
         </Button>
-      </div>
-    </div>
-  </Drawer>
+    </aside>
+  </section>
 }

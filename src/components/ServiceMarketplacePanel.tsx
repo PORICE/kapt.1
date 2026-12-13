@@ -4,10 +4,7 @@ import {RecordList} from '@/components/RecordList'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { ChoicePicker } from '@/components/ui/choice-picker'
 import { useId } from 'react'
-import { useForm } from 'react-hook-form'
-import { z } from 'zod'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { Field } from '../design-system/components/Primitives'
+import {serviceProfile} from './ServiceGallery'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
@@ -171,11 +168,8 @@ function QuoteRequestList({
   );
 }
 
-const requestSchema = z.object({
-  details: z.string().trim().min(10, 'Describe your requirements in at least 10 characters.').max(2000)
-})
-
-function RequestEditor({ initial, onDraft, onSend, busy, onCancel }: {
+function RequestEditor({ listing, initial, onDraft, onSend, busy, onCancel }: {
+  listing: ServiceListing
   initial: string
   onDraft: (value: string) => void
   onSend: (details: string) => Promise<void>
@@ -183,21 +177,56 @@ function RequestEditor({ initial, onDraft, onSend, busy, onCancel }: {
   onCancel: () => void
 }) {
   const id = useId()
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<z.infer<typeof requestSchema>>({
-    defaultValues: { details: initial }, resolver: zodResolver(requestSchema)
+  const {options} = serviceProfile(listing)
+  const [draft,setDraft] = useState(()=>{
+    if (initial.startsWith('{')) {
+      try {
+        const saved = JSON.parse(initial)
+        if (Array.isArray(saved.selected) && typeof saved.notes==='string') {
+          return {selected:options.filter(option=>saved.selected.includes(option)),notes:String(saved.notes)}
+        }
+      } catch { /* Legacy text draft */ }
+    }
+    return {selected:[] as string[], notes:initial}
   })
-  const pending = busy || isSubmitting
+  const {selected,notes} = draft
+  const [error,setError] = useState('')
+  const [sending,setSending] = useState(false)
+  const pending = busy || sending
+  function save(next:string[], note:string) {
+    setDraft({selected:next,notes:note})
+    setError('')
+    onDraft(next.length || note ? JSON.stringify({selected:next,notes:note}) : '')
+  }
   return (
-    <form data-reveal="" className="space-y-4 rounded-[14px] bg-background p-4" noValidate onSubmit={handleSubmit(data => onSend(data.details))}>
-      <Field id={id} label="What do you need?" required hint="Enter 10 to 2,000 characters." error={errors.details?.message}>
-        <Textarea id={id} required minLength={10} maxLength={2000} rows={4} className={fieldClass}
-          {...register('details', {onChange: event => onDraft(event.target.value)})}
-          aria-invalid={!!errors.details} aria-describedby={id + (errors.details ? '-error' : '-hint')}
-          placeholder="Include dates, quantities, and any service requirements." />
-      </Field>
+    <form data-reveal="" className="space-y-4 rounded-[14px] bg-background p-4" onSubmit={async event=>{
+      event.preventDefault()
+      if (pending) return
+      if (!selected.length) return setError('Select at least one service.')
+      const details = 'Requested services: '+selected.join(', ')+(notes.trim() ? '\n'+notes.trim() : '')
+      if (details.length>2000) return setError('Shorten your notes to keep the request under 2,000 characters.')
+      setSending(true)
+      try { await onSend(details) } finally { setSending(false) }
+    }}>
+      <fieldset disabled={pending} aria-describedby={id}>
+        <legend className="text-sm font-semibold">What do you need?</legend>
+        <p id={id} className="text-xs text-muted-foreground">Select one or more services.</p>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {options.map(option=><label key={option} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm has-[:checked]:border-primary">
+            <Checkbox checked={selected.includes(option)} onCheckedChange={checked=>
+              save(checked ? [...selected,option] : selected.filter(s=>s!==option),notes)}/>
+            {option}
+          </label>)}
+        </div>
+      </fieldset>
+      <label className="block text-sm">Additional details (optional)
+        <Input className="mt-2" placeholder="Dates, quantities or special requirements" disabled={pending}
+          value={notes} maxLength={2000} onChange={event=>save(selected,event.target.value)}/>
+      </label>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" type="submit" loading={pending}>{pending ? 'Sending…' : 'Send quote request'}</Button>
-        <Button size="sm" variant="secondary" disabled={pending} onClick={onCancel}>Cancel</Button>
+        <Button size="sm" variant="secondary" type="button" disabled={pending} onClick={onCancel}>Cancel</Button>
       </div>
     </form>
   )
@@ -288,7 +317,7 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest, renta
           : 'Request a provider quote. No booking or payment is made.'}</p>
         {selected===listing.id ? <>
           {draft.notice(listing.id,()=>setSelected(undefined))}
-          <RequestEditor key={listing.id} busy={busy} initial={draft.field(listing.id)[0] ?? ''}
+          <RequestEditor listing={listing} key={listing.id} busy={busy} initial={draft.field(listing.id)[0] ?? ''}
             onDraft={draft.field(listing.id)[1]}
             onSend={details=>sendRequest(details,listing)} onCancel={()=>setSelected(undefined)} />
         </> : <Button disabled={busy} onClick={()=>setSelected(listing.id)}>{action}</Button>}

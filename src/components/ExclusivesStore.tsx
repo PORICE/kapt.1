@@ -3,6 +3,7 @@ import {useEffect, useRef, useState, type ReactNode} from 'react'
 import {ArrowLeft, ArrowUpRight, CalendarDays, ClipboardList, MapPin, Search, ShoppingBag, SlidersHorizontal} from 'lucide-react'
 import {Button} from './ui/button'
 import {Input} from './ui/input'
+import {ServiceGallery} from './ServiceGallery'
 import {ExclusivesArt} from './ExclusivesArt'
 import {formatMoney, formatPlural} from '../utils/format'
 import {SERVICE_CATEGORIES, type ServiceListing} from '../firebase/marketplaceService'
@@ -19,6 +20,7 @@ export interface Rentals {
   count: number
   cart: ReactNode
   orders: ReactNode
+  packageEditor: (id:string) => ReactNode
   bundles: () => ReactNode
 }
 
@@ -120,7 +122,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
     : loading ? <p role="status">Checking rental availability…</p> : null
   const card = (i:Item) => <button type="button" key={i.key} data-offer={i.key} onClick={()=>go(i.key)}
           className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left transition-shadow hover:shadow-md focus-visible:ring-2">
-          <span className="flex aspect-[2/1] w-full items-center overflow-hidden"><ExclusivesArt category={i.category} title={i.title}/></span>
+          <span className="flex aspect-[2/1] w-full items-center overflow-hidden"><ExclusivesArt {...i}/></span>
           <span className="flex w-full flex-1 flex-col gap-2 p-4">
             <span className="text-xs font-medium text-muted-foreground">{labels[i.category] || i.category}</span>
             <span className="font-display text-base font-semibold leading-snug [overflow-wrap:anywhere]">{i.title}</span>
@@ -149,6 +151,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
     {notice}
     {page==='activity' ? <>{history}{rentals?.orders}</> :
      page==='cart' && rentals ? <div className="mx-auto max-w-2xl">{rentals.cart}</div> :
+     page.startsWith('package/') && rentals ? rentals.packageEditor(page.slice(8)) :
      page==='packages' && rentals ? <section className="space-y-4">
        <h2 className="font-display text-2xl font-semibold">Rental packages</h2>
        {rentals.dates && <p className="text-sm text-muted-foreground">Delivery to your stand · {rentals.dates}</p>}
@@ -164,7 +167,8 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
        </div>
      </section> :
      page ? item ? <article className="grid overflow-hidden rounded-3xl border border-border bg-card lg:grid-cols-2">
-       <div className="flex items-center bg-secondary"><ExclusivesArt {...item}/></div>
+       {item.listing ? <ServiceGallery key={item.key} listing={item.listing}/> :
+         <div className="flex items-center bg-secondary"><ExclusivesArt {...item}/></div>}
        <div className="min-w-0 space-y-4 p-4 sm:p-6 [overflow-wrap:anywhere]">
          <p className="text-sm text-muted-foreground">{labels[item.category] || item.category}</p>
          <h2 className="font-display text-2xl font-semibold">{item.title}</h2>

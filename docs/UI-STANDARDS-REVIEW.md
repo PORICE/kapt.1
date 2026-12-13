@@ -40,3 +40,8 @@ The separate rental catalogue and service directory now share [Exclusives](http:
 Exclusives now groups cards into horizontal rows. Swipe, use the arrows or focus a row and use Left and Right. View all opens the complete category. Rental packages have a separate row and full listing page. Verify with `node tests/exclusives-smoke.mjs`.
 
 Rental packages appear first. Click any package to customize quantities, add equipment or reset to the original bundle. The standard discount applies only to the unchanged bundle. Review the deposit before applying. Edit package reopens the selection in the cart. In Exhibitor demo, an empty inventory uses the sample catalogue and preview checkout makes no order.
+
+### Exclusives photos and quote requests
+
+- Open [Freight & storage](http://localhost:3000/#exhibitor/exclusives/service/sample-logistics) in Exhibitor demo. Switch between four illustrative photos, choose Enquire and tick one or more services. Check the selection in My requests & orders. Notes are optional.
+- Open Essential package. The full page shows photos for included and recommended items. Change a quantity, add to cart and select Edit package to verify the saved selection.

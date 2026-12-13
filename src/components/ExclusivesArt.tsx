@@ -8,8 +8,18 @@ const palettes = [
   ['#e3e8bd','#acba73','#567151','#203f3d'],
 ] as const
 
-export function ExclusivesArt({category,title}:{category:string;title:string}) {
+const rentalPhotos = new Set([
+  'prod-boardroom-table-6', 'prod-ergonomic-chairs-4', 'prod-lounge-sofa-set',
+  'prod-illuminated-counter', 'prod-4k-display-65', 'prod-touch-kiosk-43',
+  'prod-espresso-station', 'prod-modular-shelving',
+])
+
+export function ExclusivesArt({category,title,product}:{category:string;title:string;product?:{id:string}}) {
   const id = useId()
+  if (product && rentalPhotos.has(product.id)) {
+    return <img className="block h-auto w-full" width={620} height={310} alt=""
+      src={'/assets/rentals/'+product.id.slice(5)+'.jpg'} />
+  }
   const colors = palettes[category==='experiences'?0:category==='accommodation'?1:category==='staffing'?2:category==='transport'?3:
     [...title].reduce((n,c)=>n+c.charCodeAt(0),0)%4]
   const [sky,light,mid,ink] = colors

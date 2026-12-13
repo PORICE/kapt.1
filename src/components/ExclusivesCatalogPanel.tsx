@@ -67,7 +67,6 @@ export function ExclusivesCatalogPanel({
 
   const preview = demoRole==='exhibitor' && !inventory.length && !loading
   const products = preview ? demoRentalProducts : inventory
-  const [editing,setEditing] = useState<RentalPackageSpec>()
   const [cartPackage,setCartPackage] = useState<RentalPackageSpec>()
 
   const startDate = exhibition?.startDate || '';
@@ -213,6 +212,23 @@ export function ExclusivesCatalogPanel({
         ? Math.max(0, (availabilityMap.get(product.id) ?? 0) - (cart.find(item => item.product.id === product.id)?.quantity ?? 0))
         : 0,
       add: addToCart, count: itemCount,
+      packageEditor: id => {
+        const editing = RENTAL_PACKAGES.find(pkg=>pkg.id===id)
+        if (!editing) return <p role="status">Package unavailable.</p>
+        if (loading) return <p role="status">Checking stock…</p>
+        if (loadError && !preview) return <Button onClick={loadData}>Retry loading equipment</Button>
+        return <RentalPackageEditor key={id} pkg={editing} products={products}
+          stock={startDate && endDate ? availabilityMap : new Map()}
+          initial={cartPackage===editing && cart.length ? cart : undefined}
+          preview={preview} replacing={cart.length>0}
+          onApply={(entries,standard)=>{
+            setCart(entries)
+            setCartPackage(editing)
+            setSelectedPackageName(standard ? editing.name : undefined)
+            setConfirmMessage(null)
+            window.location.hash='exhibitor/exclusives/cart'
+          }}/>
+      },
       bundles: () => <>
       {RENTAL_PACKAGES.map((pkg) => {
             const pkgItems = pkg.productIds
@@ -223,7 +239,7 @@ export function ExclusivesCatalogPanel({
             const complete = pkgItems.length === pkg.productIds.length &&
               pkgItems.every(p=>(availabilityMap.get(p.id)??0)>0)
             return <button type="button" key={pkg.id} disabled={loading || submitting}
-              onClick={()=>setEditing(pkg)}
+              onClick={()=>window.location.hash='exhibitor/exclusives/package/'+pkg.id}
               className="group flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-4 text-left hover:border-foreground/40 focus-visible:ring-2">
               <span className="flex w-full flex-wrap items-center justify-between gap-2">
                 <span className="font-display font-semibold">{pkg.name}</span>
@@ -245,7 +261,7 @@ export function ExclusivesCatalogPanel({
           />
 
           {preview && <p className="text-sm">Demo inventory · No orders or payments will be made.</p>}
-          {cartPackage && cart.length>0 && <Button variant="secondary" disabled={submitting} onClick={()=>setEditing(cartPackage)}>Edit package</Button>}
+          {cartPackage && cart.length>0 && <Button variant="secondary" disabled={submitting} onClick={()=>window.location.hash='exhibitor/exclusives/package/'+cartPackage.id}>Edit package</Button>}
           {confirmMessage && (
             <div className="rounded-[12px] bg-[#F0FDF4] border border-[#BBF7D0] p-4 text-[12px] text-[#15803D] flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-1" />
@@ -416,18 +432,6 @@ export function ExclusivesCatalogPanel({
       </>,
     }}
   />
-  {editing && <RentalPackageEditor pkg={editing} products={products}
-    stock={startDate && endDate ? availabilityMap : new Map()}
-    initial={cartPackage===editing && cart.length ? cart : undefined}
-    preview={preview} replacing={cart.length>0}
-    onClose={()=>setEditing(undefined)}
-    onApply={(entries,standard)=>{
-      setCart(entries)
-      setCartPackage(editing)
-      setSelectedPackageName(standard ? editing.name : undefined)
-      setConfirmMessage(null)
-      setEditing(undefined)
-      window.location.hash='exhibitor/exclusives/cart'
-    }}/>}
+
   </>
 }
