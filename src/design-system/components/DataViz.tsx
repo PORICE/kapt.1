@@ -1,6 +1,94 @@
-import React, { useState } from 'react';
-import { MoreHorizontal, ArrowUpRight } from 'lucide-react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import { SurfaceCard } from './Primitives';
+
+/**
+ * Accessible chart primitives.
+ *
+ * Accessibility contract for every chart in this file:
+ * - No detail is available only on hover. Pointer and keyboard users get the
+ *   same information.
+ * - Every chart exposes a text summary and a real data table (visually hidden
+ *   until the reader asks for it, then visible) so screen-reader and
+ *   low-vision users can read exact values.
+ * - Interactive marks are real buttons: keyboard focusable, with a visible
+ *   focus ring and an accessible name.
+ */
+
+export interface ChartDataTableColumn {
+  key: string;
+  label: string;
+  align?: 'left' | 'right';
+}
+
+export interface ChartDataTableRow {
+  [key: string]: string | number;
+}
+
+export function ChartDataTable({
+  id,
+  caption,
+  columns,
+  rows,
+}: {
+  id: string;
+  caption: string;
+  columns: ChartDataTableColumn[];
+  rows: ChartDataTableRow[];
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const tableId = `${id}-data-table`;
+
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        onClick={() => setExpanded((value) => !value)}
+        aria-expanded={expanded}
+        aria-controls={tableId}
+        className="inline-flex min-h-[32px] items-center rounded-[8px] border border-[#E5E7EB] bg-white px-2.5 py-1 text-[12px] font-medium text-[#1D4ED8] transition-colors hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1"
+      >
+        {expanded ? 'Hide data table' : 'Show data table'}
+        <span className="sr-only"> for {caption}</span>
+      </button>
+
+      <div id={tableId} className={expanded ? 'mt-2 overflow-x-auto' : 'sr-only'}>
+        <table className="w-full border-collapse text-left text-[12px]">
+          <caption className="pb-1.5 text-left text-[12px] font-medium text-[#525866]">{caption}</caption>
+          <thead>
+            <tr className="border-b border-[#E5E7EB] text-[#525866]">
+              {columns.map((column) => (
+                <th
+                  key={column.key}
+                  scope="col"
+                  className={`py-1.5 pr-3 font-medium ${column.align === 'right' ? 'text-right' : 'text-left'}`}
+                >
+                  {column.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => (
+              <tr key={index} className="border-b border-[#F2F4F7] last:border-0">
+                {columns.map((column) => (
+                  <td
+                    key={column.key}
+                    className={`py-1.5 pr-3 text-[#111315] tabular-nums ${
+                      column.align === 'right' ? 'text-right' : 'text-left'
+                    }`}
+                  >
+                    {row[column.key]}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
 
 export interface FunnelStage {
   id: string;
@@ -23,21 +111,24 @@ export function HatchedFunnelChart({
 }) {
   const [activeId, setActiveId] = useState<string>(initialActiveId ?? stages[2]?.id ?? stages[0]?.id);
   const activeStage = stages.find((s) => s.id === activeId) ?? stages[0];
+  const headingId = useId();
+  const detailId = `${headingId}-detail`;
+
+  const stageSummary = (stage: FunnelStage) =>
+    `${stage.label}: ${stage.valueLabel}. ${stage.metricDetail}. ${stage.conversionLabel}. ${stage.deltaLabel}.`;
 
   return (
     <SurfaceCard className="flex flex-col justify-between h-full">
       <div className="flex items-center justify-between mb-6">
-        <h3 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
+        <h3 id={headingId} className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
           {title}
         </h3>
-        <span className="text-[12px] text-[#6B7280] tabular-nums">
-          Click stage to inspect
-        </span>
+        <span className="text-[12px] text-[#6B7280] tabular-nums">Select a stage for details</span>
       </div>
 
       <div className="relative pt-2">
         {/* Top stage labels and values */}
-        <div className="grid grid-cols-5 gap-2 mb-3">
+        <div className="grid grid-cols-5 gap-2 mb-3" role="group" aria-labelledby={headingId}>
           {stages.map((stage) => {
             const isActive = stage.id === activeStage.id;
             return (
@@ -45,7 +136,9 @@ export function HatchedFunnelChart({
                 key={stage.id}
                 type="button"
                 onClick={() => setActiveId(stage.id)}
-                className="text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-lg p-1 -m-1"
+                aria-label={stageSummary(stage)}
+                aria-describedby={detailId}
+                className="text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 rounded-lg p-1 -m-1"
               >
                 <div
                   className={`text-[12px] truncate transition-colors ${
@@ -69,7 +162,7 @@ export function HatchedFunnelChart({
         {/* Hatched + Active Funnel Bars */}
         <div className="relative h-[180px] grid grid-cols-5 gap-2 items-end pt-8 border-t border-[#F2F4F7]">
           {/* Subtle y-axis guide lines */}
-          <div className="pointer-events-none absolute inset-x-0 top-8 bottom-0 flex flex-col justify-between">
+          <div className="pointer-events-none absolute inset-x-0 top-8 bottom-0 flex flex-col justify-between" aria-hidden="true">
             {[0, 1, 2].map((line) => (
               <div key={line} className="w-full border-b border-dashed border-[#E5E7EB]/70" />
             ))}
@@ -82,8 +175,9 @@ export function HatchedFunnelChart({
                 key={stage.id}
                 type="button"
                 onClick={() => setActiveId(stage.id)}
-                aria-label={`${stage.label}: ${stage.valueLabel}`}
-                className="relative h-full flex items-end group cursor-pointer focus-visible:outline-none"
+                aria-label={stageSummary(stage)}
+                aria-describedby={detailId}
+                className="relative h-full flex items-end group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 rounded-t-[8px]"
               >
                 {/* Soft vertical spotlight backdrop for active column */}
                 {isActive && (
@@ -99,6 +193,7 @@ export function HatchedFunnelChart({
                       ? 'bg-gradient-to-b from-[#3B82F6] to-[#1D4ED8] shadow-[0_6px_18px_rgba(37,99,235,0.22)]'
                       : 'kapt-hatch-cobalt opacity-80 group-hover:opacity-100'
                   }`}
+                  aria-hidden="true"
                 >
                   {/* Top solid cap line matching screenshot */}
                   <div
@@ -112,21 +207,44 @@ export function HatchedFunnelChart({
           })}
 
           {/* Floating frosted glass detail callout */}
-          <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 top-2 z-10 bg-white/95 backdrop-blur-md border border-[#E5E7EB] rounded-[12px] px-3.5 py-2 shadow-[0_8px_24px_rgba(17,19,21,0.08)] flex items-center gap-2.5 text-[12px] whitespace-nowrap">
-            <span className="font-semibold text-[#111315] tabular-nums">
-              {activeStage.metricDetail}
-            </span>
-            <span className="text-[#D1D5DB]" aria-hidden="true">|</span>
-            <span className="text-[#525866] tabular-nums">
-              {activeStage.conversionLabel}
-            </span>
-            <span className="text-[#D1D5DB]" aria-hidden="true">|</span>
-            <span className="text-[#111315] font-medium tabular-nums">
-              {activeStage.deltaLabel}
-            </span>
+          <div
+            className="pointer-events-none absolute left-1/2 -translate-x-1/2 top-2 z-10 bg-white/95 backdrop-blur-md border border-[#E5E7EB] rounded-[12px] px-3.5 py-2 shadow-[0_8px_24px_rgba(17,19,21,0.08)] flex items-center gap-2.5 text-[12px] whitespace-nowrap"
+            aria-hidden="true"
+          >
+            <span className="font-semibold text-[#111315] tabular-nums">{activeStage.metricDetail}</span>
+            <span className="text-[#D1D5DB]">|</span>
+            <span className="text-[#525866] tabular-nums">{activeStage.conversionLabel}</span>
+            <span className="text-[#D1D5DB]">|</span>
+            <span className="text-[#111315] font-medium tabular-nums">{activeStage.deltaLabel}</span>
           </div>
         </div>
+
+        {/* Screen-reader detail for the selected stage (never hover-only) */}
+        <p id={detailId} aria-live="polite" className="mt-3 text-[12px] text-[#525866]">
+          <span className="font-medium text-[#111315]">{activeStage.label}</span>
+          <span className="sr-only"> selected.</span> {activeStage.metricDetail} · {activeStage.conversionLabel} ·{' '}
+          {activeStage.deltaLabel}
+        </p>
       </div>
+
+      <ChartDataTable
+        id={headingId}
+        caption={`${title} — stage values`}
+        columns={[
+          { key: 'stage', label: 'Stage' },
+          { key: 'value', label: 'Value', align: 'right' },
+          { key: 'metric', label: 'Metric detail' },
+          { key: 'conversion', label: 'Conversion' },
+          { key: 'delta', label: 'Change' },
+        ]}
+        rows={stages.map((stage) => ({
+          stage: stage.label,
+          value: stage.valueLabel,
+          metric: stage.metricDetail,
+          conversion: stage.conversionLabel,
+          delta: stage.deltaLabel,
+        }))}
+      />
     </SurfaceCard>
   );
 }
@@ -149,14 +267,15 @@ export function HatchedBreakdownCard({
   deltaLabel: string;
   rows: BreakdownRow[];
 }) {
+  const headingId = useId();
+
   return (
     <SurfaceCard className="flex flex-col justify-between h-full">
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h3 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
+          <h3 id={headingId} className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
             {title}
           </h3>
-          <MoreHorizontal className="w-4 h-4 text-[#6B7280]" aria-hidden="true" />
         </div>
 
         <div className="flex items-baseline gap-3 mb-6">
@@ -173,21 +292,42 @@ export function HatchedBreakdownCard({
       <div className="space-y-4">
         {rows.map((row) => (
           <div key={row.label} className="space-y-1.5">
-            <div className="flex items-center justify-between text-[13px]">
+            <div className="flex items-center justify-between gap-3 text-[13px]">
               <span className="text-[#525866]">{row.label}</span>
-              <span className="font-medium text-[#111315] tabular-nums">
+              <span className="flex items-center gap-2 font-medium text-[#111315] tabular-nums">
                 {row.amountLabel}
+                <span className="text-[12px] font-normal text-[#6B7280] tabular-nums">{row.percent}%</span>
               </span>
             </div>
-            <div className="h-[10px] w-full bg-[#F2F4F7] rounded-[6px] overflow-hidden">
+            <div
+              className="h-[10px] w-full bg-[#F2F4F7] rounded-[6px] overflow-hidden"
+              role="img"
+              aria-label={`${row.label}: ${row.amountLabel}, ${row.percent}% of total`}
+            >
               <div
                 style={{ width: `${Math.min(100, Math.max(6, row.percent))}%` }}
                 className={`h-full rounded-[6px] ${row.hatchClass} transition-all duration-300`}
+                aria-hidden="true"
               />
             </div>
           </div>
         ))}
       </div>
+
+      <ChartDataTable
+        id={headingId}
+        caption={`${title} — breakdown`}
+        columns={[
+          { key: 'label', label: 'Category' },
+          { key: 'amount', label: 'Amount', align: 'right' },
+          { key: 'percent', label: 'Share', align: 'right' },
+        ]}
+        rows={rows.map((row) => ({
+          label: row.label,
+          amount: row.amountLabel,
+          percent: `${row.percent}%`,
+        }))}
+      />
     </SurfaceCard>
   );
 }
@@ -214,18 +354,20 @@ export function DotMatrixActivityChart({
   columns: DotColumn[];
   accent?: 'emerald' | 'cobalt';
 }) {
-  const [hoveredCol, setHoveredCol] = useState<string | null>(null);
+  const [activeLabel, setActiveLabel] = useState<string | null>(null);
   const maxDots = 6;
   const activeColor = accent === 'emerald' ? 'bg-[#16A34A]' : 'bg-[#2563EB]';
   const softColor = accent === 'emerald' ? 'bg-[#BBF7D0]' : 'bg-[#BFDBFE]';
   const midColor = accent === 'emerald' ? 'bg-[#86EFAC]' : 'bg-[#93C5FD]';
 
-  const activeColumn = columns.find((c) => c.label === hoveredCol);
+  const activeColumn = columns.find((c) => c.label === activeLabel);
+  const headingId = useId();
+  const summaryId = `${headingId}-summary`;
 
   return (
     <SurfaceCard className="flex flex-col justify-between h-full">
       <div className="flex items-center justify-between mb-2">
-        <h3 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
+        <h3 id={headingId} className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
           {title}
         </h3>
         <span className="text-[12px] font-medium text-[#525866] tabular-nums">
@@ -238,27 +380,29 @@ export function DotMatrixActivityChart({
           <div className="font-display text-[32px] font-semibold tracking-[-0.03em] text-[#111315] tabular-nums leading-none">
             {heroValue}
           </div>
-          <div className="text-[12px] text-[#525866] mt-2 tabular-nums">
-            {comparisonText}
-          </div>
+          <div className="text-[12px] text-[#525866] mt-2 tabular-nums">{comparisonText}</div>
         </div>
 
-        <div className="flex items-end gap-2.5 pt-2">
+        <div className="flex items-end gap-2.5 pt-2" role="group" aria-labelledby={headingId}>
           {columns.map((col) => {
-            const isHighlighted = hoveredCol ? hoveredCol === col.label : col.isPeak;
+            const isHighlighted = activeLabel ? activeLabel === col.label : col.isPeak;
             return (
-              <div
+              <button
                 key={col.label}
-                onMouseEnter={() => setHoveredCol(col.label)}
-                onMouseLeave={() => setHoveredCol(null)}
-                className="flex flex-col items-center gap-[4px] cursor-pointer"
-                title={`${col.label}: ${col.count}`}
+                type="button"
+                onMouseEnter={() => setActiveLabel(col.label)}
+                onMouseLeave={() => setActiveLabel(null)}
+                onFocus={() => setActiveLabel(col.label)}
+                onBlur={() => setActiveLabel(null)}
+                aria-label={`${col.label}: ${col.count}`}
+                aria-describedby={summaryId}
+                className="flex flex-col items-center gap-[4px] cursor-pointer rounded-[8px] px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
               >
                 {Array.from({ length: maxDots }).map((_, idx) => {
                   const rowFromBottom = maxDots - idx;
                   const filled = rowFromBottom <= col.dots;
                   if (!filled) {
-                    return <span key={idx} className="w-[8px] h-[8px] rounded-full bg-transparent" />;
+                    return <span key={idx} className="w-[8px] h-[8px] rounded-full bg-transparent" aria-hidden="true" />;
                   }
                   const dotClass = isHighlighted
                     ? activeColor
@@ -269,15 +413,33 @@ export function DotMatrixActivityChart({
                     <span
                       key={idx}
                       className={`w-[8px] h-[8px] rounded-full transition-colors duration-150 ${dotClass}`}
+                      aria-hidden="true"
                     />
                   );
                 })}
                 <span className="text-[12px] text-[#6B7280] mt-1">{col.label}</span>
-              </div>
+              </button>
             );
           })}
         </div>
       </div>
+
+      <p id={summaryId} aria-live="polite" className="mt-3 text-[12px] text-[#525866]">
+        <span className="font-medium text-[#111315]">{title}</span>: {heroValue}. {comparisonText}.{' '}
+        {activeColumn
+          ? `Selected ${activeColumn.label}: ${activeColumn.count}.`
+          : `Peak ${peakLabel}.`}
+      </p>
+
+      <ChartDataTable
+        id={headingId}
+        caption={`${title} — activity by period`}
+        columns={[
+          { key: 'period', label: 'Period' },
+          { key: 'count', label: 'Count', align: 'right' },
+        ]}
+        rows={columns.map((col) => ({ period: col.label, count: col.count }))}
+      />
     </SurfaceCard>
   );
 }
@@ -295,6 +457,7 @@ export function SteppedAreaChart({
   const height = 128;
   const maxVal = Math.max(...points.map((p) => p.value), 100);
   const stepX = width / Math.max(points.length - 1, 1);
+  const headingId = useId();
 
   // Build crisp SVG step path
   const coords = points.map((p, i) => ({
@@ -309,37 +472,63 @@ export function SteppedAreaChart({
   }
 
   const areaPath = `${linePath} L ${coords[coords.length - 1].x} ${height} L ${coords[0].x} ${height} Z`;
-  const peakPoint = coords[Math.floor(coords.length / 2)];
+  const peakIndex = points.reduce(
+    (best, point, index) => (point.value > points[best].value ? index : best),
+    0
+  );
+  const peakPoint = coords[peakIndex];
+  const peak = points[peakIndex];
 
   return (
     <SurfaceCard className="flex flex-col justify-between h-full">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
+        <h3 id={headingId} className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
           {title}
         </h3>
-        <span className="text-[13px] font-semibold text-[#111315] tabular-nums">
-          {highlightValue}
-        </span>
+        <span className="text-[13px] font-semibold text-[#111315] tabular-nums">{highlightValue}</span>
       </div>
 
       <div className="relative w-full">
-        <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-[140px] overflow-visible">
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          className="w-full h-[140px] overflow-visible"
+          role="img"
+          aria-labelledby={`${headingId}-chart-label`}
+        >
+          <title id={`${headingId}-chart-label`}>
+            {title}. {points.map((point) => `${point.label}: ${point.value}`).join('. ')}. Peak {peak.label} at{' '}
+            {peak.value}.
+          </title>
           <defs>
             <pattern id="kapt-rose-stripes" width="6" height="6" patternUnits="userSpaceOnUse">
               <line x1="0" y1="0" x2="0" y2="6" stroke="#EC4899" strokeOpacity="0.18" strokeWidth="1.5" />
             </pattern>
           </defs>
-          <path d={areaPath} fill="url(#kapt-rose-stripes)" />
-          <path d={linePath} fill="none" stroke="#DB2777" strokeWidth="2" strokeLinejoin="round" />
-          <circle cx={peakPoint.x} cy={peakPoint.y} r="4" fill="#DB2777" stroke="#FFFFFF" strokeWidth="2" />
+          <path d={areaPath} fill="url(#kapt-rose-stripes)" aria-hidden="true" />
+          <path d={linePath} fill="none" stroke="#DB2777" strokeWidth="2" strokeLinejoin="round" aria-hidden="true" />
+          <circle cx={peakPoint.x} cy={peakPoint.y} r="4" fill="#DB2777" stroke="#FFFFFF" strokeWidth="2" aria-hidden="true" />
         </svg>
 
-        <div className="flex items-center justify-between text-[12px] text-[#6B7280] mt-1 px-1">
+        <div className="flex items-center justify-between text-[12px] text-[#6B7280] mt-1 px-1" aria-hidden="true">
           {points.map((p) => (
             <span key={p.label}>{p.label}</span>
           ))}
         </div>
       </div>
+
+      <p aria-live="polite" className="mt-2 text-[12px] text-[#525866]">
+        <span className="font-medium text-[#111315]">{title}</span>: {highlightValue}. Peak {peak.label} at {peak.value}.
+      </p>
+
+      <ChartDataTable
+        id={headingId}
+        caption={`${title} — values by period`}
+        columns={[
+          { key: 'period', label: 'Period' },
+          { key: 'value', label: 'Value', align: 'right' },
+        ]}
+        rows={points.map((point) => ({ period: point.label, value: point.value }))}
+      />
     </SurfaceCard>
   );
 }
@@ -351,9 +540,32 @@ export interface InsightSlide {
   detail: string;
 }
 
-export function AtmosphericInsightCard({ slides }: { slides: InsightSlide[] }) {
+export function AtmosphericInsightCard({
+  slides,
+  autoAdvanceMs,
+}: {
+  slides: InsightSlide[];
+  autoAdvanceMs?: number;
+}) {
   const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const headingId = useId();
   const current = slides[index] ?? slides[0];
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!autoAdvanceMs || paused || slides.length < 2) return;
+    timerRef.current = window.setTimeout(() => {
+      setIndex((value) => (value + 1) % slides.length);
+    }, autoAdvanceMs);
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, [autoAdvanceMs, paused, index, slides.length]);
+
+  if (!current) return null;
+
+  const goTo = (next: number) => setIndex((next + slides.length) % slides.length);
 
   return (
     <div className="relative rounded-[20px] overflow-hidden kapt-insight-surface p-6 text-white flex flex-col justify-between min-h-[220px] shadow-[0_2px_10px_rgba(17,19,21,0.08)]">
@@ -373,9 +585,7 @@ export function AtmosphericInsightCard({ slides }: { slides: InsightSlide[] }) {
       </svg>
 
       <div className="relative z-10 flex items-center justify-between">
-        <span className="text-[12px] font-medium text-white/90 tracking-tight">
-          {current.kicker}
-        </span>
+        <span className="text-[12px] font-medium text-white/90 tracking-tight">{current.kicker}</span>
         <span className="text-[12px] text-white/75 tabular-nums">
           {index + 1} / {slides.length}
         </span>
@@ -385,33 +595,64 @@ export function AtmosphericInsightCard({ slides }: { slides: InsightSlide[] }) {
         <div className="font-display text-[40px] font-semibold tracking-[-0.03em] leading-none tabular-nums">
           {current.metric}
         </div>
-        <p className="font-display text-[15px] font-medium text-white mt-3 leading-snug">
-          {current.headline}
-        </p>
-        <p className="text-[13px] text-white/80 mt-1.5 leading-relaxed">
-          {current.detail}
+        <p className="font-display text-[15px] font-medium text-white mt-3 leading-snug">{current.headline}</p>
+        <p className="text-[13px] text-white/80 mt-1.5 leading-relaxed">{current.detail}</p>
+        <p aria-live="polite" className="sr-only">
+          Insight {index + 1} of {slides.length}: {current.headline}. {current.detail}
         </p>
       </div>
 
-      <div className="relative z-10 grid grid-cols-3 gap-2 pt-2">
-        {slides.map((s, idx) => (
+      <div className="relative z-10 flex items-center justify-between gap-3 pt-2">
+        <div className="flex items-center gap-2">
           <button
-            key={s.headline}
             type="button"
-            aria-label={`View insight ${idx + 1}: ${s.headline}`}
-            onClick={() => setIndex(idx)}
-            className="py-2 cursor-pointer focus-visible:outline-none"
+            onClick={() => goTo(index - 1)}
+            aria-label="Previous insight"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-white/35 text-white/90 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
           >
-            <span
-              className={`block h-[2px] w-full rounded-full transition-colors ${
-                idx === index ? 'bg-white' : 'bg-white/30 hover:bg-white/55'
-              }`}
-            />
+            <span aria-hidden="true">←</span>
           </button>
-        ))}
+          <button
+            type="button"
+            onClick={() => goTo(index + 1)}
+            aria-label="Next insight"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-white/35 text-white/90 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
+          >
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 pt-2" role="group" aria-label={`${slides.length} insights`}>
+          {slides.map((s, idx) => (
+            <button
+              key={s.headline}
+              type="button"
+              aria-label={`View insight ${idx + 1} of ${slides.length}: ${s.headline}`}
+              aria-current={idx === index ? 'true' : undefined}
+              onClick={() => goTo(idx)}
+              className="inline-flex min-h-[44px] items-center px-2 cursor-pointer rounded-[8px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
+            >
+              <span
+                aria-hidden="true"
+                className={`block h-[2px] w-full rounded-full transition-colors ${
+                  idx === index ? 'bg-white' : 'bg-white/30 hover:bg-white/55'
+                }`}
+              />
+            </button>
+          ))}
+        </div>
+
+        {autoAdvanceMs ? (
+          <button
+            type="button"
+            onClick={() => setPaused((value) => !value)}
+            aria-pressed={paused}
+            className="inline-flex min-h-[44px] items-center rounded-[10px] border border-white/35 px-3 text-[12px] font-medium text-white/90 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
+          >
+            {paused ? 'Resume rotation' : 'Pause rotation'}
+          </button>
+        ) : null}
       </div>
     </div>
   );
 }
-
-
