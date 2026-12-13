@@ -7,6 +7,11 @@ import {formatMoney, formatPercent, formatPlural} from '../utils/format'
 
 type Entry = {product: ExclusivesProduct; quantity: number}
 
+export function PackagePhoto({pkg}:{pkg:RentalPackageSpec}) {
+  return <img src={'/assets/packages/'+pkg.id+'.jpg'} width={1774} height={887}
+    className="aspect-[2/1] w-full rounded-xl object-cover" alt=""/>
+}
+
 export function RentalPackageEditor({pkg, products, stock, initial, preview, replacing, onApply}: {
   pkg: RentalPackageSpec
   products: ExclusivesProduct[]
@@ -53,6 +58,10 @@ export function RentalPackageEditor({pkg, products, stock, initial, preview, rep
   return <section className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
     <div className="min-w-0 space-y-4">
       <h2 className="font-display text-2xl font-semibold">Customize {pkg.name}</h2>
+      <figure className="space-y-2">
+        <PackagePhoto pkg={pkg}/>
+        <figcaption className="text-xs text-muted-foreground">AI-generated example of the standard setup · {pkg.subtitle}</figcaption>
+      </figure>
       {preview && <p className="rounded-xl bg-secondary p-4 text-sm">Demo inventory · Preview only. No order will be placed.</p>}
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-semibold">Package items</h3>

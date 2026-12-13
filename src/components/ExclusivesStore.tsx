@@ -3,7 +3,7 @@ import {useEffect, useRef, useState, type ReactNode} from 'react'
 import {ArrowLeft, ArrowUpRight, CalendarDays, ClipboardList, MapPin, Search, ShoppingBag, SlidersHorizontal} from 'lucide-react'
 import {Button} from './ui/button'
 import {Input} from './ui/input'
-import {ServiceGallery} from './ServiceGallery'
+import {ServiceCover, ServiceGallery} from './ServiceGallery'
 import {ExclusivesArt} from './ExclusivesArt'
 import {formatMoney, formatPlural} from '../utils/format'
 import {SERVICE_CATEGORIES, type ServiceListing} from '../firebase/marketplaceService'
@@ -122,7 +122,9 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
     : loading ? <p role="status">Checking rental availability…</p> : null
   const card = (i:Item) => <button type="button" key={i.key} data-offer={i.key} onClick={()=>go(i.key)}
           className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left transition-shadow hover:shadow-md focus-visible:ring-2">
-          <span className="flex aspect-[2/1] w-full items-center overflow-hidden"><ExclusivesArt {...i}/></span>
+          <span className="flex aspect-[2/1] w-full items-center overflow-hidden">
+            {i.listing ? <ServiceCover listing={i.listing}/> : <ExclusivesArt {...i}/>}
+          </span>
           <span className="flex w-full flex-1 flex-col gap-2 p-4">
             <span className="text-xs font-medium text-muted-foreground">{labels[i.category] || i.category}</span>
             <span className="font-display text-base font-semibold leading-snug [overflow-wrap:anywhere]">{i.title}</span>

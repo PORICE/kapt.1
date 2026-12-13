@@ -89,6 +89,7 @@ import {
   HatchedBreakdownCard,
 } from '../design-system/components/DataViz';
 import { ExclusivesCatalogPanel } from './ExclusivesCatalogPanel';
+import { ExclusivesWidget } from './ExclusivesWidget';
 import { StandMarketplacePanel } from './StandMarketplacePanel';
 import {
   Appointment,
@@ -650,6 +651,8 @@ export function ExhibitorPlanWorkspace({
               </div>
             </div>
           </div>
+
+          <ExclusivesWidget onBrowse={() => onTabChange('exclusives')} />
 
           {/* Bento Row 1: KPI Strip + Quick Actions (7-col) & Committed Budget Breakdown (5-col) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">

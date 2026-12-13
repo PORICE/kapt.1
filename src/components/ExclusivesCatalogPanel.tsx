@@ -1,4 +1,4 @@
-import {RentalPackageEditor} from './RentalPackageEditor'
+import {PackagePhoto, RentalPackageEditor} from './RentalPackageEditor'
 import { AnimatePresence } from 'motion/react'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { Button as UiButton } from '@/components/ui/button'
@@ -240,12 +240,13 @@ export function ExclusivesCatalogPanel({
               pkgItems.every(p=>(availabilityMap.get(p.id)??0)>0)
             return <button type="button" key={pkg.id} disabled={loading || submitting}
               onClick={()=>window.location.hash='exhibitor/exclusives/package/'+pkg.id}
-              className="group flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-4 text-left hover:border-foreground/40 focus-visible:ring-2">
+              className="group flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-4 text-left hover:border-foreground/40 focus-visible:ring-2">
+              <PackagePhoto pkg={pkg}/>
               <span className="flex w-full flex-wrap items-center justify-between gap-2">
                 <span className="font-display font-semibold">{pkg.name}</span>
                 <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-800">Save {formatPercent(pkg.bundleDiscountPct)}</span>
               </span>
-              <span className="text-sm text-muted-foreground">{pkg.subtitle}</span>
+              <span className="flex-1 text-sm text-muted-foreground">{pkg.subtitle}</span>
               <span className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
                 <span className="text-sm font-semibold">{preview && 'Demo · '}{loading ? 'Checking stock…' : complete ? formatMoney(bundlePrice)+' / event' : 'Limited availability'}</span>
                 <span className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm text-white"><Package size={16}/>Customize</span>

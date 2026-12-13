@@ -28,10 +28,15 @@ export function serviceProfile({id, category, title}: ServiceListing) {
   return {photos:images.split(' '),options}
 }
 
+const url = (name:string) => '/assets/services/'+name+'.jpg'
+
+export function ServiceCover({listing}:{listing: ServiceListing}) {
+  return <img className="size-full object-cover" alt="" src={url(serviceProfile(listing).photos[0])}/>
+}
+
 export function ServiceGallery({listing}:{listing: ServiceListing}) {
   const {photos} = serviceProfile(listing)
   const [index,setIndex] = useState(0)
-  const url = (name:string) => '/assets/services/'+name+'.jpg'
   return <figure className="min-w-0 space-y-4 p-4">
     <img className="aspect-[4/3] w-full rounded-2xl object-cover" src={url(photos[index])}
       alt={listing.title+' · example '+(index+1)+' of '+photos.length}/>
