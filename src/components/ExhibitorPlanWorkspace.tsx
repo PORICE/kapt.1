@@ -652,8 +652,6 @@ export function ExhibitorPlanWorkspace({
             </div>
           </div>
 
-          <ExclusivesWidget onBrowse={() => onTabChange('exclusives')} />
-
           {/* Bento Row 1: KPI Strip + Quick Actions (7-col) & Committed Budget Breakdown (5-col) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <div className="lg:col-span-7 flex flex-col gap-4">
@@ -828,9 +826,10 @@ export function ExhibitorPlanWorkspace({
             </div>
           </div>
 
-          {/* Bento Row 2: Live Checklist Toggle Queue (7-col) + Atmospheric Insight Card (5-col) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <SurfaceCard className="lg:col-span-7 space-y-4">
+          {/* Milestones and insights alongside the marketplace and ROI report */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div className="lg:col-span-7 space-y-4">
+            <SurfaceCard className="space-y-4">
               <CardHeader
                 title="Preparation milestones"
                 subtitle="Toggle items directly to update your exhibition readiness score."
@@ -887,7 +886,10 @@ export function ExhibitorPlanWorkspace({
               )}
             </SurfaceCard>
 
+              <AtmosphericInsightCard slides={insightSlides} />
+            </div>
             <div className="lg:col-span-5 space-y-4">
+              <ExclusivesWidget onBrowse={() => onTabChange('exclusives')} />
               <SurfaceCard className="space-y-4">
                 <div className="flex items-center gap-2">
                   <BarChart3 size={18} aria-hidden="true" />
@@ -906,7 +908,6 @@ export function ExhibitorPlanWorkspace({
                   </Button>
                 </div>
               </SurfaceCard>
-              <AtmosphericInsightCard slides={insightSlides} />
             </div>
           </div>
         </div>

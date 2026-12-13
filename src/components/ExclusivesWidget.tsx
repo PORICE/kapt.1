@@ -1,8 +1,8 @@
 import {useEffect, useState} from 'react'
-import {ArrowRight, Pause, Play} from 'lucide-react'
+import {ArrowUpRight, Pause, Play, ShoppingBag} from 'lucide-react'
 import {motion} from 'motion/react'
 import {useMotionPreference} from './motion/useMotionPreference'
-import {Button} from '../design-system/components/Primitives'
+import {Button, SurfaceCard} from '../design-system/components/Primitives'
 
 const examples = [
   ['Rent a complete stand setup', 'packages/pkg-business'],
@@ -24,26 +24,37 @@ export function ExclusivesWidget({onBrowse}: {onBrowse: () => void}) {
     return () => window.clearInterval(timer)
   }, [paused, reduced])
 
-  return <section aria-label="Exclusives marketplace" className="flex flex-col items-stretch gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm md:flex-row md:items-center">
-    <div className="relative aspect-[2/1] w-full shrink-0 overflow-hidden rounded-xl bg-secondary md:w-48">
+  return <SurfaceCard>
+  <section aria-label="Exclusives marketplace" className="space-y-4">
+    <div className="flex items-center justify-between gap-2">
+      <h2 className="flex items-center gap-2 font-display font-semibold">
+        <ShoppingBag size={18} aria-hidden="true"/> Exclusives
+      </h2>
+      <div className="flex items-center gap-2">
+        <div aria-hidden="true" className="flex gap-1">
+          {examples.map(([title], i) => <span key={title}
+            className={'h-1 rounded-full '+(index===i ? 'w-4 bg-foreground' : 'w-1 bg-muted-foreground/30')}/>)}
+        </div>
+        {!reduced && <Button variant="ghost" size="icon" className="-my-2 -mr-2"
+          aria-label={paused ? 'Resume Exclusives examples' : 'Pause Exclusives examples'}
+          onClick={() => setPaused(value => !value)}>
+          {paused ? <Play size={16}/> : <Pause size={16}/>}
+        </Button>}
+      </div>
+    </div>
+    <div className="relative aspect-[2/1] w-full overflow-hidden rounded-xl bg-secondary">
       {examples.map(([,photo], i) => <img key={photo} src={'/assets/'+photo+'.jpg'} alt=""
         className="absolute inset-0 size-full object-cover motion-safe:transition-opacity motion-safe:duration-200"
         style={{opacity: index === i ? 1 : 0}}/>)}
     </div>
-    <div className="min-w-0 flex-1 space-y-1">
-      <h2 className="text-sm font-semibold">Exclusives</h2>
+    <div className="@container space-y-2">
       <motion.p key={index} initial={reduced ? false : {opacity:0, y:4}} animate={{opacity:1,y:0}}
-        transition={{duration:0.2}} className="font-display text-xl font-semibold">
+        transition={{duration:0.2}} className="min-h-[2lh] @xs:min-h-[1lh] font-display text-xl font-semibold leading-tight">
         {examples[index][0]}
       </motion.p>
       <p className="text-sm text-muted-foreground">Rent equipment and request quotes for exhibition services and local experiences.</p>
     </div>
-    <div className="flex flex-wrap items-center gap-2">
-      {!reduced && <Button variant="ghost" size="icon" aria-label={paused ? 'Resume Exclusives examples' : 'Pause Exclusives examples'}
-        onClick={() => setPaused(value => !value)}>
-        {paused ? <Play size={16}/> : <Pause size={16}/>}
-      </Button>}
-      <Button onClick={onBrowse}>Browse Exclusives <ArrowRight size={16} aria-hidden="true"/></Button>
-    </div>
+    <Button className="w-full" onClick={onBrowse}>Browse Exclusives <ArrowUpRight size={16} aria-hidden="true"/></Button>
   </section>
+  </SurfaceCard>
 }
