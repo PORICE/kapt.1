@@ -56,9 +56,12 @@ try {
     await main.getByText('Open ROI report').waitFor()
     assert.equal(await page.locator('footer, [aria-label="Next actions"], [aria-label="Switch active exhibition workspace"]').count(),0)
     assert.equal(await main.getByRole('button',{name:'Join exhibition'}).count(),0)
+    const metrics = main.locator('.kapt-metrics')
+    assert.equal(await metrics.getByText(/^(Checklist|Committed)$/).count(),0)
+    await main.getByRole('progressbar',{name:'Exhibition readiness'}).waitFor()
     for(const [name,destination,slide=0] of [
-      ['Open readiness checklist','Checklist'],['Open checklist','Checklist'],
-      ['Open budget','Budget'],['Open Exclusives','Exclusives'],['Open stand builders','Stand builders'],
+      ['Open checklist','Checklist'],
+      ['Open Exclusives','Exclusives'],['Open stand builders','Stand builders'],
       [/Order furniture/,'Exclusives'],[/Find builder/,'Stand builders'],[/Connect & QR/,'Connect'],
       [/Leads CRM/,'Leads'],['Open budget breakdown','Budget'],['Open ROI report','Reports'],
       ['Open checklist','Checklist',1],['Open leads','Leads',2],['Open budget','Budget',3]

@@ -2,7 +2,6 @@ import {MorphIcon} from './motion/MorphIcon'
 import {useSearchSource} from './WorkspaceSearch'
 import {ArrowUpRight} from 'lucide-react'
 import {LoadFailure} from './LoadFailure'
-import { readinessLabel } from '@/utils/phase9'
 import { AnimatePresence, Reorder, useDragControls } from 'motion/react'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { CountUp } from '@/components/motion/CountUp'
@@ -319,7 +318,6 @@ export function ExhibitorPlanWorkspace({
 
   const completedTasksCount = useMemo(() => tasks.filter((t) => t.completed).length, [tasks]);
   const readiness = tasks.length ? Math.round(100*completedTasksCount/tasks.length) : 0
-  const readinessStatus = readinessLabel(tasks.length,completedTasksCount)
   const openTasks = useMemo(() => tasks.filter((t) => !t.completed), [tasks]);
 
   const lifecycleWindow = useMemo(
@@ -625,32 +623,6 @@ export function ExhibitorPlanWorkspace({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <div className="lg:col-span-7 flex flex-col gap-4">
               <div className="kapt-metrics grid gap-4">
-                <SurfaceCard padding="p-4">
-                  <div className="flex items-center justify-between -my-2 -mr-2">
-                    <span className="text-[12px] text-[#525866]">Checklist</span>
-                    {follow('tasks', 'checklist')}
-                  </div>
-                  <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
-                    <CountUp>{formatNumber(completedTasksCount)}</CountUp>/{formatNumber(tasks.length)}
-                  </div>
-                  <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
-                    {readinessStatus}
-                  </div>
-                </SurfaceCard>
-
-                <SurfaceCard padding="p-4">
-                  <div className="flex items-center justify-between -my-2 -mr-2">
-                    <span className="text-[12px] text-[#525866]">Committed</span>
-                    {follow('budget', 'budget')}
-                  </div>
-                  <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
-                    <CountUp>{formatMoney(totalCommitted)}</CountUp>
-                  </div>
-                  <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
-                    of {formatMoney(plannedBudget)} cap
-                  </div>
-                </SurfaceCard>
-
                 <SurfaceCard padding="p-4">
                   <div className="flex items-center justify-between -my-2 -mr-2">
                     <span className="text-[12px] text-[#525866]">Exclusives</span>
