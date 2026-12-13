@@ -1,3 +1,4 @@
+import {useDraft} from './useDraft'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { Button as UiButton } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea';
@@ -54,10 +55,11 @@ export function SupportCenterPanel({
   const { user } = useAuth();
   const [view, setView] = useState<SupportView>('faq');
   const [faqQuery, setFaqQuery] = useState('');
-  const [category, setCategory] = useState<SupportTicketCategory>('Technical');
-  const [priority, setPriority] = useState<SupportTicketPriority>('Normal');
-  const [subject, setSubject] = useState('');
-  const [description, setDescription] = useState('');
+  const ticketDraft = useDraft('ticket.'+user?.uid+'.'+workspaceId, {category:'Technical' as SupportTicketCategory,priority:'Normal' as SupportTicketPriority,subject:'',description:''})
+  const [category, setCategory] = ticketDraft.field('category');
+  const [priority, setPriority] = ticketDraft.field('priority');
+  const [subject, setSubject] = ticketDraft.field('subject');
+  const [description, setDescription] = ticketDraft.field('description');
   const [attachments, setAttachments] = useState<SupportAttachment[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -143,8 +145,7 @@ export function SupportCenterPanel({
         workspaceId,
         attachments,
       });
-      setSubject('');
-      setDescription('');
+      ticketDraft.clear()
       setAttachments([]);
       setSubmittedNotice(
         `Ticket ${ticketId} opened. A receipt was written to the in-app notification log — no external email is sent.`
@@ -229,6 +230,8 @@ export function SupportCenterPanel({
 
       {view === 'new' && (
         <form onSubmit={handleSubmit} noValidate className="space-y-3">
+          {ticketDraft.notice()}
+          {attachments.length>0 && <p className="text-xs">Reattach files after a reload. Only text is saved.</p>}
           {submittedNotice && (
             <div
               role="status"

@@ -1,3 +1,6 @@
+import {useSelection} from '@/components/useSelection'
+import { LoadFailure } from '@/components/LoadFailure'
+import { venueZone, zones } from '@/utils/venueTime'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input';
 import { notify, useConfirm } from '../design-system/components/Feedback';
@@ -68,7 +71,7 @@ export function RoleWorkspacePage({
   const [orgWorkspaces, setOrgWorkspaces] = useState<ExhibitorWorkspace[]>([]);
   const [, setOrganisations] = useState<Organisation[]>([]);
   const [pendingInvites, setPendingInvites] = useState<Invitation[]>([]);
-  const [selectedWsId, setSelectedWsId] = useState(() => new URLSearchParams(location.search).get('workspace') ?? '');
+  const [selectedWsId, setSelectedWsId] = useSelection(effectiveRole==='exhibitor' ? user?.uid : undefined,'workspace',myWorkspaces.map(w=>w.id));
   const [loading, setLoading] = useState(false);
 
   // Join exhibition modal/panel for Exhibitor without leaving dashboard
@@ -83,6 +86,7 @@ export function RoleWorkspacePage({
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [eventName, setEventName] = useState('');
   const [country, setCountry] = useState('Kenya');
+  const [zoneOverride,setZoneOverride] = useState('')
   const [city, setCity] = useState('Nairobi');
   const [venue, setVenue] = useState('');
   const [industry, setIndustry] = useState('Technology');
@@ -95,13 +99,14 @@ export function RoleWorkspacePage({
   const [submitting, setSubmitting] = useState(false);
   const [createErrors, setCreateErrors] = useState<Record<string, string>>({});
 
-  const CREATE_DRAFT_KEY = 'kapt.createExhibitionDraft';
+  const CREATE_DRAFT_KEY = 'kapt.createExhibitionDraft.'+user?.uid;
 
   const createSnapshot = () => ({
     eventName,
     industry,
     expectedExhibitors,
     country,
+    zoneOverride,
     city,
     venue,
     startDate,
@@ -158,6 +163,7 @@ export function RoleWorkspacePage({
       if (draft.industry) setIndustry(draft.industry);
       if (draft.expectedExhibitors) setExpectedExhibitors(draft.expectedExhibitors);
       if (draft.country) setCountry(draft.country);
+      if (draft.zoneOverride) setZoneOverride(draft.zoneOverride)
       if (draft.city) setCity(draft.city);
       if (draft.venue) setVenue(draft.venue);
       if (draft.startDate) setStartDate(draft.startDate);
@@ -173,7 +179,7 @@ export function RoleWorkspacePage({
     if (!showCreateForm || !createDirty) return;
     try { window.localStorage.setItem(CREATE_DRAFT_KEY, JSON.stringify(createSnapshot())); } catch { /* ignore */ }
   }, [
-    showCreateForm, createDirty, eventName, industry, expectedExhibitors, country, city, venue,
+    showCreateForm, createDirty, eventName, industry, expectedExhibitors, country, city, zoneOverride, venue,
     startDate, endDate, website, description, primaryColor,
   ]);
 
@@ -202,8 +208,10 @@ export function RoleWorkspacePage({
     onOrganiserTabChange(nextTab);
   };
 
+  const [loadError,setLoadError] = useState('')
   const loadWorkspaceData = async () => {
     if (!user) return;
+    setLoadError('')
     setLoading(true);
     try {
       const [orgs, wsMine, invitesForMe] = await Promise.all([
@@ -215,9 +223,7 @@ export function RoleWorkspacePage({
       setMyWorkspaces(wsMine);
       setPendingInvites(invitesForMe.filter((i) => i.status === 'sent'));
 
-      if (wsMine.length > 0 && !wsMine.some((w) => w.id === selectedWsId)) {
-        setSelectedWsId(wsMine[0].id);
-      }
+
 
       if (effectiveRole === 'organiser' || effectiveRole === 'super_admin' || isSuperAdmin) {
         const [orgEvents, eventWs] = await Promise.all([
@@ -236,7 +242,7 @@ export function RoleWorkspacePage({
         }
       }
     } catch (err) {
-      notify.error(getErrorMessage(err));
+      setLoadError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -248,6 +254,7 @@ export function RoleWorkspacePage({
     }
   }, [user?.uid, effectiveRole, refreshNonce]);
 
+  if (loadError) return <LoadFailure error={loadError} retry={loadWorkspaceData} />
   if (!user) {
     return (
       <SurfaceCard className="max-w-xl mx-auto py-12 text-center space-y-4">
@@ -308,6 +315,7 @@ export function RoleWorkspacePage({
         name: eventName.trim(),
         country: country.trim(),
         city: city.trim(),
+        timeZone:zoneOverride || venueZone({country,city}),
         venue: venue.trim(),
         industry: industry.trim(),
         startDate,
@@ -532,7 +540,7 @@ export function RoleWorkspacePage({
                   <Input
                     id="ev-country"
                     value={country}
-                    onChange={(e) => setCountry(e.target.value)}
+                    onChange={(e) => {setCountry(e.target.value);setZoneOverride('')}}
                     className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                     {...fieldControlProps('ev-country', { error: createErrors.country })}
                   />
@@ -542,12 +550,19 @@ export function RoleWorkspacePage({
                   <Input
                     id="ev-city"
                     value={city}
-                    onChange={(e) => setCity(e.target.value)}
+                    onChange={(e) => {setCity(e.target.value);setZoneOverride('')}}
                     className="w-full h-10 px-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                     {...fieldControlProps('ev-city', { error: createErrors.city })}
                   />
                 </Field>
 
+                <label className="block text-sm">Venue time zone *
+                  <select required aria-label="Venue time zone" className="mt-1 block w-full min-h-11 rounded-lg border px-2" value={zoneOverride || venueZone({country,city})}
+                    onChange={e=>setZoneOverride(e.target.value)}>
+                    <option value="">Select a time zone</option>
+                    {zones.map(z=><option key={z} value={z}>{z}</option>)}
+                  </select>
+                </label>
                 <Field id="ev-venue" label="Venue" required error={createErrors.venue}>
                   <Input
                     id="ev-venue"
@@ -711,15 +726,10 @@ export function RoleWorkspacePage({
             Loading exhibitor dashboard...
           </SurfaceCard>
         ) : activeExhibitorWorkspace ? (
-          <ExhibitorPlanWorkspace
+          <ExhibitorPlanWorkspace key={activeExhibitorWorkspace.id}
             workspace={activeExhibitorWorkspace}
             allWorkspaces={myWorkspaces}
-            onSelectWorkspace={(wsId) => {
-              setSelectedWsId(wsId);
-              const url = new URL(window.location.href);
-              url.searchParams.set('workspace', wsId);
-              window.history.replaceState(null, '', url);
-            }}
+            onSelectWorkspace={setSelectedWsId}
             onOpenJoinExhibition={() => setShowJoinPanel(true)}
             activeTab={exhibitorTab}
             onTabChange={handleExhibitorTabChange}

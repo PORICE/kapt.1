@@ -1,3 +1,5 @@
+import {useDraft} from './useDraft'
+import {RecordList} from '@/components/RecordList'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ChoicePicker } from '@/components/ui/choice-picker'
@@ -133,8 +135,10 @@ function QuoteRequestList({
   return (
     <FeedContents feed={feed} label="quote requests" empty={empty}>
       {(requests) => (
-        <ul className="grid gap-4">
-          {[...requests].sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0)).map((request) => (
+        <RecordList label="quote requests" rows={[...requests].sort((a,b)=>(b.createdAt?.toMillis()??0)-(a.createdAt?.toMillis()??0))}
+          name={r=>[r.serviceTitle,r.providerName,r.companyName,r.exhibitionName].join(' ')} status={r=>r.status}>
+          {visible=><ul className="grid gap-4">
+          {visible.map((request) => (
             <MovingRow as="li" key={request.id}>
               <li className="min-w-0 space-y-4 rounded-[14px] border border-[#E5E7EB] p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -159,7 +163,8 @@ function QuoteRequestList({
               </li>
             </MovingRow>
           ))}
-        </ul>
+        </ul>}
+        </RecordList>
       )}
     </FeedContents>
   );
@@ -212,7 +217,7 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest }: {
   const { busy, notice, run, showError } = useMarketplaceWrite();
   const confirm = useConfirm();
 
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const draft = useDraft('request.'+userId+'.'+workspace.id,{} as Record<string,string>)
   async function sendRequest(details: string, listing: ServiceListing) {
     if (!canRequest) return;
     if (details.length < 10) {
@@ -224,7 +229,7 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest }: {
       'Quote request sent to ' + listing.providerName + '. Track the response in My quote requests.',
       'Could not send the request. Check the listing and workspace status, then try again.',
     )) {
-      setDrafts(current => ({ ...current, [listing.id]: '' }));
+      draft.clear(listing.id)
       setSelected(undefined);
     }
   }
@@ -252,7 +257,7 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest }: {
         </div>
         {!canRequest && <p className={`mb-4 ${mutedClass}`}>Quote requests require an active exhibition workspace.</p>}
         {notice}
-        <FeedContents feed={listings} label="services" empty="No services have been published yet.">
+        <FeedContents feed={listings} label="services" empty="No services have been published yet. Check back after a listing goes live or contact support.">
           {(records) => {
             const searchTerm = search.trim().toLowerCase();
             const matches = records
@@ -273,9 +278,12 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest }: {
                       </div>
                       <p className="whitespace-pre-wrap break-words text-sm text-[#525866]">{listing.description}</p>
                       {canRequest && listing.providerUid !== userId && (selected === listing.id ? (
-                        <RequestEditor key={listing.id} busy={busy} initial={drafts[listing.id] ?? ''}
-                          onDraft={value => setDrafts(current => ({...current,[listing.id]:value}))}
-                          onSend={details => sendRequest(details, listing)} onCancel={() => setSelected(undefined)} />
+                        <>
+                          {draft.notice(listing.id,()=>setSelected(undefined))}
+                          <RequestEditor key={listing.id} busy={busy} initial={draft.field(listing.id)[0] ?? ''}
+                            onDraft={draft.field(listing.id)[1]}
+                            onSend={details => sendRequest(details, listing)} onCancel={() => setSelected(undefined)} />
+                        </>
                       ) : (
                         <Button size="sm" variant="secondary" disabled={busy} data-magnetic="" onClick={() => setSelected(listing.id)}>Request a quote</Button>
                       ))}
@@ -289,7 +297,7 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest }: {
       </SurfaceCard>
       <SurfaceCard>
         <CardHeader title="My quote requests" />
-        <QuoteRequestList feed={requests} empty="You have no quote requests for this exhibition." action={canRequest ? (request) => (
+        <QuoteRequestList feed={requests} empty="No requests for this exhibition yet. Choose a published service to request a quote." action={canRequest ? (request) => (
           <Button size="sm" variant="secondary" disabled={busy} onClick={async () => {
             const result = await confirm({
               title: 'Withdraw quote request',
@@ -317,9 +325,10 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
   const [selected, setSelected] = useState<string>();
   const { busy, notice, run, showError } = useMarketplaceWrite();
 
-  const [drafts, setDrafts] = useState<Record<string, {amount: string; currency: string; terms: string}>>({});
+  const draft = useDraft('response.'+userId,{} as Record<string,{amount:string;currency:string;terms:string}>)
   function editDraft(id: string, field: 'amount' | 'currency' | 'terms', value: string) {
-    setDrafts(current => ({ ...current, [id]: { ...(current[id] ?? { amount: '', currency: '', terms: '' }), [field]: value } }));
+    const [current,update] = draft.field(id)
+    update({...current ?? {amount:'', currency:'',terms:''},[field]:value})
   }
   async function sendQuote(event: FormEvent<HTMLFormElement>, request: ServiceQuoteRequest) {
     event.preventDefault();
@@ -335,26 +344,27 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
       () => submitServiceQuote(request.id, { amount, currency, terms }),
       'Quote sent to ' + request.companyName + '.',
       'Could not send the quote. The request may have been withdrawn.',
-    )) setSelected(undefined);
+    )) { draft.clear(request.id); setSelected(undefined) }
   }
 
   return (
     <SurfaceCard className="space-y-4">
       <CardHeader title="Received requests" />
       {notice}
-      <QuoteRequestList providerView feed={requests} empty="No quote requests have been sent to your service listings." action={(request) => (
+      <QuoteRequestList providerView feed={requests} empty="No requests yet. Check your provider profile and ask support to confirm that your listings are published." action={(request) => (
         selected === request.id ? (
           <form data-reveal="" className="max-w-xl space-y-4 rounded-[14px] bg-[#F6F7F9] p-4" onSubmit={(event) => void sendQuote(event, request)}>
+            {draft.notice(request.id,()=>setSelected(undefined))}
             <div className="grid gap-3 sm:grid-cols-2">
               <label className={labelClass}><span>Quote amount <span aria-hidden="true" className="text-[#B42318]">*</span></span>
-                <Input value={drafts[request.id]?.amount ?? ''} onChange={event => editDraft(request.id, 'amount', event.target.value)} name="amount" type="number" className={fieldClass} required min="0.01" max="1000000000" step="0.01" />
+                <Input value={draft.field(request.id)[0]?.amount ?? ''} onChange={event => editDraft(request.id, 'amount', event.target.value)} name="amount" type="number" className={fieldClass} required min="0.01" max="1000000000" step="0.01" />
               </label>
               <label className={labelClass}><span>Currency <span aria-hidden="true" className="text-[#B42318]">*</span></span>
-                <Input value={drafts[request.id]?.currency ?? ''} onChange={event => editDraft(request.id, 'currency', event.target.value)} name="currency" className={fieldClass} required pattern="[A-Za-z]{3}" maxLength={3} placeholder="KES" />
+                <Input value={draft.field(request.id)[0]?.currency ?? ''} onChange={event => editDraft(request.id, 'currency', event.target.value)} name="currency" className={fieldClass} required pattern="[A-Za-z]{3}" maxLength={3} placeholder="KES" />
               </label>
             </div>
             <label className={labelClass}><span>Scope and terms <span aria-hidden="true" className="text-[#B42318]">*</span></span>
-              <Textarea value={drafts[request.id]?.terms ?? ''} onChange={event => editDraft(request.id, 'terms', event.target.value)} name="terms" className={fieldClass} required minLength={10} maxLength={2000} rows={4} />
+              <Textarea value={draft.field(request.id)[0]?.terms ?? ''} onChange={event => editDraft(request.id, 'terms', event.target.value)} name="terms" className={fieldClass} required minLength={10} maxLength={2000} rows={4} />
             </label>
             <div className="flex flex-wrap gap-2">
               <Button type="submit" size="sm" loading={busy}>{busy ? 'Sending…' : 'Send quote'}</Button>

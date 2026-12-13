@@ -1,3 +1,4 @@
+import { allocate } from '../utils/phase9'
 import {
   collection,
   deleteDoc,
@@ -12,7 +13,7 @@ import {
   setDoc,
   updateDoc,
   where,
-  writeBatch,
+  runTransaction,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './config';
 import { appendAuditLog, Exhibition } from './kaptService';
@@ -93,7 +94,7 @@ export interface NotificationLog {
   bodyPreview: string;
   triggerEvent: string;
   exhibitionName?: string;
-  status: 'Delivered' | 'Queued';
+  status: 'Logged' | 'Delivered' | 'Queued';
   actorUid: string;
   createdAt?: unknown;
 }
@@ -162,7 +163,7 @@ function minusOneDay(isoDate: string): string {
   return date.toISOString().slice(0, 10);
 }
 
-export async function logCentralEmail(params: {
+interface NotificationInput {
   senderIdentity: SenderIdentity;
   recipientEmail: string;
   recipientName: string;
@@ -171,10 +172,11 @@ export async function logCentralEmail(params: {
   triggerEvent: string;
   exhibitionName?: string;
   actorUid: string;
-}): Promise<void> {
+}
+
+function notificationRecord(params: NotificationInput) {
   const id = sanitizeId(`mail-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
-  try {
-    await setDoc(doc(db, 'notifications', id), {
+  return {
       id,
       senderIdentity: params.senderIdentity,
       recipientEmail: clamp(params.recipientEmail, 120),
@@ -183,10 +185,17 @@ export async function logCentralEmail(params: {
       bodyPreview: clamp(params.bodyPreview, 600),
       triggerEvent: clamp(params.triggerEvent, 80),
       exhibitionName: clamp(params.exhibitionName ?? '', 140),
-      status: 'Delivered',
+      status: 'Logged',
       actorUid: sanitizeId(params.actorUid),
       createdAt: serverTimestamp(),
-    });
+  }
+}
+
+export async function logCentralEmail(params: NotificationInput) {
+  const record=notificationRecord(params)
+  const id=record.id
+  try {
+    await setDoc(doc(db, 'notifications', id),record)
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `notifications/${id}`);
   }
@@ -220,6 +229,7 @@ export async function listNotificationsForActor(actorUid: string): Promise<Notif
 // Organiser Branding & Announcements
 // ---------------------------------------------------------------------------
 export async function updateExhibitionBranding(params: {
+  timeZone?:string;
   exhibitionId: string;
   primaryColor: string;
   welcomeMessage: string;
@@ -228,6 +238,7 @@ export async function updateExhibitionBranding(params: {
   const id = sanitizeId(params.exhibitionId);
   try {
     await updateDoc(doc(db, 'exhibitions', id), {
+      ...(params.timeZone ? {timeZone:params.timeZone} : {}),
       primaryColor: /^#[0-9A-Fa-f]{6}$/.test(params.primaryColor) ? params.primaryColor : '#111315',
       welcomeMessage: clamp(params.welcomeMessage, 240),
       bannerTagline: clamp(params.bannerTagline, 140),
@@ -343,8 +354,7 @@ export async function listLicenceBatchesForOrganiser(organiserUid: string): Prom
   try {
     const q = query(
       collection(db, 'licenceBatches'),
-      where('organiserUid', '==', organiserUid),
-      limit(50)
+      where('organiserUid', '==', organiserUid)
     );
     const snap = await getDocs(q);
     return snap.docs.map((d) => d.data() as LicenceBatch);
@@ -355,7 +365,7 @@ export async function listLicenceBatchesForOrganiser(organiserUid: string): Prom
 
 export async function listAllLicenceBatchesForAdmin(): Promise<LicenceBatch[]> {
   try {
-    const q = query(collection(db, 'licenceBatches'), limit(50));
+    const q = collection(db, 'licenceBatches');
     const snap = await getDocs(q);
     return snap.docs.map((d) => d.data() as LicenceBatch);
   } catch (error) {
@@ -413,8 +423,7 @@ export async function listInvitationsForOrganiser(organiserUid: string): Promise
   try {
     const q = query(
       collection(db, 'invitations'),
-      where('organiserUid', '==', organiserUid),
-      limit(50)
+      where('organiserUid', '==', organiserUid)
     );
     const snap = await getDocs(q);
     return snap.docs.map((d) => d.data() as Invitation);
@@ -438,6 +447,28 @@ export async function listPendingInvitationsForEmail(email: string): Promise<Inv
   }
 }
 
+async function commitInvitations(
+  params: { exhibition: Exhibition; organiserUid: string; batches?: LicenceBatch[] },
+  records: {id: string; [field: string]: unknown}[],
+  notification: NotificationInput
+) {
+  const {exhibition, organiserUid, batches = []} = params
+  const message=notificationRecord(notification)
+  const plan = allocate(batches, organiserUid, exhibition.id, records.length)
+  await runTransaction(db, async transaction => {
+    const refs = [...plan.keys()].map(id => doc(db, 'licenceBatches', id))
+    const latest = await Promise.all(refs.map(ref => transaction.get(ref)))
+    const fresh = allocate(latest.map(s => ({...s.data(), id:s.id} as LicenceBatch)), organiserUid, exhibition.id, records.length)
+    for (const ref of refs) {
+      const count = plan.get(ref.id)!
+      if (fresh.get(ref.id) !== count) throw new Error('Licence availability changed. Refresh before retrying.')
+      transaction.update(ref, { assignedCount: increment(count), updatedAt: serverTimestamp() })
+    }
+    transaction.set(doc(db,'notifications',message.id),message)
+    for (const record of records) transaction.set(doc(db,'invitations',record.id),record)
+  })
+}
+
 export async function sendExhibitorInvitation(params: {
   exhibition: Exhibition;
   organiserUid: string;
@@ -446,13 +477,13 @@ export async function sendExhibitorInvitation(params: {
   contactName: string;
   contactEmail: string;
   standNumber: string;
-  batchToConsume?: LicenceBatch;
+  batches?: LicenceBatch[];
 }): Promise<string> {
   const id = sanitizeId(`inv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
   const emailNorm = clamp(params.contactEmail.toLowerCase(), 120);
 
   try {
-    await setDoc(doc(db, 'invitations', id), {
+    await commitInvitations(params, [{
       id,
       exhibitionId: params.exhibition.id,
       exhibitionName: clamp(params.exhibition.name, 140),
@@ -466,19 +497,7 @@ export async function sendExhibitorInvitation(params: {
       sentCount: 1,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
-
-    if (
-      params.batchToConsume &&
-      params.batchToConsume.assignedCount < params.batchToConsume.licenceQuantity
-    ) {
-      await updateDoc(doc(db, 'licenceBatches', params.batchToConsume.id), {
-        assignedCount: increment(1),
-        updatedAt: serverTimestamp(),
-      });
-    }
-
-    await logCentralEmail({
+    }], {
       senderIdentity: 'exhibitors@kapt.com',
       recipientEmail: emailNorm,
       recipientName: params.contactName || params.companyName,
@@ -500,16 +519,16 @@ export async function bulkImportInvitations(params: {
   organiserUid: string;
   organiserName: string;
   rows: { companyName: string; contactName: string; contactEmail: string; standNumber: string }[];
-  batchToConsume?: LicenceBatch;
+  batches?: LicenceBatch[];
 }): Promise<number> {
   const cappedRows = params.rows.slice(0, 25);
   if (cappedRows.length === 0) return 0;
 
-  const batch = writeBatch(db);
+  const records = [];
   for (let i = 0; i < cappedRows.length; i++) {
     const row = cappedRows[i];
     const id = sanitizeId(`inv-${Date.now().toString(36)}-${i}-${Math.random().toString(36).slice(2, 5)}`);
-    batch.set(doc(db, 'invitations', id), {
+    records.push({
       id,
       exhibitionId: params.exhibition.id,
       exhibitionName: clamp(params.exhibition.name, 140),
@@ -527,21 +546,7 @@ export async function bulkImportInvitations(params: {
   }
 
   try {
-    await batch.commit();
-
-    if (params.batchToConsume) {
-      const remaining =
-        params.batchToConsume.licenceQuantity - params.batchToConsume.assignedCount;
-      const toAdd = Math.min(remaining, cappedRows.length);
-      if (toAdd > 0) {
-        await updateDoc(doc(db, 'licenceBatches', params.batchToConsume.id), {
-          assignedCount: increment(toAdd),
-          updatedAt: serverTimestamp(),
-        });
-      }
-    }
-
-    await logCentralEmail({
+    await commitInvitations(params, records, {
       senderIdentity: 'exhibitors@kapt.com',
       recipientEmail: cappedRows[0].contactEmail.toLowerCase(),
       recipientName: `${cappedRows.length} exhibitors`,

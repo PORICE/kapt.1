@@ -1,3 +1,11 @@
+import {useDraft} from './useDraft'
+import {useSearchSource} from '@/components/WorkspaceSearch'
+import {RecordList} from '@/components/RecordList'
+import {ActionQueue} from '@/components/ActionQueue'
+import {useSelection} from './useSelection'
+import { LoadFailure } from '@/components/LoadFailure'
+import { zones, venueZone } from '../utils/venueTime'
+import { monthly, asDate } from '@/utils/phase9'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { CountUp } from '@/components/motion/CountUp'
 import { ChoicePicker } from '@/components/ui/choice-picker'
@@ -81,7 +89,7 @@ export type OrganiserTab =
 
 export function OrganiserOperationsPanel({
   exhibitions,
-  orgWorkspaces,
+  orgWorkspaces: portfolio,
   onExhibitionUpdated,
   activeTab,
   onTabChange,
@@ -96,22 +104,25 @@ export function OrganiserOperationsPanel({
 }) {
   const { user, profile, isSuperAdmin } = useAuth();
   const confirm = useConfirm();
-  const [selectedExId, setSelectedExId] = useState<string>(exhibitions[0]?.id ?? '');
-  const [invitations, setInvitations] = useState<Invitation[]>([]);
-  const [batches, setBatches] = useState<LicenceBatch[]>([]);
-  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-  const [engagementStats, setEngagementStats] = useState<EngagementStat[]>([]);
+  const [stage, setStage] = useState('')
+  const [selectedExId, setSelectedExId] = useSelection(user?.uid,'organiserEvent',exhibitions.map(e=>e.id));
+  const [all_invitations, setInvitations] = useState<Invitation[]>([]);
+  const [all_batches, setBatches] = useState<LicenceBatch[]>([]);
+  const [all_announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [all_engagementStats, setEngagementStats] = useState<EngagementStat[]>([]);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   // Single invite state
-  const [companyName, setCompanyName] = useState('');
-  const [contactName, setContactName] = useState('');
-  const [contactEmail, setContactEmail] = useState('');
-  const [standNumber, setStandNumber] = useState('');
+  const inviteDraft = useDraft('invite.'+user?.uid+'.'+selectedExId, {companyName:'',contactName:'',contactEmail:'',standNumber:''})
+  const [companyName, setCompanyName] = inviteDraft.field('companyName');
+  const [contactName, setContactName] = inviteDraft.field('contactName');
+  const [contactEmail, setContactEmail] = inviteDraft.field('contactEmail');
+  const [standNumber, setStandNumber] = inviteDraft.field('standNumber');
 
   // CSV bulk import state
   const [csvText, setCsvText] = useState('');
+  const [sending,setSending] = useState(false)
   const [showCsvBox, setShowCsvBox] = useState(false);
 
   // Licence purchase state
@@ -122,40 +133,46 @@ export function OrganiserOperationsPanel({
     () => exhibitions.find((e) => e.id === selectedExId) ?? exhibitions[0],
     [exhibitions, selectedExId]
   );
-  const [brandColor, setBrandColor] = useState(selectedEx?.primaryColor || '#1D4ED8');
-  const [welcomeMsg, setWelcomeMsg] = useState('Welcome to your exhibition workspace. Prepare your stand, rentals, and visitor meetings.');
-  const [tagline, setTagline] = useState('Official Exhibitor Portal');
+  const currentId = selectedEx?.id
+  const matchesEvent = (record: {exhibitionId: string}) => record.exhibitionId === currentId
+  const invitations = all_invitations.filter(matchesEvent)
+  const batchHistory = all_batches.filter(matchesEvent)
+  const batches = batchHistory.filter(b => b.paymentStatus !== "Cancelled" && b.organiserUid === user?.uid)
+  const announcements = all_announcements.filter(matchesEvent)
+  const engagementStats = all_engagementStats.filter(matchesEvent)
+  const orgWorkspaces = portfolio.filter(matchesEvent)
+  const request = React.useRef(0)
+  const brandDraft = useDraft('brand.'+user?.uid+'.'+currentId, {
+    eventZone:venueZone(selectedEx),brandColor:selectedEx?.primaryColor || '#1D4ED8',
+    welcomeMsg:(selectedEx as Exhibition & {welcomeMessage?:string})?.welcomeMessage || 'Welcome to your exhibition workspace. Prepare your stand, rentals, and visitor meetings.',
+    tagline:(selectedEx as Exhibition & {bannerTagline?:string})?.bannerTagline || 'Official Exhibitor Portal'
+  })
+  const [eventZone,setEventZone] = brandDraft.field('eventZone');
+  const [brandColor, setBrandColor] = brandDraft.field('brandColor');
+  const [welcomeMsg, setWelcomeMsg] = brandDraft.field('welcomeMsg');
+  const [tagline, setTagline] = brandDraft.field('tagline');
 
   // Announcement state
-  const [annTitle, setAnnTitle] = useState('');
-  const [annBody, setAnnBody] = useState('');
+  const announcementDraft = useDraft('announcement.'+user?.uid+'.'+currentId, {annTitle:'',annBody:''})
+  const [annTitle, setAnnTitle] = announcementDraft.field('annTitle');
+  const [annBody, setAnnBody] = announcementDraft.field('annBody');
 
-  useEffect(() => {
-    if (exhibitions.length > 0 && !selectedExId) {
-      setSelectedExId(exhibitions[0].id);
-    }
-  }, [exhibitions, selectedExId]);
 
-  useEffect(() => {
-    if (selectedEx) {
-      setBrandColor(selectedEx.primaryColor || '#1D4ED8');
-      const exTyped = selectedEx as Exhibition & { welcomeMessage?: string; bannerTagline?: string };
-      setWelcomeMsg(
-        exTyped.welcomeMessage ||
-          'Welcome to your exhibition workspace. Prepare your stand, rentals, and visitor meetings.'
-      );
-      setTagline(exTyped.bannerTagline || 'Official Exhibitor Portal');
-    }
-  }, [selectedEx?.id]);
 
+
+
+  const [loadError,setLoadError] = useState('')
   const loadOperations = async () => {
     if (!user) return;
+    const version = ++request.current
+    setLoadError('')
     setLoading(true);
     try {
       const [invList, batchList] = await Promise.all([
         listInvitationsForOrganiser(user.uid),
         listLicenceBatchesForOrganiser(user.uid),
       ]);
+      if (version !== request.current) return
       setInvitations(invList);
       setBatches(batchList);
 
@@ -164,22 +181,34 @@ export function OrganiserOperationsPanel({
           listAnnouncementsForExhibition(selectedEx.id),
           listEngagementStatsForExhibition(selectedEx.id, user.uid),
         ]);
+        if (version !== request.current) return
         setAnnouncements(annList);
         setEngagementStats(statsList);
       } else {
         setEngagementStats([]);
       }
     } catch (err) {
-      notify.error(getErrorMessage(err));
+      if (version === request.current) setLoadError(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (version === request.current) setLoading(false);
     }
   };
 
   useEffect(() => {
+    setCsvText('')
+    setShowCsvBox(false)
+    setStage('')
+    setFeedback(null)
     loadOperations();
+    return () => { request.current++ }
   }, [user?.uid, selectedEx?.id]);
 
+  useSearchSource(()=>[
+    {label:'New exhibition',run:onNewExhibition},
+    {label:'Invite exhibitor',run:()=>onTabChange('invitations')},
+    ...exhibitions.map(event=>({label:'Open exhibition · '+event.name,run:()=>{setSelectedExId(event.id); onTabChange('overview')}})),
+    ...invitations.map(i=>({label:'Invitations · '+i.companyName,run:()=>onTabChange('invitations')}))
+  ])
   const parsedCsvRows = useMemo(() => {
     return csvText
       .split('\n')
@@ -195,6 +224,7 @@ export function OrganiserOperationsPanel({
   if (!user) return null;
   const orgName = profile?.organisationName || exhibitions[0]?.organiserName || 'Organiser workspace';
 
+  if (loadError) return <LoadFailure error={loadError} retry={loadOperations} />
   if (exhibitions.length === 0) {
     return (
       <SurfaceCard className="py-10 text-center space-y-3">
@@ -218,14 +248,22 @@ export function OrganiserOperationsPanel({
   const totalAssigned = batches.reduce((acc, b) => acc + b.assignedCount, 0);
   const availableLicences = Math.max(0, totalPurchased - totalAssigned);
   const organiserEarnings = batches.reduce((acc, b) => acc + b.organiserShareAmount, 0);
-  const activeBatchWithRoom = batches.find((b) => b.assignedCount < b.licenceQuantity);
+  const inviteCount = showCsvBox ? Math.min(25, parsedCsvRows.length) : 1;
   const acceptedInvites = invitations.filter((i) => i.status === 'accepted').length;
 
+  const target = selectedEx?.expectedExhibitors ?? 0
+  const bar = (count:number) => count * 100 / Math.max(1,target,totalPurchased,invitations.length,orgWorkspaces.length)
+  const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((label,i)=>({
+    label, count: invitations.filter(inv=>asDate(inv.createdAt)?.getUTCDay() === i).length
+  }))
+  const peak = Math.max(...days.map(d=>d.count),1)
   const handleSendSingleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEx || !companyName.trim() || !contactEmail.trim()) return;
     setFeedback(null);
-    await sendExhibitorInvitation({
+    if(sending || loading) return
+    setSending(true)
+    try { await sendExhibitorInvitation({
       exhibition: selectedEx,
       organiserUid: user.uid,
       organiserName: orgName,
@@ -233,35 +271,35 @@ export function OrganiserOperationsPanel({
       contactName: contactName.trim(),
       contactEmail: contactEmail.trim(),
       standNumber: standNumber.trim(),
-      batchToConsume: activeBatchWithRoom,
-    });
-    setCompanyName('');
-    setContactName('');
-    setContactEmail('');
-    setStandNumber('');
-    setFeedback('Invitation dispatched via exhibitors@kapt.com.');
+      batches,
+    }) } catch (err) { notify.error(getErrorMessage(err)); return } finally {setSending(false)}
+    inviteDraft.clear()
+    setFeedback('Invitation recorded in KAPT. No external email was sent.');
     await loadOperations();
   };
 
   const handleBulkCsvSubmit = async () => {
     if (!selectedEx || parsedCsvRows.length === 0) return;
     const result = await confirm({
-      title: 'Send CSV invitations',
-      description: `Send ${formatPlural(parsedCsvRows.length, 'exhibitor invitation')} for ${selectedEx.name}?`,
-      confirmLabel: 'Send invitations',
+      title: 'Record CSV invitations',
+      description: `Record ${formatPlural(parsedCsvRows.length, 'exhibitor invitation')} for ${selectedEx.name}?`,
+      confirmLabel: 'Record invitations',
     });
     if (!result.confirmed) return;
     setFeedback(null);
-    const count = await bulkImportInvitations({
+    if(sending || loading) return
+    setSending(true)
+    let count: number
+    try { count = await bulkImportInvitations({
       exhibition: selectedEx,
       organiserUid: user.uid,
       organiserName: orgName,
       rows: parsedCsvRows,
-      batchToConsume: activeBatchWithRoom,
-    });
+      batches,
+    }) } catch (err) { notify.error(getErrorMessage(err)); return } finally {setSending(false)}
     setCsvText('');
     setShowCsvBox(false);
-    setFeedback(`Dispatched ${formatPlural(count, 'exhibitor invitation')} via exhibitors@kapt.com.`);
+    setFeedback(`Logged ${formatPlural(count, 'exhibitor invitation')} in KAPT. No external email was sent.`);
     await loadOperations();
   };
 
@@ -305,10 +343,12 @@ export function OrganiserOperationsPanel({
     await updateExhibitionBranding({
       exhibitionId: selectedEx.id,
       primaryColor: brandColor,
+      timeZone:eventZone !== selectedEx.timeZone ? eventZone : undefined,
       welcomeMessage: welcomeMsg,
       bannerTagline: tagline,
     });
     await onExhibitionUpdated();
+    brandDraft.clear()
     setFeedback('White-label exhibition branding updated across exhibitor workspaces.');
   };
 
@@ -322,8 +362,7 @@ export function OrganiserOperationsPanel({
       title: annTitle.trim(),
       body: annBody.trim(),
     });
-    setAnnTitle('');
-    setAnnBody('');
+    announcementDraft.clear()
     setFeedback('Announcement published to exhibitor workspaces.');
     await loadOperations();
   };
@@ -382,18 +421,21 @@ export function OrganiserOperationsPanel({
       {/* TAB 0: Bento Overview Dashboard */}
       {activeTab === 'overview' && (
         <div className="space-y-5">
+          <ActionQueue items={[['Pending invitations',invitations.filter(i=>i.status==='sent').length,()=>onTabChange('invitations')],
+            ['Open invoices',batches.filter(b=>b.paymentStatus!=='Paid').length,()=>onTabChange('licences')],
+            ['Incomplete checklists',orgWorkspaces.filter(w=>w.readinessPercent<100).length,()=>{setStage('incomplete');requestAnimationFrame(()=>document.getElementById('stage-detail')?.scrollIntoView({block:'center'}))}]]} />
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            <div className="lg:col-span-8 kapt-priority-chart">
+            <div className="lg:col-span-8">
               <HatchedFunnelChart
                 title="Exhibitor onboarding funnel"
-                initialActiveId="workspaces"
+                initialActiveId="workspaces" key={currentId} onStageSelect={setStage}
                 stages={[
                   {
                     id: 'expected',
                     label: 'Target Booths',
-                    valueLabel: String(selectedEx?.expectedExhibitors ?? 400),
-                    percentHeight: 90,
-                    metricDetail: `${formatNumber(selectedEx?.expectedExhibitors ?? 400)} expected`,
+                    valueLabel: String(target),
+                    percentHeight: bar(target),
+                    metricDetail: `${formatNumber(target)} expected`,
                     conversionLabel: 'Show capacity',
                     deltaLabel: selectedEx?.city || 'Global',
                   },
@@ -401,7 +443,7 @@ export function OrganiserOperationsPanel({
                     id: 'licences',
                     label: 'Licences Held',
                     valueLabel: formatNumber(totalPurchased),
-                    percentHeight: 72,
+                    percentHeight: bar(totalPurchased),
                     metricDetail: formatPlural(totalPurchased, 'licence'),
                     conversionLabel: formatPlural(batches.length, 'batch'),
                     deltaLabel: `${formatNumber(availableLicences)} remaining`,
@@ -410,7 +452,7 @@ export function OrganiserOperationsPanel({
                     id: 'invited',
                     label: 'Invited',
                     valueLabel: formatNumber(invitations.length),
-                    percentHeight: 54,
+                    percentHeight: bar(invitations.length),
                     metricDetail: `${formatNumber(invitations.length)} invited`,
                     conversionLabel: `${formatNumber(totalAssigned)} assigned`,
                     deltaLabel: 'exhibitors@kapt.com',
@@ -419,22 +461,27 @@ export function OrganiserOperationsPanel({
                     id: 'workspaces',
                     label: 'Active Portals',
                     valueLabel: formatNumber(orgWorkspaces.length),
-                    percentHeight: 42,
+                    percentHeight: bar(orgWorkspaces.length),
                     metricDetail: `${formatNumber(orgWorkspaces.length)} live`,
                     conversionLabel: `${formatNumber(acceptedInvites)} via invite`,
                     deltaLabel: 'Active workspaces',
                   },
                   {
                     id: 'ready',
-                    label: 'Show Ready',
-                    valueLabel: formatNumber(orgWorkspaces.filter((w) => w.readinessPercent >= 50).length),
-                    percentHeight: 28,
-                    metricDetail: `${formatNumber(orgWorkspaces.filter((w) => w.readinessPercent >= 50).length)} ready`,
-                    conversionLabel: '>= 50% checklist',
-                    deltaLabel: 'On track',
+                    label: 'Checklist complete',
+                    valueLabel: formatNumber(orgWorkspaces.filter((w) => w.readinessPercent >= 100).length),
+                    percentHeight: bar(orgWorkspaces.filter(w=>w.readinessPercent >= 100).length),
+                    metricDetail: `${formatNumber(orgWorkspaces.filter((w) => w.readinessPercent >= 100).length)} complete`,
+                    conversionLabel: '100% checklist',
+                    deltaLabel: 'Checklist progress',
                   },
                 ]}
               />
+              {stage && <div id="stage-detail" className="mt-3 text-sm max-h-44 overflow-y-auto">
+                {stage === 'expected' ? <Button variant="link" onClick={()=>onTabChange('exhibitions')}>View exhibitions</Button>
+                  : stage === 'licences' || stage === 'invited' ? <Button variant="link" onClick={()=>onTabChange(stage === 'licences' ? 'licences' : 'invitations')}>View {stage === 'licences' ? 'licences' : 'invitations'}</Button>
+                  : <ul>{orgWorkspaces.filter(w=>stage === 'incomplete' ? w.readinessPercent < 100 : stage !== 'ready' || w.readinessPercent >= 100).map(w=><li key={w.id}>{w.companyName} · {w.standNumber} · {w.readinessPercent}%</li>)}</ul>}
+              </div>}
             </div>
 
             <div className="lg:col-span-4">
@@ -456,7 +503,7 @@ export function OrganiserOperationsPanel({
                     hatchClass: 'kapt-hatch-cobalt',
                   },
                   {
-                    label: 'Verified exhibitions',
+                    label: 'Verified exhibitions · all shows',
                     amountLabel: `${formatNumber(exhibitions.filter((e) => e.partnershipVerified).length)} / ${formatNumber(exhibitions.length)}`,
                     percent: exhibitions.length
                       ? (exhibitions.filter((e) => e.partnershipVerified).length / exhibitions.length) * 100
@@ -471,16 +518,9 @@ export function OrganiserOperationsPanel({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             <div className="lg:col-span-4">
               <SteppedAreaChart
-                title="Activation velocity"
-                highlightValue={`${formatNumber(orgWorkspaces.length)} live`}
-                points={[
-                  { label: 'W1', value: 18 },
-                  { label: 'W2', value: 32 },
-                  { label: 'W3', value: 48 },
-                  { label: 'W4', value: 65 },
-                  { label: 'W5', value: 78 },
-                  { label: 'Now', value: 92 },
-                ]}
+                title="Workspace activations · 6 months"
+                highlightValue={`${formatNumber(orgWorkspaces.length)} total`}
+                points={monthly(orgWorkspaces.map(w=>({createdAt:w.createdAt,amount:1})),6)}
               />
             </div>
 
@@ -489,17 +529,9 @@ export function OrganiserOperationsPanel({
                 title="Exhibitor invitations"
                 heroValue={`${formatNumber(invitations.length)}`}
                 comparisonText={`${formatNumber(acceptedInvites)} accepted · ${formatNumber(invitations.filter((i) => i.status === 'sent').length)} pending`}
-                peakLabel="Active batch"
+                peakLabel="By creation day · UTC"
                 accent="emerald"
-                columns={[
-                  { label: 'Mon', count: 1, dots: 1 },
-                  { label: 'Tue', count: 3, dots: 3 },
-                  { label: 'Wed', count: 5, dots: 5, isPeak: true },
-                  { label: 'Thu', count: 2, dots: 2 },
-                  { label: 'Fri', count: 4, dots: 4 },
-                  { label: 'Sat', count: 2, dots: 2 },
-                  { label: 'Sun', count: 1, dots: 1 },
-                ]}
+                columns={days.map(d=>({...d,dots: Math.ceil(6*d.count/peak),isPeak:d.count===peak}))}
               />
             </div>
 
@@ -556,7 +588,7 @@ export function OrganiserOperationsPanel({
             />
             {invitations.length === 0 ? (
               <div className="py-6 text-[13px] text-[#525866]">
-                No exhibitor invitations dispatched yet.
+                No invitations recorded. Open Invitations to add your first exhibitor.
               </div>
             ) : (
               <div className="divide-y divide-[#F2F4F7] text-[13px]">
@@ -671,6 +703,10 @@ export function OrganiserOperationsPanel({
               }
             />
 
+            <p role="status" className="mb-3 text-sm text-muted-foreground">
+              Invitations are logged in KAPT without external email. {availableLicences} licences available for {selectedEx?.name}. {Math.min(availableLicences, inviteCount)} of {inviteCount} invitations covered.
+              {inviteCount > availableLicences && ' Uncovered invitations will be recorded without a licence allocation.'}
+            </p>
             {showCsvBox ? (
               <div className="space-y-4">
                 <div className="text-[12px] text-[#525866]">
@@ -692,12 +728,12 @@ export function OrganiserOperationsPanel({
                 />
                 <div className="flex items-center justify-between">
                   <span className="text-[12px] text-[#525866] tabular-nums">
-                    {formatPlural(parsedCsvRows.length, 'valid row')} detected
+                    {formatPlural(parsedCsvRows.length, 'valid row')} detected {parsedCsvRows.length > 25 && '· Split into groups of 25 or fewer.'}
                   </span>
                   <Button
                     variant="primary"
                     size="sm"
-                    disabled={parsedCsvRows.length === 0}
+                    loading={sending} disabled={loading || parsedCsvRows.length === 0 || parsedCsvRows.length > 25}
                     onClick={handleBulkCsvSubmit}
                   >
                     Review invitations ({formatNumber(parsedCsvRows.length)})
@@ -706,6 +742,7 @@ export function OrganiserOperationsPanel({
               </div>
             ) : (
               <form onSubmit={handleSendSingleInvite} className="space-y-3.5">
+                {inviteDraft.notice()}
                 <div>
                   <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="inv-comp">
                     Exhibiting company
@@ -761,9 +798,9 @@ export function OrganiserOperationsPanel({
                     className="w-full h-9 px-3 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
                   />
                 </div>
-                <Button type="submit" variant="primary" className="w-full">
+                <Button type="submit" disabled={loading} loading={sending} variant="primary" className="w-full">
                   <Mail className="w-4 h-4" />
-                  Send invitation
+                  Record invitation
                 </Button>
               </form>
             )}
@@ -771,17 +808,18 @@ export function OrganiserOperationsPanel({
 
           <SurfaceCard className="lg:col-span-7">
             <CardHeader
-              title="Sent invitations & activation tracking"
-              subtitle="Resend reminders to exhibitors who have not yet activated their workspace."
+              title="Recorded invitations & activation tracking"
+              subtitle="Log reminders for exhibitors who have not yet activated their workspace."
             />
             {loading ? (
               <div className="py-6 text-[13px] text-[#525866]">Loading invitations...</div>
             ) : invitations.length === 0 ? (
               <div className="py-8 text-center text-[13px] text-[#525866]">
-                No invitations sent yet. Use the form on the left to invite your first exhibitor.
+                No invitations recorded yet. Use the invitation form to add an exhibitor.
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <RecordList label="invitations" rows={invitations} name={r=>[r.companyName,r.contactEmail,r.standNumber].join(' ')} status={r=>r.status}>
+              {visible=><div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
@@ -792,7 +830,7 @@ export function OrganiserOperationsPanel({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
-                    {invitations.map((inv) => (
+                    {visible.map((inv) => (
                       <MovingRow as="tr" key={inv.id}>
                         <tr className="h-[46px]">
                           <td className="py-2.5 pr-3">
@@ -806,7 +844,7 @@ export function OrganiserOperationsPanel({
                               label={
                                 inv.status === 'accepted'
                                   ? 'Activated'
-                                  : `Sent (${formatNumber(inv.sentCount)}×)`
+                                  : `Logged (${formatNumber(inv.sentCount)}×)`
                               }
                             />
                           </td>
@@ -817,7 +855,7 @@ export function OrganiserOperationsPanel({
                                 size="sm"
                                 onClick={async () => {
                                   await resendInvitation(inv, user.uid);
-                                  setFeedback(`Reminder resent to ${inv.contactEmail}.`);
+                                  setFeedback(`Reminder logged for ${inv.contactEmail}.`);
                                   await loadOperations();
                                 }}
                               >
@@ -831,7 +869,8 @@ export function OrganiserOperationsPanel({
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </div>}
+            </RecordList>
             )}
           </SurfaceCard>
         </div>
@@ -900,12 +939,13 @@ export function OrganiserOperationsPanel({
               title="Licence batches & invoices"
               subtitle="All outstanding invoices must be settled 1 day before the exhibition opens."
             />
-            {batches.length === 0 ? (
+            {batchHistory.length === 0 ? (
               <div className="py-8 text-center text-[13px] text-[#525866]">
                 No licence batches purchased yet.
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <RecordList label="licence batches" rows={batchHistory} name={r=>r.invoiceNumber} status={r=>r.paymentStatus}>
+              {visible=><div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
@@ -917,7 +957,7 @@ export function OrganiserOperationsPanel({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
-                    {batches.map((b) => (
+                    {visible.map((b) => (
                       <MovingRow as="tr" key={b.id}>
                         <tr className="h-[46px]">
                           <td className="py-2.5 pr-3">
@@ -950,7 +990,8 @@ export function OrganiserOperationsPanel({
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </div>}
+            </RecordList>
             )}
           </SurfaceCard>
         </div>
@@ -965,6 +1006,13 @@ export function OrganiserOperationsPanel({
               subtitle="Customise exhibitor portals on the shared KAPT platform without separate codebases."
             />
             <form onSubmit={handleSaveBranding} className="space-y-4">
+              {brandDraft.notice()}
+              <label className="block text-sm">Venue time zone
+                <select required className="block w-full rounded-lg border p-2" value={eventZone} onChange={e=>setEventZone(e.target.value)}>
+                  <option value="">Confirm venue time zone</option>
+                  {zones.map(z=><option key={z}>{z}</option>)}
+                </select>
+              </label>
               <div>
                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="br-color">
                   Primary exhibition colour
@@ -1044,6 +1092,7 @@ export function OrganiserOperationsPanel({
               subtitle="Broadcast operational deadlines and shipping updates to all exhibitors."
             />
             <form onSubmit={handlePublishAnnouncement} className="space-y-3.5">
+              {announcementDraft.notice()}
               <div>
                 <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="ann-title">
                   Headline

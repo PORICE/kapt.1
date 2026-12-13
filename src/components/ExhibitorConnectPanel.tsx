@@ -1,3 +1,5 @@
+import { LoadFailure } from '@/components/LoadFailure'
+import { venueZone } from '../utils/venueTime'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { CountUp } from '@/components/motion/CountUp'
 import { Button as UiButton } from '@/components/ui/button'
@@ -122,7 +124,9 @@ export function ExhibitorConnectPanel({
     setManRep(bp.representatives[0] ?? 'Stand Lead');
   };
 
+  const [loadError,setLoadError] = useState('')
   const loadConnect = async () => {
+    setLoadError('')
     setLoading(true);
     try {
       const bp = await getOrInitBookingProfile(workspace, exhibition, user?.displayName || 'Stand Lead');
@@ -131,7 +135,7 @@ export function ExhibitorConnectPanel({
       setBookedSlots(slots);
       hydrateForm(bp);
     } catch (err) {
-      notify.error(getErrorMessage(err));
+      setLoadError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -235,6 +239,7 @@ export function ExhibitorConnectPanel({
     setBookingBusy(true);
     try {
       await bookAppointment({
+        timeZone:venueZone(exhibition),
         profile,
         slotDate: manDate,
         slotTime: manTime,
@@ -279,6 +284,7 @@ export function ExhibitorConnectPanel({
       rescheduleTime !== selectedAppointment.slotTime;
     await updateAppointmentDetails({
       appointment: selectedAppointment,
+      timeZone:venueZone(exhibition),
       notes: editNotes,
       slotDate: rescheduleDate,
       slotTime: rescheduleTime,
@@ -294,6 +300,7 @@ export function ExhibitorConnectPanel({
     setTimeout(() => setCopiedUrl(false), 1800);
   };
 
+  if (loadError) return <LoadFailure error={loadError} retry={loadConnect} />
   if (loading || !profile) {
     return (
       <SurfaceCard className="py-12 text-center text-[14px] text-[#525866]">
@@ -728,7 +735,7 @@ export function ExhibitorConnectPanel({
                           >
                             <div className="flex items-center gap-2.5 flex-wrap">
                               <span className="font-mono text-[12px] font-semibold text-[#111315] tabular-nums">
-                                {formatDate(apt.slotDate)} · {apt.slotTime}
+                                {formatDate(apt.slotDate)} · {apt.slotTime} {apt.timeZone || venueZone(exhibition)}
                               </span>
                               <span className="font-mono text-[12px] text-[#525866]">
                                 {apt.passCode}
@@ -782,7 +789,7 @@ export function ExhibitorConnectPanel({
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => downloadAppointmentIcs(apt)}
+                              onClick={() => {try { downloadAppointmentIcs(apt,venueZone(exhibition)) } catch(error){notify.error(getErrorMessage(error))}}}
                             >
                               <Download className="w-3.5 h-3.5" />
                               .ics

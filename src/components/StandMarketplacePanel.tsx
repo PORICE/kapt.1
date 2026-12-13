@@ -1,3 +1,4 @@
+import {useDraft} from './useDraft'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
@@ -46,9 +47,10 @@ export function StandMarketplacePanel({
   const [awardNotice, setAwardNotice] = useState<string | null>(null);
 
   // Brief submission form state
-  const [dimensions, setDimensions] = useState('6m × 4m (Corner)');
-  const [budgetRange, setBudgetRange] = useState('$8,000 – $14,000');
-  const [preferences, setPreferences] = useState('');
+  const draft = useDraft('brief.'+user?.uid+'.'+workspace.id, {dimensions:'6m × 4m (Corner)',budgetRange:'$8,000 – $14,000',preferences:''})
+  const [dimensions, setDimensions] = draft.field('dimensions');
+  const [budgetRange, setBudgetRange] = draft.field('budgetRange');
+  const [preferences, setPreferences] = draft.field('preferences');
   const [submitting, setSubmitting] = useState(false);
 
   const loadData = async () => {
@@ -88,7 +90,7 @@ export function StandMarketplacePanel({
         budgetRange: budgetRange.trim(),
         designPreferences: preferences.trim(),
       });
-      setPreferences('');
+      draft.clear()
       await loadData();
     } catch (err) {
       notify.error(getErrorMessage(err));
@@ -150,6 +152,7 @@ export function StandMarketplacePanel({
             subtitle="Verified KAPT stand builders review your dimensions and respond with binding quotations."
           />
           <form data-reveal="" onSubmit={handleSubmitBrief} className="space-y-4">
+            {draft.notice()}
             <div>
               <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="rfq-dim">
                 Stand dimensions & configuration

@@ -1,3 +1,4 @@
+import { bookingInstant } from '../utils/venueTime'
 import {
   collection,
   deleteDoc,
@@ -70,6 +71,8 @@ export interface BookedSlot {
 }
 
 export interface Appointment {
+  startsAt?: string;
+  timeZone?: string;
   id: string;
   workspaceId: string;
   exhibitionId: string;
@@ -262,10 +265,9 @@ export function clearVisitorSession(exhibitionId: string): void {
 // ---------------------------------------------------------------------------
 // Calendar (.ics) & CSV Helpers
 // ---------------------------------------------------------------------------
-export function downloadAppointmentIcs(apt: Appointment): void {
-  const dateCompact = apt.slotDate.replace(/-/g, '');
-  const [hh, mm] = apt.slotTime.split(':').map((n) => parseInt(n, 10) || 0);
-  const startDateObj = new Date(`${apt.slotDate}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00Z`);
+export function downloadAppointmentIcs(apt: Appointment, zone: string): void {
+  const dateCompact = apt.slotDate.replaceAll("-","")
+  const startDateObj = new Date(apt.startsAt || bookingInstant(apt.slotDate,apt.slotTime,apt.timeZone || zone))
   const endDateObj = new Date(startDateObj.getTime() + apt.durationMinutes * 60 * 1000);
   const formatIcsUtc = (d: Date) =>
     d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
@@ -516,6 +518,7 @@ export async function listBookedSlotsForWorkspace(workspaceId: string): Promise<
 // Appointment Booking, Status Control & Rescheduling
 // ---------------------------------------------------------------------------
 export async function bookAppointment(params: {
+  timeZone: string;
   profile: BookingProfile;
   slotDate: string;
   slotTime: string;
@@ -538,6 +541,7 @@ export async function bookAppointment(params: {
   const todayIso = toIsoDate();
 
   const appointment: Appointment = {
+    timeZone:params.timeZone, startsAt:bookingInstant(params.slotDate,params.slotTime,params.timeZone),
     id: aptId,
     workspaceId: wsId,
     exhibitionId: params.profile.exhibitionId,
@@ -666,6 +670,7 @@ export async function listAppointmentsForWorkspace(
 }
 
 export async function updateAppointmentDetails(params: {
+  timeZone?: string;
   appointment: Appointment;
   status?: AppointmentStatus;
   notes?: string;
@@ -684,6 +689,7 @@ export async function updateAppointmentDetails(params: {
       status: nextStatus,
       slotDate: nextDate,
       slotTime: nextTime,
+      ...(slotChanged ? {timeZone: params.timeZone || apt.timeZone, startsAt: bookingInstant(nextDate,nextTime,params.timeZone || apt.timeZone || '')} : {}),
       assignedRep: clamp(params.assignedRep ?? apt.assignedRep, 80),
       notes: clamp(params.notes ?? apt.notes ?? '', 500),
       updatedAt: serverTimestamp(),

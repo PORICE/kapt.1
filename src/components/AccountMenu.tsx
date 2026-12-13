@@ -14,6 +14,9 @@ import {
 } from 'lucide-react';
 
 interface AccountMenuProps {
+  compact?: boolean;
+  dashboard?: boolean;
+  onReviewTerms?: () => void;
   name: string;
   email?: string;
   organisationName?: string;
@@ -41,6 +44,7 @@ function initials(name: string, email?: string): string {
 }
 
 export function AccountMenu({
+  compact, dashboard, onReviewTerms,
   name,
   email,
   organisationName,
@@ -64,10 +68,11 @@ export function AccountMenu({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <UiButton variant="plain" size="custom" type="button" aria-label={`Account menu for ${name || email || 'your account'}`}
-          className="flex min-h-11 items-center gap-2 rounded-full border border-border bg-card pl-1 pr-2.5 hover:bg-secondary focus-visible:ring-2">
+          className={`relative flex min-h-11 items-center gap-2 rounded-full border border-border bg-card hover:bg-secondary focus-visible:ring-2 ${compact ? "w-11 justify-center" : "pl-1 pr-2.5"}`}>
           <Avatar className="size-8"><AvatarFallback className="bg-primary text-xs font-semibold text-white">{initials(name, email)}</AvatarFallback></Avatar>
-          <span className="hidden max-w-[120px] truncate text-xs font-medium sm:block">{name || email}</span>
-          <ChevronDown aria-hidden size={16} />
+          {onReviewTerms && <span aria-hidden className="absolute right-0 top-0 size-2.5 rounded-full bg-blue-600 ring-2 ring-white" />}
+          {!compact && <span className="hidden max-w-[120px] truncate text-xs font-medium sm:block">{name || email}</span>}
+          {!compact && <ChevronDown aria-hidden size={16} />}
         </UiButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent aria-label="Account" align="end" sideOffset={8}
@@ -82,15 +87,16 @@ export function AccountMenu({
         <DropdownMenuSeparator />
         <DropdownMenuItem className={item} onSelect={onOpenCalendar}><CalendarDays />Exhibition calendar</DropdownMenuItem>
         <DropdownMenuItem className={item} onSelect={onOpenDashboard}><LayoutDashboard />My dashboard</DropdownMenuItem>
+        {onReviewTerms && <DropdownMenuItem className={item} onSelect={onReviewTerms}><BookOpen />Review terms & privacy</DropdownMenuItem>}
         <DropdownMenuItem className={item} onSelect={onOpenDesignSystem}><BookOpen />Design system reference</DropdownMenuItem>
         {isSuperAdmin && <>
           <DropdownMenuSeparator />
-          <DropdownMenuGroup className="md:hidden">
+          {!dashboard && <DropdownMenuGroup className="md:hidden">
             <DropdownMenuLabel>Switch role view</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={demoRoleValue} onValueChange={onRoleChange}>
               {roleOptions.map(opt => <DropdownMenuRadioItem key={opt.id} value={opt.id} className="min-h-11">{opt.label}</DropdownMenuRadioItem>)}
             </DropdownMenuRadioGroup>
-          </DropdownMenuGroup>
+          </DropdownMenuGroup>}
           <DropdownMenuCheckboxItem className="min-h-11" checked={demoMode} onCheckedChange={onToggleDemoMode}>
             <FlaskConical />Demo mode
           </DropdownMenuCheckboxItem>

@@ -1,3 +1,4 @@
+import {useDraft} from './useDraft'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { CountUp } from '@/components/motion/CountUp'
 import { Button as UiButton } from '@/components/ui/button'
@@ -59,15 +60,16 @@ export function ExhibitorLeadsPanel({
   const [errorMsg, setErrorMsg] = useState('');
 
   // Manual lead state
-  const [manName, setManName] = useState('');
-  const [manEmail, setManEmail] = useState('');
-  const [manCompany, setManCompany] = useState('');
-  const [manJobTitle, setManJobTitle] = useState('');
-  const [manPhone, setManPhone] = useState('');
-  const [manRating, setManRating] = useState<LeadRating>('Warm');
-  const [manCategory, setManCategory] = useState('Stand enquiry');
-  const [manValue, setManValue] = useState('25000');
-  const [manNotes, setManNotes] = useState('');
+  const leadDraft = useDraft('lead.'+workspace.ownerUid+'.'+workspace.id, {manName:'',manEmail:'',manCompany:'',manJobTitle:'',manPhone:'',manRating:'Warm' as LeadRating,manCategory:'Stand enquiry',manValue:'25000',manNotes:''})
+  const [manName, setManName] = leadDraft.field('manName');
+  const [manEmail, setManEmail] = leadDraft.field('manEmail');
+  const [manCompany, setManCompany] = leadDraft.field('manCompany');
+  const [manJobTitle, setManJobTitle] = leadDraft.field('manJobTitle');
+  const [manPhone, setManPhone] = leadDraft.field('manPhone');
+  const [manRating, setManRating] = leadDraft.field('manRating');
+  const [manCategory, setManCategory] = leadDraft.field('manCategory');
+  const [manValue, setManValue] = leadDraft.field('manValue');
+  const [manNotes, setManNotes] = leadDraft.field('manNotes');
   const [savingLead, setSavingLead] = useState(false);
 
   // CSV bulk import state
@@ -191,12 +193,7 @@ export function ExhibitorLeadsPanel({
         setErrorMsg(`Duplicate detected: ${manEmail.trim().toLowerCase()} is already saved in this stand's lead list.`);
         return;
       }
-      setManName('');
-      setManEmail('');
-      setManCompany('');
-      setManJobTitle('');
-      setManPhone('');
-      setManNotes('');
+      leadDraft.clear()
       setShowAddForm(false);
       setBannerMsg('Lead saved and verified with consent metadata.');
       if (res.leadId) setSelectedLeadId(res.leadId);
@@ -485,6 +482,7 @@ export function ExhibitorLeadsPanel({
 
         {showAddForm && (
           <form data-reveal="" onSubmit={handleCreateManualLead} className="pt-4 border-t border-[#F2F4F7] grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            {leadDraft.notice()}
             <Input
               required
               minLength={2}
@@ -654,7 +652,7 @@ export function ExhibitorLeadsPanel({
         <SurfaceCard className="lg:col-span-5 space-y-4">
           {!selectedLead ? (
             <div className="py-10 text-center text-[13px] text-[#525866]">
-              Select a lead from the list to inspect consent details and update qualification fields.
+              {leads.length ? 'Choose a lead to review consent and qualification.' : 'Add a lead or import a CSV to start tracking follow-up.'}
             </div>
           ) : (
             <form onSubmit={handleUpdateDetail} className="space-y-4">

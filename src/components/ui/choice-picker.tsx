@@ -17,7 +17,7 @@ export function ChoicePicker({ id, label, options, value, onChange }: {
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>
       <Button id={id} variant="outline" aria-label={label + ': ' + (selected?.label ?? 'None')}
-        className="min-w-0 max-w-full justify-between border-input sm:max-w-[320px]">
+        className="min-w-0 max-w-full justify-between border-border sm:max-w-[320px]">
         <span className="truncate">{selected?.label || label}</span><ChevronsUpDown aria-hidden />
       </Button>
     </PopoverTrigger>

@@ -1,45 +1,9 @@
 import { chromium } from '@playwright/test'
-import { build } from 'esbuild'
+import {workspaceBundle} from './workspace-fixture.mjs'
 import { readdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
-// Compile the app in memory with local data only. Never load auth or a Firebase project.
-const auth = `
-const role = location.pathname.slice(1)
-const state = {
-  user:{uid:'sample',emailVerified:true,displayName:'Test operator',email:'test@example.invalid'},
-  profile:{role,organisationName:'KAPT sample',displayName:'Test operator',verificationStatus:'verified'},
-  isSuperAdmin:role === 'super_admin', demoRole:role, effectiveRole:role, authReady:true
-}
-export const useAuth=()=>state
-export const AuthProvider=({children})=>children
-`
-const store = `
-const exhibition = {id:'e',name:'Design preview',organiserUid:'sample',organiserName:'Exhibition team',city:'Nairobi',country:'Kenya',venue:'Sample venue',industry:'Design',startDate:'2030-05-01',endDate:'2030-05-03',status:'Published',primaryColor:'#111315',expectedExhibitors:50}
-const workspace = {id:'w',exhibitionId:'e',exhibitionName:exhibition.name,ownerUid:'sample',organiserUid:'sample',companyName:'Example Ltd',standNumber:'A4',licenceStatus:'active',readinessPercent:40}
-const partner = {id:'p',rating:4.5,ownerUid:'sample',companyName:'Example partner',serviceLocations:'Nairobi',verified:true,capabilities:'Design',portfolioHighlight:'Exhibitions'}
-const records = {exhibitions:[exhibition],workspaces:[workspace],partners:[partner]}
-const snapshot = path => {
-  const docs = (records[path] || []).map(row=>({id:row.id,data:()=>row,exists:()=>true}))
-  return {docs, size:docs.length,empty:!docs.length,forEach:fn=>docs.forEach(fn)}
-}
-const getDoc=async path=>snapshot(path).docs[0] || {exists:()=>false}
-module.exports = new Proxy({
-  query:path=>path,collection:(_,path)=>path,doc:(_,path)=>path,
-  getDoc,getDocFromServer:getDoc,getDocs:async path=>snapshot(path),
-  where:()=>{},orderBy:()=>{},limit:()=>{},onSnapshot:(path,fn)=>{fn(snapshot(path));return ()=>{}}
-},{get(target,name){return name in target ? target[name] : (...args)=>{throw Error('Unexpected store call '+String(name))}}})
-`
-const bundle = await build({
-  stdin:{contents:"import App from './src/App';import {createRoot} from 'react-dom/client';createRoot(document.getElementById('root')).render(<App/>)",loader:'tsx',resolveDir:process.cwd()},
-  jsx:'automatic',bundle:true,write:false,define:{'process.env.NODE_ENV':'"production"'},
-  plugins:[{name:'local-only',setup(b){
-    b.onResolve({filter:/^firebase\/firestore$/},()=>({path:'store',namespace:'sample'}))
-    b.onLoad({filter:/.*/,namespace:'sample'},()=>({contents:store}))
-    b.onLoad({filter:/firebase[\\/]config\.ts$/},()=>({contents:"export const db={}, auth={}, OperationType={}, handleFirestoreError=err=>{throw err}"}))
-    b.onLoad({filter:/authContext\.tsx$/},()=>({contents:auth}))
-  }}]
-})
+const bundle=await workspaceBundle()
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL || 'chrome'})
 const css='dist/assets/'+readdirSync('dist/assets').find(f=>f.endsWith('.css'))
 const failures=[]
@@ -72,6 +36,30 @@ try {
     await page.setViewportSize({width:1440,height:900})
   }
   console.log(role, count,'destinations')
+  const switcher = page.getByRole('combobox',{name:'Switch role view'})
+  if(role==='super_admin'){
+    await switcher.selectOption('exhibitor')
+    await page.locator('aside nav').getByRole('button',{name:'Checklist',exact:true}).waitFor()
+    assert.equal(await page.getByText(/Demo mode — sample data/).count(),0)
+    for (const expanded of [false,true]) {
+      if (expanded) await page.getByRole('button',{name:'Expand sidebar'}).click()
+      for (const height of [947,768,600]) {
+        await page.setViewportSize({width:1458,height})
+        await page.waitForFunction(h=>document.querySelector('aside').offsetHeight===h-32,height)
+        assert.equal(await nav.count(),11)
+        assert.ok(await page.locator('aside nav').evaluate(n=>n.scrollHeight<=n.clientHeight))
+      }
+    }
+    assert.equal(await switcher.inputValue(),'exhibitor')
+    await switcher.selectOption('organiser')
+    await page.locator('aside nav').getByText('Invitations',{exact:true}).waitFor()
+    await page.setViewportSize({width:390,height:840})
+    await page.getByRole('button',{name:'Open navigation'}).click()
+    await switcher.selectOption('partner')
+    await page.getByRole('dialog',{name:'Dashboard navigation'}).waitFor({state:'hidden'})
+    await page.getByRole('button',{name:'Open navigation'}).click()
+    assert.equal(await switcher.inputValue(),'partner')
+  } else assert.equal(await switcher.count(),0)
   if(role==='organiser'){
     await page.getByRole('button',{name:/Active exhibition/}).click()
     await page.getByRole('option',{name:'Design preview'}).click()
@@ -79,8 +67,8 @@ try {
     await page.getByRole('dialog',{name:'Help and Support'}).waitFor()
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({state:'hidden'})
-    await page.getByRole('button',{name:'Collapse sidebar'}).click()
     await page.getByRole('button',{name:'Expand sidebar'}).click()
+    await page.getByRole('button',{name:'Collapse sidebar'}).click()
     await page.setViewportSize({width:390,height:840})
     await page.getByRole('button',{name:'Open navigation'}).click()
     await page.getByRole('button',{name:'Help & Support'}).click()

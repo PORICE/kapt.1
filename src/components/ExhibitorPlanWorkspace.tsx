@@ -1,6 +1,13 @@
-import { AnimatePresence } from 'motion/react'
+import {useSearchSource} from './WorkspaceSearch'
+import {ActionQueue} from './ActionQueue'
+import {LoadFailure} from './LoadFailure'
+import { readinessLabel } from '@/utils/phase9'
+import { AnimatePresence, Reorder, useDragControls } from 'motion/react'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { CountUp } from '@/components/motion/CountUp'
+import { useMotionPreference } from '@/components/motion/useMotionPreference'
+import { mergeOrder, readOrder, taskOrderKey, writeOrder } from '@/components/motion/reorderOrder'
+import { useReorderKeys } from '@/components/motion/useReorderKeys'
 import { Button as UiButton } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Textarea } from '@/components/ui/textarea';
@@ -20,6 +27,7 @@ import {
   Square,
   Plus,
   Trash2,
+  GripVertical,
   Users,
   FileText,
   Wallet,
@@ -149,10 +157,24 @@ export function ExhibitorPlanWorkspace({
   const [standProjects, setStandProjects] = useState<StandProject[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [leads, setLeads] = useState<WorkspaceLead[]>([]);
-  const [readiness, setReadiness] = useState(workspace.readinessPercent);
+  const [, setReadiness] = useState(workspace.readinessPercent);
   const [loading, setLoading] = useState(true);
+  const [liftedId, setLiftedId] = useState<string | null>(null);
+  const reduced = useMotionPreference();
+  const keyboard = useReorderKeys({
+    order: tasks.map((t) => t.id),
+    onChange: ids => setTasks(previous => mergeOrder(previous,ids)),
+    labelOf: (id) => tasks.find((t) => t.id === id)?.title ?? id,
+  });
 
   // Task creation state
+  useSearchSource(()=>[
+    {label:'Join exhibition',run:onOpenJoinExhibition},
+    ...allWorkspaces.map(w=>({label:'Switch workspace · '+w.exhibitionName+' · '+w.standNumber,run:()=>onSelectWorkspace(w.id)})),
+    ...tasks.map(t=>({label:'Checklist · '+t.title,run:()=>onTabChange('tasks')})),
+    ...leads.map(l=>({label:'Leads · '+l.fullName+' · '+l.company,run:()=>onTabChange('leads')})),
+    ...appointments.map(apt=>({label:'Connect · '+apt.visitorName+' · '+apt.slotDate,run:()=>onTabChange('connect')}))
+  ])
   const [taskTitle, setTaskTitle] = useState('');
   const [taskCategory, setTaskCategory] = useState('Stand & Production');
   const [taskAssignee] = useState(user?.displayName || 'Lead Coordinator');
@@ -189,7 +211,9 @@ export function ExhibitorPlanWorkspace({
     setReadiness(workspace.readinessPercent);
   }, [workspace.id, workspace.readinessPercent]);
 
+  const [loadError,setLoadError] = useState('')
   const loadAll = async () => {
+    setLoadError('')
     setLoading(true);
     try {
       const [
@@ -232,7 +256,7 @@ export function ExhibitorPlanWorkspace({
       setAppointments(wsAppointments);
       setLeads(wsLeads);
     } catch (err) {
-      notify.error(getErrorMessage(err));
+      setLoadError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -294,6 +318,8 @@ export function ExhibitorPlanWorkspace({
   );
 
   const completedTasksCount = useMemo(() => tasks.filter((t) => t.completed).length, [tasks]);
+  const readiness = tasks.length ? Math.round(100*completedTasksCount/tasks.length) : 0
+  const readinessStatus = readinessLabel(tasks.length,completedTasksCount)
   const openTasks = useMemo(() => tasks.filter((t) => !t.completed), [tasks]);
 
   const lifecycleWindow = useMemo(
@@ -480,10 +506,10 @@ export function ExhibitorPlanWorkspace({
       kicker: 'Readiness',
       metric: formatPercent(readiness),
       headline:
-        openTasks.length === 0
+        !tasks.length ? "Start your exhibition checklist" : openTasks.length === 0
           ? 'All tracked exhibition tasks are complete'
           : `${formatPlural(openTasks.length, 'preparation milestone')} remaining`,
-      detail: `${formatNumber(completedTasksCount)} of ${formatNumber(tasks.length)} checklist items signed off for Stand ${workspace.standNumber || 'TBD'}.`,
+      detail: !tasks.length ? "Add tasks or load the starter checklist." : `${formatNumber(completedTasksCount)} of ${formatNumber(tasks.length)} checklist items signed off for Stand ${workspace.standNumber || 'TBD'}.`,
     },
     {
       kicker: 'Stand engagement',
@@ -596,13 +622,17 @@ export function ExhibitorPlanWorkspace({
         </SurfaceCard>
       )}
 
-      {loading ? (
+      {loadError ? <LoadFailure error={loadError} retry={loadAll} /> : loading ? (
         <SurfaceCard className="py-12 text-center text-[14px] text-[#525866]">
           Loading exhibition dashboard...
         </SurfaceCard>
       ) : activeTab === 'overview' ? (
         <div className="space-y-6">
-          {/* Organiser White-Label Exhibition Banner Strip */}
+          <ActionQueue items={[
+            ['Start checklist',tasks.length ? 0:1,()=>onTabChange('tasks')],
+            ['Open tasks',openTasks.length,()=>onTabChange('tasks')],
+            ['Stand offers to review',workspaceQuotes.filter(q=>['Submitted','Revised'].includes(q.status)).length,()=>onTabChange('builders')]
+          ]} />
           <div className="rounded-[20px] overflow-hidden border border-[#E5E7EB] bg-white">
             <div style={{ backgroundColor: brandColor, backgroundImage: 'linear-gradient(#111315a8, #111315a8)' }} className="px-6 py-5 text-white">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -642,7 +672,7 @@ export function ExhibitorPlanWorkspace({
                     <CountUp>{formatNumber(completedTasksCount)}</CountUp>/{formatNumber(tasks.length)}
                   </div>
                   <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
-                    {formatPercent(readiness)} ready
+                    {readinessStatus}
                   </div>
                 </SurfaceCard>
 
@@ -1190,7 +1220,7 @@ export function ExhibitorPlanWorkspace({
             />
             {team.length === 0 ? (
               <div className="py-8 text-center text-[13px] text-[#525866]">
-                No additional team members invited yet.
+                No additional team members yet. Use the invitation form to add a colleague.
               </div>
             ) : (
               <div className="divide-y divide-[#F2F4F7] text-[13px]">
@@ -1333,7 +1363,7 @@ export function ExhibitorPlanWorkspace({
             />
             {documents.length === 0 ? (
               <div className="py-8 text-center text-[13px] text-[#525866]">
-                No document records saved yet.
+                No documents yet. Add a document link to track its approval.
               </div>
             ) : (
               <div className="divide-y divide-[#F2F4F7] text-[13px]">

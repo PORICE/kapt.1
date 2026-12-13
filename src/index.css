@@ -201,7 +201,7 @@ main[data-dashboard] .grid > * { min-width: 0; }
   .grid:is([class~="sm:grid-cols-2"], [class~="sm:grid-cols-3"]) > * { grid-column: auto; }
 }
 
-.kapt-priority, .kapt-priority-chart > .kapt-card {
+.kapt-priority {
   background-image: linear-gradient(125deg, #fffbeb, transparent 55%);
   box-shadow: inset 0 3px var(--kapt-amber), 0 1px 2px rgb(17 19 21 / 4%);
 }
@@ -370,7 +370,7 @@ nav button > svg.lucide, button[aria-label]:has(> svg:only-child) > svg.lucide {
 button[data-compact-label]::after {
   content: attr(data-compact-label);
   position: fixed;
-  left: 76px;
+  left: 84px;
   background: var(--primary);
   color: var(--primary-foreground);
   border-radius: 6px;
@@ -433,4 +433,26 @@ button[data-compact-label]:focus-visible::after { clip-path: inset(0) }
       @starting-style { height: 0; opacity: 0; overflow: clip }
     }
   }
+}
+
+/* Keep dashboard controls white in every state, including open menus. */
+.kapt-dock button, .kapt-dock summary { color: white; border-radius: 999px; }
+.kapt-dock button:is(:hover, [data-state="open"]), .kapt-dock summary:hover { background-color: rgb(255 255 255 / 12%); }
+.kapt-dock :is(button, summary):focus-visible { outline: 2px solid white; outline-offset: -3px; box-shadow: none; }
+.kapt-dock button[aria-haspopup="menu"] { background-color: #242424; border-color: #525252; }
+.kapt-dock button[aria-haspopup="menu"]:hover { background-color: #393939; }
+.kapt-dock [data-slot="avatar-fallback"] { background: transparent; }
+.kapt-dock nav { scrollbar-color: #555 transparent; }
+@media (max-height: 360px) {
+  .kapt-shell > .kapt-dock { overflow-y: auto; }
+  .kapt-dock nav { flex: none; }
+}
+
+/* Reserve space for every destination before spending height on group labels. */
+@media (max-height: 899px) {
+  .kapt-dock nav > p { display: none; }
+}
+@media (max-height: 679px) {
+  aside.kapt-dock > div:first-child { max-height: 44px; }
+  aside.kapt-dock nav { padding-block: 2px; gap: 0; }
 }

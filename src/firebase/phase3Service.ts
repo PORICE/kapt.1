@@ -375,7 +375,7 @@ export async function listMyRentalOrders(ownerUid: string): Promise<RentalOrder[
 
 export async function listAllRentalOrdersForAdmin(): Promise<RentalOrder[]> {
   try {
-    const q = query(collection(db, 'rentalOrders'), limit(50));
+    const q = collection(db, 'rentalOrders');
     const snap = await getDocs(q);
     return snap.docs.map((d) => d.data() as RentalOrder);
   } catch (error) {
@@ -915,7 +915,7 @@ export async function listCommissionsForPartner(partnerUid: string): Promise<Com
 
 export async function listAllCommissionsForAdmin(): Promise<Commission[]> {
   try {
-    const q = query(collection(db, 'commissions'), limit(50));
+    const q = collection(db, 'commissions');
     const snap = await getDocs(q);
     return snap.docs.map((d) => d.data() as Commission);
   } catch (error) {
@@ -1657,7 +1657,7 @@ export async function seedFullDemoSuite(params: {
       bodyPreview: '50 exhibitor licences ($5,000 gross · $4,000 KAPT · $1,000 Organiser share) reconciled as Paid.',
       triggerEvent: 'Licence batch settled',
       exhibitionName: 'International Aviation Expo',
-      status: 'Delivered',
+      status: 'Logged',
       actorUid: uid,
       createdAt: serverTimestamp(),
     });
@@ -1670,7 +1670,7 @@ export async function seedFullDemoSuite(params: {
       bodyPreview: 'Business package delivered to Hall 2 Stand B12 ahead of International Aviation Expo opening.',
       triggerEvent: 'Rental delivery update',
       exhibitionName: 'International Aviation Expo',
-      status: 'Delivered',
+      status: 'Logged',
       actorUid: uid,
       createdAt: serverTimestamp(),
     });
@@ -1683,7 +1683,7 @@ export async function seedFullDemoSuite(params: {
       bodyPreview: 'Net builder proceeds $11,250 after 10% KAPT commission ($1,250 · invoice COM-2027-8841).',
       triggerEvent: 'Stand project awarded',
       exhibitionName: 'International Aviation Expo',
-      status: 'Delivered',
+      status: 'Logged',
       actorUid: uid,
       createdAt: serverTimestamp(),
     });

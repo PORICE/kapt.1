@@ -1,3 +1,5 @@
+import { LoadFailure } from '@/components/LoadFailure'
+import { venueZone, slotInstant } from '../utils/venueTime'
 import { CountUp } from '@/components/motion/CountUp'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { useSlide } from '@/components/motion/useSlide'
@@ -169,6 +171,8 @@ export function PublicCalendarPage({
 
   // Phase 4: Zero-account Visitor Engagement & Appointment Engine state
   const [targetWorkspaceId, setTargetWorkspaceId] = useState<string>(initialWorkspaceId || '');
+  const [directoryError,setDirectoryError] = useState('')
+  const [attempt,retryDirectory] = useState(0)
   const [bookingProfiles, setBookingProfiles] = useState<BookingProfile[]>([]);
   const [loadingDirectory, setLoadingDirectory] = useState(false);
   const [activeProfileId, setActiveProfileId] = useState<string>('');
@@ -221,13 +225,15 @@ export function PublicCalendarPage({
     window.history.replaceState(null, '', url.toString());
   }, [searchQuery, countryFilter, industryFilter, monthFilter, viewMode, sortBy]);
 
+  const [loadError,setLoadError] = useState('')
   const loadExhibitions = async () => {
+    setLoadError('')
     setLoading(true);
     try {
       const items = await listPublicExhibitions();
       setExhibitions(items);
     } catch (err) {
-      notify.error(getErrorMessage(err));
+      setLoadError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -294,6 +300,7 @@ export function PublicCalendarPage({
     setConfirmedAppointment(null);
     setQrCheckInDone(null);
     setBookingError(null);
+    setDirectoryError('')
     setLoadingDirectory(true);
 
     listPublicBookingProfilesByExhibition(selectedExhibition.id)
@@ -309,8 +316,8 @@ export function PublicCalendarPage({
           setActiveProfileId('');
         }
       })
-      .catch(() => {
-        if (active) setBookingProfiles([]);
+      .catch(err => {
+        if (active) {setDirectoryError(getErrorMessage(err)); setBookingProfiles([])}
       })
       .finally(() => {
         if (active) setLoadingDirectory(false);
@@ -319,7 +326,7 @@ export function PublicCalendarPage({
     return () => {
       active = false;
     };
-  }, [selectedExhibition?.id, targetWorkspaceId, refreshNonce]);
+  }, [selectedExhibition?.id, targetWorkspaceId, refreshNonce, attempt]);
 
   const activeBookingProfile = useMemo(
     () => bookingProfiles.find((p) => p.workspaceId === activeProfileId) ?? bookingProfiles[0] ?? null,
@@ -562,7 +569,13 @@ export function PublicCalendarPage({
   // ------------------------------------------------------------------
   // Booking wizard helpers
   // ------------------------------------------------------------------
-  const timeZoneName = typeof window !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : '';
+  const timeZoneName = venueZone(selectedExhibition)
+  const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const localSlot = (day:string,time:string) => {
+    const instant = slotInstant(day,time,timeZoneName)
+    if (!instant || deviceZone === timeZoneName) return ''
+    return ' · Your time: '+instant.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:deviceZone})+' '+deviceZone
+  }
 
   const isEmailValid = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
@@ -644,6 +657,7 @@ export function PublicCalendarPage({
       );
 
       const apt = await bookAppointment({
+        timeZone:timeZoneName,
         profile: activeBookingProfile,
         slotDate: selectedDate,
         slotTime: selectedTime,
@@ -1045,7 +1059,7 @@ export function PublicCalendarPage({
             <div className="py-10 text-center text-[13px] text-[#525866]">
               Loading participating exhibitor stands...
             </div>
-          ) : bookingProfiles.length === 0 ? (
+          ) : directoryError ? <LoadFailure error={directoryError} retry={()=>retryDirectory(n=>n+1)} /> : bookingProfiles.length === 0 ? (
             <div className="py-10 text-center space-y-2">
               <QrCode className="w-7 h-7 text-[#5B6270] mx-auto" />
               <div className="text-[15px] font-medium text-[#111315]">
@@ -1294,9 +1308,8 @@ export function PublicCalendarPage({
                                 </div>
                                 {/* Timezone */}
                                 <p className="text-[13px] text-[#525866]">
-                                  Times shown in <span className="font-mono font-medium text-[#111315]">{timeZoneName}</span>
-                                  {timeZoneName ? ' (your device timezone)' : ''}; slots are in exhibitor local time as listed. Confirm timezone
-                                  before booking if travelling.
+                                  {timeZoneName ? 'Venue time · '+timeZoneName : 'Ask the organiser to confirm the venue time zone before booking.'}
+                                  {selectedTime && localSlot(selectedDate,selectedTime)}
                                 </p>
                                 {dailyCapReached ? (
                                   <div className="p-3 rounded-[10px] bg-[#FFFBEB] border border-[#FDE68A] text-[13px] text-[#B45309]">
@@ -1305,7 +1318,7 @@ export function PublicCalendarPage({
                                 ) : (
                                   <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                                     {activeBookingProfile.timeSlots.map((slot) => {
-                                      const isBooked = bookedTimesForSelectedDate.has(slot);
+                                      const isBooked = bookedTimesForSelectedDate.has(slot) || !slotInstant(selectedDate,slot,timeZoneName);
                                       const isSelected = selectedTime === slot;
                                       return (
                                         <UiButton variant="plain" size="custom"
@@ -1501,7 +1514,7 @@ export function PublicCalendarPage({
                                 <div className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
                                   <dt className="text-[#525866]">Date &amp; time</dt>
                                   <dd className="max-w-[60%] text-right font-mono font-medium text-[#111315]">
-                                    {formatDate(selectedDate)} {selectedTime} {timeZoneName}
+                                    {formatDate(selectedDate)} {selectedTime} {timeZoneName}{localSlot(selectedDate,selectedTime)}
                                   </dd>
                                 </div>
                                 <div className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
@@ -1804,7 +1817,7 @@ export function PublicCalendarPage({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <SemanticStatus tone="success" label="Appointment confirmed" />
                           <span className="font-mono text-[12px] font-medium tabular-nums text-[#111315]">
-                            {formatDate(confirmedAppointment.slotDate)} · {confirmedAppointment.slotTime}
+                            {formatDate(confirmedAppointment.slotDate)} · {confirmedAppointment.slotTime} {timeZoneName}{localSlot(confirmedAppointment.slotDate,confirmedAppointment.slotTime)}
                           </span>
                         </div>
 
@@ -1851,7 +1864,7 @@ export function PublicCalendarPage({
                               {confirmedAppointment.companyName}
                             </div>
                             <div className="font-mono text-[#111315] tabular-nums">
-                              {formatDate(confirmedAppointment.slotDate)} · {confirmedAppointment.slotTime}
+                              {formatDate(confirmedAppointment.slotDate)} · {confirmedAppointment.slotTime} {timeZoneName}{localSlot(confirmedAppointment.slotDate,confirmedAppointment.slotTime)}
                             </div>
                             <div>{confirmedAppointment.meetingLocation}</div>
                             <div>With {confirmedAppointment.assignedRep}</div>
@@ -1862,7 +1875,7 @@ export function PublicCalendarPage({
                           variant="primary"
                           size="sm"
                           className="w-full"
-                          onClick={() => downloadAppointmentIcs(confirmedAppointment)}
+                          onClick={() => downloadAppointmentIcs(confirmedAppointment,timeZoneName)}
                         >
                           <Download className="w-3.5 h-3.5" />
                           Download calendar invite (.ics)
@@ -2194,7 +2207,7 @@ export function PublicCalendarPage({
       )}
 
       {/* Loading State */}
-      {loading ? (
+      {loadError ? <LoadFailure error={loadError} retry={loadExhibitions} /> : loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {Array.from({ length: getSkeletonCount() }, (_, n) => (
             <SurfaceCard key={n} className="h-56 animate-pulse flex flex-col justify-between">

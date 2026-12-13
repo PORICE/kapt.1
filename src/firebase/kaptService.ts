@@ -39,6 +39,7 @@ export interface Exhibition {
   organiserName: string;
   country: string;
   city: string;
+  timeZone?: string;
   venue: string;
   industry: string;
   startDate: string;
@@ -267,6 +268,7 @@ export async function createExhibition(params: {
   name: string;
   country: string;
   city: string;
+  timeZone?: string;
   venue: string;
   industry: string;
   startDate: string;
@@ -298,6 +300,7 @@ export async function createExhibition(params: {
       organiserName: clampString(params.organiserName, 120),
       country: clampString(params.country, 80),
       city: clampString(params.city, 80),
+      ...(params.timeZone ? {timeZone:params.timeZone} : {}),
       venue: clampString(params.venue, 140),
       industry: clampString(params.industry, 80),
       startDate: params.startDate,
@@ -371,8 +374,7 @@ export async function listExhibitionWorkspaces(organiserUid: string): Promise<Ex
   try {
     const q = query(
       collection(db, path),
-      where('organiserUid', '==', organiserUid),
-      limit(50)
+      where('organiserUid', '==', organiserUid)
     );
     const snap = await getDocs(q);
     return snap.docs.map((d) => d.data() as ExhibitorWorkspace);

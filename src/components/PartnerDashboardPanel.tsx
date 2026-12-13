@@ -1,3 +1,8 @@
+import {useDraft} from './useDraft'
+import {useSearchSource} from '@/components/WorkspaceSearch'
+import {RecordList} from '@/components/RecordList'
+import {ActionQueue} from '@/components/ActionQueue'
+import { LoadFailure } from '@/components/LoadFailure'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { CountUp } from '@/components/motion/CountUp'
 import { Textarea } from '@/components/ui/textarea';
@@ -72,11 +77,10 @@ export function PartnerDashboardPanel({
 
   // Selected brief to quote
   const [selectedBrief, setSelectedBrief] = useState<StandBrief | null>(null);
-  const [quoteAmount, setQuoteAmount] = useState('5400');
-  const [quoteDays, setQuoteDays] = useState('14');
-  const [quoteScope, setQuoteScope] = useState(
-    'Custom structural framing, tension fabric graphics, lighting rig, installation and teardown.'
-  );
+  const standDraft = useDraft('offer.'+user?.uid+'.'+selectedBrief?.id, {quoteAmount:'5400',quoteDays:'14',quoteScope:'Custom structural framing, tension fabric graphics, lighting rig, installation and teardown.'})
+  const [quoteAmount, setQuoteAmount] = standDraft.field('quoteAmount');
+  const [quoteDays, setQuoteDays] = standDraft.field('quoteDays');
+  const [quoteScope, setQuoteScope] = standDraft.field('quoteScope');
 
   // Partner profile edit state
   const [companyName, setCompanyName] = useState('');
@@ -90,8 +94,10 @@ export function PartnerDashboardPanel({
   const [savedProfileMsg, setSavedProfileMsg] = useState(false);
   const isServiceQuotesTab = activeTab === 'service_quotes';
 
+  const [loadError,setLoadError] = useState('')
   const loadData = async () => {
     if (!user) return;
+    setLoadError('')
     setLoading(true);
     try {
       const [partnerList, openBriefs, myQuotes, myProjs, myComms] = await Promise.all([
@@ -117,7 +123,7 @@ export function PartnerDashboardPanel({
         setCompanyName(profile.organisationName);
       }
     } catch (err) {
-      notify.error(getErrorMessage(err));
+      setLoadError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -127,6 +133,9 @@ export function PartnerDashboardPanel({
     if (!isServiceQuotesTab) loadData();
   }, [user?.uid, refreshNonce, isServiceQuotesTab]);
 
+  useSearchSource(()=>briefs.map(b=>({label:'Stand brief · '+b.companyName+' · '+b.exhibitionName,run:()=>{
+    setSelectedBrief(b); onTabChange('enquiries')
+  }})))
   if (!user) return null;
   if (isServiceQuotesTab) {
     return <section className="space-y-6"><h1>Service quote requests</h1>
@@ -161,6 +170,7 @@ export function PartnerDashboardPanel({
         scopeSummary: quoteScope,
         deliveryDays: Number(quoteDays) || 14,
       });
+      standDraft.clear()
       setSelectedBrief(null);
       await loadData();
     } catch (err) {
@@ -241,12 +251,15 @@ export function PartnerDashboardPanel({
         </SurfaceCard>
       )}
 
-      {loading ? (
+      {loadError ? <LoadFailure error={loadError} retry={loadData} /> : loading ? (
         <SurfaceCard className="py-12 text-center text-[13px] text-[#525866]">
           Loading Stand Builder Partner dashboard...
         </SurfaceCard>
       ) : activeTab === 'overview' ? (
         <div className="space-y-5">
+          <ActionQueue items={[['Open briefs',briefs.length,()=>onTabChange('enquiries')],
+            ['Revised quotations',quotations.filter(q=>q.status==='Revised').length,()=>onTabChange('quotations')],
+            ['Open commissions',commissions.filter(c=>c.paymentStatus!=='Paid').length,()=>onTabChange('commissions')]]} />
           {/* Bento Row 1: 4 KPIs + 90/10 Revenue Breakdown */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             <div className="lg:col-span-7 flex flex-col gap-5 justify-between">
@@ -337,7 +350,8 @@ export function PartnerDashboardPanel({
               />
               {briefs.length === 0 ? (
                 <div className="py-6 text-[13px] text-[#525866]">
-                  No open stand briefs available right now.
+                  No open briefs yet. Keep your service locations and portfolio current while you wait.
+                <Button size="sm" variant="link" onClick={()=>onTabChange('profile')}>Review profile</Button>
                 </div>
               ) : (
                 <div className="divide-y divide-[#F2F4F7] text-[13px]">
@@ -405,7 +419,8 @@ export function PartnerDashboardPanel({
             />
             {briefs.length === 0 ? (
               <div className="py-8 text-center text-[13px] text-[#525866]">
-                No open stand briefs available right now.
+                No open briefs yet. Keep your service locations and portfolio current while you wait.
+                <Button size="sm" variant="link" onClick={()=>onTabChange('profile')}>Review profile</Button>
               </div>
             ) : (
               <div className="divide-y divide-[#F2F4F7] text-[13px]">
@@ -445,11 +460,12 @@ export function PartnerDashboardPanel({
               subtitle={
                 selectedBrief
                   ? `${selectedBrief.exhibitionName} · ${selectedBrief.standDimensions}`
-                  : 'Choose any brief from the left to prepare your commercial quotation.'
+                  : briefs.length ? 'Choose a brief to prepare a quotation.' : 'The editor opens when you choose an available brief.'
               }
             />
             {selectedBrief ? (
               <form data-reveal="" onSubmit={handleSubmitQuote} className="space-y-4">
+                {standDraft.notice()}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="q-amt">
@@ -519,7 +535,7 @@ export function PartnerDashboardPanel({
             ) : (
               <div className="py-10 text-center text-[13px] text-[#5B6270] space-y-2">
                 <Briefcase className="w-6 h-6 mx-auto" />
-                <div>Select an enquiry on the left to submit or revise a stand quotation.</div>
+                {briefs.length > 0 && <p>Select an enquiry to submit or revise a quotation.</p>}
               </div>
             )}
           </SurfaceCard>
@@ -532,10 +548,11 @@ export function PartnerDashboardPanel({
           />
           {quotations.length === 0 ? (
             <div className="py-8 text-center text-[13px] text-[#525866]">
-              No quotations submitted yet.
+              No quotations yet. Open a stand brief to prepare your first offer. <Button variant="link" onClick={()=>onTabChange('enquiries')}>View briefs</Button>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <RecordList label="quotations" rows={quotations} name={r=>r.partnerName+' '+r.scopeSummary} status={r=>r.status}>
+              {visible=><div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-[13px]">
                 <thead>
                   <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
@@ -546,7 +563,7 @@ export function PartnerDashboardPanel({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F2F4F7]">
-                  {quotations.map((q) => (
+                  {visible.map((q) => (
                     <MovingRow as="tr" key={q.id}>
                       <tr className="h-[52px]">
                         <td className="py-3 pr-4">
@@ -576,7 +593,8 @@ export function PartnerDashboardPanel({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </div>}
+            </RecordList>
           )}
         </SurfaceCard>
       ) : activeTab === 'projects' ? (
@@ -587,7 +605,7 @@ export function PartnerDashboardPanel({
           />
           {projects.length === 0 ? (
             <div className="py-8 text-center text-[13px] text-[#525866]">
-              No awarded stand projects yet.
+              Projects appear when an exhibitor awards a quotation. <Button variant="link" onClick={()=>onTabChange('quotations')}>Review quotations</Button>
             </div>
           ) : (
             <div className="divide-y divide-[#F2F4F7] text-[13px]">
@@ -649,10 +667,11 @@ export function PartnerDashboardPanel({
           />
           {commissions.length === 0 ? (
             <div className="py-8 text-center text-[13px] text-[#525866]">
-              No commission statements generated yet.
+              No commission statements yet. Statements appear after a contract is awarded.
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <RecordList label="commissions" rows={commissions} name={r=>r.invoiceNumber} status={r=>r.paymentStatus}>
+              {visible=><div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-[13px]">
                 <thead>
                   <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
@@ -663,7 +682,7 @@ export function PartnerDashboardPanel({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F2F4F7]">
-                  {commissions.map((c) => (
+                  {visible.map((c) => (
                     <MovingRow as="tr" key={c.id}>
                       <tr className="h-[52px]">
                         <td className="py-3 pr-4">
@@ -696,7 +715,8 @@ export function PartnerDashboardPanel({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </div>}
+            </RecordList>
           )}
         </SurfaceCard>
       ) : (

@@ -1,3 +1,7 @@
+import {useSearchSource} from '@/components/WorkspaceSearch'
+import {ActionQueue} from '@/components/ActionQueue'
+import { LoadFailure } from '@/components/LoadFailure'
+import { asDate, monthly } from '@/utils/phase9'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { CountUp } from '@/components/motion/CountUp'
 import { Button as UiButton } from '@/components/ui/button'
@@ -184,7 +188,9 @@ export function SuperAdminPage({
   const [skuDesc] = useState('Commercial-grade exhibition equipment ready for stand delivery.');
   const [conditionNotesMap, setConditionNotesMap] = useState<Record<string, string>>({});
 
+  const [loadError,setLoadError] = useState('')
   const loadAll = async () => {
+    setLoadError('')
     setLoading(true);
     try {
       // Publishing the legal documents is an admin action: it makes the
@@ -244,7 +250,7 @@ export function SuperAdminPage({
       setBookingProfilesCount(signals.bookingProfilesCount);
       setEngagementStatsCount(signals.engagementStatsCount);
     } catch (err) {
-      notify.error(getErrorMessage(err));
+      setLoadError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -278,7 +284,7 @@ export function SuperAdminPage({
     [exhibitions]
   );
   const totalLicenceKapt = useMemo(
-    () => batches.reduce((sum, b) => sum + b.kaptShareAmount, 0),
+    () => batches.filter(b => b.paymentStatus !== "Cancelled").reduce((sum, b) => sum + b.kaptShareAmount, 0),
     [batches]
   );
   const totalRentalsGross = useMemo(
@@ -291,18 +297,23 @@ export function SuperAdminPage({
   );
   const totalCommercialRevenue = totalLicenceKapt + totalRentalsGross + totalCommissionKapt;
 
-  const steppedTrendPoints = useMemo(() => {
-    const base = Math.max(2000, Math.round(totalCommercialRevenue / 6));
-    return [
-      { label: 'M1', value: Math.round(base * 0.45) },
-      { label: 'M2', value: Math.round(base * 0.7) },
-      { label: 'M3', value: Math.round(base * 0.88) },
-      { label: 'M4', value: Math.round(base * 1.15) },
-      { label: 'M5', value: Math.round(base * 1.05) },
-      { label: 'Now', value: Math.max(base, totalCommercialRevenue) },
-    ];
-  }, [totalCommercialRevenue]);
+  const [months, setMonths] = useState(6)
+  const invoices = [
+    ...batches.filter(b=>b.paymentStatus !== 'Cancelled').map(b=>({createdAt:b.createdAt, amount:b.kaptShareAmount, status:b.paymentStatus})),
+    ...commissions.map(c=>({createdAt:c.createdAt,amount:c.commissionAmount,status:c.paymentStatus}))
+  ]
+  const records = [...invoices,...rentalOrders.filter(o=>o.status !== 'Cancelled').map(o=>({createdAt:o.createdAt,amount:o.subtotal}))]
+  const steppedTrendPoints = monthly(records, months)
+  const periodTotal = steppedTrendPoints.reduce((sum,p)=>sum+p.value,0)
+  const invoiceTotal = (...statuses:string[]) => formatMoney(invoices.reduce((sum,r)=>sum+(statuses.includes(r.status)?r.amount:0),0))
+  const undated = records.filter(r=>!asDate(r.createdAt)).length
 
+  useSearchSource(()=>!isSuperAdmin?[]:[
+    ...exhibitions.map(e=>({label:'Exhibitions · '+e.name,run:()=>onTabChange('exhibitions')})),
+    ...users.map(u=>({label:'Accounts · '+u.displayName+' · '+u.organisationName,run:()=>onTabChange('accounts')})),
+    ...batches.map(b=>({label:'Licences · '+b.invoiceNumber,run:()=>onTabChange('billing')})),
+    ...commissions.map(b=>({label:'Commissions · '+b.invoiceNumber,run:()=>onTabChange('commissions')}))
+  ])
   if (!isSuperAdmin || !user) {
     return (
       <SurfaceCard className="max-w-xl mx-auto py-12 text-center space-y-3">
@@ -450,9 +461,9 @@ export function SuperAdminPage({
       detail: `${formatNumber(verifiedPartnerships)} official verified exhibition partnerships active on the calendar.`,
     },
     {
-      kicker: 'Outbound dispatch',
+      kicker: 'Notification log',
       metric: `${formatNumber(notifications.length)}`,
-      headline: 'Transactional emails delivered via KAPT identities',
+      headline: 'Internal notification log · external delivery unconfirmed',
       detail: `${formatPlural(auditLogs.length, 'immutable governance event')} recorded in the audit log.`,
     },
   ];
@@ -470,12 +481,16 @@ export function SuperAdminPage({
 
       {activeTab === 'marketplace' ? (
         <AdminServiceMarketplace />
-      ) : loading ? (
+      ) : loadError ? <LoadFailure error={loadError} retry={loadAll} /> : loading ? (
         <SurfaceCard className="py-12 text-center text-[14px] text-[#525866]">
           Loading platform records...
         </SurfaceCard>
       ) : activeTab === 'overview' ? (
         <div className="space-y-6">
+          <ActionQueue items={[['Pending accounts',pendingAccounts.length,()=>onTabChange('accounts')],
+            ['Pending exhibitions',pendingExhibitions.length,()=>onTabChange('exhibitions')],
+            ['Open licence invoices',unpaidBatches.length,()=>onTabChange('billing')],
+            ['Unpaid commissions',unpaidCommissions.length,()=>onTabChange('commissions')]]} />
           {/* Bento Row 1: KPI Strip + SteppedAreaChart (7-col) & Three-Pillar Revenue (5-col) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             <div className="lg:col-span-7 flex flex-col gap-4">
@@ -512,20 +527,28 @@ export function SuperAdminPage({
               </div>
 
               <div className="flex-1">
-                <SteppedAreaChart
-                  title="Commercial platform volume"
-                  highlightValue={formatMoney(totalCommercialRevenue)}
+                <label className="flex flex-wrap gap-2 items-center mb-2 text-sm">Commercial volume · UTC
+                  <select className="rounded-lg border p-2" value={months} onChange={e=>setMonths(Number(e.target.value))}>
+                    {[3,6,12].map(n=><option key={n} value={n}>Last {n} months</option>)}
+                  </select>
+                </label>
+                {periodTotal ? <SteppedAreaChart
+                  title="Volume by month created"
+                  highlightValue={formatMoney(periodTotal)}
                   points={steppedTrendPoints}
                   formatValue={formatMoney}
-                />
+                /> : <p className="py-5 text-sm">No dated commercial activity in this period.</p>}
+                <p className="mt-2 text-xs text-muted-foreground">All-time KAPT invoice shares · Paid {invoiceTotal('Paid')} · Open {invoiceTotal('Issued','Overdue')} · Partially paid or disputed (face value) {invoiceTotal('Partially paid','Disputed')}. Rental orders are included in volume, not payment totals.
+                  {undated > 0 && ` Excluded ${undated} undated records from the chart.`}
+                </p>
               </div>
             </div>
 
             <div className="lg:col-span-5">
               <HatchedBreakdownCard
-                title="KAPT three-pillar revenue"
+                title="All-time commercial volume"
                 heroAmount={formatMoney(totalCommercialRevenue)}
-                deltaLabel={`${formatNumber(notifications.length)} emails sent`}
+                deltaLabel={`${formatNumber(notifications.length)} notifications logged`}
                 rows={[
                   {
                     label: 'Organiser Licences (80%)',
@@ -918,7 +941,7 @@ export function SuperAdminPage({
           />
           {users.length === 0 ? (
             <div className="py-8 text-center text-[14px] text-[#525866]">
-              No onboarded user accounts yet.
+              No accounts yet. Accounts appear here when users finish onboarding.
             </div>
           ) : (
             <AdminDataTable
@@ -1965,7 +1988,7 @@ export function SuperAdminPage({
           <SurfaceCard className="lg:col-span-7">
             <CardHeader
               title="Email history"
-              subtitle="All transactional communications sent via KAPT sending identities."
+              subtitle="Recorded in KAPT. Log entries do not confirm external delivery."
             />
             {notifications.length === 0 ? (
               <div className="py-8 text-center text-[14px] text-[#525866]">
@@ -1986,7 +2009,7 @@ export function SuperAdminPage({
                           From {mail.senderIdentity} → {mail.recipientEmail} · {mail.triggerEvent}
                         </div>
                       </div>
-                      <SemanticStatus tone="success" label={mail.status} />
+                      <SemanticStatus tone="neutral" label="Logged" />
                     </UiButton>
                   </MovingRow>
                 ))}
@@ -1997,7 +2020,7 @@ export function SuperAdminPage({
           <SurfaceCard className="lg:col-span-5">
             <CardHeader
               title="Transactional email preview"
-              subtitle="Preview of the email sent to recipients."
+              subtitle="Recorded message preview. No delivery confirmation."
             />
             {selectedMail ? (
               <div className="rounded-[16px] border border-[#E5E7EB] bg-[#F6F7F9] p-5 space-y-4">
@@ -2070,7 +2093,7 @@ export function SuperAdminPage({
           />
           {auditLogs.length === 0 ? (
             <div className="py-8 text-center text-[14px] text-[#525866]">
-              No audit log entries recorded yet.
+              No entries yet. Verification and lifecycle changes will appear here.
             </div>
           ) : (
             <AdminDataTable

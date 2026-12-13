@@ -106,11 +106,12 @@ export interface FunnelStage {
 export function HatchedFunnelChart({
   title,
   stages,
-  initialActiveId,
+  initialActiveId, onStageSelect,
 }: {
   title: string;
   stages: FunnelStage[];
   initialActiveId?: string;
+  onStageSelect?: (id:string)=>void;
 }) {
   const [activeId, setActiveId] = useState<string>(initialActiveId ?? stages[2]?.id ?? stages[0]?.id);
   const activeStage = stages.find((s) => s.id === activeId) ?? stages[0];
@@ -138,7 +139,7 @@ export function HatchedFunnelChart({
               <button
                 key={stage.id}
                 type="button"
-                onClick={() => setActiveId(stage.id)}
+                onClick={() => { setActiveId(stage.id); onStageSelect?.(stage.id) }}
                 aria-label={stageSummary(stage)}
                 aria-describedby={detailId}
                 className="text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 rounded-lg p-1 -m-1"
@@ -177,7 +178,7 @@ export function HatchedFunnelChart({
               <button
                 key={stage.id}
                 type="button"
-                onClick={() => setActiveId(stage.id)}
+                onClick={() => { setActiveId(stage.id); onStageSelect?.(stage.id) }}
                 aria-label={stageSummary(stage)}
                 aria-describedby={detailId}
                 className="relative h-full flex items-end group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 rounded-t-[8px]"

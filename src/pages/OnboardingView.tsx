@@ -44,26 +44,26 @@ interface RoleOption {
 
 const PHONE_PATTERN = /^[+]?[0-9][0-9\s().-]{5,29}$/;
 
-function readDraft(): Partial<OnboardingDraft> | null {
+function readDraft(uid:string): Partial<OnboardingDraft> | null {
   try {
-    const raw = window.localStorage.getItem(ONBOARDING_DRAFT_KEY);
+    const raw = window.localStorage.getItem(ONBOARDING_DRAFT_KEY+'.'+uid);
     return raw ? (JSON.parse(raw) as Partial<OnboardingDraft>) : null;
   } catch {
     return null;
   }
 }
 
-function writeDraft(draft: OnboardingDraft) {
+function writeDraft(uid:string,draft: OnboardingDraft) {
   try {
-    window.localStorage.setItem(ONBOARDING_DRAFT_KEY, JSON.stringify(draft));
+    window.localStorage.setItem(ONBOARDING_DRAFT_KEY+'.'+uid, JSON.stringify(draft));
   } catch {
     /* storage unavailable */
   }
 }
 
-function clearDraft() {
+function clearDraft(uid:string) {
   try {
-    window.localStorage.removeItem(ONBOARDING_DRAFT_KEY);
+    window.localStorage.removeItem(ONBOARDING_DRAFT_KEY+'.'+uid);
   } catch {
     /* storage unavailable */
   }
@@ -191,7 +191,8 @@ export function OnboardingView({
 
   // Restore a saved draft on mount.
   useEffect(() => {
-    const draft = readDraft();
+    if(!user) return
+    const draft = readDraft(user.uid);
     if (!draft) return;
     if (draft.selectedRole) setSelectedRole(draft.selectedRole);
     if (draft.displayName) setDisplayName(draft.displayName);
@@ -206,7 +207,7 @@ export function OnboardingView({
   // Keep a local draft so a reload or accidental navigation doesn't lose work.
   useEffect(() => {
     if (!dirty) return;
-    writeDraft(currentDraft);
+    if(user) writeDraft(user.uid,currentDraft);
   }, [currentDraft, dirty]);
 
   const validateDetails = (): Record<string, string> => {
@@ -263,7 +264,7 @@ export function OnboardingView({
         privacyVersion: legalDocs.privacy.version,
       });
       await refreshProfile();
-      clearDraft();
+      clearDraft(user.uid);
       onComplete();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Could not complete onboarding.');

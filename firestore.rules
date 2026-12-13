@@ -150,7 +150,7 @@ service cloud.firestore {
       ]) &&
       data.keys().hasOnly([
         'id', 'name', 'organiserUid', 'organiserName', 'country', 'city', 'venue',
-        'industry', 'startDate', 'endDate', 'expectedExhibitors', 'officialWebsite',
+        'industry', 'startDate', 'endDate', 'expectedExhibitors', 'timeZone', 'officialWebsite',
         'description', 'welcomeMessage', 'bannerTagline', 'status', 'partnershipVerified',
         'primaryColor', 'createdAt', 'updatedAt'
       ]) &&
@@ -159,6 +159,7 @@ service cloud.firestore {
       data.organiserUid is string && isValidId(data.organiserUid) &&
       data.organiserName is string && data.organiserName.size() >= 2 && data.organiserName.size() <= 120 &&
       data.country is string && data.country.size() >= 2 && data.country.size() <= 80 &&
+      (!('timeZone' in data) || (data.timeZone is string && data.timeZone.size() > 0 && data.timeZone.size() <= 64)) &&
       data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
       data.venue is string && data.venue.size() >= 2 && data.venue.size() <= 140 &&
       data.industry is string && data.industry.size() >= 2 && data.industry.size() <= 80 &&
@@ -539,7 +540,7 @@ service cloud.firestore {
       data.bodyPreview is string && data.bodyPreview.size() >= 2 && data.bodyPreview.size() <= 600 &&
       data.triggerEvent is string && data.triggerEvent.size() >= 2 && data.triggerEvent.size() <= 80 &&
       (!('exhibitionName' in data) || (data.exhibitionName is string && data.exhibitionName.size() <= 140)) &&
-      data.status in ['Delivered', 'Queued'] &&
+      data.status in ['Logged', 'Delivered', 'Queued'] &&
       data.actorUid is string && isValidId(data.actorUid) &&
       data.createdAt is timestamp;
     }
@@ -630,8 +631,11 @@ service cloud.firestore {
         'id', 'workspaceId', 'exhibitionId', 'exhibitionName', 'ownerUid', 'organiserUid',
         'companyName', 'standNumber', 'passCode', 'slotDate', 'slotTime', 'durationMinutes',
         'assignedRep', 'meetingLocation', 'visitorName', 'visitorEmail', 'visitorCompany',
-        'visitorJobTitle', 'visitorPhone', 'notes', 'status', 'source', 'createdAt', 'updatedAt'
+        'visitorJobTitle', 'visitorPhone', 'notes', 'status', 'source', 'createdAt', 'updatedAt', 'timeZone', 'startsAt'
       ]) &&
+      ((!('timeZone' in data) && !('startsAt' in data)) ||
+        (data.timeZone is string && data.timeZone.size() > 0 && data.timeZone.size() <= 64 &&
+         data.startsAt is string && data.startsAt.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.]000Z$'))) &&
       data.id is string && data.id == appointmentId && isValidId(data.id) &&
       data.workspaceId is string && isValidId(data.workspaceId) &&
       data.exhibitionId is string && isValidId(data.exhibitionId) &&
@@ -959,7 +963,7 @@ service cloud.firestore {
               'status', 'partnershipVerified', 'name', 'venue', 'city', 'country',
               'industry', 'startDate', 'endDate', 'expectedExhibitors',
               'officialWebsite', 'description', 'welcomeMessage', 'bannerTagline',
-              'primaryColor', 'updatedAt'
+              'primaryColor', 'timeZone', 'updatedAt'
             ])
           ) ||
           (
@@ -975,7 +979,7 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly([
               'name', 'venue', 'city', 'country', 'industry', 'startDate', 'endDate',
               'expectedExhibitors', 'officialWebsite', 'description', 'welcomeMessage',
-              'bannerTagline', 'primaryColor', 'status', 'updatedAt'
+              'bannerTagline', 'primaryColor', 'timeZone', 'status', 'updatedAt'
             ])
           )
         );
@@ -1675,7 +1679,7 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'status', 'slotDate', 'slotTime', 'assignedRep', 'notes', 'updatedAt'
+          'status', 'slotDate', 'slotTime', 'assignedRep', 'notes', 'updatedAt', 'timeZone', 'startsAt'
         ]);
       allow delete: if false;
     }
