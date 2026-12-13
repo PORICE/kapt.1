@@ -67,6 +67,7 @@ import {
   SteppedAreaChart,
 } from '../design-system/components/DataViz';
 import { AdminDataTable } from '../design-system/components/AdminDataTable';
+import { ensureLegalDocumentsPublished } from '../firebase/legalService';
 import { formatTimestamp, toTimestampMillis } from '../utils/format';
 
 const AUDIT_TARGET_TYPES: AuditLog['targetType'][] = [
@@ -167,6 +168,8 @@ export function SuperAdminPage({
   const [engagementStatsCount, setEngagementStatsCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  /** Warn once per session if the legal documents could not be published. */
+  const legalPublishWarningShown = React.useRef(false);
 
   // New Exclusives SKU form state
   const [skuName, setSkuName] = useState('');
@@ -180,6 +183,18 @@ export function SuperAdminPage({
   const loadAll = async () => {
     setLoading(true);
     try {
+      // Publishing the legal documents is an admin action: it makes the
+      // current version the one that accounts must accept. Failures here do
+      // not block the rest of the admin page.
+      void ensureLegalDocumentsPublished().then(({ failed }) => {
+        if (failed.length > 0 && !legalPublishWarningShown.current) {
+          legalPublishWarningShown.current = true;
+          notify.info(
+            'Legal documents were not published',
+            'The current version could not be published to Firestore. New accounts will not be able to be created until this succeeds.'
+          );
+        }
+      });
       const [
         exList,
         usrList,
@@ -1200,6 +1215,37 @@ export function SuperAdminPage({
                       </div>
                     ))}
                   </dl>
+                  <div>
+                    <h3 className="text-[13px] font-semibold text-[#111315]">Legal acceptance</h3>
+                    <dl className="mt-1.5 grid grid-cols-2 gap-3 text-[13px]">
+                      <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] p-3">
+                        <dt className="text-[12px] text-[#525866]">Terms of Service</dt>
+                        <dd className="mt-0.5 font-medium text-[#111315]">
+                          {u.termsVersion ?? 'Not accepted'}
+                          {u.termsVersion ? (
+                            <span className="block text-[12px] font-normal text-[#525866]">
+                              {formatTimestamp(u.termsAcceptedAt, 'No timestamp recorded')}
+                            </span>
+                          ) : null}
+                        </dd>
+                      </div>
+                      <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] p-3">
+                        <dt className="text-[12px] text-[#525866]">Privacy Policy</dt>
+                        <dd className="mt-0.5 font-medium text-[#111315]">
+                          {u.privacyVersion ?? 'Not accepted'}
+                          {u.privacyVersion ? (
+                            <span className="block text-[12px] font-normal text-[#525866]">
+                              {formatTimestamp(u.privacyAcceptedAt, 'No timestamp recorded')}
+                            </span>
+                          ) : null}
+                        </dd>
+                      </div>
+                    </dl>
+                    <p className="mt-1.5 text-[12px] text-[#525866]">
+                      The version and timestamp are written by the server when the account holder accepts the
+                      published legal documents.
+                    </p>
+                  </div>
                   <div>
                     <h3 className="text-[13px] font-semibold text-[#111315]">Related records</h3>
                     <ul className="mt-1.5 space-y-1 text-[13px] text-[#525866]">

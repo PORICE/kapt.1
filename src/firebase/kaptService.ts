@@ -122,6 +122,13 @@ export async function completeUserOnboarding(params: {
   website: string;
   serviceLocations?: string;
   /**
+   * Versions of the legal documents the user accepted. Firestore rules
+   * compare these with the currently published versions, so a client cannot
+   * accept an out-of-date or invented version.
+   */
+  termsVersion: string;
+  privacyVersion: string;
+  /**
    * Super-admin promotion must NOT be requested by the client. The platform
    * grants admin access server-side (Firestore `admins/{uid}` doc or a
    * server-side role assignment); this client never elevates roles.
@@ -140,6 +147,13 @@ export async function completeUserOnboarding(params: {
     role: params.role,
     organisationName: clampString(params.organisationName, 120),
     verificationStatus,
+    // Server-recorded evidence of the legal acceptance. The timestamps are
+    // resolved by the server, and the rules require them to equal the
+    // request time, so they cannot be forged or backdated by the client.
+    termsVersion: clampString(params.termsVersion, 20),
+    termsAcceptedAt: serverTimestamp(),
+    privacyVersion: clampString(params.privacyVersion, 20),
+    privacyAcceptedAt: serverTimestamp(),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -170,6 +184,33 @@ export async function completeUserOnboarding(params: {
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `users/${uid}`);
+  }
+}
+
+/**
+ * Record a fresh acceptance of the published legal documents for an account
+ * that already exists (for example, when a new version is published).
+ *
+ * The account owner may update the acceptance fields and nothing else; the
+ * Firestore rules reject the write unless the submitted versions match the
+ * published ones and the timestamps are the server's own.
+ */
+export async function updateLegalAcceptance(params: {
+  uid: string;
+  termsVersion: string;
+  privacyVersion: string;
+}): Promise<void> {
+  const uid = sanitizeId(params.uid);
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      termsVersion: clampString(params.termsVersion, 20),
+      termsAcceptedAt: serverTimestamp(),
+      privacyVersion: clampString(params.privacyVersion, 20),
+      privacyAcceptedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
   }
 }
 

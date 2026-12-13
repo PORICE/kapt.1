@@ -5,6 +5,9 @@ import { completeUserOnboarding } from '../firebase/kaptService';
 import { Button, SurfaceCard, Field, fieldControlProps, Drawer } from '../design-system/components/Primitives';
 import { useConfirm } from '../design-system/components/Feedback';
 import { normaliseUrl } from '../utils/format';
+import { LegalDocumentView } from '../components/LegalDocumentView';
+import { LEGAL_DOCUMENTS, LegalDocument } from '../content/legalDocuments';
+import { getLegalDocumentForDisplay } from '../firebase/legalService';
 
 type SelectableRole = Exclude<UserRole, 'super_admin'>;
 type OnboardingStep = 'role' | 'details' | 'review';
@@ -94,6 +97,27 @@ export function OnboardingView({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [legalView, setLegalView] = useState<'terms' | 'privacy' | null>(null);
+  const [legalDocs, setLegalDocs] = useState<{ terms: LegalDocument; privacy: LegalDocument }>({
+    terms: LEGAL_DOCUMENTS.terms,
+    privacy: LEGAL_DOCUMENTS.privacy,
+  });
+
+  // Load the published legal copy so the user reads, and accepts, exactly the
+  // version that is currently in force. The bundled copy is the fallback.
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      const [terms, privacy] = await Promise.all([
+        getLegalDocumentForDisplay('terms'),
+        getLegalDocumentForDisplay('privacy'),
+      ]);
+      if (!cancelled) setLegalDocs({ terms, privacy });
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const roles: RoleOption[] = [
     {
@@ -230,6 +254,8 @@ export function OnboardingView({
         phone: phone.trim(),
         website: website.trim() ? normaliseUrl(website) || website.trim() : '',
         serviceLocations: serviceLocations.trim(),
+        termsVersion: legalDocs.terms.version,
+        privacyVersion: legalDocs.privacy.version,
       });
       await refreshProfile();
       clearDraft();
@@ -464,28 +490,29 @@ export function OnboardingView({
                   type="checkbox"
                   checked={consentAccepted}
                   onChange={(e) => setConsentAccepted(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-[#E5E7EB]"
+                  className="mt-0.5 h-4 w-4 rounded border-[#E5E7EB] accent-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
                 />
                 <span>
                   <label htmlFor="onb-consent" className="cursor-pointer">
-                    I agree to the
+                    I have read and accept the
                   </label>{' '}
                   <button
                     type="button"
                     onClick={() => setLegalView('terms')}
-                    className="font-medium text-[#111315] underline underline-offset-2 cursor-pointer"
+                    className="font-medium text-[#111315] underline underline-offset-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-1"
                   >
-                    Terms of Service
+                    Terms of Service (version {legalDocs.terms.version})
                   </button>{' '}
                   and{' '}
                   <button
                     type="button"
                     onClick={() => setLegalView('privacy')}
-                    className="font-medium text-[#111315] underline underline-offset-2 cursor-pointer"
+                    className="font-medium text-[#111315] underline underline-offset-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-1"
                   >
-                    Privacy Policy
+                    Privacy Policy (version {legalDocs.privacy.version})
                   </button>
-                  , and consent to KAPT storing my contact and organisation details.
+                  , and consent to KAPT storing my contact and organisation details. The acceptance is recorded on
+                  your account with a server timestamp.
                 </span>
               </div>
               {fieldErrors.consent && (
@@ -530,6 +557,10 @@ export function OnboardingView({
                 ...(selectedRole === 'partner'
                   ? [{ label: 'Service locations', value: serviceLocations.trim() || 'Not provided' }]
                   : []),
+                {
+                  label: 'Legal acceptance',
+                  value: `Terms ${legalDocs.terms.version} · Privacy ${legalDocs.privacy.version} (effective ${legalDocs.terms.effectiveDate})`,
+                },
               ].map((row) => (
                 <div key={row.label} className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
                   <dt className="text-[#525866]">{row.label}</dt>
@@ -565,42 +596,21 @@ export function OnboardingView({
       <Drawer
         open={legalView !== null}
         onClose={() => setLegalView(null)}
-        title={legalView === 'terms' ? 'Terms of Service' : 'Privacy Policy'}
+        title={legalView === 'terms' ? legalDocs.terms.title : legalDocs.privacy.title}
+        ariaLabel={legalView === 'terms' ? legalDocs.terms.title : legalDocs.privacy.title}
+        widthClass="w-[min(94vw,620px)]"
       >
-        <div className="h-full overflow-y-auto p-6 text-[13px] leading-relaxed text-[#525866]">
-          <p
-            role="note"
-            className="mb-4 rounded-[10px] border border-[#FDE68A] bg-[#FFFBEB] p-3 text-[12px] text-[#B45309]"
-          >
-            Draft scaffold pending legal review. This summary is not a substitute for counsel; final legal copy must be
-            supplied before production launch.
-          </p>
+        <div className="h-full overflow-y-auto p-6">
           {legalView === 'terms' ? (
-            <section className="space-y-3">
-              <h3 className="font-display text-[15px] font-semibold text-[#111315]">Terms of Service</h3>
-              <ul className="list-disc space-y-1.5 pl-5">
-                <li>KAPT provides exhibition discovery, workspace management, commercial services, and verification tools.</li>
-                <li>You must provide accurate organisation details and ensure only authorised people can access your workspace.</li>
-                <li>Role-specific commercial terms apply, such as exhibitor fees, organiser licence share, partner commission, or exclusives rental terms, shown before you commit.</li>
-                <li>Invoices, rental terms, cancellation terms, and refunds are shown on the relevant order screens and confirmed before payment.</li>
-                <li>You must not submit unlawful, fraudulent, infringing, misleading, or harmful content.</li>
-                <li>KAPT may verify organisations, reject misleading listings, suspend misuse, or restrict commercial services.</li>
-                <li>Paid or verification-gated actions require any checks KAPT says are required.</li>
-              </ul>
-            </section>
+            <LegalDocumentView document={legalDocs.terms} />
           ) : (
-            <section className="space-y-3">
-              <h3 className="font-display text-[15px] font-semibold text-[#111315]">Privacy Policy</h3>
-              <ul className="list-disc space-y-1.5 pl-5">
-                <li>We collect contact, organisation, account, exhibition, appointment, order, verification, support, and audit data you choose to provide.</li>
-                <li>We use it to run your workspace, publish permitted exhibition information, manage bookings and orders, provide support, verify accounts, secure the platform, and meet legal obligations.</li>
-                <li>Contact details are stored in a private, owner-only subcollection; exhibitor appointment and QR details are shared with the exhibitor stand you choose to share them with.</li>
-                <li>We retain records while your account is active and as needed for audit, dispute, legal, or financial requirements.</li>
-                <li>You can request correction or deletion of eligible personal data, subject to legal retention duties.</li>
-                <li>We aim to protect data but no transmission or storage method is completely secure.</li>
-              </ul>
-            </section>
+            <LegalDocumentView document={legalDocs.privacy} />
           )}
+          <p className="mt-6 rounded-[10px] border border-[#E5E7EB] bg-[#F9FAFB] p-3 text-[12px] leading-relaxed text-[#525866]">
+            The version shown here is the version currently in force. When you accept, the version and a
+            server-generated timestamp are recorded on your account, and we keep the record so the acceptance can
+            be shown to you later.
+          </p>
         </div>
       </Drawer>
     </div>

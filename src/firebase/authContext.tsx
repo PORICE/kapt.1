@@ -23,6 +23,14 @@ export interface UserProfile {
   role: UserRole;
   organisationName: string;
   verificationStatus: VerificationStatus;
+  /** Version of the Terms of Service the account accepted (YYYY-MM-DD). */
+  termsVersion?: string;
+  /** Server-recorded timestamp of the Terms acceptance. */
+  termsAcceptedAt?: unknown;
+  /** Version of the Privacy Policy the account accepted (YYYY-MM-DD). */
+  privacyVersion?: string;
+  /** Server-recorded timestamp of the Privacy Policy acceptance. */
+  privacyAcceptedAt?: unknown;
   createdAt?: unknown;
   updatedAt?: unknown;
 }

@@ -20,6 +20,8 @@ import {
   ComponentsAndTablesSection,
 } from './sections/DesignSystemSections';
 import { RoleBlueprintsSection } from './sections/RoleBlueprintsSection';
+import { LegalAcceptancePanel } from './components/LegalAcceptancePanel';
+import { getPublishedLegalVersions } from './firebase/legalService';
 import { getErrorMessage } from './utils/errors';
 
 type AppPage = 'calendar' | 'workspace' | 'onboarding' | 'admin' | 'design-system';
@@ -178,6 +180,38 @@ function KaptAppShell() {
   const [seeding, setSeeding] = useState(false);
   const [seedDone, setSeedDone] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
+  const [publishedLegalVersions, setPublishedLegalVersions] = useState<{
+    terms: string;
+    privacy: string;
+  } | null>(null);
+  const [legalPanelOpen, setLegalPanelOpen] = useState(false);
+  const [legalBannerDismissed, setLegalBannerDismissed] = useState(false);
+
+  // Keep the published legal versions in view so an account that has not
+  // accepted the current version can be asked to re-consent.
+  useEffect(() => {
+    if (!authReady || !user) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const versions = await getPublishedLegalVersions();
+        if (!cancelled) setPublishedLegalVersions(versions);
+      } catch {
+        /* the bundled versions are used until the published ones can be read */
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user, refreshNonce]);
+
+  const needsLegalAcceptance = Boolean(
+    profile &&
+      publishedLegalVersions &&
+      (profile.termsVersion !== publishedLegalVersions.terms ||
+        profile.privacyVersion !== publishedLegalVersions.privacy)
+  );
   const [visitorTarget, setVisitorTarget] = useState<{
     exhibitionId?: string;
     workspaceId?: string;
@@ -454,6 +488,34 @@ function KaptAppShell() {
         </div>
       )}
 
+      {needsLegalAcceptance && !legalBannerDismissed && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-[#BFDBFE] bg-[#EFF6FF] px-4 py-2 text-[13px] text-[#1E40AF]"
+        >
+          <span className="font-medium">
+            A new version of the KAPT Terms of Service and Privacy Policy is in force. Review and accept the
+            current version to keep your workspace in good standing.
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setLegalPanelOpen(true)}
+              className="inline-flex h-8 items-center rounded-[8px] bg-[#1D4ED8] px-3 text-[12px] font-medium text-white hover:bg-[#1E40AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+            >
+              Review & accept
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalBannerDismissed(true)}
+              className="inline-flex h-8 items-center rounded-[8px] border border-[#BFDBFE] bg-white px-3 text-[12px] font-medium text-[#1E40AF] hover:bg-[#DBEAFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+            >
+              Later
+            </button>
+          </div>
+        </div>
+      )}
+
       {inRoleDashboard && <aside className={`fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-[#E5E7EB] bg-white md:flex ${collapsed ? 'w-16' : 'w-56'}`}>
           {sidebarContents(collapsed, false)}
         </aside>}
@@ -692,6 +754,19 @@ function KaptAppShell() {
           <span>Powered by KAPT</span>
         </div>
       </footer>
+
+      <LegalAcceptancePanel
+        open={legalPanelOpen}
+        onClose={() => setLegalPanelOpen(false)}
+        onAccepted={() => {
+          setLegalPanelOpen(false);
+          setLegalBannerDismissed(false);
+          setRefreshNonce((value) => value + 1);
+        }}
+        requiredVersions={
+          publishedLegalVersions ?? undefined
+        }
+      />
     </div>
   );
 }
