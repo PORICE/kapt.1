@@ -1,5 +1,6 @@
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
+import { formatMoney, formatNumber, formatPercent, formatPlural } from '../utils/format';
 import React, { useEffect, useState } from 'react';
 import { Hammer, Send, Save, Receipt, Briefcase, ArrowRight } from 'lucide-react';
 import { useAuth } from '../firebase/authContext';
@@ -211,7 +212,7 @@ export function PartnerDashboardPanel({
           />
           {activeTab !== 'enquiries' && (
             <Button variant="primary" size="sm" onClick={() => onTabChange('enquiries')}>
-              View RFQs ({briefs.length})
+              View RFQs ({formatNumber(briefs.length)})
             </Button>
           )}
         </div>
@@ -246,28 +247,28 @@ export function PartnerDashboardPanel({
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">New enquiries</div>
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    {briefs.length}
+                    {formatNumber(briefs.length)}
                   </div>
                   <div className="text-[12px] text-[#6B7280] mt-1">Open RFQ briefs</div>
                 </SurfaceCard>
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Quotes sent</div>
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    {quotations.length}
+                    {formatNumber(quotations.length)}
                   </div>
                   <div className="text-[12px] text-[#6B7280] mt-1">Active tenders</div>
                 </SurfaceCard>
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Active builds</div>
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    {projects.length}
+                    {formatNumber(projects.length)}
                   </div>
                   <div className="text-[12px] text-[#15803D] mt-1">In progress</div>
                 </SurfaceCard>
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">10% KAPT fee</div>
                   <div className="font-display text-[26px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    ${totalCommissionDue.toLocaleString()}
+                    {formatMoney(totalCommissionDue)}
                   </div>
                   <div className="text-[12px] text-[#6B7280] mt-1">Success fee only</div>
                 </SurfaceCard>
@@ -275,8 +276,8 @@ export function PartnerDashboardPanel({
 
               <DotMatrixActivityChart
                 title="Quotation & tender activity"
-                heroValue={`${quotations.length} quotes`}
-                comparisonText={`${briefs.length} open exhibitor RFQs ready to bid`}
+                heroValue={`${formatNumber(quotations.length)} quotes`}
+                comparisonText={`${formatNumber(briefs.length)} open exhibitor RFQs ready to bid`}
                 peakLabel="Zero listing fee"
                 accent="cobalt"
                 columns={[
@@ -294,18 +295,18 @@ export function PartnerDashboardPanel({
             <div className="lg:col-span-5 flex flex-col gap-5">
               <HatchedBreakdownCard
                 title="Partner revenue split (90 / 10)"
-                heroAmount={`$${netBuilderRevenue.toLocaleString()}`}
-                deltaLabel={`$${totalContractValue.toLocaleString()} total contracts`}
+                heroAmount={formatMoney(netBuilderRevenue)}
+                deltaLabel={`${formatMoney(totalContractValue)} total contracts`}
                 rows={[
                   {
                     label: 'Builder net proceeds (90%)',
-                    amountLabel: `$${netBuilderRevenue.toLocaleString()}`,
+                    amountLabel: formatMoney(netBuilderRevenue),
                     percent: totalContractValue ? (netBuilderRevenue / totalContractValue) * 100 : 0,
                     hatchClass: 'kapt-hatch-emerald',
                   },
                   {
                     label: 'KAPT commission (10%)',
-                    amountLabel: `$${totalCommissionDue.toLocaleString()}`,
+                    amountLabel: formatMoney(totalCommissionDue),
                     percent: totalContractValue ? (totalCommissionDue / totalContractValue) * 100 : 0,
                     hatchClass: 'kapt-hatch-cobalt',
                   },
@@ -377,7 +378,7 @@ export function PartnerDashboardPanel({
                   },
                   {
                     kicker: 'Active builds',
-                    metric: `${projects.length}`,
+                    metric: formatNumber(projects.length),
                     headline: 'Stage tracking keeps exhibitors synced',
                     detail: 'Update fabrication and installation stages to trigger automated progress updates.',
                   },
@@ -487,7 +488,7 @@ export function PartnerDashboardPanel({
                 <div className="rounded-[10px] bg-[#F6F7F9] p-3 text-[12px] text-[#525866] flex justify-between">
                   <span>Estimated builder net (90%)</span>
                   <span className="font-mono font-semibold text-[#111315] tabular-nums">
-                    ${Math.round((Number(quoteAmount) || 0) * 0.9).toLocaleString()}
+                    {formatMoney(Math.round((Number(quoteAmount) || 0) * 0.9))}
                   </span>
                 </div>
                 <div className="flex gap-2">
@@ -542,10 +543,10 @@ export function PartnerDashboardPanel({
                         <div className="text-[12px] text-[#525866]">{q.scopeSummary}</div>
                       </td>
                       <td className="py-3 px-3 font-mono text-[12px] tabular-nums text-[#525866]">
-                        {q.deliveryDays} days
+                        {formatPlural(q.deliveryDays, 'day')}
                       </td>
                       <td className="py-3 px-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
-                        ${q.amount.toLocaleString()}
+                        {formatMoney(q.amount)}
                       </td>
                       <td className="py-3 pl-3 text-right">
                         <SemanticStatus
@@ -588,9 +589,9 @@ export function PartnerDashboardPanel({
                       {p.exhibitorCompany} · {p.exhibitionName}
                     </div>
                     <div className="text-[12px] text-[#525866] mt-0.5 tabular-nums">
-                      Contract ${p.contractValue.toLocaleString()} · Net proceeds $
-                      {p.builderNetProceeds.toLocaleString()} · KAPT commission $
-                      {p.commissionAmount.toLocaleString()}
+                      Contract {formatMoney(p.contractValue)} · Net proceeds{' '}
+                      {formatMoney(p.builderNetProceeds)} · KAPT commission{' '}
+                      {formatMoney(p.commissionAmount)}
                     </div>
                   </div>
 
@@ -659,10 +660,10 @@ export function PartnerDashboardPanel({
                         <div className="text-[12px] text-[#6B7280]">{c.exhibitionName}</div>
                       </td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-[#525866]">
-                        ${c.contractValue.toLocaleString()}
+                        {formatMoney(c.contractValue)}
                       </td>
                       <td className="py-3 px-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
-                        ${c.commissionAmount.toLocaleString()}
+                        {formatMoney(c.commissionAmount)}
                       </td>
                       <td className="py-3 pl-3 text-right">
                         <SemanticStatus

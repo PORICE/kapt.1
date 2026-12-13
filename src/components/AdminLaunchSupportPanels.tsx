@@ -46,7 +46,7 @@ import {
   supportThreadMessages,
   supportTimeMillis,
 } from './SupportConversation';
-import { formatRelative } from '../utils/format';
+import { formatDate, formatMoney, formatNumber, formatPlural, formatRelative } from '../utils/format';
 
 // ---------------------------------------------------------------------------
 // Super Admin Support Queue (§20 & ADM-13)
@@ -153,7 +153,7 @@ export function AdminSupportPanel({
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Total support tickets</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1">
-            {tickets.length}
+            {formatNumber(tickets.length)}
           </div>
         </SurfaceCard>
         <SurfaceCard padding="p-4">
@@ -534,7 +534,8 @@ export function AdminLaunchReadinessPanel({
                       {b.invoiceNumber} · {b.organiserName}
                     </div>
                     <div className="text-[12px] text-[#525866]">
-                      {b.exhibitionName} · Due {b.paymentDeadline} · ${b.kaptShareAmount.toLocaleString()} KAPT share
+                      {b.exhibitionName} · Due {formatDate(b.paymentDeadline)} ·{' '}
+                      {formatMoney(b.kaptShareAmount)} KAPT share
                     </div>
                   </div>
                   <Button
@@ -587,7 +588,8 @@ export function AdminLaunchReadinessPanel({
                   <div>
                     <div className="font-medium text-[#111315]">{ex.name}</div>
                     <div className="text-[12px] text-[#525866] tabular-nums">
-                      Ends {ex.endDate} · {activeCount} active / {expiredCount} expired workspace(s)
+                      Ends {formatDate(ex.endDate)} · {formatNumber(activeCount)} active /{' '}
+                      {formatPlural(expiredCount, 'expired workspace')}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -609,7 +611,7 @@ export function AdminLaunchReadinessPanel({
                         onClick={async () => {
                           const result = await confirm({
                             title: `Open the 5-day reporting window for ${ex.name}?`,
-                            description: `Exhibitors with active workspaces are notified and get 5 days to export reports before editing is locked. ${activeCount} active workspace(s) will be affected.`,
+                            description: `Exhibitors with active workspaces are notified and get 5 days to export reports before editing is locked. ${formatPlural(activeCount, 'active workspace')} will be affected.`,
                             confirmLabel: 'Open reporting',
                           });
                           if (!result.confirmed) return;
@@ -644,7 +646,7 @@ export function AdminLaunchReadinessPanel({
                         onClick={async () => {
                           const result = await confirm({
                             title: 'Close exhibition',
-                            description: `Close ${ex.name} and lock ${activeCount} active workspace(s) to read-only archive? Financial, rental, and contractual records are preserved. The reason is recorded in the audit log.`,
+                            description: `Close ${ex.name} and lock ${formatPlural(activeCount, 'active workspace')} to read-only archive? Financial, rental, and contractual records are preserved. The reason is recorded in the audit log.`,
                             confirmLabel: 'Close exhibition',
                             tone: 'danger',
                             requireReason: true,
@@ -663,7 +665,7 @@ export function AdminLaunchReadinessPanel({
                               reason: result.reason,
                             });
                             setFeedback(
-                              `Closed ${ex.name} and locked ${count} workspace(s) to read-only archive while preserving financial & rental records.`
+                              `Closed ${ex.name} and locked ${formatPlural(count, 'workspace')} to read-only archive while preserving financial & rental records.`
                             );
                             await onMutated();
                           } catch (err) {
@@ -701,7 +703,7 @@ export function AdminLaunchReadinessPanel({
           </div>
           <SemanticStatus
             tone={audit.passedCount === audit.totalCount ? 'success' : 'warning'}
-            label={`${audit.passedCount} / ${audit.totalCount} verified`}
+            label={`${formatNumber(audit.passedCount)} / ${formatNumber(audit.totalCount)} verified`}
           />
         </div>
 
@@ -717,7 +719,7 @@ export function AdminLaunchReadinessPanel({
                 <div className="flex items-center justify-between">
                   <div className="text-[13px] font-semibold text-[#111315]">{sec}</div>
                   <span className="font-mono text-[12px] font-medium text-[#525866] tabular-nums">
-                    {passed}/{items.length}
+                    {formatNumber(passed)}/{formatNumber(items.length)}
                   </span>
                 </div>
                 <div className="space-y-2">

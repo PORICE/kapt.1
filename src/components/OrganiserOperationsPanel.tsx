@@ -1,5 +1,14 @@
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
+import {
+  formatDate,
+  formatDateRange,
+  formatMoney,
+  formatMoneyCode,
+  formatNumber,
+  formatPercent,
+  formatPlural,
+} from '../utils/format';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Mail,
@@ -233,7 +242,7 @@ export function OrganiserOperationsPanel({
     if (!selectedEx || parsedCsvRows.length === 0) return;
     const result = await confirm({
       title: 'Send CSV invitations',
-      description: `Send ${parsedCsvRows.length} exhibitor invitations for ${selectedEx.name}?`,
+      description: `Send ${formatPlural(parsedCsvRows.length, 'exhibitor invitation')} for ${selectedEx.name}?`,
       confirmLabel: 'Send invitations',
     });
     if (!result.confirmed) return;
@@ -247,7 +256,7 @@ export function OrganiserOperationsPanel({
     });
     setCsvText('');
     setShowCsvBox(false);
-    setFeedback(`Dispatched ${count} exhibitor invitations via exhibitors@kapt.com.`);
+    setFeedback(`Dispatched ${formatPlural(count, 'exhibitor invitation')} via exhibitors@kapt.com.`);
     await loadOperations();
   };
 
@@ -269,7 +278,7 @@ export function OrganiserOperationsPanel({
     const gross = batchCount * 5000;
     const result = await confirm({
       title: 'Issue licence invoice',
-      description: `Issue an invoice for ${batchCount * 50} licences for ${selectedEx.name}? Gross value USD ${gross.toLocaleString()}.`,
+      description: `Issue an invoice for ${formatNumber(batchCount * 50)} licences for ${selectedEx.name}? Gross value ${formatMoneyCode(gross)}.`,
       confirmLabel: 'Issue invoice',
     });
     if (!result.confirmed) return;
@@ -280,7 +289,7 @@ export function OrganiserOperationsPanel({
       organiserEmail: user.email || '',
       batchCount,
     });
-    setFeedback(`Issued invoice for ${batchCount * 50} exhibitor licences via billing@kapt.com.`);
+    setFeedback(`Issued invoice for ${formatNumber(batchCount * 50)} exhibitor licences via billing@kapt.com.`);
     await loadOperations();
   };
 
@@ -390,43 +399,43 @@ export function OrganiserOperationsPanel({
                     label: 'Target Booths',
                     valueLabel: String(selectedEx?.expectedExhibitors ?? 400),
                     percentHeight: 90,
-                    metricDetail: `${selectedEx?.expectedExhibitors ?? 400} expected`,
+                    metricDetail: `${formatNumber(selectedEx?.expectedExhibitors ?? 400)} expected`,
                     conversionLabel: 'Show capacity',
                     deltaLabel: selectedEx?.city || 'Global',
                   },
                   {
                     id: 'licences',
                     label: 'Licences Held',
-                    valueLabel: String(totalPurchased),
+                    valueLabel: formatNumber(totalPurchased),
                     percentHeight: 72,
-                    metricDetail: `${totalPurchased} licences`,
-                    conversionLabel: `${batches.length} batches`,
-                    deltaLabel: `${availableLicences} remaining`,
+                    metricDetail: formatPlural(totalPurchased, 'licence'),
+                    conversionLabel: formatPlural(batches.length, 'batch'),
+                    deltaLabel: `${formatNumber(availableLicences)} remaining`,
                   },
                   {
                     id: 'invited',
                     label: 'Invited',
-                    valueLabel: String(invitations.length),
+                    valueLabel: formatNumber(invitations.length),
                     percentHeight: 54,
-                    metricDetail: `${invitations.length} invited`,
-                    conversionLabel: `${totalAssigned} assigned`,
+                    metricDetail: `${formatNumber(invitations.length)} invited`,
+                    conversionLabel: `${formatNumber(totalAssigned)} assigned`,
                     deltaLabel: 'exhibitors@kapt.com',
                   },
                   {
                     id: 'workspaces',
                     label: 'Active Portals',
-                    valueLabel: String(orgWorkspaces.length),
+                    valueLabel: formatNumber(orgWorkspaces.length),
                     percentHeight: 42,
-                    metricDetail: `${orgWorkspaces.length} live`,
-                    conversionLabel: `${acceptedInvites} via invite`,
+                    metricDetail: `${formatNumber(orgWorkspaces.length)} live`,
+                    conversionLabel: `${formatNumber(acceptedInvites)} via invite`,
                     deltaLabel: 'Active workspaces',
                   },
                   {
                     id: 'ready',
                     label: 'Show Ready',
-                    valueLabel: String(orgWorkspaces.filter((w) => w.readinessPercent >= 50).length),
+                    valueLabel: formatNumber(orgWorkspaces.filter((w) => w.readinessPercent >= 50).length),
                     percentHeight: 28,
-                    metricDetail: `${orgWorkspaces.filter((w) => w.readinessPercent >= 50).length} ready`,
+                    metricDetail: `${formatNumber(orgWorkspaces.filter((w) => w.readinessPercent >= 50).length)} ready`,
                     conversionLabel: '>= 50% checklist',
                     deltaLabel: 'On track',
                   },
@@ -437,24 +446,24 @@ export function OrganiserOperationsPanel({
             <div className="lg:col-span-4">
               <HatchedBreakdownCard
                 title="Organiser 20% licence share"
-                heroAmount={`$${organiserEarnings.toLocaleString()}`}
-                deltaLabel={`${totalPurchased} total licences`}
+                heroAmount={formatMoney(organiserEarnings)}
+                deltaLabel={`${formatNumber(totalPurchased)} total licences`}
                 rows={[
                   {
                     label: 'Assigned licences',
-                    amountLabel: `${totalAssigned} / ${totalPurchased}`,
+                    amountLabel: `${formatNumber(totalAssigned)} / ${formatNumber(totalPurchased)}`,
                     percent: totalPurchased ? (totalAssigned / totalPurchased) * 100 : 0,
                     hatchClass: 'kapt-hatch-emerald',
                   },
                   {
                     label: 'Available pool',
-                    amountLabel: `${availableLicences} licences`,
+                    amountLabel: `${formatNumber(availableLicences)} licences`,
                     percent: totalPurchased ? (availableLicences / totalPurchased) * 100 : 0,
                     hatchClass: 'kapt-hatch-cobalt',
                   },
                   {
                     label: 'Verified exhibitions',
-                    amountLabel: `${exhibitions.filter((e) => e.partnershipVerified).length} / ${exhibitions.length}`,
+                    amountLabel: `${formatNumber(exhibitions.filter((e) => e.partnershipVerified).length)} / ${formatNumber(exhibitions.length)}`,
                     percent: exhibitions.length
                       ? (exhibitions.filter((e) => e.partnershipVerified).length / exhibitions.length) * 100
                       : 0,
@@ -469,7 +478,7 @@ export function OrganiserOperationsPanel({
             <div className="lg:col-span-4">
               <SteppedAreaChart
                 title="Activation velocity"
-                highlightValue={`${orgWorkspaces.length} live`}
+                highlightValue={`${formatNumber(orgWorkspaces.length)} live`}
                 points={[
                   { label: 'W1', value: 18 },
                   { label: 'W2', value: 32 },
@@ -484,8 +493,8 @@ export function OrganiserOperationsPanel({
             <div className="lg:col-span-4">
               <DotMatrixActivityChart
                 title="Exhibitor invitations"
-                heroValue={`${invitations.length}`}
-                comparisonText={`${acceptedInvites} accepted · ${invitations.filter((i) => i.status === 'sent').length} pending`}
+                heroValue={`${formatNumber(invitations.length)}`}
+                comparisonText={`${formatNumber(acceptedInvites)} accepted · ${formatNumber(invitations.filter((i) => i.status === 'sent').length)} pending`}
                 peakLabel="Active batch"
                 accent="emerald"
                 columns={[
@@ -505,15 +514,15 @@ export function OrganiserOperationsPanel({
                 slides={[
                   {
                     kicker: 'Organiser revenue',
-                    metric: `$${organiserEarnings.toLocaleString()}`,
+                    metric: formatMoney(organiserEarnings),
                     headline: '20% share earned on every licence batch',
-                    detail: 'Each 50-licence batch ($5,000 gross) allocates $1,000 directly to your organiser account.',
+                    detail: `Each 50-licence batch (${formatMoney(5000)} gross) allocates ${formatMoney(1000)} directly to your organiser account.`,
                   },
                   {
                     kicker: 'Active exhibition',
-                    metric: `${selectedEx?.expectedExhibitors ?? 0}`,
+                    metric: `${formatNumber(selectedEx?.expectedExhibitors ?? 0)}`,
                     headline: selectedEx?.name || 'Exhibition readiness',
-                    detail: `${selectedEx?.venue || 'Venue'} · ${selectedEx?.startDate || 'TBD'}`,
+                    detail: `${selectedEx?.venue || 'Venue'} · ${selectedEx?.startDate ? formatDate(selectedEx.startDate) : 'TBD'}`,
                   },
                   {
                     kicker: 'White-label portal',
@@ -599,7 +608,8 @@ export function OrganiserOperationsPanel({
                 <div>
                   <div className="text-[14px] font-semibold text-[#111315]">{ex.name}</div>
                   <div className="text-[12px] text-[#525866] mt-0.5 tabular-nums">
-                    {ex.startDate} → {ex.endDate} · {ex.venue}, {ex.city}, {ex.country} · {ex.expectedExhibitors} expected
+                    {formatDateRange(ex.startDate, ex.endDate)} · {ex.venue}, {ex.city}, {ex.country} ·{' '}
+                    {formatNumber(ex.expectedExhibitors)} expected
                   </div>
                 </div>
                 <div className="flex items-center gap-2.5">
@@ -685,7 +695,7 @@ export function OrganiserOperationsPanel({
                 />
                 <div className="flex items-center justify-between">
                   <span className="text-[12px] text-[#525866] tabular-nums">
-                    {parsedCsvRows.length} valid rows detected
+                    {formatPlural(parsedCsvRows.length, 'valid row')} detected
                   </span>
                   <Button
                     variant="primary"
@@ -693,7 +703,7 @@ export function OrganiserOperationsPanel({
                     disabled={parsedCsvRows.length === 0}
                     onClick={handleBulkCsvSubmit}
                   >
-                    Review invitations ({parsedCsvRows.length})
+                    Review invitations ({formatNumber(parsedCsvRows.length)})
                   </Button>
                 </div>
               </div>
@@ -798,7 +808,7 @@ export function OrganiserOperationsPanel({
                             label={
                               inv.status === 'accepted'
                                 ? 'Activated'
-                                : `Sent (${inv.sentCount}×)`
+                                : `Sent (${formatNumber(inv.sentCount)}×)`
                             }
                           />
                         </td>
@@ -856,25 +866,25 @@ export function OrganiserOperationsPanel({
                 <div className="flex justify-between">
                   <span className="text-[#525866]">Total licences</span>
                   <span className="font-mono font-semibold text-[#111315] tabular-nums">
-                    {(batchCount * 50).toLocaleString()}
+                    {formatNumber(batchCount * 50)}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[#525866]">Gross value ($100 each)</span>
                   <span className="font-mono text-[#111315] tabular-nums">
-                    ${(batchCount * 5000).toLocaleString()}
+                    {formatMoney(batchCount * 5000)}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[#525866]">KAPT payable (80%)</span>
                   <span className="font-mono font-semibold text-[#111315] tabular-nums">
-                    ${(batchCount * 4000).toLocaleString()}
+                    {formatMoney(batchCount * 4000)}
                   </span>
                 </div>
                 <div className="flex justify-between pt-2 border-t border-[#E5E7EB]">
                   <span className="text-[#15803D] font-medium">Organiser earnings (20%)</span>
                   <span className="font-mono font-semibold text-[#15803D] tabular-nums">
-                    ${(batchCount * 1000).toLocaleString()}
+                    {formatMoney(batchCount * 1000)}
                   </span>
                 </div>
               </div>
@@ -915,10 +925,10 @@ export function OrganiserOperationsPanel({
                           <div className="text-[12px] text-[#6B7280]">{b.exhibitionName}</div>
                         </td>
                         <td className="py-2.5 px-3 tabular-nums text-[#525866]">
-                          {b.assignedCount} / {b.licenceQuantity}
+                          {formatNumber(b.assignedCount)} / {formatNumber(b.licenceQuantity)}
                         </td>
                         <td className="py-2.5 px-3 font-mono text-[12px] text-[#525866] tabular-nums">
-                          {b.paymentDeadline}
+                          {formatDate(b.paymentDeadline)}
                         </td>
                         <td className="py-2.5 px-3">
                           <SemanticStatus
@@ -933,7 +943,7 @@ export function OrganiserOperationsPanel({
                           />
                         </td>
                         <td className="py-2.5 pl-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
-                          ${b.kaptShareAmount.toLocaleString()}
+                          {formatMoney(b.kaptShareAmount)}
                         </td>
                       </tr>
                     ))}
@@ -1017,7 +1027,7 @@ export function OrganiserOperationsPanel({
               </div>
               <div className="bg-white p-4 flex items-center justify-between text-[12px] text-[#525866]">
                 <span>{selectedEx.venue}, {selectedEx.city}</span>
-                <span className="font-mono tabular-nums">{selectedEx.startDate}</span>
+                <span className="font-mono tabular-nums">{formatDate(selectedEx.startDate)}</span>
               </div>
             </div>
           </SurfaceCard>
@@ -1149,17 +1159,17 @@ export function OrganiserOperationsPanel({
             <SurfaceCard padding="p-4">
               <div className="text-[12px] text-[#525866]">Recorded visitor interactions</div>
               <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                {totalInteractions.toLocaleString()}
+                {formatNumber(totalInteractions)}
               </div>
               <div className="text-[12px] text-[#6B7280] mt-1 tabular-nums">
-                {totalQrScans.toLocaleString()} QR + {totalBookedMeetings.toLocaleString()} bookings
+                {formatNumber(totalQrScans)} QR + {formatNumber(totalBookedMeetings)} bookings
               </div>
             </SurfaceCard>
 
             <SurfaceCard padding="p-4">
               <div className="text-[12px] text-[#525866]">Unique recorded visitors</div>
               <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                {totalUniqueVisitors.toLocaleString()}
+                {formatNumber(totalUniqueVisitors)}
               </div>
               <div className="text-[12px] text-[#6B7280] mt-1">
                 Deduplicated per stand visit
@@ -1169,7 +1179,7 @@ export function OrganiserOperationsPanel({
             <SurfaceCard padding="p-4">
               <div className="text-[12px] text-[#525866]">Appointments booked</div>
               <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                {totalBookedMeetings.toLocaleString()}
+                {formatNumber(totalBookedMeetings)}
               </div>
               <div className="text-[12px] text-[#6B7280] mt-1">
                 Scheduled floor meetings
@@ -1179,7 +1189,7 @@ export function OrganiserOperationsPanel({
             <SurfaceCard padding="p-4">
               <div className="text-[12px] text-[#525866]">Active engaged stands</div>
               <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                {engagementStats.length}
+                {formatNumber(engagementStats.length)}
               </div>
               <div className="text-[12px] text-[#6B7280] mt-1 truncate">
                 {selectedEx?.name}
@@ -1191,13 +1201,13 @@ export function OrganiserOperationsPanel({
             <div className="lg:col-span-6">
               <HatchedBreakdownCard
                 title="Most engaged exhibition stands"
-                heroAmount={`${totalInteractions.toLocaleString()}`}
-                deltaLabel={`${engagementStats.length} stands active`}
+                heroAmount={`${formatNumber(totalInteractions)}`}
+                deltaLabel={`${formatNumber(engagementStats.length)} stands active`}
                 rows={
                   topStands.length > 0
                     ? topStands.map((st, idx) => ({
                         label: `Stand ${st.standNumber} · ${st.companyName}`,
-                        amountLabel: `${st.interactionsCount} interactions`,
+                        amountLabel: `${formatNumber(st.interactionsCount)} interactions`,
                         percent: totalInteractions ? (st.interactionsCount / totalInteractions) * 100 : 0,
                         hatchClass:
                           idx === 0
@@ -1223,8 +1233,8 @@ export function OrganiserOperationsPanel({
             <div className="lg:col-span-6">
               <DotMatrixActivityChart
                 title="Channel engagement mix"
-                heroValue={`${totalUniqueVisitors.toLocaleString()}`}
-                comparisonText={`${totalQrScans} QR scans · ${totalBookedMeetings} appointments`}
+                heroValue={`${formatNumber(totalUniqueVisitors)}`}
+                comparisonText={`${formatNumber(totalQrScans)} QR scans · ${formatNumber(totalBookedMeetings)} appointments`}
                 peakLabel={topStands[0] ? `Top: Stand ${topStands[0].standNumber}` : 'No activity yet'}
                 accent="cobalt"
                 columns={
@@ -1278,16 +1288,16 @@ export function OrganiserOperationsPanel({
                         </td>
                         <td className="py-2.5 px-3 font-medium text-[#111315]">{st.companyName}</td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#525866]">
-                          {st.uniqueVisitorsCount.toLocaleString()}
+                          {formatNumber(st.uniqueVisitorsCount)}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#525866]">
-                          {st.qrScansCount.toLocaleString()}
+                          {formatNumber(st.qrScansCount)}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#525866]">
-                          {st.appointmentsCount.toLocaleString()}
+                          {formatNumber(st.appointmentsCount)}
                         </td>
                         <td className="py-2.5 pl-3 text-right font-mono font-semibold tabular-nums text-[#111315]">
-                          {st.interactionsCount.toLocaleString()}
+                          {formatNumber(st.interactionsCount)}
                         </td>
                       </tr>
                     ))}

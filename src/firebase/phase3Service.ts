@@ -19,6 +19,12 @@ import {
 import { logCentralEmail } from './phase2Service';
 import { seedPhase4DemoData } from './phase4Service';
 import { seedPhase5DemoData } from './phase5Service';
+import {
+  formatDateRange,
+  formatMoney,
+  formatNumber,
+  formatPlural,
+} from '../utils/format';
 
 export type ExclusivesCategory =
   | 'Meeting furniture'
@@ -332,7 +338,7 @@ export async function upsertExclusivesProduct(params: {
       action: `${params.id ? 'Updated' : 'Created'} Exclusives SKU ${params.name}`,
       targetType: 'product',
       targetId: id,
-      details: `${params.category} · $${params.rentalPrice} · Stock ${params.totalStock} (${params.inventoryStatus})`,
+      details: `${params.category} · ${formatMoney(params.rentalPrice)} · Stock ${formatNumber(params.totalStock)} (${params.inventoryStatus})`,
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `exclusivesProducts/${id}`);
@@ -442,7 +448,7 @@ export async function placeRentalOrder(params: {
       recipientEmail: params.ownerEmail || 'exhibitor@example.com',
       recipientName: params.workspace.companyName,
       subject: `KAPT Exclusives Order ${orderNumber} confirmed (${params.exhibition.name})`,
-      bodyPreview: `Stand ${params.workspace.standNumber || 'TBD'} equipment reserved for ${params.exhibition.startDate} to ${params.exhibition.endDate}. Items: ${itemSummary}. Rental $${subtotal.toLocaleString()} + refundable deposit $${depositAmount.toLocaleString()}.`,
+      bodyPreview: `Stand ${params.workspace.standNumber || 'TBD'} equipment reserved for ${formatDateRange(params.exhibition.startDate, params.exhibition.endDate)}. Items: ${itemSummary}. Rental ${formatMoney(subtotal)} + refundable deposit ${formatMoney(depositAmount)}.`,
       triggerEvent: 'Rental order confirmation',
       exhibitionName: params.exhibition.name,
       actorUid: params.ownerUid,
@@ -721,7 +727,7 @@ export async function submitOrReviseQuotation(params: {
         recipientEmail: 'exhibitor-team@kapt-verified.com',
         recipientName: params.brief.companyName,
         subject: `New stand quotation received from ${params.partner.companyName}`,
-        bodyPreview: `${params.partner.companyName} submitted a quotation of $${safeAmount.toLocaleString()} (${params.deliveryDays} days delivery) for ${params.brief.standDimensions} at ${params.brief.exhibitionName}.`,
+        bodyPreview: `${params.partner.companyName} submitted a quotation of ${formatMoney(safeAmount)} (${formatPlural(params.deliveryDays, 'day')} delivery) for ${params.brief.standDimensions} at ${params.brief.exhibitionName}.`,
         triggerEvent: 'Stand quotation submitted',
         exhibitionName: params.brief.exhibitionName,
         actorUid: params.partnerUid,
@@ -819,7 +825,7 @@ export async function acceptQuotationAndCreateProject(params: {
       recipientEmail: params.actorEmail || 'partner@kapt-verified.com',
       recipientName: params.selectedQuotation.partnerName,
       subject: `Stand project awarded: ${params.brief.companyName} (${params.brief.exhibitionName})`,
-      bodyPreview: `Contract value $${contractValue.toLocaleString()}. Net builder proceeds $${builderNetProceeds.toLocaleString()} after 10% KAPT platform commission ($${commissionAmount.toLocaleString()}, invoice ${invoiceNumber}).`,
+      bodyPreview: `Contract value ${formatMoney(contractValue)}. Net builder proceeds ${formatMoney(builderNetProceeds)} after 10% KAPT platform commission (${formatMoney(commissionAmount)}, invoice ${invoiceNumber}).`,
       triggerEvent: 'Stand project awarded',
       exhibitionName: params.brief.exhibitionName,
       actorUid: params.actorUid,
@@ -936,7 +942,7 @@ export async function updateCommissionPaymentStatus(params: {
       action: `Commission ${params.commission.invoiceNumber} marked ${params.paymentStatus}`,
       targetType: 'commission',
       targetId: params.commission.id,
-      details: `${params.commission.partnerName} · $${params.commission.commissionAmount.toLocaleString()}${
+      details: `${params.commission.partnerName} · ${formatMoney(params.commission.commissionAmount)}${
         params.reason ? ` · Reason: ${params.reason}` : ''
       }`,
     });

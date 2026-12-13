@@ -467,6 +467,7 @@ export function SignatureDataVizSection() {
           <SteppedAreaChart
             title="Stand readiness"
             highlightValue="65%"
+            formatValue={(value) => `${value}%`}
             points={[
               { label: 'M-6', value: 18 },
               { label: 'M-4', value: 34 },

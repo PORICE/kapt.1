@@ -1,5 +1,6 @@
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
+import { formatDate, formatMoney, formatNumber, formatPlural } from '../utils/format';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Download,
@@ -257,8 +258,10 @@ export function ExhibitorLeadsPanel({
       setCsvText('');
       setShowCsvForm(false);
       setBannerMsg(
-        `Imported ${result.imported} lead(s)${
-          result.duplicatesSkipped > 0 ? ` (${result.duplicatesSkipped} duplicate email(s) skipped)` : ''
+        `Imported ${formatPlural(result.imported, 'lead')}${
+          result.duplicatesSkipped > 0
+            ? ` (${formatPlural(result.duplicatesSkipped, 'duplicate email')} skipped)`
+            : ''
         }.`
       );
       await onMutated();
@@ -311,27 +314,27 @@ export function ExhibitorLeadsPanel({
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Hot leads</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-            {stats.hotCount}
+            {formatNumber(stats.hotCount)}
           </div>
           <div className="text-[12px] text-[#6B7280] mt-1 tabular-nums">
-            ${stats.hotValue.toLocaleString()} priority value
+            {formatMoney(stats.hotValue)} priority value
           </div>
         </SurfaceCard>
 
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Stand QR & bookings</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-            {stats.qrOrBookingCount}
+            {formatNumber(stats.qrOrBookingCount)}
           </div>
           <div className="text-[12px] text-[#6B7280] mt-1">
-            {stats.qrCount} QR · {stats.bookedCount} booked
+            {formatNumber(stats.qrCount)} QR · {formatNumber(stats.bookedCount)} booked
           </div>
         </SurfaceCard>
 
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Est. Pipeline</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-            ${stats.pipeline.toLocaleString()}
+            {formatMoney(stats.pipeline)}
           </div>
           <div className="text-[12px] text-[#6B7280] mt-1">
             100% private to {workspace.companyName}
@@ -344,9 +347,9 @@ export function ExhibitorLeadsPanel({
         <div className="lg:col-span-7">
           <DotMatrixActivityChart
             title="Lead capture mix"
-            heroValue={`${stats.total}`}
-            comparisonText={`${stats.qrOrBookingCount} captured directly on floor`}
-            peakLabel={`${stats.hotCount} Hot · ${stats.warmCount} Warm`}
+            heroValue={`${formatNumber(stats.total)}`}
+            comparisonText={`${formatNumber(stats.qrOrBookingCount)} captured directly on floor`}
+            peakLabel={`${formatNumber(stats.hotCount)} Hot · ${formatNumber(stats.warmCount)} Warm`}
             columns={dotColumns}
             accent="emerald"
           />
@@ -355,24 +358,24 @@ export function ExhibitorLeadsPanel({
         <div className="lg:col-span-5">
           <HatchedBreakdownCard
             title="Qualification pipeline"
-            heroAmount={`$${stats.pipeline.toLocaleString()}`}
-            deltaLabel={`${stats.total} qualified contacts`}
+            heroAmount={formatMoney(stats.pipeline)}
+            deltaLabel={`${formatNumber(stats.total)} qualified contacts`}
             rows={[
               {
-                label: `Hot (${stats.hotCount})`,
-                amountLabel: `$${stats.hotValue.toLocaleString()}`,
+                label: `Hot (${formatNumber(stats.hotCount)})`,
+                amountLabel: formatMoney(stats.hotValue),
                 percent: stats.pipeline ? (stats.hotValue / stats.pipeline) * 100 : 0,
                 hatchClass: 'kapt-hatch-rose',
               },
               {
-                label: `Warm (${stats.warmCount})`,
-                amountLabel: `$${stats.warmValue.toLocaleString()}`,
+                label: `Warm (${formatNumber(stats.warmCount)})`,
+                amountLabel: formatMoney(stats.warmValue),
                 percent: stats.pipeline ? (stats.warmValue / stats.pipeline) * 100 : 0,
                 hatchClass: 'kapt-hatch-amber',
               },
               {
-                label: `Cold (${stats.coldCount})`,
-                amountLabel: `$${stats.coldValue.toLocaleString()}`,
+                label: `Cold (${formatNumber(stats.coldCount)})`,
+                amountLabel: formatMoney(stats.coldValue),
                 percent: stats.pipeline ? (stats.coldValue / stats.pipeline) * 100 : 0,
                 hatchClass: 'kapt-hatch-cobalt',
               },
@@ -584,7 +587,7 @@ export function ExhibitorLeadsPanel({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <SurfaceCard className="lg:col-span-7 space-y-4">
           <CardHeader
-            title={`Captured leads (${filteredLeads.length})`}
+            title={`Captured leads (${formatNumber(filteredLeads.length)})`}
             subtitle="Private company CRM queue. Neither the organiser nor other exhibitors can view these records."
           />
 
@@ -629,10 +632,10 @@ export function ExhibitorLeadsPanel({
 
                     <div className="text-right shrink-0">
                       <div className="font-mono text-[13px] font-semibold text-[#111315] tabular-nums">
-                        ${(lead.estimatedValue || 0).toLocaleString()}
+                        {formatMoney(lead.estimatedValue || 0)}
                       </div>
                       <div className="font-mono text-[12px] text-[#6B7280] tabular-nums">
-                        {lead.captureDay}
+                        {formatDate(lead.captureDay)}
                       </div>
                     </div>
                   </button>
@@ -684,7 +687,7 @@ export function ExhibitorLeadsPanel({
                   <span className="text-[#525866]">Consent scope</span>
                   <span className="inline-flex items-center gap-1 text-[#15803D] font-medium">
                     <ShieldCheck className="w-3.5 h-3.5" />
-                    Direct stand data share ({selectedLead.captureDay})
+                    Direct stand data share ({formatDate(selectedLead.captureDay)})
                   </span>
                 </div>
               </div>

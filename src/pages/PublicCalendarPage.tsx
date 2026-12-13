@@ -1,5 +1,12 @@
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
+import {
+  formatDate,
+  formatMonthBadge,
+  formatNumber,
+  formatPlural,
+  toMonthKey,
+} from '../utils/format';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Search,
@@ -114,18 +121,6 @@ function exhibitionIcs(ex: Exhibition): string {
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n');
-}
-
-function formatMonthDay(isoDate: string): { month: string; day: string; full: string } {
-  const parts = isoDate.split('-');
-  if (parts.length !== 3) return { month: 'TBD', day: '--', full: isoDate };
-  const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-  const monthIdx = Math.max(0, Math.min(11, Number(parts[1]) - 1));
-  return {
-    month: months[monthIdx] ?? 'TBD',
-    day: parts[2],
-    full: `${parts[2]} ${months[monthIdx]} ${parts[0]}`,
-  };
 }
 
 export function PublicCalendarPage({
@@ -424,14 +419,14 @@ export function PublicCalendarPage({
   const effectiveCalendarMonthKey =
     monthFilter !== 'All dates' && /^\d{4}-\d{2}$/.test(monthFilter)
       ? monthFilter
-      : calendarMonthKey || new Date().toISOString().slice(0, 7);
+      : calendarMonthKey || toMonthKey();
 
   // Initialise the calendar month from the first matching exhibition.
   useEffect(() => {
     if (calendarMonthKey) return;
     if (monthFilter !== 'All dates' && /^\d{4}-\d{2}$/.test(monthFilter)) return;
     const firstMonth = filteredExhibitions[0]?.startDate.slice(0, 7);
-    setCalendarMonthKey(firstMonth ?? new Date().toISOString().slice(0, 7));
+    setCalendarMonthKey(firstMonth ?? toMonthKey());
   }, [calendarMonthKey, filteredExhibitions, monthFilter]);
 
   /** Month-grid events: all public filters *except* the month restriction;
@@ -817,8 +812,8 @@ export function PublicCalendarPage({
   };
 
   if (selectedExhibition) {
-    const startFmt = formatMonthDay(selectedExhibition.startDate);
-    const endFmt = formatMonthDay(selectedExhibition.endDate);
+    const startFmt = formatMonthBadge(selectedExhibition.startDate);
+    const endFmt = formatMonthBadge(selectedExhibition.endDate);
     const standShareUrl = activeBookingProfile
       ? buildPublicStandUrl(
           selectedExhibition.id,
@@ -912,7 +907,7 @@ export function PublicCalendarPage({
               <div>
                 <div className="text-[12px] text-[#6B7280]">Expected exhibitors</div>
                 <div className="text-[14px] font-medium text-[#111315] mt-1 tabular-nums">
-                  {selectedExhibition.expectedExhibitors.toLocaleString()} companies
+                  {formatNumber(selectedExhibition.expectedExhibitors)} companies
                 </div>
               </div>
             </div>
@@ -1060,7 +1055,7 @@ export function PublicCalendarPage({
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2.5">
                   <span className="text-[12px] font-medium text-[#525866]">
-                    Participating exhibitor stands ({bookingProfiles.length})
+                    Participating exhibitor stands ({formatNumber(bookingProfiles.length)})
                   </span>
                   {visitorSession && (
                     <span className="text-[12px] text-[#15803D] font-medium">
@@ -1216,7 +1211,7 @@ export function PublicCalendarPage({
                               <span className="text-[#525866]">Date &amp; time</span>
                               <span className="max-w-[60%] break-words text-right font-mono text-[#111315]">
                                 {selectedDate && selectedTime
-                                  ? `${selectedDate} ${selectedTime}`
+                                  ? `${formatDate(selectedDate)} ${selectedTime}`
                                   : 'Not selected'}{' '}
                                 {timeZoneName}
                               </span>
@@ -1275,7 +1270,7 @@ export function PublicCalendarPage({
                                           : 'bg-white text-[#111315] border-[#E5E7EB] hover:border-[#111315]/40'
                                       }`}
                                     >
-                                      {d}
+                                      {formatDate(d)}
                                     </button>
                                   ))}
                                 </div>
@@ -1287,7 +1282,8 @@ export function PublicCalendarPage({
                                     Select open meeting time
                                   </span>
                                   <span className="text-[12px] text-[#6B7280] tabular-nums">
-                                    {bookedTimesForSelectedDate.size}/{activeBookingProfile.maxDailyBookings} booked on {selectedDate}
+                                    {bookedTimesForSelectedDate.size}/{activeBookingProfile.maxDailyBookings} booked on{' '}
+                                    {formatDate(selectedDate)}
                                   </span>
                                 </div>
                                 {/* Timezone */}
@@ -1298,7 +1294,7 @@ export function PublicCalendarPage({
                                 </p>
                                 {dailyCapReached ? (
                                   <div className="p-3 rounded-[10px] bg-[#FFFBEB] border border-[#FDE68A] text-[13px] text-[#B45309]">
-                                    Daily booking limit reached for {selectedDate}. Select another exhibition date above.
+                                    Daily booking limit reached for {formatDate(selectedDate)}. Select another exhibition date above.
                                   </div>
                                 ) : (
                                   <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
@@ -1499,7 +1495,7 @@ export function PublicCalendarPage({
                                 <div className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
                                   <dt className="text-[#525866]">Date &amp; time</dt>
                                   <dd className="max-w-[60%] text-right font-mono font-medium text-[#111315]">
-                                    {selectedDate} {selectedTime} {timeZoneName}
+                                    {formatDate(selectedDate)} {selectedTime} {timeZoneName}
                                   </dd>
                                 </div>
                                 <div className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">
@@ -1802,7 +1798,7 @@ export function PublicCalendarPage({
                         <div className="flex items-center justify-between gap-2">
                           <SemanticStatus tone="success" label="Appointment confirmed" />
                           <span className="font-mono text-[12px] font-medium tabular-nums text-[#111315]">
-                            {confirmedAppointment.slotDate} · {confirmedAppointment.slotTime}
+                            {formatDate(confirmedAppointment.slotDate)} · {confirmedAppointment.slotTime}
                           </span>
                         </div>
 
@@ -1849,7 +1845,7 @@ export function PublicCalendarPage({
                               {confirmedAppointment.companyName}
                             </div>
                             <div className="font-mono text-[#111315] tabular-nums">
-                              {confirmedAppointment.slotDate} · {confirmedAppointment.slotTime}
+                              {formatDate(confirmedAppointment.slotDate)} · {confirmedAppointment.slotTime}
                             </div>
                             <div>{confirmedAppointment.meetingLocation}</div>
                             <div>With {confirmedAppointment.assignedRep}</div>
@@ -1954,8 +1950,8 @@ export function PublicCalendarPage({
                 <div className="flex items-start justify-between gap-4 px-4 py-3">
                   <dt className="text-[#525866]">Dates</dt>
                   <dd className="max-w-[60%] text-right font-medium text-[#111315]">
-                    {formatMonthDay(activationReview.startDate).full} –{' '}
-                    {formatMonthDay(activationReview.endDate).full}
+                    {formatMonthBadge(activationReview.startDate).full} –{' '}
+                    {formatMonthBadge(activationReview.endDate).full}
                   </dd>
                 </div>
                 <div className="flex items-start justify-between gap-4 px-4 py-3">
@@ -2151,7 +2147,7 @@ export function PublicCalendarPage({
           </div>
           <div className="flex items-center gap-2 text-[13px] text-[#525866]">
             <span>
-              {filteredExhibitions.length} exhibition{filteredExhibitions.length === 1 ? '' : 's'}
+              {formatPlural(filteredExhibitions.length, 'exhibition')}
             </span>
             {activeFilterChips.map((chip) => (
               <button
@@ -2244,7 +2240,7 @@ export function PublicCalendarPage({
       ) : viewMode === 'list' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredExhibitions.map((ex) => {
-            const fmt = formatMonthDay(ex.startDate);
+            const fmt = formatMonthBadge(ex.startDate);
             return (
               <SurfaceCard
                 key={ex.id}
@@ -2268,7 +2264,7 @@ export function PublicCalendarPage({
                     <div className="text-right text-[12px] text-[#525866]">
                       <div>{ex.industry}</div>
                       <div className="text-[#6B7280] mt-0.5 tabular-nums">
-                        {ex.expectedExhibitors} exhibitors
+                        {formatNumber(ex.expectedExhibitors)} exhibitors
                       </div>
                     </div>
                   </div>

@@ -16,6 +16,7 @@ import {
 import { db, handleFirestoreError, OperationType } from './config';
 import { appendAuditLog, Exhibition, ExhibitorWorkspace } from './kaptService';
 import { logCentralEmail } from './phase2Service';
+import { formatDate, toIsoDate } from '../utils/format';
 
 export type AppointmentStatus =
   | 'Scheduled'
@@ -534,7 +535,7 @@ export async function bookAppointment(params: {
   const aptId = sanitizeId(`apt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
   const leadId = sanitizeId(`lead-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
   const passCode = `PASS-${Math.floor(1000 + Math.random() * 8999)}`;
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = toIsoDate();
 
   const appointment: Appointment = {
     id: aptId,
@@ -598,7 +599,12 @@ export async function bookAppointment(params: {
       estimatedValue: 0,
       assignedTo: appointment.assignedRep,
       followUpDate: appointment.slotDate,
-      notes: clamp(params.notes ? `Booking note: ${params.notes}` : `Booked ${appointment.slotDate} ${appointment.slotTime} (${passCode})`, 600),
+      notes: clamp(
+        params.notes
+          ? `Booking note: ${params.notes}`
+          : `Booked ${formatDate(appointment.slotDate)} ${appointment.slotTime} (${passCode})`,
+        600
+      ),
       consentGranted: true,
       captureDay: todayIso,
       createdAt: serverTimestamp(),
@@ -625,7 +631,7 @@ export async function bookAppointment(params: {
         senderIdentity: 'notifications@kapt.com',
         recipientEmail: appointment.visitorEmail,
         recipientName: appointment.visitorName,
-        subject: `Stand meeting confirmed with ${appointment.companyName} (${appointment.slotDate} · ${appointment.slotTime})`,
+        subject: `Stand meeting confirmed with ${appointment.companyName} (${formatDate(appointment.slotDate)} · ${appointment.slotTime})`,
         bodyPreview: `Stand ${appointment.standNumber} (${appointment.meetingLocation}) at ${appointment.exhibitionName}. Check-in pass: ${passCode}. Representative: ${appointment.assignedRep}.`,
         triggerEvent: 'Appointment confirmed',
         exhibitionName: appointment.exhibitionName,
@@ -725,7 +731,7 @@ export async function recordQrLeadCheckIn(params: {
 }): Promise<string> {
   const wsId = sanitizeId(params.profile.workspaceId);
   const leadId = sanitizeId(`qr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = toIsoDate();
 
   try {
     await setDoc(doc(db, 'workspaces', wsId, 'leads', leadId), {
@@ -806,7 +812,7 @@ export async function createManualLead(params: {
 
   const wsId = sanitizeId(params.workspace.id);
   const leadId = sanitizeId(`lead-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = toIsoDate();
 
   try {
     await setDoc(doc(db, 'workspaces', wsId, 'leads', leadId), {
@@ -870,7 +876,7 @@ export async function bulkImportLeadsCsv(params: {
   }
 
   const wsId = sanitizeId(params.workspace.id);
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = toIsoDate();
   const batch = writeBatch(db);
 
   for (let i = 0; i < uniqueRows.length; i++) {

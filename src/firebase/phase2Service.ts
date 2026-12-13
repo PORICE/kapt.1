@@ -16,6 +16,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './config';
 import { appendAuditLog, Exhibition } from './kaptService';
+import { formatDate, formatMoney, formatPlural } from '../utils/format';
 
 export type SenderIdentity =
   | 'hello@kapt.com'
@@ -326,7 +327,7 @@ export async function purchaseLicenceBatch(params: {
       recipientEmail: params.organiserEmail || 'organiser@example.com',
       recipientName: params.organiserName,
       subject: `Licence invoice ${invoiceNumber} issued for ${params.exhibition.name}`,
-      bodyPreview: `${licenceQuantity} exhibitor licences (${batches} batch). Gross $${grossAmount.toLocaleString()} · KAPT payable $${kaptShareAmount.toLocaleString()} · Organiser 20% share $${organiserShareAmount.toLocaleString()}. Settlement due by ${paymentDeadline}.`,
+      bodyPreview: `${formatPlural(licenceQuantity, 'exhibitor licence')} (${formatPlural(batches, 'batch')}). Gross ${formatMoney(grossAmount)} · KAPT payable ${formatMoney(kaptShareAmount)} · Organiser 20% share ${formatMoney(organiserShareAmount)}. Settlement due by ${formatDate(paymentDeadline)}.`,
       triggerEvent: 'Licence invoice issued',
       exhibitionName: params.exhibition.name,
       actorUid: params.organiserUid,
@@ -383,7 +384,7 @@ export async function updateLicenceBatchPaymentStatus(params: {
       action: `Invoice ${params.batch.invoiceNumber} marked ${params.paymentStatus}`,
       targetType: 'licenceBatch',
       targetId: id,
-      details: `${params.batch.exhibitionName} · $${params.batch.kaptShareAmount.toLocaleString()} KAPT share${
+      details: `${params.batch.exhibitionName} · ${formatMoney(params.batch.kaptShareAmount)} KAPT share${
         params.reason ? ` · Reason: ${params.reason}` : ''
       }`,
     });

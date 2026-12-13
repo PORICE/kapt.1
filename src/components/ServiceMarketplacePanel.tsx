@@ -1,5 +1,6 @@
 import { notify, useConfirm } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
+import { formatMoneyCode } from '../utils/format';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { onSnapshot } from 'firebase/firestore';
@@ -132,7 +133,7 @@ function QuoteRequestList({
               <p className="whitespace-pre-wrap break-words text-sm text-[#525866]">{request.details}</p>
               {request.quote && (
                 <div className="rounded-xl bg-[#F6F7F9] p-3 text-sm">
-                  <p className="font-semibold">{request.quote.currency} {request.quote.amount.toLocaleString()}</p>
+                  <p className="font-semibold">{formatMoneyCode(request.quote.amount, request.quote.currency)}</p>
                   <p className="mt-1 whitespace-pre-wrap break-words text-[#525866]">{request.quote.terms}</p>
                 </div>
               )}

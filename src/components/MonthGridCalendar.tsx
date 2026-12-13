@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { Exhibition } from '../firebase/kaptService';
+import { formatMonthName, toIsoDate, toMonthKey } from '../utils/format';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -18,16 +19,6 @@ function shiftMonthKey(key: string, delta: number): string {
   return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-function monthLabel(key: string): string {
-  const [year, month] = key.split('-').map(Number);
-  if (!year || !month) return key;
-  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(undefined, {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-}
-
 export function MonthGridCalendar({
   exhibitions,
   monthKey,
@@ -42,7 +33,7 @@ export function MonthGridCalendar({
 }) {
   const safeKey = /^\d{4}-\d{2}$/.test(monthKey)
     ? monthKey
-    : new Date().toISOString().slice(0, 7);
+    : toMonthKey();
   const [year, month] = safeKey.split('-').map(Number);
 
   const firstWeekday = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7; // Monday start
@@ -85,7 +76,7 @@ export function MonthGridCalendar({
     else cells.push({ date: isoOf(year, month, dayNumber), day: dayNumber, inMonth: true });
   }
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = toIsoDate();
 
   return (
     <div className="rounded-[16px] border border-[#E5E7EB] bg-white p-4 sm:p-5">
@@ -109,7 +100,7 @@ export function MonthGridCalendar({
           </button>
           <button
             type="button"
-            onClick={() => onMonthKeyChange(new Date().toISOString().slice(0, 7))}
+            onClick={() => onMonthKeyChange(toMonthKey())}
             className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-[#E5E7EB] bg-white px-3 text-[12px] font-medium text-[#111315] hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -117,7 +108,7 @@ export function MonthGridCalendar({
           </button>
         </div>
         <h2 className="font-display text-[17px] font-semibold text-[#111315]" aria-live="polite">
-          {monthLabel(safeKey)}
+          {formatMonthName(safeKey)}
         </h2>
       </div>
 
@@ -135,7 +126,7 @@ export function MonthGridCalendar({
           </div>
           <div
             role="grid"
-            aria-label={`Exhibitions in ${monthLabel(safeKey)}`}
+            aria-label={`Exhibitions in ${formatMonthName(safeKey)}`}
             className="grid grid-cols-7 gap-px rounded-b-[12px] bg-[#E5E7EB]"
           >
             {cells.map((cell, index) =>

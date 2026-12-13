@@ -21,7 +21,7 @@ import {
   listPendingInvitationsForEmail,
 } from '../firebase/phase2Service';
 import { Button, CardHeader, Drawer, Field, SurfaceCard, fieldControlProps } from '../design-system/components/Primitives';
-import { normaliseUrl } from '../utils/format';
+import { formatDate, normaliseUrl, toIsoDate } from '../utils/format';
 import { OrganiserOperationsPanel, OrganiserTab } from '../components/OrganiserOperationsPanel';
 import { ExhibitorPlanWorkspace, ExhibitorTab } from '../components/ExhibitorPlanWorkspace';
 import { PartnerDashboardPanel, PartnerTab } from '../components/PartnerDashboardPanel';
@@ -119,7 +119,7 @@ export function RoleWorkspacePage({
     expectedExhibitors !== '250' ||
     primaryColor !== '#1D4ED8';
 
-  const todayIso = () => new Date().toISOString().slice(0, 10);
+  const todayIso = () => toIsoDate();
 
   const validateCreateEvent = (): Record<string, string> => {
     const errs: Record<string, string> = {};
@@ -715,7 +715,7 @@ export function RoleWorkspacePage({
                   >
                     {publicExhibitions.map((ex) => (
                       <option key={ex.id} value={ex.id}>
-                        {ex.name} ({ex.city} · {ex.startDate})
+                        {ex.name} ({ex.city} · {formatDate(ex.startDate)})
                       </option>
                     ))}
                   </select>

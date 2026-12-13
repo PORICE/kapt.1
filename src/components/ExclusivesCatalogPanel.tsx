@@ -1,5 +1,6 @@
 import { notify, useConfirm } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
+import { formatDateRange, formatMoney, formatNumber, formatPercent, formatPlural } from '../utils/format';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ShoppingBag,
@@ -170,7 +171,7 @@ export function ExclusivesCatalogPanel({
     const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
     const result = await confirm({
       title: 'Confirm rental checkout',
-      description: `Confirm ordering ${itemCount} rental item${itemCount === 1 ? '' : 's'}? A 20% deposit totalling $${depositAmount.toLocaleString()} will be invoiced; balance settles against your exhibition ledger.`,
+      description: `Confirm ordering ${formatPlural(itemCount, 'rental item')}? A 20% deposit totalling ${formatMoney(depositAmount)} will be invoiced; balance settles against your exhibition ledger.`,
       confirmLabel: 'Confirm order',
     });
     if (!result.confirmed) return;
@@ -217,7 +218,7 @@ export function ExclusivesCatalogPanel({
       <SurfaceCard>
         <CardHeader
           title="KAPT Exclusives Rental Packages"
-          subtitle={`Date-locked availability for ${startDate} to ${endDate} · Delivered directly to Stand ${workspace.standNumber || 'TBD'}.`}
+          subtitle={`Date-locked availability for ${formatDateRange(startDate, endDate)} · Delivered directly to Stand ${workspace.standNumber || 'TBD'}.`}
         />
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {RENTAL_PACKAGES.map((pkg) => {
@@ -241,7 +242,7 @@ export function ExclusivesCatalogPanel({
                       {pkg.name}
                     </span>
                     <span className="font-mono text-[12px] font-semibold text-[#15803D]">
-                      Save {pkg.bundleDiscountPct}%
+                      Save {formatPercent(pkg.bundleDiscountPct)}
                     </span>
                   </div>
                   <p className="text-[12px] text-[#525866] mt-1.5 leading-relaxed">{pkg.subtitle}</p>
@@ -250,7 +251,7 @@ export function ExclusivesCatalogPanel({
                 <div className="flex items-center justify-between pt-3 border-t border-[#E5E7EB]/80">
                   <div>
                     <span className="font-mono text-[18px] font-semibold text-[#111315] tabular-nums">
-                      ${bundlePrice.toLocaleString()}
+                      {formatMoney(bundlePrice)}
                     </span>
                     <span className="text-[12px] text-[#6B7280] ml-1.5">/ event</span>
                   </div>
@@ -280,7 +281,7 @@ export function ExclusivesCatalogPanel({
               </h2>
               <p className="text-[12px] text-[#525866] mt-0.5 flex items-center gap-1.5 tabular-nums">
                 <Calendar className="w-3.5 h-3.5" />
-                Live stock checked against overlapping bookings for {startDate} → {endDate}
+                Live stock checked against overlapping bookings for {formatDateRange(startDate, endDate)}
               </p>
             </div>
             <div className="relative w-full sm:w-56">
@@ -341,7 +342,7 @@ export function ExclusivesCatalogPanel({
                         </span>
                         <SemanticStatus
                           tone={avail > 2 ? 'success' : avail > 0 ? 'warning' : 'danger'}
-                          label={avail > 0 ? `${avail} available` : 'Unavailable'}
+                          label={avail > 0 ? `${formatNumber(avail)} available` : 'Unavailable'}
                         />
                       </div>
                       <h3 className="font-display text-[15px] font-semibold text-[#111315] mt-1.5">
@@ -358,7 +359,7 @@ export function ExclusivesCatalogPanel({
                     <div className="pt-3 border-t border-[#F2F4F7] flex items-center justify-between gap-2">
                       <div>
                         <span className="font-mono text-[17px] font-semibold text-[#111315] tabular-nums">
-                          ${product.rentalPrice.toLocaleString()}
+                          {formatMoney(product.rentalPrice)}
                         </span>
                         <span className="text-[12px] text-[#6B7280] ml-1">/ event</span>
                       </div>
@@ -369,7 +370,7 @@ export function ExclusivesCatalogPanel({
                         onClick={() => addToCart(product)}
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        {inCartQty > 0 ? `Add (${inCartQty} in cart)` : 'Add'}
+                        {inCartQty > 0 ? `Add (${formatNumber(inCartQty)} in cart)` : 'Add'}
                       </Button>
                     </div>
                   </div>
@@ -402,7 +403,7 @@ export function ExclusivesCatalogPanel({
             <>
               {selectedPackageName && (
                 <div className="text-[12px] font-medium text-[#15803D] bg-[#F0FDF4] px-3 py-1.5 rounded-[8px]">
-                  {selectedPackageName} applied (-{activePkgSpec?.bundleDiscountPct}%)
+                  {selectedPackageName} applied (-{formatPercent(activePkgSpec?.bundleDiscountPct ?? 0)})
                 </div>
               )}
 
@@ -412,7 +413,7 @@ export function ExclusivesCatalogPanel({
                     <div className="min-w-0">
                       <div className="font-medium text-[#111315] truncate">{entry.product.name}</div>
                       <div className="font-mono text-[12px] text-[#525866] tabular-nums">
-                        ${entry.product.rentalPrice.toLocaleString()} × {entry.quantity}
+                        {formatMoney(entry.product.rentalPrice)} × {entry.quantity}
                       </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
@@ -452,19 +453,19 @@ export function ExclusivesCatalogPanel({
                 <div className="flex justify-between text-[#525866]">
                   <span>Rental subtotal</span>
                   <span className="font-mono tabular-nums text-[#111315]">
-                    ${subtotal.toLocaleString()}
+                    {formatMoney(subtotal)}
                   </span>
                 </div>
                 <div className="flex justify-between text-[#525866]">
                   <span>Refundable security deposit (20%)</span>
                   <span className="font-mono tabular-nums text-[#111315]">
-                    ${depositAmount.toLocaleString()}
+                    {formatMoney(depositAmount)}
                   </span>
                 </div>
                 <div className="flex justify-between font-semibold text-[#111315] pt-2 border-t border-[#F2F4F7]">
                   <span>Total commitment</span>
                   <span className="font-mono text-[16px] tabular-nums">
-                    ${totalPayable.toLocaleString()}
+                    {formatMoney(totalPayable)}
                   </span>
                 </div>
               </div>
@@ -506,7 +507,7 @@ export function ExclusivesCatalogPanel({
                       <span className="text-[12px] text-[#525866]">· {ord.packageName}</span>
                     )}
                     <span className="text-[12px] text-[#6B7280] tabular-nums">
-                      · Stand {ord.standNumber} · {ord.startDate} → {ord.endDate}
+                      · Stand {ord.standNumber} · {formatDateRange(ord.startDate, ord.endDate)}
                     </span>
                   </div>
                   <div className="text-[13px] text-[#525866]">{ord.itemSummary}</div>
@@ -518,10 +519,10 @@ export function ExclusivesCatalogPanel({
                 <div className="flex items-center gap-3 shrink-0">
                   <div className="text-right">
                     <div className="font-mono font-semibold text-[#111315] tabular-nums">
-                      ${ord.totalAmount.toLocaleString()}
+                      {formatMoney(ord.totalAmount)}
                     </div>
                     <div className="text-[12px] text-[#6B7280] tabular-nums">
-                      incl. ${ord.depositAmount.toLocaleString()} deposit
+                      incl. {formatMoney(ord.depositAmount)} deposit
                     </div>
                   </div>
                   <SemanticStatus

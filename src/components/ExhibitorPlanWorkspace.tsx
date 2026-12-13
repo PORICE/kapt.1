@@ -1,5 +1,12 @@
 import { notify, useConfirm } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
+import {
+  formatDate,
+  formatMoney,
+  formatNumber,
+  formatPercent,
+  formatPlural,
+} from '../utils/format';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckSquare,
@@ -464,24 +471,24 @@ export function ExhibitorPlanWorkspace({
   const insightSlides = [
     {
       kicker: 'Readiness',
-      metric: `${readiness}%`,
+      metric: formatPercent(readiness),
       headline:
         openTasks.length === 0
           ? 'All tracked exhibition tasks are complete'
-          : `${openTasks.length} preparation milestone${openTasks.length === 1 ? '' : 's'} remaining`,
-      detail: `${completedTasksCount} of ${tasks.length} checklist items signed off for Stand ${workspace.standNumber || 'TBD'}.`,
+          : `${formatPlural(openTasks.length, 'preparation milestone')} remaining`,
+      detail: `${formatNumber(completedTasksCount)} of ${formatNumber(tasks.length)} checklist items signed off for Stand ${workspace.standNumber || 'TBD'}.`,
     },
     {
       kicker: 'Stand engagement',
-      metric: `${leads.length} leads`,
-      headline: `${scheduledMeetingsCount} stand meeting${scheduledMeetingsCount === 1 ? '' : 's'} · ${hotLeadsCount} Hot`,
-      detail: `$${leadPipelineTotal.toLocaleString()} estimated pipeline recorded exclusively in this workspace.`,
+      metric: `${formatNumber(leads.length)} leads`,
+      headline: `${formatPlural(scheduledMeetingsCount, 'stand meeting')} · ${formatNumber(hotLeadsCount)} Hot`,
+      detail: `${formatMoney(leadPipelineTotal)} estimated pipeline recorded exclusively in this workspace.`,
     },
     {
       kicker: 'Budget headroom',
-      metric: `$${remainingBudget.toLocaleString()}`,
-      headline: `${committedPct}% of $${plannedBudget.toLocaleString()} cap committed`,
-      detail: `${workspaceRentals.length} Exclusives rental order${workspaceRentals.length === 1 ? '' : 's'} ($${exclusivesTotal.toLocaleString()}) linked to this show.`,
+      metric: formatMoney(remainingBudget),
+      headline: `${formatPercent(committedPct)} of ${formatMoney(plannedBudget)} cap committed`,
+      detail: `${formatPlural(workspaceRentals.length, 'Exclusives rental order')} (${formatMoney(exclusivesTotal)}) linked to this show.`,
     },
   ];
 
@@ -607,7 +614,7 @@ export function ExhibitorPlanWorkspace({
                   <div className="text-left md:text-right">
                     <div className="text-[12px] text-white/80">Readiness</div>
                     <div className="font-display text-[28px] font-semibold tabular-nums leading-none mt-1">
-                      {readiness}%
+                      {formatPercent(readiness)}
                     </div>
                   </div>
                   <div className="w-32">
@@ -630,40 +637,40 @@ export function ExhibitorPlanWorkspace({
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Checklist</div>
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    {completedTasksCount}/{tasks.length}
+                    {formatNumber(completedTasksCount)}/{formatNumber(tasks.length)}
                   </div>
                   <div className="text-[12px] text-[#6B7280] mt-1 tabular-nums">
-                    {readiness}% ready
+                    {formatPercent(readiness)} ready
                   </div>
                 </SurfaceCard>
 
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Committed</div>
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    ${totalCommitted.toLocaleString()}
+                    {formatMoney(totalCommitted)}
                   </div>
                   <div className="text-[12px] text-[#6B7280] mt-1 tabular-nums">
-                    of ${plannedBudget.toLocaleString()} cap
+                    of {formatMoney(plannedBudget)} cap
                   </div>
                 </SurfaceCard>
 
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Exclusives</div>
                   <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    {workspaceRentals.length}
+                    {formatNumber(workspaceRentals.length)}
                   </div>
                   <div className="text-[12px] text-[#6B7280] mt-1 tabular-nums">
-                    ${exclusivesTotal.toLocaleString()} rented
+                    {formatMoney(exclusivesTotal)} rented
                   </div>
                 </SurfaceCard>
 
                 <SurfaceCard padding="p-4">
                   <div className="text-[12px] text-[#525866]">Stand Build</div>
                   <div className="font-display text-[22px] font-semibold tabular-nums text-[#111315] mt-2 truncate">
-                    {activeProject ? activeProject.stage : `${workspaceQuotes.length} quotes`}
+                    {activeProject ? activeProject.stage : `${formatNumber(workspaceQuotes.length)} quotes`}
                   </div>
                   <div className="text-[12px] text-[#6B7280] mt-1 truncate">
-                    {activeProject ? activeProject.partnerName : `${workspaceBriefs.length} brief(s) active`}
+                    {activeProject ? activeProject.partnerName : `${formatPlural(workspaceBriefs.length, 'brief')} active`}
                   </div>
                 </SurfaceCard>
               </div>
@@ -697,7 +704,7 @@ export function ExhibitorPlanWorkspace({
                     </div>
                     <div className="text-[12px] text-[#525866]">
                       {workspaceQuotes.length > 0
-                        ? `${workspaceQuotes.length} proposal(s) ready`
+                        ? `${formatPlural(workspaceQuotes.length, 'proposal')} ready`
                         : 'Submit stand brief'}
                     </div>
                   </button>
@@ -710,7 +717,7 @@ export function ExhibitorPlanWorkspace({
                     <CalendarClock className="w-4 h-4 text-[#111315]" />
                     <div className="text-[13px] font-semibold text-[#111315]">Connect & QR</div>
                     <div className="text-[12px] text-[#525866]">
-                      {scheduledMeetingsCount} meeting(s) scheduled
+                      {formatPlural(scheduledMeetingsCount, 'meeting')} scheduled
                     </div>
                   </button>
 
@@ -722,7 +729,7 @@ export function ExhibitorPlanWorkspace({
                     <Contact2 className="w-4 h-4 text-[#111315]" />
                     <div className="text-[13px] font-semibold text-[#111315]">Leads CRM</div>
                     <div className="text-[12px] text-[#525866]">
-                      {leads.length} captured · {hotLeadsCount} Hot
+                      {formatNumber(leads.length)} captured · {formatNumber(hotLeadsCount)} Hot
                     </div>
                   </button>
                 </div>
@@ -732,12 +739,12 @@ export function ExhibitorPlanWorkspace({
             <div className="lg:col-span-5">
               <HatchedBreakdownCard
                 title="Committed expenditure"
-                heroAmount={`$${totalCommitted.toLocaleString()}`}
-                deltaLabel={`${committedPct}% of $${plannedBudget.toLocaleString()}`}
+                heroAmount={formatMoney(totalCommitted)}
+                deltaLabel={`${formatPercent(committedPct)} of ${formatMoney(plannedBudget)}`}
                 rows={[
                   {
                     label: 'Exhibition space',
-                    amountLabel: `$${(categoryTotals.get('Exhibition space') ?? 0).toLocaleString()}`,
+                    amountLabel: formatMoney(categoryTotals.get('Exhibition space') ?? 0),
                     percent: plannedBudget
                       ? ((categoryTotals.get('Exhibition space') ?? 0) / plannedBudget) * 100
                       : 0,
@@ -745,7 +752,7 @@ export function ExhibitorPlanWorkspace({
                   },
                   {
                     label: 'Stand construction',
-                    amountLabel: `$${(categoryTotals.get('Stand construction') ?? 0).toLocaleString()}`,
+                    amountLabel: formatMoney(categoryTotals.get('Stand construction') ?? 0),
                     percent: plannedBudget
                       ? ((categoryTotals.get('Stand construction') ?? 0) / plannedBudget) * 100
                       : 0,
@@ -753,11 +760,11 @@ export function ExhibitorPlanWorkspace({
                   },
                   {
                     label: 'Equipment rentals & other',
-                    amountLabel: `$${(
+                    amountLabel: formatMoney(
                       (categoryTotals.get('Equipment rentals') ?? 0) +
-                      (categoryTotals.get('Travel and accommodation') ?? 0) +
-                      (categoryTotals.get('Other expenses') ?? 0)
-                    ).toLocaleString()}`,
+                        (categoryTotals.get('Travel and accommodation') ?? 0) +
+                        (categoryTotals.get('Other expenses') ?? 0)
+                    ),
                     percent: plannedBudget
                       ? (((categoryTotals.get('Equipment rentals') ?? 0) +
                           (categoryTotals.get('Travel and accommodation') ?? 0) +
@@ -819,7 +826,7 @@ export function ExhibitorPlanWorkspace({
                             {t.title}
                           </div>
                           <div className="text-[12px] text-[#525866]">
-                            {t.category} · Due {t.dueDate}
+                            {t.category} · Due {formatDate(t.dueDate)}
                           </div>
                         </div>
                       </div>
@@ -909,7 +916,7 @@ export function ExhibitorPlanWorkspace({
                           {t.title}
                         </div>
                         <div className="text-[12px] text-[#525866]">
-                          {t.category} · {t.assignee} · Due {t.dueDate}
+                          {t.category} · {t.assignee} · Due {formatDate(t.dueDate)}
                         </div>
                       </div>
                     </button>
@@ -956,12 +963,12 @@ export function ExhibitorPlanWorkspace({
           <div className="lg:col-span-5 space-y-6">
             <HatchedBreakdownCard
               title="Committed expenditure"
-              heroAmount={`$${totalCommitted.toLocaleString()}`}
-              deltaLabel={`${committedPct}% of $${plannedBudget.toLocaleString()}`}
+              heroAmount={formatMoney(totalCommitted)}
+              deltaLabel={`${formatPercent(committedPct)} of ${formatMoney(plannedBudget)}`}
               rows={[
                 {
                   label: 'Exhibition space',
-                  amountLabel: `$${(categoryTotals.get('Exhibition space') ?? 0).toLocaleString()}`,
+                  amountLabel: formatMoney(categoryTotals.get('Exhibition space') ?? 0),
                   percent: plannedBudget
                     ? ((categoryTotals.get('Exhibition space') ?? 0) / plannedBudget) * 100
                     : 0,
@@ -969,7 +976,7 @@ export function ExhibitorPlanWorkspace({
                 },
                 {
                   label: 'Stand construction',
-                  amountLabel: `$${(categoryTotals.get('Stand construction') ?? 0).toLocaleString()}`,
+                  amountLabel: formatMoney(categoryTotals.get('Stand construction') ?? 0),
                   percent: plannedBudget
                     ? ((categoryTotals.get('Stand construction') ?? 0) / plannedBudget) * 100
                     : 0,
@@ -977,11 +984,11 @@ export function ExhibitorPlanWorkspace({
                 },
                 {
                   label: 'Equipment rentals & other',
-                  amountLabel: `$${(
+                  amountLabel: formatMoney(
                     (categoryTotals.get('Equipment rentals') ?? 0) +
-                    (categoryTotals.get('Travel and accommodation') ?? 0) +
-                    (categoryTotals.get('Other expenses') ?? 0)
-                  ).toLocaleString()}`,
+                      (categoryTotals.get('Travel and accommodation') ?? 0) +
+                      (categoryTotals.get('Other expenses') ?? 0)
+                  ),
                   percent: plannedBudget
                     ? (((categoryTotals.get('Equipment rentals') ?? 0) +
                         (categoryTotals.get('Travel and accommodation') ?? 0) +
@@ -998,13 +1005,13 @@ export function ExhibitorPlanWorkspace({
               <div className="flex items-center justify-between text-[13px]">
                 <span className="text-[#525866]">Remaining planned budget</span>
                 <span className="font-mono font-semibold text-[#111315] tabular-nums">
-                  ${remainingBudget.toLocaleString()}
+                  {formatMoney(remainingBudget)}
                 </span>
               </div>
               <div className="flex items-center justify-between text-[13px]">
                 <span className="text-[#525866]">Actual paid to date</span>
                 <span className="font-mono text-[#111315] tabular-nums">
-                  ${totalActual.toLocaleString()} (Est. ${totalEstimated.toLocaleString()})
+                  {formatMoney(totalActual)} (Est. {formatMoney(totalEstimated)})
                 </span>
               </div>
               <div className="pt-2 flex items-center gap-2">
@@ -1087,7 +1094,7 @@ export function ExhibitorPlanWorkspace({
                         <td className="py-2.5 pr-3 font-medium text-[#111315]">{ex.title}</td>
                         <td className="py-2.5 px-3 text-[#525866]">{ex.category}</td>
                         <td className="py-2.5 px-3 text-right font-mono text-[#111315] tabular-nums">
-                          ${ex.committedAmount.toLocaleString()}
+                          {formatMoney(ex.committedAmount)}
                         </td>
                         <td className="py-2.5 pl-3 text-right">
                           <button

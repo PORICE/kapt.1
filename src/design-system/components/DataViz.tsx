@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { SurfaceCard } from './Primitives';
+import { formatNumber, formatPercent } from '../../utils/format';
 
 /**
  * Accessible chart primitives.
@@ -296,13 +297,15 @@ export function HatchedBreakdownCard({
               <span className="text-[#525866]">{row.label}</span>
               <span className="flex items-center gap-2 font-medium text-[#111315] tabular-nums">
                 {row.amountLabel}
-                <span className="text-[12px] font-normal text-[#6B7280] tabular-nums">{row.percent}%</span>
+                <span className="text-[12px] font-normal text-[#6B7280] tabular-nums">
+                  {formatPercent(row.percent)}
+                </span>
               </span>
             </div>
             <div
               className="h-[10px] w-full bg-[#F2F4F7] rounded-[6px] overflow-hidden"
               role="img"
-              aria-label={`${row.label}: ${row.amountLabel}, ${row.percent}% of total`}
+              aria-label={`${row.label}: ${row.amountLabel}, ${formatPercent(row.percent)} of total`}
             >
               <div
                 style={{ width: `${Math.min(100, Math.max(6, row.percent))}%` }}
@@ -325,7 +328,7 @@ export function HatchedBreakdownCard({
         rows={rows.map((row) => ({
           label: row.label,
           amount: row.amountLabel,
-          percent: `${row.percent}%`,
+          percent: formatPercent(row.percent),
         }))}
       />
     </SurfaceCard>
@@ -346,6 +349,7 @@ export function DotMatrixActivityChart({
   peakLabel,
   columns,
   accent = 'emerald',
+  formatValue = formatNumber,
 }: {
   title: string;
   heroValue: string;
@@ -353,6 +357,7 @@ export function DotMatrixActivityChart({
   peakLabel: string;
   columns: DotColumn[];
   accent?: 'emerald' | 'cobalt';
+  formatValue?: (value: number) => string;
 }) {
   const [activeLabel, setActiveLabel] = useState<string | null>(null);
   const maxDots = 6;
@@ -371,7 +376,7 @@ export function DotMatrixActivityChart({
           {title}
         </h3>
         <span className="text-[12px] font-medium text-[#525866] tabular-nums">
-          {activeColumn ? `${activeColumn.label}: ${activeColumn.count}` : peakLabel}
+          {activeColumn ? `${activeColumn.label}: ${formatValue(activeColumn.count)}` : peakLabel}
         </span>
       </div>
 
@@ -427,7 +432,7 @@ export function DotMatrixActivityChart({
       <p id={summaryId} aria-live="polite" className="mt-3 text-[12px] text-[#525866]">
         <span className="font-medium text-[#111315]">{title}</span>: {heroValue}. {comparisonText}.{' '}
         {activeColumn
-          ? `Selected ${activeColumn.label}: ${activeColumn.count}.`
+          ? `Selected ${activeColumn.label}: ${formatValue(activeColumn.count)}.`
           : `Peak ${peakLabel}.`}
       </p>
 
@@ -438,7 +443,7 @@ export function DotMatrixActivityChart({
           { key: 'period', label: 'Period' },
           { key: 'count', label: 'Count', align: 'right' },
         ]}
-        rows={columns.map((col) => ({ period: col.label, count: col.count }))}
+        rows={columns.map((col) => ({ period: col.label, count: formatValue(col.count) }))}
       />
     </SurfaceCard>
   );
@@ -448,10 +453,12 @@ export function SteppedAreaChart({
   title,
   highlightValue,
   points,
+  formatValue = formatNumber,
 }: {
   title: string;
   highlightValue: string;
   points: { label: string; value: number }[];
+  formatValue?: (value: number) => string;
 }) {
   const width = 260;
   const height = 128;
@@ -496,8 +503,8 @@ export function SteppedAreaChart({
           aria-labelledby={`${headingId}-chart-label`}
         >
           <title id={`${headingId}-chart-label`}>
-            {title}. {points.map((point) => `${point.label}: ${point.value}`).join('. ')}. Peak {peak.label} at{' '}
-            {peak.value}.
+            {title}. {points.map((point) => `${point.label}: ${formatValue(point.value)}`).join('. ')}. Peak{' '}
+            {peak.label} at {formatValue(peak.value)}.
           </title>
           <defs>
             <pattern id="kapt-rose-stripes" width="6" height="6" patternUnits="userSpaceOnUse">
@@ -517,7 +524,8 @@ export function SteppedAreaChart({
       </div>
 
       <p aria-live="polite" className="mt-2 text-[12px] text-[#525866]">
-        <span className="font-medium text-[#111315]">{title}</span>: {highlightValue}. Peak {peak.label} at {peak.value}.
+        <span className="font-medium text-[#111315]">{title}</span>: {highlightValue}. Peak {peak.label} at{' '}
+        {formatValue(peak.value)}.
       </p>
 
       <ChartDataTable
@@ -527,7 +535,7 @@ export function SteppedAreaChart({
           { key: 'period', label: 'Period' },
           { key: 'value', label: 'Value', align: 'right' },
         ]}
-        rows={points.map((point) => ({ period: point.label, value: point.value }))}
+        rows={points.map((point) => ({ period: point.label, value: formatValue(point.value) }))}
       />
     </SurfaceCard>
   );

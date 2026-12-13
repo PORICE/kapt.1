@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Download, Filter, Search, Trash2 } from 'lucide-react';
 import { notify, useConfirm } from './Feedback';
 import { Drawer } from './Primitives';
+import { formatNumber, formatPlural } from '../../utils/format';
 
 /**
  * Reusable admin data table.
@@ -521,7 +522,7 @@ export function AdminDataTable<T>({
           className="flex flex-wrap items-center gap-2 rounded-[12px] border border-[#E5E7EB] bg-[#F6F7F9] px-3 py-2.5"
         >
           <span className="text-[13px] font-medium text-[#111315]">
-            {selectedRows.length} selected
+            {formatNumber(selectedRows.length)} selected
           </span>
           {bulkActions.map((action) => (
             <button
@@ -546,10 +547,10 @@ export function AdminDataTable<T>({
 
       {/* Result count */}
       <p aria-live="polite" className="text-[12px] text-[#525866]">
-        Showing {sortedRows.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}–
-        {Math.min(currentPage * pageSize, sortedRows.length)} of {sortedRows.length} record
-        {sortedRows.length === 1 ? '' : 's'}
-        {rows.length !== sortedRows.length ? ` (filtered from ${rows.length})` : ''}.
+        Showing {formatNumber(sortedRows.length === 0 ? 0 : (currentPage - 1) * pageSize + 1)}–
+        {formatNumber(Math.min(currentPage * pageSize, sortedRows.length))} of{' '}
+        {formatPlural(sortedRows.length, 'record')}
+        {rows.length !== sortedRows.length ? ` (filtered from ${formatNumber(rows.length)})` : ''}.
       </p>
 
       {/* Table */}

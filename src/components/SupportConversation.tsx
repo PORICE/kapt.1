@@ -15,7 +15,7 @@ import type {
   SupportMessage,
   SupportTicket,
 } from '../firebase/phase5Service';
-import { formatDateTime, formatRelative } from '../utils/format';
+import { formatDateTime, formatRelative, toIsoTimestamp, toTimestampMillis } from '../utils/format';
 
 /* ------------------------------------------------------------------ */
 /* Conversation helpers                                               */
@@ -49,36 +49,9 @@ const CANNED_REPLIES = [
   },
 ];
 
-function toMillis(value: unknown): number | null {
-  if (value === null || value === undefined) return null;
-  if (value instanceof Date) {
-    return Number.isNaN(value.getTime()) ? null : value.getTime();
-  }
-  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-  if (typeof value === 'string') {
-    const parsed = Date.parse(value);
-    return Number.isNaN(parsed) ? null : parsed;
-  }
-  if (typeof value === 'object') {
-    const candidate = value as { toDate?: () => Date; seconds?: number };
-    if (typeof candidate.toDate === 'function') {
-      try {
-        const date = candidate.toDate();
-        return date instanceof Date && !Number.isNaN(date.getTime())
-          ? date.getTime()
-          : null;
-      } catch {
-        return null;
-      }
-    }
-    if (typeof candidate.seconds === 'number') return candidate.seconds * 1000;
-  }
-  return null;
-}
-
+/** ISO string for payloads, falling back to "now" when the source is unreadable. */
 function toIsoString(value: unknown): string {
-  const millis = toMillis(value);
-  return new Date(millis ?? Date.now()).toISOString();
+  return toIsoTimestamp(value) ?? new Date().toISOString();
 }
 
 function formatDuration(millis: number): string {
@@ -99,11 +72,11 @@ export interface SupportSlaState {
 
 /** First-response / resolution SLA state derived from the ticket timestamps. */
 export function supportSlaState(ticket: SupportTicket): SupportSlaState | null {
-  const created = toMillis(ticket.createdAt);
+  const created = toTimestampMillis(ticket.createdAt);
   if (created === null) return null;
 
   if (ticket.status === 'Resolved') {
-    const resolvedAt = toMillis(ticket.resolvedAt);
+    const resolvedAt = toTimestampMillis(ticket.resolvedAt);
     return {
       tone: 'success',
       label: resolvedAt ? `Resolved ${formatRelative(resolvedAt)}` : 'Resolved',
@@ -112,7 +85,7 @@ export function supportSlaState(ticket: SupportTicket): SupportSlaState | null {
 
   const target = SUPPORT_SLA_HOURS[ticket.priority];
   const now = Date.now();
-  const firstResponseAt = toMillis(ticket.firstResponseAt);
+  const firstResponseAt = toTimestampMillis(ticket.firstResponseAt);
 
   if (firstResponseAt === null) {
     const due = created + target.firstResponse * 3_600_000;
@@ -352,7 +325,7 @@ export function SupportThread({ ticket }: { ticket: SupportTicket }) {
                 </span>
               </div>
               <time
-                dateTime={message.createdAt}
+                dateTime={toIsoTimestamp(message.createdAt) ?? undefined}
                 title={formatDateTime(message.createdAt)}
                 className="text-[12px] text-[#6B7280]"
               >
@@ -499,5 +472,5 @@ export function SupportComposer({
 
 /** Millisecond timestamp for Firestore Timestamp, Date, number, or ISO string values. */
 export function supportTimeMillis(value: unknown): number | null {
-  return toMillis(value);
+  return toTimestampMillis(value);
 }

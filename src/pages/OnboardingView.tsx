@@ -4,7 +4,7 @@ import { useAuth, UserRole } from '../firebase/authContext';
 import { completeUserOnboarding } from '../firebase/kaptService';
 import { Button, SurfaceCard, Field, fieldControlProps, Drawer } from '../design-system/components/Primitives';
 import { useConfirm } from '../design-system/components/Feedback';
-import { normaliseUrl } from '../utils/format';
+import { formatDate, normaliseUrl } from '../utils/format';
 import { LegalDocumentView } from '../components/LegalDocumentView';
 import { LEGAL_DOCUMENTS, LegalDocument } from '../content/legalDocuments';
 import { getLegalDocumentForDisplay } from '../firebase/legalService';
@@ -559,7 +559,9 @@ export function OnboardingView({
                   : []),
                 {
                   label: 'Legal acceptance',
-                  value: `Terms ${legalDocs.terms.version} · Privacy ${legalDocs.privacy.version} (effective ${legalDocs.terms.effectiveDate})`,
+                  value: `Terms ${legalDocs.terms.version} · Privacy ${legalDocs.privacy.version} (effective ${formatDate(
+                    legalDocs.terms.effectiveDate
+                  )})`,
                 },
               ].map((row) => (
                 <div key={row.label} className="flex items-start justify-between gap-4 px-4 py-3 text-[13px]">

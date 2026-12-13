@@ -68,7 +68,7 @@ import {
 } from '../design-system/components/DataViz';
 import { AdminDataTable } from '../design-system/components/AdminDataTable';
 import { ensureLegalDocumentsPublished } from '../firebase/legalService';
-import { formatTimestamp, toTimestampMillis } from '../utils/format';
+import { formatDate, formatDateRange, formatMoney, formatNumber, formatPlural, formatTimestamp, toTimestampMillis } from '../utils/format';
 
 const AUDIT_TARGET_TYPES: AuditLog['targetType'][] = [
   'exhibition',
@@ -435,21 +435,21 @@ export function SuperAdminPage({
   const insightSlides = [
     {
       kicker: 'Commercial yield',
-      metric: `$${totalCommercialRevenue.toLocaleString()}`,
-      headline: `${batches.length} licence batches, ${rentalOrders.length} rentals, ${commissions.length} commissions`,
+      metric: formatMoney(totalCommercialRevenue),
+      headline: `${formatPlural(batches.length, 'licence batch')}, ${formatPlural(rentalOrders.length, 'rental')}, ${formatPlural(commissions.length, 'commission')}`,
       detail: 'Combined KAPT 80% licence share, Exclusives rental revenue, and 10% builder fees.',
     },
     {
       kicker: 'Verification queue',
-      metric: `${pendingAccounts.length + pendingExhibitions.length}`,
-      headline: `${pendingAccounts.length} pending accounts · ${pendingExhibitions.length} pending shows`,
-      detail: `${verifiedPartnerships} official verified exhibition partnerships active on the calendar.`,
+      metric: `${formatNumber(pendingAccounts.length + pendingExhibitions.length)}`,
+      headline: `${formatNumber(pendingAccounts.length)} pending accounts · ${formatNumber(pendingExhibitions.length)} pending shows`,
+      detail: `${formatNumber(verifiedPartnerships)} official verified exhibition partnerships active on the calendar.`,
     },
     {
       kicker: 'Outbound dispatch',
-      metric: `${notifications.length}`,
+      metric: `${formatNumber(notifications.length)}`,
       headline: 'Transactional emails delivered via KAPT identities',
-      detail: `${auditLogs.length} immutable governance events recorded in the audit log.`,
+      detail: `${formatPlural(auditLogs.length, 'immutable governance event')} recorded in the audit log.`,
     },
   ];
 
@@ -479,30 +479,30 @@ export function SuperAdminPage({
                 <SurfaceCard padding="p-5">
                   <div className="text-[12px] text-[#525866]">Total exhibitions</div>
                   <div className="font-display text-[30px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    {exhibitions.length}
+                    {formatNumber(exhibitions.length)}
                   </div>
                   <div className="text-[12px] text-[#6B7280] mt-1.5 tabular-nums">
-                    {verifiedPartnerships} official partners · {orgs.length} orgs
+                    {formatNumber(verifiedPartnerships)} official partners · {formatNumber(orgs.length)} orgs
                   </div>
                 </SurfaceCard>
 
                 <SurfaceCard padding="p-5">
                   <div className="text-[12px] text-[#525866]">Exclusives & Builds</div>
                   <div className="font-display text-[30px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    {rentalOrders.length + projects.length}
+                    {formatNumber(rentalOrders.length + projects.length)}
                   </div>
                   <div className="text-[12px] text-[#6B7280] mt-1.5 tabular-nums">
-                    {rentalOrders.length} rentals · {projects.length} stand builds
+                    {formatNumber(rentalOrders.length)} rentals · {formatNumber(projects.length)} stand builds
                   </div>
                 </SurfaceCard>
 
                 <SurfaceCard padding="p-5">
                   <div className="text-[12px] text-[#525866]">Action queue</div>
                   <div className="font-display text-[30px] font-semibold tabular-nums text-[#111315] mt-1.5">
-                    {pendingAccounts.length + pendingExhibitions.length + unpaidBatches.length}
+                    {formatNumber(pendingAccounts.length + pendingExhibitions.length + unpaidBatches.length)}
                   </div>
                   <div className="text-[12px] text-[#6B7280] mt-1.5 tabular-nums">
-                    {pendingAccounts.length} accounts · {unpaidBatches.length} open invoices
+                    {formatNumber(pendingAccounts.length)} accounts · {formatNumber(unpaidBatches.length)} open invoices
                   </div>
                 </SurfaceCard>
               </div>
@@ -510,8 +510,9 @@ export function SuperAdminPage({
               <div className="flex-1">
                 <SteppedAreaChart
                   title="Commercial platform volume"
-                  highlightValue={`$${totalCommercialRevenue.toLocaleString()}`}
+                  highlightValue={formatMoney(totalCommercialRevenue)}
                   points={steppedTrendPoints}
+                  formatValue={formatMoney}
                 />
               </div>
             </div>
@@ -519,12 +520,12 @@ export function SuperAdminPage({
             <div className="lg:col-span-5">
               <HatchedBreakdownCard
                 title="KAPT three-pillar revenue"
-                heroAmount={`$${totalCommercialRevenue.toLocaleString()}`}
-                deltaLabel={`${notifications.length} emails sent`}
+                heroAmount={formatMoney(totalCommercialRevenue)}
+                deltaLabel={`${formatNumber(notifications.length)} emails sent`}
                 rows={[
                   {
                     label: 'Organiser Licences (80%)',
-                    amountLabel: `$${totalLicenceKapt.toLocaleString()}`,
+                    amountLabel: formatMoney(totalLicenceKapt),
                     percent: totalCommercialRevenue
                       ? (totalLicenceKapt / totalCommercialRevenue) * 100
                       : 0,
@@ -532,7 +533,7 @@ export function SuperAdminPage({
                   },
                   {
                     label: 'KAPT Exclusives Rentals',
-                    amountLabel: `$${totalRentalsGross.toLocaleString()}`,
+                    amountLabel: formatMoney(totalRentalsGross),
                     percent: totalCommercialRevenue
                       ? (totalRentalsGross / totalCommercialRevenue) * 100
                       : 0,
@@ -540,7 +541,7 @@ export function SuperAdminPage({
                   },
                   {
                     label: 'Stand Builder Commissions (10%)',
-                    amountLabel: `$${totalCommissionKapt.toLocaleString()}`,
+                    amountLabel: formatMoney(totalCommissionKapt),
                     percent: totalCommercialRevenue
                       ? (totalCommissionKapt / totalCommercialRevenue) * 100
                       : 0,
@@ -563,7 +564,7 @@ export function SuperAdminPage({
                 <div className="py-3 flex items-center justify-between gap-4">
                   <div>
                     <div className="font-medium text-[#111315]">
-                      Pending account verifications ({pendingAccounts.length})
+                      Pending account verifications ({formatNumber(pendingAccounts.length)})
                     </div>
                     <div className="text-[12px] text-[#525866]">
                       Organisers and service partners awaiting commercial activation
@@ -578,10 +579,11 @@ export function SuperAdminPage({
                 <div className="py-3 flex items-center justify-between gap-4">
                   <div>
                     <div className="font-medium text-[#111315]">
-                      Exhibitions & partnership verification ({pendingExhibitions.length} pending)
+                      Exhibitions & partnership verification ({formatNumber(pendingExhibitions.length)} pending)
                     </div>
                     <div className="text-[12px] text-[#525866]">
-                      {exhibitions.length} total events · {verifiedPartnerships} official KAPT partners
+                      {formatPlural(exhibitions.length, 'total event')} ·{' '}
+                      {formatPlural(verifiedPartnerships, 'official KAPT partner')}
                     </div>
                   </div>
                   <Button variant="secondary" size="sm" onClick={() => onTabChange('exhibitions')}>
@@ -593,7 +595,7 @@ export function SuperAdminPage({
                 <div className="py-3 flex items-center justify-between gap-4">
                   <div>
                     <div className="font-medium text-[#111315]">
-                      Open licence batch invoices ({unpaidBatches.length})
+                      Open licence batch invoices ({formatNumber(unpaidBatches.length)})
                     </div>
                     <div className="text-[12px] text-[#525866]">
                       Reconcile 50-licence batches before exhibition opening deadlines
@@ -608,10 +610,11 @@ export function SuperAdminPage({
                 <div className="py-3 flex items-center justify-between gap-4">
                   <div>
                     <div className="font-medium text-[#111315]">
-                      Exclusives dispatch & partner commissions ({unpaidCommissions.length} unpaid)
+                      Exclusives dispatch & partner commissions ({formatNumber(unpaidCommissions.length)} unpaid)
                     </div>
                     <div className="text-[12px] text-[#525866]">
-                      {rentalOrders.length} active rental orders · {commissions.length} commission records
+                      {formatPlural(rentalOrders.length, 'active rental order')} ·{' '}
+                      {formatPlural(commissions.length, 'commission record')}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -729,7 +732,7 @@ export function SuperAdminPage({
                   sortValue: (ex) => ex.startDate,
                   render: (ex) => (
                     <span className="font-mono text-[12px] text-[#525866] tabular-nums whitespace-nowrap">
-                      {ex.startDate}
+                      {formatDateRange(ex.startDate, ex.endDate)}
                     </span>
                   ),
                 },
@@ -840,10 +843,10 @@ export function SuperAdminPage({
                   <dl className="grid grid-cols-2 gap-3 text-[13px]">
                     {[
                       ['Organiser', ex.organiserName],
-                      ['Dates', `${ex.startDate} → ${ex.endDate}`],
+                      ['Dates', formatDateRange(ex.startDate, ex.endDate)],
                       ['Status', ex.status],
                       ['Partnership', ex.partnershipVerified ? 'Verified partner' : 'Not verified'],
-                      ['Expected exhibitors', String(ex.expectedExhibitors)],
+                      ['Expected exhibitors', formatNumber(ex.expectedExhibitors)],
                       ['Official website', ex.officialWebsite ?? '—'],
                     ].map(([label, value]) => (
                       <div key={label} className="rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] p-3">
@@ -862,14 +865,22 @@ export function SuperAdminPage({
                     <h3 className="text-[13px] font-semibold text-[#111315]">Related records</h3>
                     <ul className="mt-1.5 space-y-1 text-[13px] text-[#525866]">
                       <li>
-                        {workspaces.filter((ws) => ws.exhibitionId === ex.id).length} exhibitor
-                        workspace(s)
+                        {formatPlural(
+                          workspaces.filter((ws) => ws.exhibitionId === ex.id).length,
+                          'exhibitor workspace'
+                        )}
                       </li>
                       <li>
-                        {batches.filter((b) => b.exhibitionId === ex.id).length} licence batch(es)
+                        {formatPlural(
+                          batches.filter((b) => b.exhibitionId === ex.id).length,
+                          'licence batch'
+                        )}
                       </li>
                       <li>
-                        {tickets.filter((t) => t.exhibitionName === ex.name).length} support ticket(s)
+                        {formatPlural(
+                          tickets.filter((t) => t.exhibitionName === ex.name).length,
+                          'support ticket'
+                        )}
                       </li>
                     </ul>
                   </div>
@@ -958,7 +969,7 @@ export function SuperAdminPage({
                     description: (rows) => (
                       <div>
                         <p>
-                          {rows.length} account{rows.length === 1 ? '' : 's'} will move to verified
+                          {formatPlural(rows.length, 'account')} will move to verified
                           status. Verified accounts can activate commercial workspace features.
                         </p>
                         <ul className="mt-2 space-y-0.5 text-[12px]">
@@ -1033,7 +1044,7 @@ export function SuperAdminPage({
                     description: (rows) => (
                       <div>
                         <p>
-                          {rows.length} account{rows.length === 1 ? '' : 's'} will be marked rejected
+                          {formatPlural(rows.length, 'account')} will be marked rejected
                           and cannot activate commercial features until re-verified. The reason is
                           recorded in the audit log.
                         </p>
@@ -1250,14 +1261,22 @@ export function SuperAdminPage({
                     <h3 className="text-[13px] font-semibold text-[#111315]">Related records</h3>
                     <ul className="mt-1.5 space-y-1 text-[13px] text-[#525866]">
                       <li>
-                        {workspaces.filter((ws) => ws.ownerUid === u.uid).length} exhibitor
-                        workspace(s)
+                        {formatPlural(
+                          workspaces.filter((ws) => ws.ownerUid === u.uid).length,
+                          'exhibitor workspace'
+                        )}
                       </li>
                       <li>
-                        {exhibitions.filter((ex) => ex.organiserUid === u.uid).length} exhibition(s)
+                        {formatPlural(
+                          exhibitions.filter((ex) => ex.organiserUid === u.uid).length,
+                          'exhibition'
+                        )}
                       </li>
                       <li>
-                        {tickets.filter((t) => t.requesterUid === u.uid).length} support ticket(s)
+                        {formatPlural(
+                          tickets.filter((t) => t.requesterUid === u.uid).length,
+                          'support ticket'
+                        )}
                       </li>
                     </ul>
                   </div>
@@ -1351,7 +1370,7 @@ export function SuperAdminPage({
                     description: (rows) => (
                       <div>
                         <p>
-                          {rows.length} invoice{rows.length === 1 ? '' : 's'} will get a payment
+                          {formatPlural(rows.length, 'invoice')} will get a payment
                           reminder recorded in the in-app email log. Paid or cancelled invoices are
                           skipped.
                         </p>
@@ -1413,7 +1432,7 @@ export function SuperAdminPage({
                   sortValue: (b) => b.assignedCount,
                   render: (b) => (
                     <span className="tabular-nums text-[#525866]">
-                      {b.assignedCount} / {b.licenceQuantity}
+                      {formatNumber(b.assignedCount)} / {formatNumber(b.licenceQuantity)}
                     </span>
                   ),
                 },
@@ -1423,7 +1442,7 @@ export function SuperAdminPage({
                   sortValue: (b) => b.paymentDeadline,
                   render: (b) => (
                     <span className="font-mono text-[12px] text-[#525866] tabular-nums">
-                      {b.paymentDeadline}
+                      {formatDate(b.paymentDeadline)}
                     </span>
                   ),
                 },
@@ -1434,7 +1453,7 @@ export function SuperAdminPage({
                   sortValue: (b) => b.kaptShareAmount,
                   render: (b) => (
                     <span className="font-mono font-semibold text-[#111315] tabular-nums">
-                      ${b.kaptShareAmount.toLocaleString()}
+                      {formatMoney(b.kaptShareAmount)}
                     </span>
                   ),
                 },
@@ -1483,7 +1502,7 @@ export function SuperAdminPage({
                             title: `Mark ${b.invoiceNumber} ${nextStatus}?`,
                             description:
                               nextStatus === 'Paid'
-                                ? `Record the $${b.kaptShareAmount.toLocaleString()} KAPT share for ${b.exhibitionName} as received. Only do this after the bank transfer clears; a receipt is logged for the organiser.`
+                                ? `Record the ${formatMoney(b.kaptShareAmount)} KAPT share for ${b.exhibitionName} as received. Only do this after the bank transfer clears; a receipt is logged for the organiser.`
                                 : nextStatus === 'Cancelled'
                                 ? `Cancelling stops collection of ${b.invoiceNumber}. Financial records and the audit history are preserved.`
                                 : `${b.invoiceNumber} will change from ${b.paymentStatus} to ${nextStatus}.`,
@@ -1526,11 +1545,11 @@ export function SuperAdminPage({
                   <dl className="grid grid-cols-2 gap-3 text-[13px]">
                     {[
                       ['Organiser', b.organiserName],
-                      ['Licences', `${b.assignedCount} / ${b.licenceQuantity}`],
-                      ['Gross amount', `$${b.grossAmount.toLocaleString()}`],
-                      ['KAPT 80% share', `$${b.kaptShareAmount.toLocaleString()}`],
-                      ['Organiser 20% share', `$${b.organiserShareAmount.toLocaleString()}`],
-                      ['Payment deadline', b.paymentDeadline],
+                      ['Licences', `${formatNumber(b.assignedCount)} / ${formatNumber(b.licenceQuantity)}`],
+                      ['Gross amount', formatMoney(b.grossAmount)],
+                      ['KAPT 80% share', formatMoney(b.kaptShareAmount)],
+                      ['Organiser 20% share', formatMoney(b.organiserShareAmount)],
+                      ['Payment deadline', formatDate(b.paymentDeadline)],
                       ['Payment status', b.paymentStatus],
                       ['Issued', formatTimestamp(b.createdAt, 'Not recorded')],
                     ].map(([label, value]) => (
@@ -1583,7 +1602,7 @@ export function SuperAdminPage({
                         {ord.orderNumber} · {ord.companyName} (Stand {ord.standNumber})
                       </div>
                       <div className="text-[12px] text-[#525866]">
-                        {ord.exhibitionName} ({ord.startDate} → {ord.endDate}) · {ord.itemSummary}
+                        {ord.exhibitionName} ({formatDateRange(ord.startDate, ord.endDate)}) · {ord.itemSummary}
                       </div>
                       <div className="flex flex-wrap items-center gap-2 pt-1">
                         <input
@@ -1624,7 +1643,7 @@ export function SuperAdminPage({
 
                     <div className="flex items-center gap-3 shrink-0">
                       <span className="font-mono font-semibold text-[#111315] tabular-nums">
-                        ${ord.subtotal.toLocaleString()}
+                        {formatMoney(ord.subtotal)}
                       </span>
                       <select
                         aria-label={`Order status for ${ord.orderNumber}`}
@@ -1855,10 +1874,10 @@ export function SuperAdminPage({
                       </td>
                       <td className="py-3 px-3 text-[#525866]">{c.partnerName}</td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-[#525866]">
-                        ${c.contractValue.toLocaleString()}
+                        {formatMoney(c.contractValue)}
                       </td>
                       <td className="py-3 px-3 text-right font-mono font-semibold text-[#111315] tabular-nums">
-                        ${c.commissionAmount.toLocaleString()}
+                        {formatMoney(c.commissionAmount)}
                       </td>
                       <td className="py-3 pl-3 text-right">
                         <select
@@ -1875,7 +1894,7 @@ export function SuperAdminPage({
                               title: `Mark commission ${c.invoiceNumber} ${nextStatus}?`,
                               description:
                                 nextStatus === 'Paid'
-                                  ? `Record the $${c.commissionAmount.toLocaleString()} commission from ${c.partnerName} as received. Only do this after the transfer clears.`
+                                  ? `Record the ${formatMoney(c.commissionAmount)} commission from ${c.partnerName} as received. Only do this after the transfer clears.`
                                   : nextStatus === 'Disputed'
                                   ? `Flag ${c.invoiceNumber} as disputed. Commission collection pauses pending resolution and the reason is recorded in the audit log.`
                                   : `${c.invoiceNumber} will change from ${c.paymentStatus} to ${nextStatus}.`,

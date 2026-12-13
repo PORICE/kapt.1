@@ -38,6 +38,15 @@ import {
   RentalOrder,
 } from './phase3Service';
 import { Appointment, EngagementStat, WorkspaceLead } from './phase4Service';
+import {
+  formatDate,
+  formatDateRange,
+  formatMoney,
+  formatNumber,
+  formatPercent,
+  formatPlural,
+  toIsoDate,
+} from '../utils/format';
 
 // ---------------------------------------------------------------------------
 // Types & Constants
@@ -382,7 +391,7 @@ export function computePostExhibitionWindow(params: {
       phase: 'reporting',
       daysRemainingToExpire: remaining,
       isReadOnly: false,
-      label: `${remaining} day(s) left in reporting window`,
+      label: `${formatPlural(remaining, 'day')} left in reporting window`,
       detail:
         'Exhibition completed. Complete lead follow-ups, reconcile expenses, and download your final ZIP archive before access locks.',
     };
@@ -516,8 +525,6 @@ export function buildExhibitorHtmlReport(params: {
 }): string {
   const { workspace, exhibition, metrics, expenses, attributedGrossProfit } = params;
   const accent = exhibition?.primaryColor || '#111315';
-  const fmtMoney = (v: number | null) =>
-    v === null ? '—' : `$${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -549,19 +556,19 @@ export function buildExhibitorHtmlReport(params: {
     <div class="hero">
       <small>KAPT EXHIBITION PERFORMANCE REPORT · STAND ${escapeHtml(workspace.standNumber)}</small>
       <h1>${escapeHtml(workspace.companyName)}</h1>
-      <p>${escapeHtml(workspace.exhibitionName)}${exhibition ? ` · ${escapeHtml(exhibition.venue)}, ${escapeHtml(exhibition.city)} (${escapeHtml(exhibition.startDate)} – ${escapeHtml(exhibition.endDate)})` : ''}</p>
+      <p>${escapeHtml(workspace.exhibitionName)}${exhibition ? ` · ${escapeHtml(exhibition.venue)}, ${escapeHtml(exhibition.city)} (${escapeHtml(formatDateRange(exhibition.startDate, exhibition.endDate))})` : ''}</p>
     </div>
     <div class="body">
       <div class="grid">
-        <div class="kpi"><label>Total leads</label><strong>${metrics.totalLeads}</strong></div>
-        <div class="kpi"><label>Qualified leads (Hot + Warm)</label><strong>${metrics.qualifiedLeads} (${metrics.qualificationRate.toFixed(1)}%)</strong></div>
-        <div class="kpi"><label>Appointments (Completed)</label><strong>${metrics.totalAppointments} (${metrics.completedMeetings})</strong></div>
-        <div class="kpi"><label>Committed expenditure</label><strong>${fmtMoney(metrics.exhibitionExpenditure)}</strong></div>
-        <div class="kpi"><label>Estimated pipeline value</label><strong>${fmtMoney(metrics.pipelineValue)}</strong></div>
-        <div class="kpi"><label>Cost per lead</label><strong>${fmtMoney(metrics.costPerLead)}</strong></div>
-        <div class="kpi"><label>Cost per qualified lead</label><strong>${fmtMoney(metrics.costPerQualifiedLead)}</strong></div>
-        <div class="kpi"><label>Cost per meeting</label><strong>${fmtMoney(metrics.costPerMeeting)}</strong></div>
-        <div class="kpi"><label>Realised ROI</label><strong>${metrics.realisedRoiPct !== null ? `${metrics.realisedRoiPct.toFixed(1)}%` : 'Awaiting attributed profit'}</strong></div>
+        <div class="kpi"><label>Total leads</label><strong>${formatNumber(metrics.totalLeads)}</strong></div>
+        <div class="kpi"><label>Qualified leads (Hot + Warm)</label><strong>${formatNumber(metrics.qualifiedLeads)} (${formatPercent(metrics.qualificationRate, 1)})</strong></div>
+        <div class="kpi"><label>Appointments (Completed)</label><strong>${formatNumber(metrics.totalAppointments)} (${formatNumber(metrics.completedMeetings)})</strong></div>
+        <div class="kpi"><label>Committed expenditure</label><strong>${formatMoney(metrics.exhibitionExpenditure)}</strong></div>
+        <div class="kpi"><label>Estimated pipeline value</label><strong>${formatMoney(metrics.pipelineValue)}</strong></div>
+        <div class="kpi"><label>Cost per lead</label><strong>${formatMoney(metrics.costPerLead)}</strong></div>
+        <div class="kpi"><label>Cost per qualified lead</label><strong>${formatMoney(metrics.costPerQualifiedLead)}</strong></div>
+        <div class="kpi"><label>Cost per meeting</label><strong>${formatMoney(metrics.costPerMeeting)}</strong></div>
+        <div class="kpi"><label>Realised ROI</label><strong>${metrics.realisedRoiPct !== null ? formatPercent(metrics.realisedRoiPct, 1) : 'Awaiting attributed profit'}</strong></div>
       </div>
       <h3>Expenditure Ledger</h3>
       <table>
@@ -570,21 +577,21 @@ export function buildExhibitorHtmlReport(params: {
           ${expenses
             .map(
               (e) =>
-                `<tr><td>${escapeHtml(e.title)}</td><td>${escapeHtml(e.category)}</td><td class="num">$${e.estimatedAmount.toLocaleString()}</td><td class="num">$${e.committedAmount.toLocaleString()}</td><td class="num">$${e.actualAmount.toLocaleString()}</td></tr>`
+                `<tr><td>${escapeHtml(e.title)}</td><td>${escapeHtml(e.category)}</td><td class="num">${formatMoney(e.estimatedAmount)}</td><td class="num">${formatMoney(e.committedAmount)}</td><td class="num">${formatMoney(e.actualAmount)}</td></tr>`
             )
             .join('')}
         </tbody>
       </table>
       <div class="note">
-        <strong>ROI &amp; Pipeline Disclosure:</strong> Estimated sales pipeline (${fmtMoney(metrics.pipelineValue)}) reflects unverified opportunity estimates and is not realised revenue.${
+        <strong>ROI &amp; Pipeline Disclosure:</strong> Estimated sales pipeline (${formatMoney(metrics.pipelineValue)}) reflects unverified opportunity estimates and is not realised revenue.${
           attributedGrossProfit !== null
-            ? ` Realised ROI is calculated using entered attributed gross profit (${fmtMoney(attributedGrossProfit)}) against exhibition expenditure (${fmtMoney(metrics.exhibitionExpenditure)}).`
+            ? ` Realised ROI is calculated using entered attributed gross profit (${formatMoney(attributedGrossProfit)}) against exhibition expenditure (${formatMoney(metrics.exhibitionExpenditure)}).`
             : ''
-        } Budget utilisation: ${metrics.budgetUtilisation.toFixed(1)}% of $${metrics.plannedBudget.toLocaleString()} planned cap.
+        } Budget utilisation: ${formatPercent(metrics.budgetUtilisation, 1)} of ${formatMoney(metrics.plannedBudget)} planned cap.
       </div>
     </div>
     <div class="footer">
-      <span>Generated ${new Date().toISOString().slice(0, 10)}</span>
+      <span>Generated ${formatDate(new Date())}</span>
       <span>Powered by KAPT</span>
     </div>
   </div>
@@ -742,12 +749,12 @@ export function downloadOrganiserPerformanceCsv(params: {
 
   const lines: string[] = [
     ['Exhibition', params.exhibition.name].map(csvCell).join(','),
-    ['Dates', `${params.exhibition.startDate} to ${params.exhibition.endDate}`].map(csvCell).join(','),
+    ['Dates', formatDateRange(params.exhibition.startDate, params.exhibition.endDate)].map(csvCell).join(','),
     ['Venue', `${params.exhibition.venue}, ${params.exhibition.city}`].map(csvCell).join(','),
-    ['Activated Workspaces', exWorkspaces.length].map(csvCell).join(','),
-    ['Purchased Licences', totalPurchased].map(csvCell).join(','),
-    ['Assigned Licences', totalAssigned].map(csvCell).join(','),
-    ['Organiser Share Earned ($)', orgShare].map(csvCell).join(','),
+    ['Activated Workspaces', formatNumber(exWorkspaces.length)].map(csvCell).join(','),
+    ['Purchased Licences', formatNumber(totalPurchased)].map(csvCell).join(','),
+    ['Assigned Licences', formatNumber(totalAssigned)].map(csvCell).join(','),
+    ['Organiser Share Earned ($)', formatMoney(orgShare)].map(csvCell).join(','),
     '',
     ['Stand', 'Company', 'Unique Visitors', 'QR Scans', 'Appointments', 'Total Interactions']
       .map(csvCell)
@@ -803,19 +810,19 @@ export function downloadOrganiserPerformanceHtml(params: {
   .num { text-align: right; }
 </style></head>
 <body><div class="card">
-  <div class="head"><small>AGGREGATE ORGANISER REPORT · NON-PII</small><h1>${escapeHtml(params.exhibition.name)}</h1><div>${escapeHtml(params.exhibition.venue)}, ${escapeHtml(params.exhibition.city)} · ${escapeHtml(params.exhibition.startDate)} – ${escapeHtml(params.exhibition.endDate)}</div></div>
+  <div class="head"><small>AGGREGATE ORGANISER REPORT · NON-PII</small><h1>${escapeHtml(params.exhibition.name)}</h1><div>${escapeHtml(params.exhibition.venue)}, ${escapeHtml(params.exhibition.city)} · ${escapeHtml(formatDateRange(params.exhibition.startDate, params.exhibition.endDate))}</div></div>
   <div class="content">
     <div class="kpis">
-      <div class="kpi"><small>Activated Stands</small><strong>${exWorkspaces.length} / ${params.exhibition.expectedExhibitors}</strong></div>
-      <div class="kpi"><small>Organiser Revenue Share</small><strong>$${orgShare.toLocaleString()}</strong></div>
-      <div class="kpi"><small>Visitor Interactions</small><strong>${totalInteractions.toLocaleString()}</strong></div>
-      <div class="kpi"><small>Unique Visitors / Meetings</small><strong>${totalUnique.toLocaleString()} / ${totalAppts.toLocaleString()}</strong></div>
+      <div class="kpi"><small>Activated Stands</small><strong>${formatNumber(exWorkspaces.length)} / ${formatNumber(params.exhibition.expectedExhibitors)}</strong></div>
+      <div class="kpi"><small>Organiser Revenue Share</small><strong>${formatMoney(orgShare)}</strong></div>
+      <div class="kpi"><small>Visitor Interactions</small><strong>${formatNumber(totalInteractions)}</strong></div>
+      <div class="kpi"><small>Unique Visitors / Meetings</small><strong>${formatNumber(totalUnique)} / ${formatNumber(totalAppts)}</strong></div>
     </div>
     <table><thead><tr><th>Stand</th><th>Exhibitor</th><th class="num">Unique Visitors</th><th class="num">QR Scans</th><th class="num">Meetings</th><th class="num">Total</th></tr></thead>
     <tbody>${params.engagementStats
       .map(
         (st) =>
-          `<tr><td>${escapeHtml(st.standNumber)}</td><td>${escapeHtml(st.companyName)}</td><td class="num">${st.uniqueVisitorsCount}</td><td class="num">${st.qrScansCount}</td><td class="num">${st.appointmentsCount}</td><td class="num">${st.interactionsCount}</td></tr>`
+          `<tr><td>${escapeHtml(st.standNumber)}</td><td>${escapeHtml(st.companyName)}</td><td class="num">${formatNumber(st.uniqueVisitorsCount)}</td><td class="num">${formatNumber(st.qrScansCount)}</td><td class="num">${formatNumber(st.appointmentsCount)}</td><td class="num">${formatNumber(st.interactionsCount)}</td></tr>`
       )
       .join('')}</tbody></table>
   </div>
@@ -1131,7 +1138,7 @@ export async function replySupportTicket(params: {
         subject: `Support reply on ${params.ticket.id}: ${params.ticket.subject}`,
         bodyPreview: body
           ? clamp(body, 240)
-          : `${attachments.length} attachment(s) added to the conversation.`,
+          : `${formatPlural(attachments.length, 'attachment')} added to the conversation.`,
         triggerEvent: 'Support ticket reply',
         exhibitionName: params.ticket.exhibitionName,
         actorUid: params.actorUid,
@@ -1145,7 +1152,7 @@ export async function replySupportTicket(params: {
       targetType: 'supportTicket',
       targetId: params.ticket.id,
       details: `${isKapt ? 'KAPT Support' : 'Customer'} · ${
-        body ? clamp(body, 120) : `${attachments.length} attachment(s)`
+        body ? clamp(body, 120) : `${formatPlural(attachments.length, 'attachment')}`
       }`,
     });
   } catch (error) {
@@ -1165,8 +1172,8 @@ export async function sendLicencePaymentReminderAdmin(params: {
     senderIdentity: 'billing@kapt.com',
     recipientEmail: `${sanitizeId(params.batch.organiserName.toLowerCase())}@organiser.example.com`,
     recipientName: params.batch.organiserName,
-    subject: `Payment reminder: Invoice ${params.batch.invoiceNumber} due ${params.batch.paymentDeadline}`,
-    bodyPreview: `Settlement of $${params.batch.kaptShareAmount.toLocaleString()} KAPT share (${params.batch.licenceQuantity} licences) is required at least 1 day before ${params.batch.exhibitionName} opens.`,
+    subject: `Payment reminder: Invoice ${params.batch.invoiceNumber} due ${formatDate(params.batch.paymentDeadline)}`,
+    bodyPreview: `Settlement of ${formatMoney(params.batch.kaptShareAmount)} KAPT share (${formatPlural(params.batch.licenceQuantity, 'licence')}) is required at least 1 day before ${params.batch.exhibitionName} opens.`,
     triggerEvent: 'Organiser payment deadline reminder',
     exhibitionName: params.batch.exhibitionName,
     actorUid: params.actorUid,
@@ -1178,7 +1185,7 @@ export async function sendLicencePaymentReminderAdmin(params: {
     action: `Sent payment reminder for ${params.batch.invoiceNumber}`,
     targetType: 'licenceBatch',
     targetId: params.batch.id,
-    details: `${params.batch.organiserName} · due ${params.batch.paymentDeadline}`,
+    details: `${params.batch.organiserName} · due ${formatDate(params.batch.paymentDeadline)}`,
   });
 }
 
@@ -1202,7 +1209,7 @@ export async function runExhibitionReportingTransitionAdmin(params: {
     await logCentralEmail({
       senderIdentity: 'notifications@kapt.com',
       recipientEmail: 'exhibitors@kapt.com',
-      recipientName: `${linkedWs.length} Active Exhibitor(s) · ${params.exhibition.name}`,
+      recipientName: `${formatPlural(linkedWs.length, 'active exhibitor')} · ${params.exhibition.name}`,
       subject: `${params.exhibition.name} reporting window open (5 days remaining)`,
       bodyPreview: `Exhibition concluded. Download your branded PDF report, CSVs, and consolidated ZIP export within 5 days before workspace editing expires.`,
       triggerEvent: 'Exhibition completion & report reminder',
@@ -1216,7 +1223,7 @@ export async function runExhibitionReportingTransitionAdmin(params: {
       action: `Opened 5-day reporting period for ${params.exhibition.name}`,
       targetType: 'exhibition',
       targetId: id,
-      details: `${linkedWs.length} workspace(s) notified via notifications@kapt.com${
+      details: `${formatPlural(linkedWs.length, 'workspace')} notified via notifications@kapt.com${
         params.reason ? ` · Reason: ${params.reason}` : ''
       }`,
     });
@@ -1255,9 +1262,9 @@ export async function expireOverdueWorkspacesAdmin(params: {
     await logCentralEmail({
       senderIdentity: 'notifications@kapt.com',
       recipientEmail: 'exhibitors@kapt.com',
-      recipientName: `${targets.length} Workspace(s) · ${params.exhibition.name}`,
+      recipientName: `${formatPlural(targets.length, 'workspace')} · ${params.exhibition.name}`,
       subject: `Workspace archive notice: ${params.exhibition.name}`,
-      bodyPreview: `The 5-day reporting window has ended. ${targets.length} exhibitor workspace(s) transitioned to read-only archive while preserving financial and rental records.`,
+      bodyPreview: `The 5-day reporting window has ended. ${formatPlural(targets.length, 'exhibitor workspace')} transitioned to read-only archive while preserving financial and rental records.`,
       triggerEvent: 'Account expiration sweep',
       exhibitionName: params.exhibition.name,
       actorUid: params.actorUid,
@@ -1266,7 +1273,7 @@ export async function expireOverdueWorkspacesAdmin(params: {
     await appendAuditLog({
       actorUid: params.actorUid,
       actorName: params.actorName,
-      action: `Expired ${targets.length} workspace(s) & closed exhibition`,
+      action: `Expired ${formatPlural(targets.length, 'workspace')} & closed exhibition`,
       targetType: 'exhibition',
       targetId: id,
       details: `Preserved financial, rental, and contractual records per §16.5.${
@@ -1330,7 +1337,7 @@ export function downloadCompanyFinancialLedgerCsv(params: {
   ];
 
   const csv = [headers, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
-  downloadTextFile(`kapt-financial-reconciliation-${new Date().toISOString().slice(0, 10)}.csv`, csv);
+  downloadTextFile(`kapt-financial-reconciliation-${toIsoDate()}.csv`, csv);
 }
 
 // ---------------------------------------------------------------------------
@@ -1381,7 +1388,7 @@ export function computeCommercialLaunchReadiness(params: {
       section: 'Platform foundation',
       title: 'Public exhibition calendar',
       passed: hasPublicEvents,
-      evidence: `${params.exhibitions.length} event(s) listed`,
+      evidence: `${formatPlural(params.exhibitions.length, 'event')} listed`,
     },
     {
       id: 'pf-2',
@@ -1402,14 +1409,14 @@ export function computeCommercialLaunchReadiness(params: {
       section: 'Platform foundation',
       title: 'Multi-tenant exhibition workspaces',
       passed: hasAnyActiveOrExpiredWs,
-      evidence: `${params.workspaces.length} isolated workspace(s)`,
+      evidence: `${formatPlural(params.workspaces.length, 'isolated workspace')}`,
     },
     {
       id: 'pf-5',
       section: 'Platform foundation',
       title: 'Centralised email infrastructure',
       passed: params.notifications.length > 0,
-      evidence: `${params.notifications.length} outbound log(s) via @kapt.com`,
+      evidence: `${formatPlural(params.notifications.length, 'outbound log')} via @kapt.com`,
     },
 
     // 2. Organiser operations (5)
@@ -1432,7 +1439,7 @@ export function computeCommercialLaunchReadiness(params: {
       section: 'Organiser operations',
       title: 'Licence billing & payment tracking',
       passed: params.batches.length > 0,
-      evidence: `${params.batches.length} batch(es) · 80/20 split`,
+      evidence: `${formatPlural(params.batches.length, 'batch')} · 80/20 split`,
     },
     {
       id: 'org-4',
@@ -1446,7 +1453,7 @@ export function computeCommercialLaunchReadiness(params: {
       section: 'Organiser operations',
       title: 'Aggregate analytics',
       passed: params.engagementStatsCount > 0,
-      evidence: `${params.engagementStatsCount} stand scorecard(s)`,
+      evidence: `${formatPlural(params.engagementStatsCount, 'stand scorecard')}`,
     },
 
     // 3. Exhibitor operations (5)
@@ -1492,21 +1499,21 @@ export function computeCommercialLaunchReadiness(params: {
       section: 'Commercial operations',
       title: 'KAPT Exclusives catalogue',
       passed: params.products.length >= 6,
-      evidence: `${params.products.length} SKU(s) across 6 categories`,
+      evidence: `${formatPlural(params.products.length, 'SKU')} across 6 categories`,
     },
     {
       id: 'com-2',
       section: 'Commercial operations',
       title: 'Rental orders & inventory',
       passed: params.rentalOrders.length > 0,
-      evidence: `${params.rentalOrders.length} order(s) with overlap guard`,
+      evidence: `${formatPlural(params.rentalOrders.length, 'order')} with overlap guard`,
     },
     {
       id: 'com-3',
       section: 'Commercial operations',
       title: 'Stand builder registration',
       passed: params.partners.some((p) => p.verified),
-      evidence: `${params.partners.filter((p) => p.verified).length} verified builder(s)`,
+      evidence: `${formatPlural(params.partners.filter((p) => p.verified).length, 'verified builder')}`,
     },
     {
       id: 'com-4',
@@ -1520,7 +1527,7 @@ export function computeCommercialLaunchReadiness(params: {
       section: 'Commercial operations',
       title: '10% commission tracking',
       passed: params.commissions.length > 0,
-      evidence: `${params.commissions.length} commission invoice(s)`,
+      evidence: `${formatPlural(params.commissions.length, 'commission invoice')}`,
     },
 
     // 5. Live exhibition (5)
@@ -1529,7 +1536,7 @@ export function computeCommercialLaunchReadiness(params: {
       section: 'Live exhibition',
       title: 'Appointment booking links',
       passed: params.bookingProfilesCount > 0,
-      evidence: `${params.bookingProfilesCount} active booking link(s)`,
+      evidence: `${formatPlural(params.bookingProfilesCount, 'active booking link')}`,
     },
     {
       id: 'liv-2',
@@ -1594,7 +1601,7 @@ export function computeCommercialLaunchReadiness(params: {
       section: 'Post-exhibition',
       title: 'Financial reconciliation',
       passed: hasPaidBatch && params.commissions.length > 0,
-      evidence: `${params.tickets.length} support ticket(s) tracked`,
+      evidence: `${formatPlural(params.tickets.length, 'support ticket')} tracked`,
     },
   ];
 

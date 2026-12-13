@@ -1,5 +1,6 @@
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
+import { formatMoney, formatMoneyCode, formatPlural } from '../utils/format';
 import React, { useEffect, useState } from 'react';
 import { Hammer, Send, CheckCircle2, Star, MapPin, ShieldCheck } from 'lucide-react';
 import { ExhibitorWorkspace } from '../firebase/kaptService';
@@ -106,7 +107,7 @@ export function StandMarketplacePanel({
         actorEmail: user.email || '',
       });
       setAwardNotice(
-        `Contract confirmed with ${quote.partnerName} ($${quote.amount.toLocaleString()}) and synced to your Budget under Stand construction.`
+        `Contract confirmed with ${quote.partnerName} (${formatMoney(quote.amount)}) and synced to your Budget under Stand construction.`
       );
       await loadData();
       await onProjectConfirmed();
@@ -121,7 +122,7 @@ export function StandMarketplacePanel({
     if (!user) return;
     const result = await confirm({
       title: 'Award stand contract',
-      description: `Confirm the stand contract with ${quote.partnerName} for ${brief.exhibitionName} at USD ${quote.amount.toLocaleString()}?`,
+      description: `Confirm the stand contract with ${quote.partnerName} for ${brief.exhibitionName} at ${formatMoneyCode(quote.amount)}?`,
       confirmLabel: 'Award contract',
       tone: 'danger',
     });
@@ -213,9 +214,9 @@ export function StandMarketplacePanel({
                         {proj.partnerName} · {proj.exhibitionName}
                       </div>
                       <div className="text-[12px] text-[#525866] mt-0.5 tabular-nums">
-                        Contract ${proj.contractValue.toLocaleString()} · Builder net $
-                        {proj.builderNetProceeds.toLocaleString()} · KAPT commission (10%) $
-                        {proj.commissionAmount.toLocaleString()}
+                        Contract {formatMoney(proj.contractValue)} · Builder net{' '}
+                        {formatMoney(proj.builderNetProceeds)} · KAPT commission (10%){' '}
+                        {formatMoney(proj.commissionAmount)}
                       </div>
                     </div>
                     <SemanticStatus tone="success" label={proj.stage} />
@@ -298,10 +299,10 @@ export function StandMarketplacePanel({
                                     />
                                   </div>
                                   <div className="font-mono text-[22px] font-semibold text-[#111315] tabular-nums mt-2">
-                                    ${q.amount.toLocaleString()}
+                                    {formatMoney(q.amount)}
                                   </div>
                                   <div className="text-[12px] font-mono text-[#6B7280] tabular-nums">
-                                    {q.deliveryDays} days turnaround
+                                    {formatPlural(q.deliveryDays, 'day')} turnaround
                                   </div>
                                   <p className="text-[12px] text-[#525866] mt-2 leading-relaxed">
                                     {q.scopeSummary}

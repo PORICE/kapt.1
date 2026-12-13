@@ -30,7 +30,7 @@ import {
   supportTimeMillis,
 } from './SupportConversation';
 import type { SupportAttachment } from '../firebase/phase5Service';
-import { formatRelative } from '../utils/format';
+import { formatNumber, formatRelative } from '../utils/format';
 
 type SupportView = 'faq' | 'new' | 'tickets';
 
@@ -173,7 +173,7 @@ export function SupportCenterPanel({
         options={[
           { value: 'faq', label: 'Help articles' },
           { value: 'new', label: 'Contact support' },
-          { value: 'tickets', label: `My tickets (${tickets.length})` },
+          { value: 'tickets', label: `My tickets (${formatNumber(tickets.length)})` },
         ]}
         value={view}
         onChange={setView}
@@ -327,7 +327,7 @@ export function SupportCenterPanel({
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <div className="text-[13px] font-semibold text-[#111315]">
-              Your support tickets ({tickets.length})
+              Your support tickets ({formatNumber(tickets.length)})
             </div>
             <Button size="sm" variant="secondary" onClick={() => setView('new')}>
               <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" />

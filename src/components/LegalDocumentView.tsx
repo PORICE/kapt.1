@@ -1,5 +1,6 @@
 import React from 'react';
 import { LegalDocument } from '../content/legalDocuments';
+import { formatDate } from '../utils/format';
 
 /**
  * Renders a published legal document.
@@ -25,7 +26,7 @@ export function LegalDocumentView({
         <h2 className="font-display text-[17px] font-semibold text-[#111315]">{document.title}</h2>
         <p className="mt-1 text-[12px] text-[#6B7280]">
           Version <span className="font-medium text-[#525866]">{document.version}</span> · effective{' '}
-          <span className="font-medium text-[#525866]">{document.effectiveDate}</span>
+          <span className="font-medium text-[#525866]">{formatDate(document.effectiveDate)}</span>
         </p>
         <p className="mt-2 text-[13px] text-[#525866]">{document.summary}</p>
       </header>

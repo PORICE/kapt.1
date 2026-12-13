@@ -1,5 +1,6 @@
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
+import { formatDate } from '../utils/format';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
@@ -223,7 +224,7 @@ export function ExhibitorConnectPanel({
     setBookingError('');
     const key = makeSlotKey(manDate, manTime);
     if (bookedKeySet.has(key)) {
-      setBookingError(`The ${manTime} slot on ${manDate} is already reserved. Pick another time.`);
+      setBookingError(`The ${manTime} slot on ${formatDate(manDate)} is already reserved. Pick another time.`);
       return;
     }
     setBookingBusy(true);
@@ -722,7 +723,7 @@ export function ExhibitorConnectPanel({
                         >
                           <div className="flex items-center gap-2.5 flex-wrap">
                             <span className="font-mono text-[12px] font-semibold text-[#111315] tabular-nums">
-                              {apt.slotDate} · {apt.slotTime}
+                              {formatDate(apt.slotDate)} · {apt.slotTime}
                             </span>
                             <span className="font-mono text-[12px] text-[#525866]">
                               {apt.passCode}
