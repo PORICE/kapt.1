@@ -5,6 +5,11 @@ import { Textarea } from '@/components/ui/textarea';
 import React from 'react';
 import { Toaster } from '@/components/ui/sonner'
 import { toast } from 'sonner'
+import { ExportToast } from '@/components/ExportToast'
+import {
+  registerReportExportHandler,
+  ReportExportToastPayload,
+} from '@/utils/exportNotification'
 
 /* ------------------------------------------------------------------ */
 /* Toasts                                                             */
@@ -29,6 +34,7 @@ interface ToastApi {
   success: (message: string, options?: ToastOptions) => void;
   error: (message: string, options?: ToastOptions) => void;
   info: (message: string, options?: ToastOptions) => void;
+  reportExport: (payload: ReportExportToastPayload) => void;
   dismiss: (id: number) => void;
 }
 
@@ -48,6 +54,8 @@ export const notify = {
     globalToastApi?.error(message, description ? { description } : undefined),
   info: (message: string, description?: string) =>
     globalToastApi?.info(message, description ? { description } : undefined),
+  reportExport: (payload: ReportExportToastPayload) =>
+    globalToastApi?.reportExport(payload),
   /**
    * Success toast with an inline action (used for undo of reversible bulk
    * actions). The action runs when the operator presses the button.
@@ -71,13 +79,27 @@ const api: ToastApi = {
   success: (message, options) => { toast.success(message, { duration: 4000, ...options }) },
   error: (message, options) => { toast.error(message, { duration: 8000, ...options }) },
   info: (message, options) => { toast.info(message, { duration: 5000, ...options }) },
+  reportExport: (payload) => {
+    toast.custom(
+      (id) => <ExportToast payload={payload} onDismiss={() => toast.dismiss(id)} />,
+      {
+        duration: payload.duration ?? 5000,
+        unstyled: true,
+        className: 'bg-transparent border-0 p-0 shadow-none',
+      }
+    );
+  },
   dismiss: id => { toast.dismiss(id) },
 }
 
 export function ToastProvider({ children }: ToolkitProviderProps) {
   React.useEffect(() => {
     globalToastApi = api
-    return () => { globalToastApi = null }
+    registerReportExportHandler(api.reportExport)
+    return () => {
+      globalToastApi = null
+      registerReportExportHandler(null)
+    }
   }, [])
   return <ToastContext.Provider value={api}>
     {children}

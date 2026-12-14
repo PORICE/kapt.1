@@ -3,6 +3,7 @@ import { light, dark, variables } from './design-system/tokens'
 
 import { ChevronsUpDown, UserRoundCog } from 'lucide-react'
 import {WorkspaceSearch} from './components/WorkspaceSearch'
+import { ViewExportMenu } from './components/ViewExportMenu'
 import { MorphIcon } from './components/motion/MorphIcon'
 import { Indicator } from '@/components/motion/Indicator'
 import { MotionProvider } from './components/motion/MotionProvider'
@@ -554,7 +555,7 @@ function KaptAppShell() {
   />;
 
   return (
-    <div className={`kapt-shell min-h-screen bg-background text-foreground flex flex-col ${inRoleDashboard ? (compactSidebar ? 'dock-compact' : 'dock-expanded') : ''}`}>
+    <div className="kapt-shell min-h-screen bg-background text-foreground flex flex-col">
       {/* Skip to content */}
       <a
         href="#kapt-main"
@@ -563,54 +564,60 @@ function KaptAppShell() {
         Skip to content
       </a>
 
-      {inRoleDashboard && <aside className={`kapt-dock fixed inset-y-4 left-4 z-40 hidden flex-col rounded-full bg-card py-2 text-foreground md:flex w-(--dock-width)`}>
-          {sidebarContents(compactSidebar, false)}
-        </aside>}
-      {inRoleDashboard && (
-        <dialog ref={drawer} aria-label="Dashboard navigation" onClick={event => { if (event.target === event.currentTarget) drawer.current?.close(); }}
-          className="kapt-dock fixed inset-y-3 left-3 m-0 h-[calc(100dvh-1.5rem)] max-h-none w-72 max-w-[85vw] rounded-2xl border-0 bg-card p-0 text-foreground backdrop:bg-black/35">
-          <div className="flex h-full flex-col">{sidebarContents(false, true)}</div>
-        </dialog>
-      )}
-      {/* The dashboard rail owns module navigation on desktop. */}
-      <header className="kapt-topbar w-full sticky top-0 z-30">
-        <div className="max-w-[1380px] mx-auto px-4 sm:px-8 min-h-16 flex items-center justify-between gap-2 sm:gap-4">
-          {inRoleDashboard && desktopView && <KaptLogo />}
-          {inRoleDashboard && <span className="min-w-0 flex-1 text-base font-medium leading-tight [overflow-wrap:anywhere] md:hidden">{roleNavItems.find(item => item.active)?.label}</span>}
-          {!inRoleDashboard && <a
+      {/* Single unified topbar row adhering to Top Bar Contract */}
+      <header className="kapt-topbar w-full z-30 border-b border-border bg-background">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-8 min-h-16 flex items-center justify-between gap-4">
+          {/* Zone 1: Brand & Role */}
+          <a
             href="#top"
             onClick={handleLogoClick}
-            className="inline-flex min-h-11 items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg shrink-0"
+            className="inline-flex min-h-11 items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg shrink-0"
           >
             <KaptLogo
               variant={inRoleDashboard && activePage === 'admin' ? 'admin' : 'default'}
             />
-          </a>}
+            {inRoleDashboard && (
+              <span className="text-xs px-2 py-1 rounded-full bg-secondary font-medium text-foreground">
+                {roleLabel}
+              </span>
+            )}
+          </a>
 
-          {!inRoleDashboard && <nav
-            aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-2 overflow-x-auto"
-          >
-            {roleNavItems.map((item) => (
-              <UiButton variant="plain" size="custom"
-                key={item.id}
-                type="button"
-                onClick={item.onClick}
-                className={`inline-flex min-h-11 items-center px-4 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  item.active
-                    ? 'bg-foreground text-inverse'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
-                }`}
-              >
-                {item.label}
-              </UiButton>
-            ))}
-          </nav>}
+          {/* Zone 2: Module Navigation (Inline scrollable in single topbar row) */}
+          {roleNavItems.length > 0 && (
+            <nav
+              aria-label="Module navigation"
+              className="hidden md:flex items-center gap-1 overflow-x-auto [scrollbar-width:none] px-2 py-1 bg-surface rounded-full border border-border/60 shrink max-w-[50vw]"
+            >
+              {roleNavItems.map((item) => {
+                const Icon = moduleIcons[item.id] ?? FileText;
+                return (
+                  <UiButton
+                    variant="plain"
+                    size="custom"
+                    key={item.id}
+                    type="button"
+                    onClick={item.onClick}
+                    className={`inline-flex min-h-8 items-center gap-1 px-3 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      item.active
+                        ? 'bg-foreground text-inverse shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
+                    }`}
+                  >
+                    <Icon size={14} aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </UiButton>
+                );
+              })}
+            </nav>
+          )}
 
+          {/* Zone 3: Actions */}
           <div className="flex items-center gap-2 shrink-0">
-            {(!inRoleDashboard || !desktopView) && (<UiButton variant="ghost" size="icon" aria-label="Use dark theme" aria-pressed={night} onClick={()=>setNight(!night)}>
-              {night ? <Moon size={20}/> : <Sun size={20}/>}
-            </UiButton>)}
+            <UiButton variant="ghost" size="icon" aria-label={night ? "Use light theme" : "Use dark theme"} aria-pressed={night} onClick={()=>setNight(!night)}>
+              {night ? <Moon size={18}/> : <Sun size={18}/>}
+            </UiButton>
+            <ViewExportMenu />
             {workspaceSearch}
             {!authReady ? (
               <div role="status" aria-label="Checking session…">
@@ -619,45 +626,42 @@ function KaptAppShell() {
               </div>
             ) : !user ? (
               <Button variant="primary" size="sm" onClick={handlePrimaryAuthAction}>
-                Sign in<span className="hidden sm:inline">with Google</span>
+                Sign in
               </Button>
             ) : (
-              <>
-                {!inRoleDashboard && isSuperAdmin && (
-                  <select
-                    aria-label="Switch role view"
-                    value={activePage === 'design-system' ? 'design-system' : demoRole}
-                    onChange={(event) => handleRoleSelectChange(event.target.value)}
-                    className="hidden md:inline-flex min-h-11 items-center px-2 rounded-md border border-border bg-background text-xs font-medium text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {ROLE_SWITCHER_OPTIONS.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {accountMenu}
-              </>
+              accountMenu
             )}
           </div>
         </div>
 
-        {/* Mobile nav strip */}
-        {roleNavItems.length > 1 && !inRoleDashboard && (
-          <div className="md:hidden border-t border-secondary px-4 py-2 flex items-center gap-2 overflow-x-auto">
-            {roleNavItems.map((item) => (
-              <UiButton variant="plain" size="custom"
-                key={item.id}
-                type="button"
-                onClick={item.onClick}
-                className={`inline-flex min-h-11 items-center px-3 rounded-md text-xs font-medium whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  item.active ? 'bg-foreground text-inverse' : 'text-muted-foreground'
-                }`}
-              >
-                {item.label}
-              </UiButton>
-            ))}
+        {/* Mobile secondary row only if screen is narrow */}
+        {roleNavItems.length > 0 && (
+          <div className="md:hidden border-t border-secondary bg-surface px-4 py-2 overflow-x-auto [scrollbar-width:none]">
+            <nav
+              aria-label="Mobile module navigation"
+              className="flex items-center gap-1 overflow-x-auto"
+            >
+              {roleNavItems.map((item) => {
+                const Icon = moduleIcons[item.id] ?? FileText;
+                return (
+                  <UiButton
+                    variant="plain"
+                    size="custom"
+                    key={item.id}
+                    type="button"
+                    onClick={item.onClick}
+                    className={`inline-flex min-h-9 items-center gap-1 px-3 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      item.active
+                        ? 'bg-foreground text-inverse shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
+                    }`}
+                  >
+                    <Icon size={14} aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </UiButton>
+                );
+              })}
+            </nav>
           </div>
         )}
       </header>
@@ -734,23 +738,6 @@ function KaptAppShell() {
           <span>Powered by KAPT</span>
         </div>
       </footer>}
-
-      {inRoleDashboard && !desktopView && (
-        <nav className="workspace-shortcuts" aria-label="Workspace shortcuts">
-          {roleNavItems.slice(0,4).map(item => {
-            const Icon = moduleIcons[item.id] ?? FileText
-            return <UiButton key={item.id} variant="plain" size="custom"
-              aria-label={`Go to ${item.label}`} aria-current={item.active ? 'page' : undefined}
-              onClick={item.onClick}><Icon size={20} aria-hidden /></UiButton>
-          })}
-          <UiButton variant="plain" size="custom" aria-label="Open navigation"
-            aria-haspopup="dialog"
-            data-current={roleNavItems.slice(4).some(item=>item.active) || undefined}
-            onClick={()=>drawer.current?.showModal()}>
-            <Menu size={20} aria-hidden />
-          </UiButton>
-        </nav>
-      )}
 
       <LegalAcceptancePanel
         open={legalPanelOpen}

@@ -47,6 +47,7 @@ import {
   formatPlural,
   toIsoDate,
 } from '../utils/format';
+import { emitReportExportToast } from '../utils/exportNotification';
 
 // ---------------------------------------------------------------------------
 // Types & Constants
@@ -719,7 +720,8 @@ export function downloadConsolidatedExhibitionZip(params: {
     2
   );
 
-  downloadZipArchive(`kapt-${slug}-export.zip`, [
+  const zipFilename = `kapt-${slug}-export.zip`;
+  downloadZipArchive(zipFilename, [
     {
       name: 'exhibition-performance-report.html',
       content: buildExhibitorHtmlReport(params),
@@ -730,6 +732,17 @@ export function downloadConsolidatedExhibitionZip(params: {
     { name: 'documents.csv', content: docsCsv },
     { name: 'manifest.json', content: manifestJson },
   ]);
+  emitReportExportToast({
+    format: 'zip',
+    title: 'Exhibition ZIP archive downloaded',
+    filename: zipFilename,
+    fileCount: 6,
+    rowCount:
+      params.leads.length +
+      params.appointments.length +
+      params.expenses.length +
+      params.documents.length,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -773,10 +786,14 @@ export function downloadOrganiserPerformanceCsv(params: {
     ),
   ];
 
-  downloadTextFile(
-    `kapt-organiser-report-${sanitizeId(params.exhibition.id)}.csv`,
-    lines.join('\n')
-  );
+  const filename = `kapt-organiser-report-${sanitizeId(params.exhibition.id)}.csv`;
+  downloadTextFile(filename, lines.join('\n'));
+  emitReportExportToast({
+    format: 'csv',
+    title: 'Organiser CSV report downloaded',
+    filename,
+    rowCount: params.engagementStats.length,
+  });
 }
 
 export function downloadOrganiserPerformanceHtml(params: {
@@ -828,11 +845,14 @@ export function downloadOrganiserPerformanceHtml(params: {
   </div>
 </div></body></html>`;
 
-  downloadTextFile(
-    `kapt-organiser-summary-${sanitizeId(params.exhibition.id)}.html`,
-    html,
-    'text/html;charset=utf-8;'
-  );
+  const filename = `kapt-organiser-summary-${sanitizeId(params.exhibition.id)}.html`;
+  downloadTextFile(filename, html, 'text/html;charset=utf-8;');
+  emitReportExportToast({
+    format: 'html',
+    title: 'Organiser HTML report downloaded',
+    filename,
+    rowCount: params.engagementStats.length,
+  });
 }
 
 function shiftIsoYear(dateStr: string, years = 1): string {
@@ -1337,7 +1357,14 @@ export function downloadCompanyFinancialLedgerCsv(params: {
   ];
 
   const csv = [headers, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
-  downloadTextFile(`kapt-financial-reconciliation-${toIsoDate()}.csv`, csv);
+  const filename = `kapt-financial-reconciliation-${toIsoDate()}.csv`;
+  downloadTextFile(filename, csv);
+  emitReportExportToast({
+    format: 'csv',
+    title: 'Financial ledger CSV downloaded',
+    filename,
+    rowCount: rows.length,
+  });
 }
 
 // ---------------------------------------------------------------------------

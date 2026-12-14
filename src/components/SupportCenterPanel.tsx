@@ -189,13 +189,13 @@ export function SupportCenterPanel({
       {view === 'faq' && (
         <div className="space-y-2">
           <div className="relative">
-            <Search className="w-4 h-4 text-subtle absolute left-3 top-2.5" aria-hidden="true" />
+            <Search className="w-4 h-4 text-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
             <Input
               value={faqQuery}
               onChange={(e) => setFaqQuery(e.target.value)}
               placeholder="Search help articles (e.g. ZIP export, 80/20 billing, QR, rentals)…"
               aria-label="Search help centre"
-              className="w-full h-9 pl-8 pr-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+              className="w-full min-h-11 pl-8 pr-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
 
@@ -250,7 +250,7 @@ export function SupportCenterPanel({
                 id="sup-cat"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as SupportTicketCategory)}
-                className="w-full h-9 px-4 rounded-lg border border-border bg-card text-sm"
+                className="w-full min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
               >
                 {SUPPORT_TICKET_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -267,7 +267,7 @@ export function SupportCenterPanel({
                 id="sup-prio"
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as SupportTicketPriority)}
-                className="w-full h-9 px-4 rounded-lg border border-border bg-card text-sm"
+                className="w-full min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
               >
                 <option value="Normal">Normal</option>
                 <option value="Urgent">Urgent (Live exhibition issue)</option>
@@ -286,7 +286,7 @@ export function SupportCenterPanel({
               onChange={(e) => setSubject(e.target.value)}
               placeholder="Brief summary of the assistance needed"
               aria-invalid={formError ? true : undefined}
-              className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+              className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
 
@@ -302,7 +302,7 @@ export function SupportCenterPanel({
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Include stand number, invoice reference, or rental order number if applicable…"
               aria-invalid={formError ? true : undefined}
-              className="w-full p-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+              className="w-full p-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
 

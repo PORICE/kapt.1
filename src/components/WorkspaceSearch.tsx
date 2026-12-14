@@ -3,6 +3,7 @@ import {Search} from 'lucide-react'
 import {Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList} from './ui/command'
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from './ui/dialog'
 import {Button} from './ui/button'
+import { exportViewAsCsv, exportViewAsPdf, getCurrentViewExport } from '../utils/viewExport'
 
 type Choice = {label:string; run:()=>void}
 const sources = new Set<()=>Choice[]>()
@@ -26,6 +27,25 @@ export function WorkspaceSearch({items,help,expanded}:{expanded?:boolean;items:{
     return ()=>document.removeEventListener('keydown',key)
   },[open])
   const options = (open ? [...sources].flatMap(get=>get()) : [])
+  const currentExport = open ? getCurrentViewExport() : null
+  const exportActions: Choice[] = currentExport
+    ? [
+        {
+          label: 'Export current view as CSV',
+          run: () => {
+            const payload = getCurrentViewExport();
+            if (payload) exportViewAsCsv(payload);
+          },
+        },
+        {
+          label: 'Export current view as PDF report',
+          run: () => {
+            const payload = getCurrentViewExport();
+            if (payload) exportViewAsPdf(payload);
+          },
+        },
+      ]
+    : []
   const entry = ({label,run}:Choice,i:number)=><CommandItem key={label+i} value={label+' '+i} onSelect={()=>{
     setOpen(false)
     requestAnimationFrame(run)
@@ -43,6 +63,9 @@ export function WorkspaceSearch({items,help,expanded}:{expanded?:boolean;items:{
             <CommandGroup heading="Pages">{items.map(({label,onClick},i)=>entry({label,run:onClick},i))}
               {help && entry({label:'Help & Support',run:help},items.length)}
             </CommandGroup>
+            {exportActions.length > 0 && (
+              <CommandGroup heading="Reports & Export">{exportActions.map((act, i) => entry(act, 1000 + i))}</CommandGroup>
+            )}
             {options.length>0 && <CommandGroup heading="Actions and records">{options.map(entry)}</CommandGroup>}
           </CommandList>
         </Command>

@@ -24,11 +24,11 @@ export function RecordList<T>({rows,label,name,status,children}:Props<T>) {
     <div className="flex flex-wrap items-center gap-2" onChange={()=>setPage(0)}>
       <Input type="search" className="min-w-0 flex-1 basis-40" aria-label={'Search '+label}
         placeholder={'Search '+label} value={text} onChange={event=>setText(event.target.value)}/>
-      <select className="min-h-11 rounded-lg border px-2 text-sm" aria-label={label+' status'} value={filter} onChange={event=>setFilter(event.target.value)}>
+      <select className="min-h-11 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer" aria-label={label+' status'} value={filter} onChange={event=>setFilter(event.target.value)}>
         <option value="">All statuses</option>
         {[...new Set(rows.map(status))].map(value=><option key={value} value={value}>{value==='sent'?'Logged':value}</option>)}
       </select>
-      <select className="min-h-11 rounded-lg border px-2 text-sm" aria-label={'Sort '+label} value={order} onChange={event=>setOrder(event.target.value)}>
+      <select className="min-h-11 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer" aria-label={'Sort '+label} value={order} onChange={event=>setOrder(event.target.value)}>
         <option value="">Default order</option><option value="asc">A–Z</option><option value="desc">Z–A</option>
       </select>
       {(text || order || filter) && <Button size="sm" variant="ghost" onClick={()=>{setText('');setFilter('');setOrder('');setPage(0)}}>Reset</Button>}

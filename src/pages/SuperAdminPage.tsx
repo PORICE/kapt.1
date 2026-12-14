@@ -9,7 +9,22 @@ import { Input } from '@/components/ui/input';
 import { notify, useConfirm } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, ShieldCheck, XCircle, ArrowRight, Download, Plus, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Calendar,
+  Check,
+  CreditCard,
+  Download,
+  FileText,
+  Mail,
+  Package,
+  Plus,
+  Receipt,
+  ShieldCheck,
+  Users,
+  X,
+  XCircle,
+} from 'lucide-react';
 import { useAuth, UserProfile } from '../firebase/authContext';
 import {
   AuditLog,
@@ -66,6 +81,7 @@ import {
 import {
   Button,
   CardHeader,
+  EmptyState,
   SegmentedTabs,
   SemanticStatus,
   SurfaceCard,
@@ -77,6 +93,7 @@ import {
 import { AdminDataTable } from '../design-system/components/AdminDataTable';
 import { ensureLegalDocumentsPublished } from '../firebase/legalService';
 import { formatDate, formatDateRange, formatMoney, formatNumber, formatPlural, formatTimestamp, toTimestampMillis } from '../utils/format';
+import { useExportSource } from '../utils/viewExport';
 
 const AUDIT_TARGET_TYPES: AuditLog['targetType'][] = [
   'exhibition',
@@ -325,6 +342,101 @@ export function SuperAdminPage({
     ...batches.map(b=>({label:'Licences · '+b.invoiceNumber,run:()=>onTabChange('billing')})),
     ...commissions.map(b=>({label:'Commissions · '+b.invoiceNumber,run:()=>onTabChange('commissions')}))
   ])
+
+  const canExportAdminTab =
+    Boolean(isSuperAdmin && user) &&
+    (activeTab === 'overview' ||
+      activeTab === 'commissions' ||
+      (activeTab === 'exclusives' && exclusivesView === 'logistics'));
+
+  useExportSource(() => {
+    if (!canExportAdminTab) return null;
+
+    if (activeTab === 'exclusives' && exclusivesView === 'logistics') {
+      return {
+        title: 'Super Admin — Exclusives Rental Logistics',
+        subtitle: formatPlural(rentalOrders.length, 'rental order'),
+        filename: 'kapt-admin-exclusives-orders',
+        columns: ['Order #', 'Company', 'Stand', 'Exhibition', 'Start date', 'End date', 'Items', 'Subtotal', 'Status', 'Condition notes'],
+        rows: rentalOrders.map((o) => [
+          o.orderNumber,
+          o.companyName,
+          o.standNumber,
+          o.exhibitionName,
+          o.startDate,
+          o.endDate,
+          o.itemSummary,
+          o.subtotal,
+          o.status,
+          o.conditionNotes ?? '',
+        ]),
+      };
+    }
+
+    if (activeTab === 'commissions') {
+      return {
+        title: 'Super Admin — Partner Commissions',
+        subtitle: `${formatPlural(unpaidCommissions.length, 'outstanding payment')} (${formatMoney(unpaidCommissions.reduce((s, c) => s + c.commissionAmount, 0))})`,
+        filename: 'kapt-admin-commissions',
+        summary: [
+          { label: 'Total commissions', value: formatNumber(sortedCommissions.length) },
+          { label: 'Outstanding', value: formatNumber(unpaidCommissions.length) },
+          { label: 'Total fee volume', value: formatMoney(totalCommissionKapt) },
+        ],
+        columns: ['Invoice', 'Exhibition', 'Stand builder', 'Contract value', 'KAPT 10% fee', 'Payment status'],
+        rows: sortedCommissions.map((c) => [
+          c.invoiceNumber,
+          c.exhibitionName,
+          c.partnerName,
+          c.contractValue,
+          c.commissionAmount,
+          c.paymentStatus,
+        ]),
+      };
+    }
+
+    return {
+      title: 'KAPT Super Admin Overview',
+      subtitle: `Last ${months} months UTC volume & platform operations`,
+      filename: 'kapt-super-admin-overview',
+      summary: [
+        { label: 'Total exhibitions', value: formatNumber(exhibitions.length) },
+        { label: 'Verified partners', value: formatNumber(verifiedPartnerships) },
+        { label: 'Rentals & stand builds', value: formatNumber(rentalOrders.length + projects.length) },
+        { label: 'All-time commercial volume', value: formatMoney(totalCommercialRevenue) },
+        { label: `${months}-month volume`, value: formatMoney(periodTotal) },
+      ],
+      sections: [
+        {
+          title: 'Commercial revenue streams',
+          columns: ['Stream', 'Amount'],
+          rows: [
+            ['Organiser Licences (80%)', formatMoney(totalLicenceKapt)],
+            ['KAPT Exclusives Rentals', formatMoney(totalRentalsGross)],
+            ['Stand Builder Commissions (10%)', formatMoney(totalCommissionKapt)],
+            ['Total commercial volume', formatMoney(totalCommercialRevenue)],
+          ],
+        },
+        {
+          title: `Monthly volume trend (${months} months)`,
+          columns: ['Month', 'Volume'],
+          rows: steppedTrendPoints.map((pt) => [pt.label, pt.value]),
+        },
+        {
+          title: 'Operations requiring attention',
+          columns: ['Queue', 'Count'],
+          rows: [
+            ['Pending account verifications', pendingAccounts.length],
+            ['Pending exhibition verifications', pendingExhibitions.length],
+            ['Open licence batch invoices', unpaidBatches.length],
+            ['Unpaid builder commissions', unpaidCommissions.length],
+            ['Open support tickets', tickets.filter((t) => t.status !== 'Resolved').length],
+          ],
+        },
+      ],
+    };
+  }, 2, canExportAdminTab);
+
   if (!isSuperAdmin || !user) {
     return (
       <SurfaceCard className="max-w-xl mx-auto py-6 text-center space-y-2">
@@ -502,7 +614,7 @@ export function SuperAdminPage({
 
               <div className="grid flex-1 grid-rows-[auto_1fr_auto] gap-2">
                 <label className="flex flex-wrap gap-2 items-center text-sm">Commercial volume · UTC
-                  <select className="rounded-lg border p-2" value={months} onChange={e=>setMonths(Number(e.target.value))}>
+                  <select className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer" value={months} onChange={e=>setMonths(Number(e.target.value))}>
                     {[3,6,12].map(n=><option key={n} value={n}>Last {n} months</option>)}
                   </select>
                 </label>
@@ -660,9 +772,11 @@ export function SuperAdminPage({
       ) : activeTab === 'exhibitions' ? (
         <SurfaceCard className="space-y-4">
           {exhibitions.length === 0 ? (
-            <div className="py-6 text-center text-sm text-muted-foreground">
-              No exhibitions found. Create an exhibition, or enable Demo mode in the account menu to populate sample data.
-            </div>
+            <EmptyState
+              icon={<Calendar className="w-6 h-6" aria-hidden="true" />}
+              title="No exhibitions found"
+              description="Create an exhibition, or enable Demo mode in the account menu to populate sample data."
+            />
           ) : (
             <AdminDataTable
               id="admin-exhibitions"
@@ -781,7 +895,7 @@ export function SuperAdminPage({
                           result.reason
                         );
                       }}
-                      className="min-h-11 px-4 rounded-md border border-border bg-card text-sm font-medium text-foreground"
+                      className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
                     >
                       {ALL_EVENT_STATUSES.map((st) => (
                         <option key={st} value={st}>
@@ -909,9 +1023,11 @@ export function SuperAdminPage({
       ) : activeTab === 'accounts' ? (
         <SurfaceCard className="space-y-4">
           {users.length === 0 ? (
-            <div className="py-6 text-center text-sm text-muted-foreground">
-              No accounts yet. Accounts appear here when users finish onboarding.
-            </div>
+            <EmptyState
+              icon={<Users className="w-6 h-6" aria-hidden="true" />}
+              title="No accounts yet"
+              description="Accounts appear here automatically when organisers, exhibitors, and builders finish onboarding."
+            />
           ) : (
             <AdminDataTable
               id="admin-accounts"
@@ -1322,9 +1438,11 @@ export function SuperAdminPage({
             </Button>
           </div>
           {batches.length === 0 ? (
-            <div className="py-6 text-center text-sm text-muted-foreground">
-              No organiser licence batches issued yet.
-            </div>
+            <EmptyState
+              icon={<CreditCard className="w-6 h-6" aria-hidden="true" />}
+              title="No organiser licence batches yet"
+              description="Issued 50-licence batch invoices and payment status controls appear here."
+            />
           ) : (
             <AdminDataTable
               id="admin-billing"
@@ -1522,7 +1640,7 @@ export function SuperAdminPage({
                           }
                           await handleInvoiceStatus(b, nextStatus, result.reason);
                         }}
-                        className="min-h-11 px-4 rounded-md border border-border bg-card text-sm font-medium text-foreground"
+                        className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
                       >
                         {INVOICE_STATUSES.map((st) => (
                           <option key={st} value={st}>
@@ -1613,9 +1731,11 @@ export function SuperAdminPage({
                 subtitle="Advance equipment dispatch from Confirmed through Delivered, Returned, and Closed."
               />
             {rentalOrders.length === 0 ? (
-              <div className="py-6 text-center text-sm text-muted-foreground">
-                No Exclusives rental orders yet.
-              </div>
+              <EmptyState
+                icon={<Package className="w-6 h-6" aria-hidden="true" />}
+                title="No Exclusives rental orders yet"
+                description="Confirmed equipment reservations and inspection statuses will appear here."
+              />
             ) : (
               <div className="divide-y divide-secondary text-sm">
                 {rentalOrders.map((ord) => (
@@ -1721,7 +1841,7 @@ export function SuperAdminPage({
                               setBusyId(null);
                             }
                           }}
-                          className="min-h-11 px-4 rounded-md border border-border bg-card text-sm font-medium"
+                          className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
                         >
                           {RENTAL_ORDER_STATUSES.map((st) => (
                             <option key={st} value={st}>
@@ -1757,12 +1877,13 @@ export function SuperAdminPage({
                 value={skuName}
                 onChange={(e) => setSkuName(e.target.value)}
                 placeholder="New SKU name..."
-                className="sm:col-span-3 h-9 px-4 rounded-lg border border-border bg-background text-sm"
+                className="sm:col-span-3 min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
               />
               <select
+                aria-label="SKU category"
                 value={skuCat}
                 onChange={(e) => setSkuCat(e.target.value as ExclusivesCategory)}
-                className="sm:col-span-3 h-9 px-2 rounded-lg border border-border bg-card text-sm"
+                className="sm:col-span-3 min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
               >
                 {EXCLUSIVES_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -1774,7 +1895,7 @@ export function SuperAdminPage({
                 value={skuDim}
                 onChange={(e) => setSkuDim(e.target.value)}
                 placeholder="Dimensions"
-                className="sm:col-span-2 h-9 px-4 rounded-lg border border-border bg-background text-sm"
+                className="sm:col-span-2 min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
               />
               <Input
                 type="number"
@@ -1782,7 +1903,7 @@ export function SuperAdminPage({
                 value={skuPrice}
                 onChange={(e) => setSkuPrice(e.target.value)}
                 placeholder="$ Price"
-                className="sm:col-span-1 h-9 px-2 rounded-lg border border-border bg-background font-mono text-sm"
+                className="sm:col-span-1 min-h-11 px-2 rounded-lg border border-border bg-background font-mono text-sm"
               />
               <Input
                 type="number"
@@ -1790,9 +1911,9 @@ export function SuperAdminPage({
                 value={skuStock}
                 onChange={(e) => setSkuStock(e.target.value)}
                 placeholder="Stock"
-                className="sm:col-span-1 h-9 px-2 rounded-lg border border-border bg-background font-mono text-sm"
+                className="sm:col-span-1 min-h-11 px-2 rounded-lg border border-border bg-background font-mono text-sm"
               />
-                    <Button data-magnetic="" type="submit" variant="primary" size="sm" className="sm:col-span-2" disabled={busyId === 'add-sku'}>
+                    <Button data-magnetic="" type="submit" variant="primary" size="sm" className="sm:col-span-2 min-h-11" disabled={busyId === 'add-sku'}>
                       Save SKU
                     </Button>
                   </div>
@@ -1865,7 +1986,7 @@ export function SuperAdminPage({
                                 setBusyId(null);
                               }
                             }}
-                            className="min-h-11 px-4 rounded-md border border-border bg-card text-sm font-medium"
+                            className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
                           >
                             {PRODUCT_INVENTORY_STATUSES.map((st) => (
                               <option key={st} value={st}>
@@ -1896,9 +2017,11 @@ export function SuperAdminPage({
             />
           </div>
           {sortedCommissions.length === 0 ? (
-            <div className="py-6 text-center text-sm text-muted-foreground">
-              No stand builder commission invoices generated yet.
-            </div>
+            <EmptyState
+              icon={<Receipt className="w-6 h-6" aria-hidden="true" />}
+              title="No commission invoices yet"
+              description="Stand builder 10% commission statements appear here once a contract is awarded."
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
@@ -1999,18 +2122,21 @@ export function SuperAdminPage({
               subtitle="Recorded in KAPT. Log entries do not confirm external delivery."
             />
             {notifications.length === 0 ? (
-              <div className="py-6 text-center text-sm text-muted-foreground">
-                No transactional emails logged yet. Send an invitation or issue a licence invoice to generate logs.
-              </div>
+              <EmptyState
+                icon={<Mail className="w-6 h-6" aria-hidden="true" />}
+                title="No transactional emails logged yet"
+                description="Send an invitation or issue a licence invoice to record message previews here."
+              />
             ) : (
-              <div className="divide-y divide-secondary text-sm">
+              <div className="divide-y divide-border/60 text-sm">
                 {notifications.map((mail) => (
                   <MovingRow as="UiButton" key={mail.id}>
                     <UiButton variant="plain" size="custom"
                       type="button"
+                      aria-pressed={selectedMail?.id === mail.id}
                       onClick={() => setSelectedMail(mail)}
-                      className={`w-full text-left py-4 px-2 -mx-2 rounded-lg flex items-start justify-between gap-4 cursor-pointer ${
-                        selectedMail?.id === mail.id ? 'bg-background' : 'hover:bg-background'
+                      className={`w-full text-left py-4 px-3 -mx-3 rounded-xl border flex items-start justify-between gap-4 cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        selectedMail?.id === mail.id ? 'bg-secondary border-border' : 'border-transparent hover:bg-secondary/60'
                       }`}
                     >
                       <div className="min-w-0">
@@ -2104,9 +2230,11 @@ export function SuperAdminPage({
       ) : (
         <SurfaceCard className="space-y-4">
           {auditLogs.length === 0 ? (
-            <div className="py-6 text-center text-sm text-muted-foreground">
-              No entries yet. Verification and lifecycle changes will appear here.
-            </div>
+            <EmptyState
+              icon={<FileText className="w-6 h-6" aria-hidden="true" />}
+              title="No audit entries yet"
+              description="Verification, billing, and exhibition lifecycle changes will appear here."
+            />
           ) : (
             <AdminDataTable
               id="admin-audit"

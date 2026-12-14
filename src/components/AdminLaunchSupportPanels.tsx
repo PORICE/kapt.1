@@ -40,6 +40,7 @@ import {
 import {
   Button,
   CardHeader,
+  EmptyState,
   SemanticStatus,
   SurfaceCard,
 } from '../design-system/components/Primitives';
@@ -164,7 +165,7 @@ export function AdminSupportPanel({
                 aria-label="Filter tickets by status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as 'All' | SupportTicketStatus)}
-                className="min-h-11 px-4 rounded-md border border-border bg-card text-sm"
+                className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
               >
                 <option value="All">All statuses</option>
                 <option value="Open">Open</option>
@@ -177,7 +178,7 @@ export function AdminSupportPanel({
                 onChange={(e) =>
                   setPriorityFilter(e.target.value as 'All' | SupportTicketPriority)
                 }
-                className="min-h-11 px-4 rounded-md border border-border bg-card text-sm"
+                className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
               >
                 <option value="All">All priorities</option>
                 <option value="Urgent">Urgent</option>
@@ -188,18 +189,38 @@ export function AdminSupportPanel({
         />
 
         {filtered.length === 0 ? (
-          <div className="py-6 text-center text-sm text-muted-foreground">
-            No support tickets match the active filter.
-          </div>
+          <EmptyState
+            icon={<Mail className="w-6 h-6" aria-hidden="true" />}
+            title="No matching support tickets"
+            description="No support tickets match the active filter. Try switching status or priority filters."
+            action={
+              (statusFilter !== 'All' || priorityFilter !== 'All') ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setStatusFilter('All');
+                    setPriorityFilter('All');
+                  }}
+                >
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
-          <div className="divide-y divide-secondary">
+          <div className="divide-y divide-border/60">
             {filtered.map((t) => (
               <MovingRow as="UiButton" key={t.id}>
                 <UiButton variant="plain" size="custom"
                   type="button"
+                  aria-pressed={selected?.id === t.id}
                   onClick={() => setSelectedId(t.id)}
-                  className={`w-full text-left py-4 px-4 -mx-4 rounded-lg transition-colors cursor-pointer ${
-                    selected?.id === t.id ? 'bg-background' : 'hover:bg-background/60'
+                  className={`w-full text-left py-4 px-4 -mx-4 rounded-xl border transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    selected?.id === t.id
+                      ? 'bg-secondary border-border'
+                      : 'border-transparent hover:bg-secondary/60'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -304,7 +325,7 @@ export function AdminSupportPanel({
                       id="adm-tkt-status"
                       value={editStatus}
                       onChange={(e) => setEditStatus(e.target.value as SupportTicketStatus)}
-                      className="w-full h-9 px-2 rounded-lg border border-border bg-card text-sm"
+                      className="w-full min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
                     >
                       <option value="Open">Open</option>
                       <option value="In progress">In progress</option>
@@ -319,7 +340,7 @@ export function AdminSupportPanel({
                       id="adm-tkt-prio"
                       value={editPriority}
                       onChange={(e) => setEditPriority(e.target.value as SupportTicketPriority)}
-                      className="w-full h-9 px-2 rounded-lg border border-border bg-card text-sm"
+                      className="w-full min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
                     >
                       <option value="Normal">Normal</option>
                       <option value="Urgent">Urgent</option>
@@ -335,7 +356,7 @@ export function AdminSupportPanel({
                     id="adm-tkt-team"
                     value={editTeam}
                     onChange={(e) => setEditTeam(e.target.value)}
-                    className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
+                    className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
                   />
                 </div>
 

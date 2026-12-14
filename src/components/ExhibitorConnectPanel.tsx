@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
-import { formatDate } from '../utils/format';
+import { formatDate, formatPlural } from '../utils/format';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,

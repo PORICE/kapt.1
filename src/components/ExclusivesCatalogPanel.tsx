@@ -5,7 +5,7 @@ import { Button as UiButton } from '@/components/ui/button'
 import { ExhibitorServiceDirectory } from './ServiceMarketplacePanel';
 import { notify, useConfirm } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
-import { formatDateRange, formatMoney, formatNumber, formatPercent, formatPlural } from '../utils/format';
+import { formatDateRange, formatMoney, formatPercent, formatPlural } from '../utils/format';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ShoppingBag,
@@ -33,6 +33,7 @@ import { useAuth } from '../firebase/authContext';
 import {
   Button,
   CardHeader,
+  EmptyState,
   SemanticStatus,
   SurfaceCard,
 } from '../design-system/components/Primitives';
@@ -369,9 +370,11 @@ export function ExclusivesCatalogPanel({
           subtitle="Track logistics dispatch and confirm equipment condition on stand arrival."
         />
         {myOrders.length === 0 ? (
-          <div className="py-6 text-center text-sm text-muted-foreground">
-            No equipment rental orders placed for this exhibition yet.
-          </div>
+          <EmptyState
+            icon={<Package className="w-6 h-6" aria-hidden="true" />}
+            title="No rental orders yet"
+            description="No equipment rental orders placed for this exhibition yet. Add packages or items from the catalog above."
+          />
         ) : (
           <div className="divide-y divide-secondary text-sm">
             {myOrders.map((ord) => (

@@ -40,6 +40,8 @@ import {
   HatchedBreakdownCard,
 } from '../design-system/components/DataViz';
 import { formatMoney, formatNumber, formatPercent, formatPlural } from '../utils/format';
+import { exportViewAsCsv, exportViewAsPdf, useExportSource, ViewExportPayload } from '../utils/viewExport';
+import { notify } from '../design-system/components/Feedback';
 
 export function ExhibitorReportsPanel({
   workspace,
@@ -118,6 +120,53 @@ export function ExhibitorReportsPanel({
     setTimeout(() => setExportNotice(null), 3500);
   };
 
+  const buildReportExportPayload = (): ViewExportPayload => ({
+    title: `Exhibition Performance & ROI — ${workspace.companyName}`,
+    subtitle: `${workspace.exhibitionName} · Stand ${workspace.standNumber} · ${windowInfo.label}`,
+    filename: `kapt-roi-report-${slug}`,
+    summary: [
+      { label: 'Total leads', value: formatNumber(metrics.totalLeads) },
+      { label: 'Qualified leads', value: `${formatNumber(metrics.qualifiedLeads)} (${formatPercent(metrics.qualificationRate, 1)})` },
+      { label: 'Appointments', value: `${formatNumber(metrics.totalAppointments)} (${formatNumber(metrics.completedMeetings)} completed)` },
+      { label: 'Expenditure', value: formatMoney(metrics.exhibitionExpenditure) },
+      { label: 'Estimated pipeline', value: formatMoney(metrics.pipelineValue) },
+      { label: 'Realised ROI', value: metrics.realisedRoiPct === null ? 'Pending profit input' : formatPercent(metrics.realisedRoiPct, 1) },
+    ],
+    sections: [
+      {
+        title: 'Standard ROI metrics',
+        columns: ['Metric', 'Value'],
+        rows: [
+          ['Total leads', metrics.totalLeads],
+          ['Hot / Warm / Cold leads', `${metrics.hotLeads} / ${metrics.warmLeads} / ${metrics.coldLeads}`],
+          ['Qualification rate', formatPercent(metrics.qualificationRate, 1)],
+          ['Cost per lead', formatMoney(metrics.costPerLead)],
+          ['Cost per qualified lead', formatMoney(metrics.costPerQualifiedLead)],
+          ['Cost per completed meeting', formatMoney(metrics.costPerMeeting)],
+          ['Planned budget cap', formatMoney(metrics.plannedBudget)],
+          ['Actual expenditure', formatMoney(metrics.actualExpenditure)],
+          ['Budget utilisation', formatPercent(metrics.budgetUtilisation, 1)],
+          ['Attributed gross profit', attributedGrossProfit === null ? 'Not entered' : formatMoney(attributedGrossProfit)],
+          ['Realised ROI', metrics.realisedRoiPct === null ? 'Awaiting sales profit' : formatPercent(metrics.realisedRoiPct, 1)],
+        ],
+      },
+      {
+        title: 'Expenditure ledger',
+        columns: ['Item', 'Category', 'Estimated', 'Committed', 'Actual', 'Source'],
+        rows: expenses.map((e) => [
+          e.title,
+          e.category,
+          e.estimatedAmount,
+          e.committedAmount,
+          e.actualAmount,
+          e.source === 'kapt_order' ? 'KAPT synced' : 'Manual',
+        ]),
+      },
+    ],
+  });
+
+  useExportSource(buildReportExportPayload, 3);
+
   return (
     <div className="space-y-6">
       {/* Post-Exhibition Five-Day Reporting & Archive Banner (§16.5) */}
@@ -156,6 +205,28 @@ export function ExhibitorReportsPanel({
               variant="secondary"
               size="sm"
               onClick={() => {
+                const res = exportViewAsCsv(buildReportExportPayload());
+                notifyExport(`Downloaded ${res.filename} (CSV report).`);
+              }}
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              Export CSV
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                const res = exportViewAsPdf(buildReportExportPayload());
+                notifyExport(`Downloaded ${res.filename} (${formatPlural(res.pageCount, 'page')}).`);
+              }}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              Download PDF
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
                 window.print();
               }}
             >
@@ -174,7 +245,7 @@ export function ExhibitorReportsPanel({
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         <SurfaceCard padding="p-4">
           <div className="text-sm text-muted-foreground">Total leads</div>
-          <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
+          <div className="font-display text-xl font-semibold tabular-nums text-foreground mt-2 break-words">
             <CountUp>{metrics.totalLeads}</CountUp>
           </div>
           <div className="text-sm text-subtle mt-1 tabular-nums">
@@ -184,7 +255,7 @@ export function ExhibitorReportsPanel({
 
         <SurfaceCard padding="p-4">
           <div className="text-sm text-muted-foreground">Qualified leads</div>
-          <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
+          <div className="font-display text-xl font-semibold tabular-nums text-foreground mt-2 break-words">
             <CountUp>{formatNumber(metrics.qualifiedLeads)}</CountUp>
           </div>
           <div className="text-sm text-success font-medium mt-1 tabular-nums">
@@ -194,7 +265,7 @@ export function ExhibitorReportsPanel({
 
         <SurfaceCard padding="p-4">
           <div className="text-sm text-muted-foreground">Appointments</div>
-          <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
+          <div className="font-display text-xl font-semibold tabular-nums text-foreground mt-2 break-words">
             <CountUp>{formatNumber(metrics.totalAppointments)}</CountUp>
           </div>
           <div className="text-sm text-subtle mt-1 tabular-nums">
@@ -204,7 +275,7 @@ export function ExhibitorReportsPanel({
 
         <SurfaceCard padding="p-4">
           <div className="text-sm text-muted-foreground">Expenditure</div>
-          <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
+          <div className="font-display text-xl font-semibold tabular-nums text-foreground mt-2 break-words">
             <CountUp>{formatMoney(metrics.exhibitionExpenditure)}</CountUp>
           </div>
           <div className="text-sm text-subtle mt-1 tabular-nums">
@@ -214,7 +285,7 @@ export function ExhibitorReportsPanel({
 
         <SurfaceCard padding="p-4">
           <div className="text-sm text-muted-foreground">Estimated pipeline</div>
-          <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
+          <div className="font-display text-xl font-semibold tabular-nums text-foreground mt-2 break-words">
             <CountUp>{formatMoney(metrics.pipelineValue)}</CountUp>
           </div>
           <div className="text-sm text-warning mt-1">
@@ -224,7 +295,7 @@ export function ExhibitorReportsPanel({
 
         <SurfaceCard padding="p-4">
           <div className="text-sm text-muted-foreground">Cost per lead</div>
-          <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
+          <div className="font-display text-xl font-semibold tabular-nums text-foreground mt-2 break-words">
             <CountUp>{formatMoney(metrics.costPerLead)}</CountUp>
           </div>
           <div className="text-sm text-subtle mt-1 tabular-nums">
@@ -406,7 +477,14 @@ export function ExhibitorReportsPanel({
                   expenses,
                   attributedGrossProfit,
                 });
-                downloadTextFile(`kapt-report-${slug}.html`, html, 'text/html;charset=utf-8;');
+                const filename = `kapt-report-${slug}.html`;
+                downloadTextFile(filename, html, 'text/html;charset=utf-8;');
+                notify.reportExport({
+                  format: 'html',
+                  title: 'HTML performance report downloaded',
+                  filename,
+                  rowCount: expenses.length,
+                });
                 notifyExport('Downloaded branded HTML exhibition performance report.');
               }}
               className="w-full p-4 rounded-lg border border-border bg-card hover:bg-background transition-colors flex items-center justify-between text-left cursor-pointer"
@@ -425,7 +503,14 @@ export function ExhibitorReportsPanel({
             <UiButton variant="plain" size="custom"
               type="button"
               onClick={() => {
-                downloadTextFile(`kapt-leads-${slug}.csv`, buildLeadsCsvString(leads));
+                const filename = `kapt-leads-${slug}.csv`;
+                downloadTextFile(filename, buildLeadsCsvString(leads));
+                notify.reportExport({
+                  format: 'csv',
+                  title: 'Leads register CSV downloaded',
+                  filename,
+                  rowCount: leads.length,
+                });
                 notifyExport(`Exported ${formatPlural(leads.length, 'lead record')} to CSV.`);
               }}
               className="w-full p-4 rounded-lg border border-border bg-card hover:bg-background transition-colors flex items-center justify-between text-left cursor-pointer"
@@ -445,10 +530,14 @@ export function ExhibitorReportsPanel({
             <UiButton variant="plain" size="custom"
               type="button"
               onClick={() => {
-                downloadTextFile(
-                  `kapt-appointments-${slug}.csv`,
-                  buildAppointmentsCsvString(appointments)
-                );
+                const filename = `kapt-appointments-${slug}.csv`;
+                downloadTextFile(filename, buildAppointmentsCsvString(appointments));
+                notify.reportExport({
+                  format: 'csv',
+                  title: 'Appointment history CSV downloaded',
+                  filename,
+                  rowCount: appointments.length,
+                });
                 notifyExport(`Exported ${formatPlural(appointments.length, 'appointment')} to CSV.`);
               }}
               className="w-full p-4 rounded-lg border border-border bg-card hover:bg-background transition-colors flex items-center justify-between text-left cursor-pointer"
@@ -470,7 +559,14 @@ export function ExhibitorReportsPanel({
             <UiButton variant="plain" size="custom"
               type="button"
               onClick={() => {
-                downloadTextFile(`kapt-expenses-${slug}.csv`, buildExpensesCsvString(expenses));
+                const filename = `kapt-expenses-${slug}.csv`;
+                downloadTextFile(filename, buildExpensesCsvString(expenses));
+                notify.reportExport({
+                  format: 'csv',
+                  title: 'Expense ledger CSV downloaded',
+                  filename,
+                  rowCount: expenses.length,
+                });
                 notifyExport(`Exported ${formatPlural(expenses.length, 'expense item')} to CSV.`);
               }}
               className="w-full p-4 rounded-lg border border-border bg-card hover:bg-background transition-colors flex items-center justify-between text-left cursor-pointer"

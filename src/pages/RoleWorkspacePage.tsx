@@ -558,13 +558,13 @@ export function RoleWorkspacePage({
                   />
                 </Field>
 
-                <label className="block text-sm">Venue time zone *
-                  <select required aria-label="Venue time zone" className="mt-1 block w-full min-h-11 rounded-lg border px-2" value={zoneOverride || venueZone({country,city})}
+                <Field id="ev-zone" label="Venue time zone" required>
+                  <select id="ev-zone" required aria-label="Venue time zone" className="block w-full min-h-11 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer" value={zoneOverride || venueZone({country,city})}
                     onChange={e=>setZoneOverride(e.target.value)}>
                     <option value="">Select a time zone</option>
                     {zones.map(z=><option key={z} value={z}>{z}</option>)}
                   </select>
-                </label>
+                </Field>
                 <Field id="ev-venue" label="Venue" required error={createErrors.venue}>
                   <Input
                     id="ev-venue"
@@ -693,7 +693,7 @@ export function RoleWorkspacePage({
                     id="join-ex"
                     value={joinExhibitionId}
                     onChange={(e) => setJoinExhibitionId(e.target.value)}
-                    className="w-full h-10 px-4 rounded-lg border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="w-full min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
                     {...fieldControlProps('join-ex', { error: joinErrors.exhibition })}
                   >
                     {publicExhibitions.map((ex) => (

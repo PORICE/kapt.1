@@ -210,18 +210,18 @@ export function HatchedFunnelChart({
                     }}
                     aria-label={stageSummary(stage)}
                     aria-describedby={detailId}
-                    className="relative h-full flex items-end group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-t-[8px]"
+                    className="relative h-full flex items-end group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-t-lg"
                   >
                     {isActive && (
                       <div
-                        className="pointer-events-none absolute inset-x-0 top-0 bottom-0 bg-gradient-to-b from-orange/10 to-transparent rounded-t-[8px]"
+                        className="pointer-events-none absolute inset-x-0 top-0 bottom-0 bg-gradient-to-b from-orange/10 to-transparent rounded-t-lg"
                         aria-hidden="true"
                       />
                     )}
 
                     {isZero ? (
                       <div
-                        className={`relative h-[3px] w-full rounded-t-[4px] transition-colors duration-150 ${
+                        className={`relative h-[3px] w-full rounded-t-sm transition-colors duration-150 ${
                           isActive ? 'bg-brand' : 'bg-border group-hover:bg-subtle'
                         }`}
                         aria-hidden="true"
@@ -257,7 +257,7 @@ export function HatchedFunnelChart({
         </p>
 
         {detailPanel && (
-          <div className="mt-3 pt-3 border-t border-secondary">
+          <div className="mt-3 pt-3 border-t border-border/60">
             {detailPanel}
           </div>
         )}

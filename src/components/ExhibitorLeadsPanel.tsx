@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import { formatDate, formatMoney, formatNumber, formatPlural } from '../utils/format';
+import { useExportSource } from '../utils/viewExport';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Download,
@@ -30,6 +31,7 @@ import {
 import {
   Button,
   CardHeader,
+  EmptyState,
   SegmentedTabs,
   SemanticStatus,
   SurfaceCard,
@@ -168,6 +170,38 @@ export function ExhibitorLeadsPanel({
       isPeak: b.count > 0 && b.count === peakCount,
     }));
   }, [stats]);
+
+  useExportSource(() => {
+    const filters: string[] = [];
+    if (searchQuery.trim()) filters.push(`Search: "${searchQuery.trim()}"`);
+    if (ratingFilter !== 'All') filters.push(`Rating: ${ratingFilter}`);
+    if (sourceFilter !== 'All sources') filters.push(`Source: ${sourceFilter}`);
+    const scope = `${workspace.companyName} · Stand ${workspace.standNumber} · ${workspace.exhibitionName}`;
+    return {
+      title: `Stand Leads — ${workspace.companyName}`,
+      subtitle: filters.length > 0 ? `${scope} (${filters.join(' · ')})` : scope,
+      filename: `kapt-leads-${workspace.exhibitionName}`,
+      summary: [
+        { label: 'Matching leads', value: formatNumber(filteredLeads.length) },
+        { label: 'Hot leads', value: formatNumber(filteredLeads.filter((l) => l.rating === 'Hot').length) },
+        { label: 'Warm leads', value: formatNumber(filteredLeads.filter((l) => l.rating === 'Warm').length) },
+        { label: 'Pipeline value', value: formatMoney(filteredLeads.reduce((s, l) => s + (l.estimatedValue || 0), 0)) },
+      ],
+      columns: ['Full name', 'Company', 'Email', 'Job title', 'Source', 'Rating', 'Interest', 'Est. value', 'Follow-up date', 'Consent'],
+      rows: filteredLeads.map((l) => [
+        l.fullName,
+        l.company,
+        l.email,
+        l.jobTitle ?? '',
+        l.source,
+        l.rating,
+        l.interestCategory ?? '',
+        l.estimatedValue ?? 0,
+        l.followUpDate ?? '',
+        l.consentGranted ? 'Granted' : 'No',
+      ]),
+    };
+  }, 3);
 
   const handleCreateManualLead = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -448,7 +482,7 @@ export function ExhibitorLeadsPanel({
               value={manName}
               onChange={(e) => setManName(e.target.value)}
               placeholder="Full name"
-              className="sm:col-span-3 h-9 px-4 rounded-lg border border-border bg-background text-sm"
+              className="sm:col-span-3 min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
             />
             <Input
               required
@@ -456,19 +490,20 @@ export function ExhibitorLeadsPanel({
               value={manEmail}
               onChange={(e) => setManEmail(e.target.value)}
               placeholder="Work email"
-              className="sm:col-span-3 h-9 px-4 rounded-lg border border-border bg-background text-sm"
+              className="sm:col-span-3 min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
             />
             <Input
               required
               value={manCompany}
               onChange={(e) => setManCompany(e.target.value)}
               placeholder="Company"
-              className="sm:col-span-3 h-9 px-4 rounded-lg border border-border bg-background text-sm"
+              className="sm:col-span-3 min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
             />
             <select
+              aria-label="Lead priority rating"
               value={manRating}
               onChange={(e) => setManRating(e.target.value as LeadRating)}
-              className="sm:col-span-3 h-9 px-2 rounded-lg border border-border bg-card text-sm"
+              className="sm:col-span-3 min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
             >
               <option value="Hot">Hot priority</option>
               <option value="Warm">Warm priority</option>
@@ -479,13 +514,13 @@ export function ExhibitorLeadsPanel({
               value={manJobTitle}
               onChange={(e) => setManJobTitle(e.target.value)}
               placeholder="Job title"
-              className="sm:col-span-3 h-9 px-4 rounded-lg border border-border bg-background text-sm"
+              className="sm:col-span-3 min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
             />
             <Input
               value={manCategory}
               onChange={(e) => setManCategory(e.target.value)}
               placeholder="Interest area"
-              className="sm:col-span-3 h-9 px-4 rounded-lg border border-border bg-background text-sm"
+              className="sm:col-span-3 min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
             />
             <Input
               type="number"
@@ -493,15 +528,15 @@ export function ExhibitorLeadsPanel({
               value={manValue}
               onChange={(e) => setManValue(e.target.value)}
               placeholder="Est. value ($)"
-              className="sm:col-span-2 h-9 px-4 rounded-lg border border-border bg-background font-mono text-sm"
+              className="sm:col-span-2 min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm"
             />
             <Input
               value={manNotes}
               onChange={(e) => setManNotes(e.target.value)}
               placeholder="Conversation notes..."
-              className="sm:col-span-2 h-9 px-4 rounded-lg border border-border bg-background text-sm"
+              className="sm:col-span-2 min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
             />
-            <Button type="submit" variant="primary" size="sm" loading={savingLead} className="sm:col-span-2">
+            <Button type="submit" variant="primary" size="sm" loading={savingLead} className="sm:col-span-2 min-h-11">
               <UserPlus className="w-3.5 h-3.5" />
               {savingLead ? 'Saving...' : 'Save lead'}
             </Button>
@@ -554,20 +589,23 @@ export function ExhibitorLeadsPanel({
           />
 
           {filteredLeads.length === 0 ? (
-            <div className="py-6 text-center text-sm text-muted-foreground">
-              No leads match your current filter. Share your Stand QR or add a lead above.
-            </div>
+            <EmptyState
+              icon={<UserPlus className="w-6 h-6" aria-hidden="true" />}
+              title="No matching leads"
+              description="No leads match your current filter. Share your Stand QR or add a lead above."
+            />
           ) : (
-            <div className="divide-y divide-secondary">
+            <div className="divide-y divide-border/60">
               {filteredLeads.map((lead) => {
                 const active = selectedLead?.id === lead.id;
                 return (
                   <MovingRow as="UiButton" key={lead.id}>
                     <UiButton variant="plain" size="custom"
                       type="button"
+                      aria-pressed={active}
                       onClick={() => setSelectedLeadId(lead.id)}
-                      className={`w-full py-4 px-4 -mx-4 rounded-lg text-left flex items-center justify-between gap-4 cursor-pointer transition-colors ${
-                        active ? 'bg-background' : 'hover:bg-secondary'
+                      className={`w-full py-4 px-4 -mx-4 rounded-xl border text-left flex items-center justify-between gap-4 cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        active ? 'bg-secondary border-border' : 'border-transparent hover:bg-secondary/60'
                       }`}
                     >
                       <div className="min-w-0">
@@ -610,9 +648,11 @@ export function ExhibitorLeadsPanel({
 
         <SurfaceCard className="lg:col-span-5 space-y-4">
           {!selectedLead ? (
-            <div className="py-6 text-center text-sm text-muted-foreground">
-              {leads.length ? 'Choose a lead to review consent and qualification.' : 'Add a lead or import a CSV to start tracking follow-up.'}
-            </div>
+            <EmptyState
+              icon={<ShieldCheck className="w-6 h-6" aria-hidden="true" />}
+              title={leads.length ? 'Select a lead' : 'No leads captured yet'}
+              description={leads.length ? 'Choose a lead to review consent and qualification.' : 'Add a lead or import a CSV to start tracking follow-up.'}
+            />
           ) : (
             <form onSubmit={handleUpdateDetail} className="space-y-4">
               <div className="flex items-start justify-between gap-2">
@@ -661,9 +701,10 @@ export function ExhibitorLeadsPanel({
                     Rating
                   </label>
                   <select
+                    aria-label="Edit lead rating"
                     value={editRating}
                     onChange={(e) => setEditRating(e.target.value as LeadRating)}
-                    className="w-full h-9 px-2 rounded-lg border border-border bg-card text-sm"
+                    className="w-full min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
                   >
                     <option value="Hot">Hot</option>
                     <option value="Warm">Warm</option>
@@ -680,7 +721,7 @@ export function ExhibitorLeadsPanel({
                     min={0}
                     value={editValue}
                     onChange={(e) => setEditValue(e.target.value)}
-                    className="w-full h-9 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
+                    className="w-full min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
                   />
                 </div>
               </div>
@@ -693,7 +734,7 @@ export function ExhibitorLeadsPanel({
                   <Input
                     value={editCategory}
                     onChange={(e) => setEditCategory(e.target.value)}
-                    className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
+                    className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
                   />
                 </div>
                 <div>
@@ -703,7 +744,7 @@ export function ExhibitorLeadsPanel({
                   <Input
                     value={editAssignee}
                     onChange={(e) => setEditAssignee(e.target.value)}
-                    className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
+                    className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
                   />
                 </div>
               </div>
@@ -716,7 +757,7 @@ export function ExhibitorLeadsPanel({
                   type="date"
                   value={editFollowUp}
                   onChange={(e) => setEditFollowUp(e.target.value)}
-                  className="w-full h-9 px-4 rounded-lg border border-border bg-background font-mono text-sm"
+                  className="w-full min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm"
                 />
               </div>
 

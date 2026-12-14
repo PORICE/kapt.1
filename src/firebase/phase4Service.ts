@@ -18,6 +18,7 @@ import { db, handleFirestoreError, OperationType } from './config';
 import { appendAuditLog, Exhibition, ExhibitorWorkspace } from './kaptService';
 import { logCentralEmail } from './phase2Service';
 import { formatDate, toIsoDate } from '../utils/format';
+import { emitReportExportToast } from '../utils/exportNotification';
 
 export type AppointmentStatus =
   | 'Scheduled'
@@ -347,13 +348,20 @@ export function exportLeadsToCsv(leads: WorkspaceLead[], companyName: string): v
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const slug = companyName.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32) || 'exhibitor';
+  const filename = `kapt-leads-${slug}.csv`;
   const a = document.createElement('a');
   a.href = url;
-  a.download = `kapt-leads-${slug}.csv`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+  emitReportExportToast({
+    format: 'csv',
+    title: 'Leads CSV report downloaded',
+    filename,
+    rowCount: leads.length,
+  });
 }
 
 export function buildPublicStandUrl(exhibitionId: string, standNumber: string, workspaceId: string): string {

@@ -20,6 +20,7 @@ import {
   formatPercent,
   formatPlural,
 } from '../utils/format';
+import { useExportSource } from '../utils/viewExport';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Mail,
@@ -65,6 +66,7 @@ import { useConfirm } from '../design-system/components/Feedback';
 import {
   Button,
   CardHeader,
+  EmptyState,
   SegmentedTabs,
   SemanticStatus,
   SurfaceCard,
@@ -237,6 +239,63 @@ export function OrganiserOperationsPanel({
     ...exhibitions.map(event=>({label:'Open exhibition · '+event.name,run:()=>{setSelectedExId(event.id); onTabChange('overview')}})),
     ...invitations.map(i=>({label:'Invitations · '+i.companyName,run:()=>onTabChange('invitations')}))
   ])
+
+  const canExportTab = activeTab === 'analytics' || activeTab === 'licences';
+  useExportSource(() => {
+    if (!canExportTab) return null;
+    const eventLabel = selectedEx?.name || 'All exhibitions';
+
+    if (activeTab === 'licences') {
+      return {
+        title: `Licence Batches — ${eventLabel}`,
+        subtitle: formatPlural(batchHistory.length, 'licence batch'),
+        filename: `kapt-licence-batches-${eventLabel}`,
+        summary: [
+          { label: 'Total batches', value: formatNumber(batchHistory.length) },
+          { label: 'Paid batches', value: formatNumber(batchHistory.filter((b) => b.paymentStatus === 'Paid').length) },
+          { label: 'Total organiser share', value: formatMoney(batches.reduce((s, b) => s + b.organiserShareAmount, 0)) },
+        ],
+        columns: ['Invoice', 'Exhibition', 'Licences assigned', 'Licences total', 'Gross', 'Organiser 20%', 'KAPT 80%', 'Payment deadline', 'Status'],
+        rows: batchHistory.map((b) => [
+          b.invoiceNumber,
+          b.exhibitionName,
+          b.assignedCount,
+          b.licenceQuantity,
+          b.grossAmount,
+          b.organiserShareAmount,
+          b.kaptShareAmount,
+          b.paymentDeadline,
+          b.paymentStatus,
+        ]),
+      };
+    }
+
+    const totalInteractions = engagementStats.reduce((s, st) => s + st.interactionsCount, 0);
+    const totalUnique = engagementStats.reduce((s, st) => s + st.uniqueVisitorsCount, 0);
+    const totalAppointments = engagementStats.reduce((s, st) => s + st.appointmentsCount, 0);
+    const totalQr = engagementStats.reduce((s, st) => s + st.qrScansCount, 0);
+    return {
+      title: `Engagement Analytics — ${eventLabel}`,
+      subtitle: formatPlural(engagementStats.length, 'participating stand'),
+      filename: `kapt-organiser-analytics-${eventLabel}`,
+      summary: [
+        { label: 'Interactions', value: formatNumber(totalInteractions) },
+        { label: 'Unique visitors', value: formatNumber(totalUnique) },
+        { label: 'Appointments', value: formatNumber(totalAppointments) },
+        { label: 'QR check-ins', value: formatNumber(totalQr) },
+      ],
+      columns: ['Company', 'Stand', 'Total interactions', 'Unique visitors', 'Appointments', 'QR check-ins'],
+      rows: engagementStats.map((st) => [
+        st.companyName,
+        st.standNumber,
+        st.interactionsCount,
+        st.uniqueVisitorsCount,
+        st.appointmentsCount,
+        st.qrScansCount,
+      ]),
+    };
+  }, 2, canExportTab);
+
   const parsedCsvRows = useMemo(() => {
     return csvText
       .split('\n')
@@ -700,11 +759,12 @@ export function OrganiserOperationsPanel({
 
           <div className="flex flex-wrap items-center gap-4 mb-6 p-4 rounded-xl bg-secondary border border-border">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-medium text-muted-foreground">Status:</span>
+              <label htmlFor="org-ex-status" className="text-sm font-medium text-muted-foreground">Status:</label>
               <select
+                id="org-ex-status"
                 value={exhibitionStatusFilter}
                 onChange={(e) => setExhibitionStatusFilter(e.target.value)}
-                className="h-9 px-3 rounded-lg border border-border bg-card text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
+                className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
               >
                 <option value="All">All statuses</option>
                 <option value="Preparing">Preparing</option>
@@ -716,11 +776,12 @@ export function OrganiserOperationsPanel({
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-sm font-medium text-muted-foreground">Location:</span>
+              <label htmlFor="org-ex-loc" className="text-sm font-medium text-muted-foreground">Location:</label>
               <select
+                id="org-ex-loc"
                 value={exhibitionLocationFilter}
                 onChange={(e) => setExhibitionLocationFilter(e.target.value)}
-                className="h-9 px-3 rounded-lg border border-border bg-card text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
+                className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
               >
                 <option value="All">All locations</option>
                 {availableLocations.map(loc => (
@@ -730,20 +791,37 @@ export function OrganiserOperationsPanel({
             </div>
 
             {(exhibitionStatusFilter !== 'All' || exhibitionLocationFilter !== 'All') && (
-              <button
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => { setExhibitionStatusFilter('All'); setExhibitionLocationFilter('All'); }}
-                className="text-sm font-medium text-foreground hover:underline ml-auto"
+                className="ml-auto"
               >
                 Clear filters
-              </button>
+              </Button>
             )}
           </div>
 
-          <div className="divide-y divide-secondary">
+          <div className="divide-y divide-border/60">
             {filteredExhibitions.length === 0 ? (
-              <div className="py-6 text-center text-sm text-muted-foreground">
-                No exhibitions found matching the selected status or location filter.
-              </div>
+              <EmptyState
+                icon={<CalendarPlus className="w-6 h-6" aria-hidden="true" />}
+                title="No matching exhibitions"
+                description="No exhibitions found matching the selected status or location filter."
+                action={
+                  (exhibitionStatusFilter !== 'All' || exhibitionLocationFilter !== 'All') ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => { setExhibitionStatusFilter('All'); setExhibitionLocationFilter('All'); }}
+                    >
+                      Clear filters
+                    </Button>
+                  ) : undefined
+                }
+              />
             ) : (
               filteredExhibitions.map((ex) => (
               <MovingRow as="div" key={ex.id}>
@@ -891,7 +969,7 @@ export function OrganiserOperationsPanel({
                           value={companyName}
                           onChange={(e) => setCompanyName(e.target.value)}
                           placeholder="Global Aviation Ltd"
-                          className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+                          className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
                       </div>
                       <div>
@@ -904,7 +982,7 @@ export function OrganiserOperationsPanel({
                           value={contactName}
                           onChange={(e) => setContactName(e.target.value)}
                           placeholder="James Morgan"
-                          className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+                          className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
                       </div>
                       <div>
@@ -918,7 +996,7 @@ export function OrganiserOperationsPanel({
                           value={contactEmail}
                           onChange={(e) => setContactEmail(e.target.value)}
                           placeholder="exhibitor@company.com"
-                          className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+                          className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
                       </div>
                       <div>
@@ -930,7 +1008,7 @@ export function OrganiserOperationsPanel({
                           value={standNumber}
                           onChange={(e) => setStandNumber(e.target.value)}
                           placeholder="Stand B12"
-                          className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+                          className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
                       </div>
                     </div>
@@ -965,9 +1043,11 @@ export function OrganiserOperationsPanel({
               {loading ? (
                 <ListSkeleton rows={4} label="Loading invitations…" />
               ) : invitations.length === 0 ? (
-                <div className="py-6 text-center text-sm text-muted-foreground">
-                  No invitations recorded yet. Add an individual exhibitor or CSV batch above.
-                </div>
+                <EmptyState
+                  icon={<Mail className="w-6 h-6" aria-hidden="true" />}
+                  title="No invitations recorded yet"
+                  description="Add an individual exhibitor or CSV batch above to start tracking activations."
+                />
               ) : (
                 <RecordList label="invitations" rows={invitations} name={r=>[r.companyName,r.contactEmail,r.standNumber].join(' ')} status={r=>r.status}>
                 {visible=><div className="overflow-x-auto">
@@ -1110,9 +1190,19 @@ export function OrganiserOperationsPanel({
               }
             />
             {batchHistory.length === 0 ? (
-              <div className="py-6 text-center text-sm text-muted-foreground">
-                No licence batches purchased yet. Select Order licence batch to issue an invoice.
-              </div>
+              <EmptyState
+                icon={<CreditCard className="w-6 h-6" aria-hidden="true" />}
+                title="No licence batches yet"
+                description="No licence batches purchased yet. Select Order licence batch to issue an invoice."
+                action={
+                  !showBatchForm ? (
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setShowBatchForm(true)}>
+                      <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
+                      Order licence batch
+                    </Button>
+                  ) : undefined
+                }
+              />
             ) : (
               <RecordList label="licence batches" rows={batchHistory} name={r=>r.invoiceNumber} status={r=>r.paymentStatus}>
               {visible=><div className="overflow-x-auto">
@@ -1177,12 +1267,21 @@ export function OrganiserOperationsPanel({
             />
             <form onSubmit={handleSaveBranding} className="space-y-4">
               {brandDraft.notice()}
-              <label className="block text-sm">Venue time zone
-                <select required className="block w-full rounded-lg border p-2" value={eventZone} onChange={e=>setEventZone(e.target.value)}>
+              <div>
+                <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="br-zone">
+                  Venue time zone
+                </label>
+                <select
+                  id="br-zone"
+                  required
+                  className="block w-full min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+                  value={eventZone}
+                  onChange={e=>setEventZone(e.target.value)}
+                >
                   <option value="">Confirm venue time zone</option>
                   {zones.map(z=><option key={z}>{z}</option>)}
                 </select>
-              </label>
+              </div>
               <div>
                 <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="br-color">
                   Primary exhibition colour
@@ -1321,7 +1420,7 @@ export function OrganiserOperationsPanel({
                     value={annTitle}
                     onChange={(e) => setAnnTitle(e.target.value)}
                     placeholder="Build-up pass collection schedule"
-                    className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
+                    className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </div>
                 <div>
@@ -1336,7 +1435,7 @@ export function OrganiserOperationsPanel({
                     value={annBody}
                     onChange={(e) => setAnnBody(e.target.value)}
                     placeholder="Loading bay slots open 48 hours prior to opening..."
-                    className="w-full p-4 rounded-lg border border-border bg-background text-sm"
+                    className="w-full p-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </div>
                 <div className="flex justify-end">
@@ -1365,9 +1464,19 @@ export function OrganiserOperationsPanel({
               }
             />
             {announcements.length === 0 ? (
-              <div className="py-6 text-center text-sm text-muted-foreground">
-                No announcements published for this exhibition yet.
-              </div>
+              <EmptyState
+                icon={<Megaphone className="w-6 h-6" aria-hidden="true" />}
+                title="No announcements published"
+                description="No announcements published for this exhibition yet. Post logistics or deadline updates for exhibitors."
+                action={
+                  !showAnnouncementForm ? (
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setShowAnnouncementForm(true)}>
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      New announcement
+                    </Button>
+                  ) : undefined
+                }
+              />
             ) : (
               <div className="divide-y divide-secondary">
                 {announcements.map((a) => (

@@ -214,10 +214,26 @@ main[data-dashboard] .grid > * { min-width: 0; }
   from { opacity: .4; transform: translateX(24px); }
   to { opacity: 1; transform: translateX(0); }
 }
+@keyframes kapt-export-progress-fill {
+  from { transform: scaleX(0.12); }
+  to { transform: scaleX(1); }
+}
+@keyframes kapt-toast-countdown {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+.kapt-export-progress,
+.kapt-toast-timer {
+  transform-origin: left center;
+}
 @media (prefers-reduced-motion: no-preference) {
   main > * { animation: kapt-enter 180ms var(--kapt-ease-settle); }
   .pointer-events-auto:is([role=status],[role=alert]) { animation: kapt-enter 200ms var(--kapt-ease-settle); }
   .kapt-drawer[open] { animation: kapt-slide 240ms var(--kapt-ease-settle); }
+  .kapt-export-progress { animation: kapt-export-progress-fill 260ms var(--kapt-ease-settle) forwards; }
+  .kapt-toast-timer { animation: kapt-toast-countdown 5000ms linear forwards; }
+  .group:hover .kapt-toast-timer,
+  .group:focus-within .kapt-toast-timer { animation-play-state: paused; }
   button, input, select, textarea { transition: background-color var(--feedback-time), border-color var(--feedback-time), box-shadow var(--feedback-time); }
   nav button { transition-duration: 180ms; }
 }
@@ -581,8 +597,8 @@ td .kapt-status {font-size:var(--ds-sizeHeader)}
 .kapt-track > div {border-radius:var(--ds-rpill)}
 .kapt-shell main h1 {
   font:var(--ds-Greeting);
-  font-size:clamp(28px, 3.5vw, var(--ds-sizeGreeting));
-  letter-spacing:-.05em;
+  font-size:clamp(26px, 3vw, var(--ds-sizeGreeting));
+  letter-spacing:-.045em;
   text-wrap:balance;
   overflow-wrap:anywhere;
 }
@@ -596,8 +612,8 @@ td .kapt-status {font-size:var(--ds-sizeHeader)}
 .kapt-shell :is(button,a).text-sm {line-height:1.35}
 .kapt-shell main .font-display.tabular-nums.text-3xl {
   font:var(--ds-Stat);
-  font-size:clamp(24px,2.55vw,var(--ds-sizeStat));
-  letter-spacing:-.045em;
+  font-size:clamp(22px,2.2vw,var(--ds-sizeStat));
+  letter-spacing:-.04em;
 }
 .kapt-shell main .font-display.tabular-nums.text-xl {
   font:var(--ds-Heading);

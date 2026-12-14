@@ -413,7 +413,7 @@ export function SupportComposer({
               if (!canned) return;
               setBody((current) => (current.trim() ? `${current.trim()}\n\n${canned.body}` : canned.body));
             }}
-            className="w-full min-h-11 px-4 rounded-md border border-border bg-card text-sm"
+            className="w-full min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
           >
             <option value="">Insert a standard reply…</option>
             {CANNED_REPLIES.map((item) => (
@@ -440,7 +440,7 @@ export function SupportComposer({
               ? 'Explain what you checked, what changed, and the next step…'
               : 'Add any detail that helps the support team…'
           }
-          className="w-full p-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+          className="w-full p-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
 

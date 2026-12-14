@@ -14,6 +14,7 @@ import { getErrorMessage } from '../utils/errors';
 import { LockKeyhole } from 'lucide-react';
 import { EmptyState } from '../design-system/components/Primitives';
 import { formatMoney, formatNumber, formatPercent, formatPlural } from '../utils/format';
+import { useExportSource } from '../utils/viewExport';
 import React, { useEffect, useState } from 'react';
 import { Hammer, Send, Save, Receipt, ArrowRight } from 'lucide-react';
 import { useAuth } from '../firebase/authContext';
@@ -137,6 +138,54 @@ export function PartnerDashboardPanel({
   useSearchSource(()=>briefs.map(b=>({label:'Stand brief · '+b.companyName+' · '+b.exhibitionName,run:()=>{
     setSelectedBrief(b); onTabChange('enquiries')
   }})))
+
+  const canExportTab = activeTab === 'projects' || activeTab === 'commissions';
+  useExportSource(() => {
+    if (!canExportTab) return null;
+    const partnerLabel = myPartners[0]?.companyName || profile?.organisationName || 'Service Partner';
+
+    if (activeTab === 'projects') {
+      return {
+        title: `Stand Delivery Projects — ${partnerLabel}`,
+        subtitle: formatPlural(projects.length, 'project'),
+        filename: 'kapt-partner-projects',
+        summary: [
+          { label: 'Projects', value: formatNumber(projects.length) },
+          { label: 'Contract value', value: formatMoney(projects.reduce((s, p) => s + p.contractValue, 0)) },
+          { label: 'Net proceeds', value: formatMoney(projects.reduce((s, p) => s + p.builderNetProceeds, 0)) },
+        ],
+        columns: ['Exhibition', 'Exhibitor', 'Contract value', 'KAPT commission', 'Net proceeds', 'Stage'],
+        rows: projects.map((p) => [
+          p.exhibitionName,
+          p.exhibitorCompany,
+          p.contractValue,
+          p.commissionAmount,
+          p.builderNetProceeds,
+          p.stage,
+        ]),
+      };
+    }
+
+    return {
+      title: `Partner Commissions — ${partnerLabel}`,
+      subtitle: formatPlural(commissions.length, 'commission statement'),
+      filename: 'kapt-partner-commissions',
+      summary: [
+        { label: 'Total commission', value: formatMoney(commissions.reduce((s, c) => s + c.commissionAmount, 0)) },
+        { label: 'Open items', value: formatNumber(commissions.filter((c) => c.paymentStatus !== 'Paid').length) },
+      ],
+      columns: ['Invoice', 'Exhibition', 'Contract value', 'Rate %', 'Commission', 'Payment status'],
+      rows: commissions.map((c) => [
+        c.invoiceNumber,
+        c.exhibitionName,
+        c.contractValue,
+        c.commissionRatePercent,
+        c.commissionAmount,
+        c.paymentStatus,
+      ]),
+    };
+  }, 2, canExportTab);
+
   if (!user) return null;
   if (isServiceQuotesTab) {
     const providerLabel = myPartners[0]?.companyName || profile?.organisationName || 'Service provider';
@@ -348,10 +397,16 @@ export function PartnerDashboardPanel({
                 }
               />
               {briefs.length === 0 ? (
-                <div className="py-6 text-sm text-muted-foreground">
-                  No open briefs yet. Keep your service locations and portfolio current while you wait.
-                <Button size="sm" variant="link" onClick={()=>onTabChange('profile')}>Review profile</Button>
-                </div>
+                <EmptyState
+                  icon={<Hammer className="w-6 h-6" aria-hidden="true" />}
+                  title="No open briefs yet"
+                  description="Keep your service locations and portfolio current while exhibitor stand briefs arrive."
+                  action={
+                    <Button size="sm" variant="secondary" onClick={() => onTabChange('profile')}>
+                      Review profile
+                    </Button>
+                  }
+                />
               ) : (
                 <div className="divide-y divide-secondary text-sm">
                   {briefs.slice(0, 4).map((b) => (
@@ -425,7 +480,7 @@ export function PartnerDashboardPanel({
                       required
                       value={quoteAmount}
                       onChange={(e) => setQuoteAmount(e.target.value)}
-                      className="w-full h-10 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
+                      className="w-full min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
                     />
                   </div>
                   <div>
@@ -440,7 +495,7 @@ export function PartnerDashboardPanel({
                       required
                       value={quoteDays}
                       onChange={(e) => setQuoteDays(e.target.value)}
-                      className="w-full h-10 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
+                      className="w-full min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
                     />
                   </div>
                 </div>
@@ -489,12 +544,18 @@ export function PartnerDashboardPanel({
               subtitle="Review exhibitor dimensions and budget targets to submit or revise a binding quotation."
             />
             {briefs.length === 0 ? (
-              <div className="py-6 text-center text-sm text-muted-foreground">
-                No open briefs yet. Keep your service locations and portfolio current while you wait.{' '}
-                <Button size="sm" variant="link" onClick={()=>onTabChange('profile')}>Review profile</Button>
-              </div>
+              <EmptyState
+                icon={<Hammer className="w-6 h-6" aria-hidden="true" />}
+                title="No open briefs yet"
+                description="Keep your service locations and portfolio current while you wait."
+                action={
+                  <Button size="sm" variant="secondary" onClick={() => onTabChange('profile')}>
+                    Review profile
+                  </Button>
+                }
+              />
             ) : (
-              <div className="divide-y divide-secondary text-sm">
+              <div className="divide-y divide-border/60 text-sm">
                 {briefs.map((b) => {
                   const existingQuote = activePartner
                     ? quotations.find((q) => q.briefId === b.id && q.partnerId === activePartner.id)
@@ -503,8 +564,8 @@ export function PartnerDashboardPanel({
                   return (
                     <MovingRow as="div" key={b.id}>
                       <div
-                        className={`py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
-                          isSelected ? 'bg-background -mx-4 px-4 rounded-lg' : ''
+                        className={`py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition-colors duration-150 ${
+                          isSelected ? 'bg-secondary border border-border -mx-4 px-4 rounded-xl' : 'border border-transparent'
                         }`}
                       >
                         <div className="space-y-2 min-w-0">
@@ -545,10 +606,16 @@ export function PartnerDashboardPanel({
       ) : activeTab === 'quotations' ? (
         <SurfaceCard>
           {quotations.length === 0 ? (
-            <div className="py-6 text-center text-sm text-muted-foreground">
-              No quotations yet. Open a stand brief to prepare your first offer.{' '}
-              <Button variant="link" onClick={()=>onTabChange('enquiries')}>View stand briefs</Button>
-            </div>
+            <EmptyState
+              icon={<Send className="w-6 h-6" aria-hidden="true" />}
+              title="No quotations yet"
+              description="Open a stand brief to prepare and submit your first offer."
+              action={
+                <Button size="sm" variant="secondary" onClick={() => onTabChange('enquiries')}>
+                  View stand briefs
+                </Button>
+              }
+            />
           ) : (
             <RecordList label="quotations" rows={quotations} name={r => {
               const brief = briefs.find((b) => b.id === r.briefId);
@@ -628,10 +695,16 @@ export function PartnerDashboardPanel({
             </p>
           )}
           {projects.length === 0 ? (
-            <div className="py-6 text-center text-sm text-muted-foreground">
-              Projects appear when an exhibitor awards a quotation.{' '}
-              <Button variant="link" onClick={()=>onTabChange('quotations')}>Review quotations</Button>
-            </div>
+            <EmptyState
+              icon={<Hammer className="w-6 h-6" aria-hidden="true" />}
+              title="No active stand builds yet"
+              description="Projects appear here automatically when an exhibitor awards your quotation."
+              action={
+                <Button size="sm" variant="secondary" onClick={() => onTabChange('quotations')}>
+                  Review quotations
+                </Button>
+              }
+            />
           ) : (
             <div className="divide-y divide-secondary text-sm">
               {[...projects].sort((a, b) => Number(a.stage === 'Completed') - Number(b.stage === 'Completed')).map((p) => (
@@ -676,7 +749,7 @@ export function PartnerDashboardPanel({
                           setBusyId(null);
                         }
                       }}
-                      className="min-h-11 px-4 rounded-lg border border-border bg-card text-sm font-medium"
+                      className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
                     >
                       {PROJECT_STAGES.map((st) => (
                         <option key={st} value={st}>
@@ -698,9 +771,11 @@ export function PartnerDashboardPanel({
             </p>
           )}
           {commissions.length === 0 ? (
-            <div className="py-6 text-center text-sm text-muted-foreground">
-              No commission statements yet. Statements appear after a contract is awarded.
-            </div>
+            <EmptyState
+              icon={<Receipt className="w-6 h-6" aria-hidden="true" />}
+              title="No commission statements yet"
+              description="Statements appear automatically after an exhibitor awards a stand contract."
+            />
           ) : (
             <RecordList label="commissions" rows={commissions} name={r=>r.invoiceNumber} status={r=>r.paymentStatus}>
               {visible=><div className="overflow-x-auto">

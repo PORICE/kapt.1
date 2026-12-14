@@ -16,7 +16,7 @@ export const light=surface(palette)
 export const dark=surface(nightPalette,true)
 // Size, weight and line height. All screens inherit the same font family.
 export const scale = {
-  Greeting: [40,600,1.2], Heading: [20,500,1.3], Stat: [36,500,1.18],
+  Greeting: [36,600,1.2], Heading: [18,500,1.3], Stat: [32,500,1.18],
   Body: [16,400,1.5], Label: [14,400,1.45], Header: [13,500,1.4], Caption: [12,400,1.4],
 }
 export const radii = {card:24,panel:16,input:12,pill:999}

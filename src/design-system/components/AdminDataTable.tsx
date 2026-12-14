@@ -5,10 +5,11 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@
 import { Pagination } from '@/components/ui/pagination'
 import { Input } from '@/components/ui/input';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronsUpDown, ChevronDown, ChevronUp, Download, Filter, Search, Trash2 } from 'lucide-react';
+import { ChevronsUpDown, ChevronDown, ChevronUp, Download, FileText, Filter, Search, Trash2 } from 'lucide-react';
 import { notify, useConfirm } from './Feedback';
 import { Drawer } from './Primitives';
 import { formatNumber, formatPlural } from '../../utils/format';
+import { exportViewAsCsv, exportViewAsPdf, slugifyExportName, useExportSource, ViewExportPayload } from '../../utils/viewExport';
 
 /**
  * Reusable admin data table.
@@ -76,24 +77,6 @@ export interface AdminSavedView {
 }
 
 const ALL_FACET_VALUE = '__all__';
-
-function escapeCsvValue(value: string | number): string {
-  const text = String(value ?? '');
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-function downloadCsvFile(filename: string, headers: string[], rows: (string | number)[][]) {
-  const csv = [headers.map(escapeCsvValue).join(','), ...rows.map((row) => row.map(escapeCsvValue).join(','))].join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-}
 
 function readSavedViews(storageKey: string): AdminSavedView[] {
   if (typeof window === 'undefined') return [];
@@ -333,13 +316,48 @@ export function AdminDataTable<T>({
     if (activeViewId === viewId) setActiveViewId(null);
   };
 
+  const buildTableExportPayload = (): ViewExportPayload => {
+    const activeFilters: string[] = [];
+    if (query.trim()) activeFilters.push(`Search: "${query.trim()}"`);
+    for (const facet of facets) {
+      const value = facetValues[facet.key];
+      if (value && value !== ALL_FACET_VALUE) {
+        const optionLabel = facet.options.find((opt) => opt.value === value)?.label ?? value;
+        activeFilters.push(`${facet.label}: ${optionLabel}`);
+      }
+    }
+    const exportCols = csv?.columns ?? columns
+      .filter((col) => col.key !== '__actions' && col.key !== '__detail')
+      .map((col) => ({
+        header: col.header,
+        value: (row: T) => (col.sortValue ? col.sortValue(row) : ''),
+      }));
+
+    return {
+      title: caption,
+      subtitle:
+        activeFilters.length > 0
+          ? `${activeFilters.join(' · ')} (${formatPlural(sortedRows.length, 'matching record')})`
+          : `${formatPlural(sortedRows.length, 'record')}`,
+      filename: csv?.filename.replace(/\.csv$/i, '') || slugifyExportName(caption),
+      summary: [
+        { label: 'Visible records', value: formatNumber(sortedRows.length) },
+        { label: 'Total records', value: formatNumber(rows.length) },
+      ],
+      columns: exportCols.map((col) => col.header),
+      rows: sortedRows.map((row) => exportCols.map((col) => col.value(row))),
+    };
+  };
+
+  useExportSource(buildTableExportPayload, 3, Boolean(csv));
+
   const exportCsv = () => {
     if (!csv) return;
-    downloadCsvFile(
-      csv.filename,
-      csv.columns.map((column) => column.header),
-      sortedRows.map((row) => csv.columns.map((column) => column.value(row)))
-    );
+    exportViewAsCsv(buildTableExportPayload());
+  };
+
+  const exportPdf = () => {
+    exportViewAsPdf(buildTableExportPayload());
   };
 
   const allColumns: AdminTableColumn<T>[] = renderActions
@@ -425,15 +443,26 @@ export function AdminDataTable<T>({
           ))}
 
           {csv && (
-            <UiButton variant="outline" size="sm"
-              type="button"
-              disabled={sortedRows.length === 0}
-              onClick={exportCsv}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              Export CSV
-            </UiButton>
+            <>
+              <UiButton variant="outline" size="sm"
+                type="button"
+                disabled={sortedRows.length === 0}
+                onClick={exportCsv}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                Export CSV
+              </UiButton>
+              <UiButton variant="outline" size="sm"
+                type="button"
+                disabled={sortedRows.length === 0}
+                onClick={exportPdf}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                Export PDF
+              </UiButton>
+            </>
           )}
 
           {savedViewsStorageKey && savedViews.length === 0 && !savingView && (

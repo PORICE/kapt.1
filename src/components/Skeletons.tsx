@@ -37,11 +37,11 @@ export function WorkspaceSkeleton({
             </div>
 
             <div className="h-44 grid grid-cols-5 gap-2 items-end pt-2 border-b border-border">
-              <Skeleton className="h-20 w-full rounded-t-[8px]" />
-              <Skeleton className="h-40 w-full rounded-t-[8px]" />
-              <Skeleton className="h-28 w-full rounded-t-[8px]" />
-              <Skeleton className="h-32 w-full rounded-t-[8px]" />
-              <Skeleton className="h-16 w-full rounded-t-[8px]" />
+              <Skeleton className="h-20 w-full rounded-t-md" />
+              <Skeleton className="h-40 w-full rounded-t-md" />
+              <Skeleton className="h-28 w-full rounded-t-md" />
+              <Skeleton className="h-32 w-full rounded-t-md" />
+              <Skeleton className="h-16 w-full rounded-t-md" />
             </div>
 
             <Skeleton className="h-4 w-64 max-w-full" />

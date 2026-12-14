@@ -22,6 +22,7 @@ import {
   formatPercent,
   formatPlural,
 } from '../utils/format';
+import { useExportSource } from '../utils/viewExport';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckSquare,
@@ -83,6 +84,7 @@ import { useAuth } from '../firebase/authContext';
 import {
   Button,
   CardHeader,
+  EmptyState,
   SemanticStatus,
   SurfaceCard,
 } from '../design-system/components/Primitives';
@@ -327,6 +329,32 @@ export function ExhibitorPlanWorkspace({
   const readiness = tasks.length ? Math.round(100*completedTasksCount/tasks.length) : 0
   const openTasks = useMemo(() => tasks.filter((t) => !t.completed), [tasks]);
   const completedTasks = useMemo(() => tasks.filter((t) => t.completed), [tasks]);
+
+  useExportSource(() => {
+    if (activeTab !== 'budget') return null;
+    const scope = `${workspace.companyName} · Stand ${workspace.standNumber} · ${workspace.exhibitionName}`;
+    return {
+      title: `Exhibition Budget — ${workspace.companyName}`,
+      subtitle: scope,
+      filename: `kapt-budget-${workspace.exhibitionName}`,
+      summary: [
+        { label: 'Budget cap', value: formatMoney(plannedBudget) },
+        { label: 'Estimated', value: formatMoney(totalEstimated) },
+        { label: 'Committed', value: formatMoney(totalCommitted) },
+        { label: 'Actual paid', value: formatMoney(totalActual) },
+        { label: 'Remaining', value: formatMoney(remainingBudget) },
+      ],
+      columns: ['Item', 'Category', 'Estimated', 'Committed', 'Actual', 'Source'],
+      rows: expenses.map((e) => [
+        e.title,
+        e.category,
+        e.estimatedAmount,
+        e.committedAmount,
+        e.actualAmount,
+        e.source === 'kapt_order' ? 'KAPT synced' : 'Manual',
+      ]),
+    };
+  }, 2, activeTab === 'budget');
 
   const lifecycleWindow = useMemo(
     () =>
@@ -914,9 +942,11 @@ export function ExhibitorPlanWorkspace({
             </form>
 
             <AnimatePresence initial={false}>{tasks.length === 0 ? (
-              <div className="py-6 text-center text-sm text-muted-foreground">
-                No tasks added yet. Add a custom task above or load the 4-item starter checklist.
-              </div>
+              <EmptyState
+                icon={<CheckSquare className="w-6 h-6" aria-hidden="true" />}
+                title="No tasks added yet"
+                description="Add a custom preparation task above or load the 4-item starter checklist."
+              />
             ) : (
               <div key="filled" className="space-y-4">
                 {openTasks.length === 0 ? (
@@ -1108,7 +1138,7 @@ export function ExhibitorPlanWorkspace({
                         value={plannedBudget}
                         onChange={(e) => setPlannedBudget(Math.max(0, Number(e.target.value) || 0))}
                         aria-label="Planned total budget"
-                        className="h-9 flex-1 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
+                        className="min-h-11 flex-1 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
                       />
                       <Button
                         variant="primary"
@@ -1140,12 +1170,13 @@ export function ExhibitorPlanWorkspace({
                 value={expTitle}
                 onChange={(e) => setExpTitle(e.target.value)}
                 placeholder="Expense description..."
-                className="sm:col-span-4 h-9 px-4 rounded-lg border border-border bg-background text-sm"
+                className="sm:col-span-4 min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
               />
               <select
+                aria-label="Expense category"
                 value={expCat}
                 onChange={(e) => setExpCat(e.target.value as ExpenseCategory)}
-                className="sm:col-span-3 h-9 px-2 rounded-lg border border-border bg-card text-sm"
+                className="sm:col-span-3 min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
               >
                 {EXPENSE_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -1163,18 +1194,20 @@ export function ExhibitorPlanWorkspace({
                   setExpActual(e.target.value);
                 }}
                 placeholder="$ Amount"
-                className="sm:col-span-3 h-9 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
+                className="sm:col-span-3 min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
               />
-              <Button type="submit" variant="primary" size="sm" className="sm:col-span-2">
+              <Button type="submit" variant="primary" size="sm" className="sm:col-span-2 min-h-11">
                 <Wallet className="w-3.5 h-3.5" />
                 Add expense
               </Button>
             </form>
 
             <AnimatePresence initial={false}>{expenses.length === 0 ? (
-              <div className="py-6 text-center text-sm text-muted-foreground">
-                No expenses recorded yet. Log exhibition space or travel costs above.
-              </div>
+              <EmptyState
+                icon={<Wallet className="w-6 h-6" aria-hidden="true" />}
+                title="No expenses recorded yet"
+                description="Log exhibition space fees, travel, or contractor commitments above."
+              />
             ) : (
               <div key="filled" className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
@@ -1301,9 +1334,19 @@ export function ExhibitorPlanWorkspace({
             )}
 
             {team.length === 0 ? (
-              <div className="py-6 text-center text-sm text-muted-foreground">
-                No additional team members yet. Click Invite member above to add a colleague.
-              </div>
+              <EmptyState
+                icon={<Users className="w-6 h-6" aria-hidden="true" />}
+                title="No additional team members yet"
+                description="Invite colleagues to share exhibition planning at no extra licence cost."
+                action={
+                  !showInviteForm ? (
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setShowInviteForm(true)}>
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      Invite member
+                    </Button>
+                  ) : undefined
+                }
+              />
             ) : (
               <div className="divide-y divide-secondary text-sm">
                 {team.map((m) => (
@@ -1419,7 +1462,7 @@ export function ExhibitorPlanWorkspace({
                     id="doc-cat"
                     value={docCat}
                     onChange={(e) => setDocCat(e.target.value as WorkspaceDocument['category'])}
-                    className="w-full h-10 px-4 rounded-lg border border-border bg-card text-sm"
+                    className="w-full min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
                   >
                     <option value="Stand Design">Stand Design</option>
                     <option value="Floorplan">Floorplan</option>
@@ -1438,11 +1481,11 @@ export function ExhibitorPlanWorkspace({
                     value={docUrl}
                     onChange={(e) => setDocUrl(e.target.value)}
                     placeholder="https://files.company.com/stand-b12.pdf"
-                    className="w-full h-10 px-4 rounded-lg border border-border bg-card text-sm"
+                    className="w-full min-h-11 px-4 rounded-lg border border-border bg-card text-sm"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <Button type="submit" variant="primary" className="w-full h-10">
+                  <Button type="submit" variant="primary" className="w-full min-h-11">
                     <FileText className="w-4 h-4" />
                     Save
                   </Button>
@@ -1451,11 +1494,21 @@ export function ExhibitorPlanWorkspace({
             )}
 
             {documents.length === 0 ? (
-              <div className="py-6 text-center text-sm text-muted-foreground">
-                No documents yet. Click Add document above to link a drawing or manifest.
-              </div>
+              <EmptyState
+                icon={<FileText className="w-6 h-6" aria-hidden="true" />}
+                title="No documents linked yet"
+                description="Link floorplans, structural drawings, or shipping manifests for organiser review."
+                action={
+                  !showAddDocForm ? (
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setShowAddDocForm(true)}>
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      Add document
+                    </Button>
+                  ) : undefined
+                }
+              />
             ) : (
-              <div className="divide-y divide-secondary text-sm">
+              <div className="divide-y divide-border/60 text-sm">
                 {documents.map((d) => (
                   <MovingRow as="div" key={d.id}>
                     <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1488,7 +1541,7 @@ export function ExhibitorPlanWorkspace({
                           );
                           await loadAll();
                         }}
-                        className="min-h-11 px-4 rounded-md border border-border bg-card text-sm font-medium shrink-0"
+                        className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer shrink-0"
                       >
                         <option value="Draft">Draft</option>
                         <option value="Submitted">Submitted</option>
