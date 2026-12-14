@@ -2,7 +2,6 @@ import { Indicator } from '@/components/motion/Indicator'
 import { Button as UiButton } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { Badge } from '@/components/ui/badge'
 import { Alert } from '@/components/ui/alert'
 import { Skeleton as Placeholder } from '@/components/ui/skeleton'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
@@ -267,7 +266,10 @@ export function SemanticStatus({
   }[tone];
 
   return (
-    <Badge variant="outline" className={`h-auto max-w-full gap-2 whitespace-normal break-words rounded-lg border-transparent px-2 py-1 text-sm ${color}`}><span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current"/><span className="text-foreground">{label}</span></Badge>
+    <span className="kapt-status inline-flex max-w-full items-center gap-2 align-middle">
+      <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full bg-current ${color}`} />
+      <span className="min-w-0 whitespace-normal break-words text-foreground">{label}</span>
+    </span>
   );
 }
 

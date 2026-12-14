@@ -5,7 +5,7 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@
 import { Pagination } from '@/components/ui/pagination'
 import { Input } from '@/components/ui/input';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Download, Filter, Search, Trash2 } from 'lucide-react';
+import { ChevronsUpDown, ChevronDown, ChevronUp, Download, Filter, Search, Trash2 } from 'lucide-react';
 import { notify, useConfirm } from './Feedback';
 import { Drawer } from './Primitives';
 import { formatNumber, formatPlural } from '../../utils/format';
@@ -597,7 +597,7 @@ export function AdminDataTable<T>({
                       <UiButton variant="plain" size="custom"
                         type="button"
                         onClick={() => toggleSort(column.key)}
-                        className={`inline-flex min-h-11 items-center gap-2 rounded-md px-1 text-sm font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        className={`inline-flex min-h-11 items-center gap-1 rounded-md text-[length:var(--ds-sizeHeader)] font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                           alignRight ? 'flex-row-reverse' : ''
                         }`}
                       >
@@ -608,7 +608,7 @@ export function AdminDataTable<T>({
                           ) : (
                             <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                           )
-                        ) : null}
+                        ) : <ChevronsUpDown className="size-3.5 text-muted-foreground" aria-hidden="true" />}
                       </UiButton>
                     ) : (
                       column.header
@@ -633,7 +633,7 @@ export function AdminDataTable<T>({
                 const key = rowKey(row);
                 return (
                   <MovingRow as="TableRow" key={key}>
-                    <TableRow className="h-[52px]">
+                    <TableRow data-state={selected.has(key) ? "selected" : undefined}>
                       {selectable && (
                         <TableCell className="py-3 pr-2">
                           <input

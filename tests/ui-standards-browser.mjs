@@ -3,7 +3,14 @@ import {workspaceBundle} from './workspace-fixture.mjs'
 import {readdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
 
-const bundle = await workspaceBundle()
+const bundle = await workspaceBundle(`
+  if (location.pathname === '/super_admin') {
+    records.rentalOrders = [{id:'order', subtotal:12540, createdAt:new Date().toISOString()}]
+    records.users = ['Ava','Zara'].map(uid => ({
+      uid, id:uid, displayName:uid, verificationStatus:'verified', role:'organiser'
+    }))
+  }
+`)
 const browser = await chromium.launch({channel:process.env.CHROME_CHANNEL || 'chrome'})
 try {
   const page = await browser.newPage({viewport:{width:1458,height:947},reducedMotion:'no-preference'})
@@ -57,6 +64,35 @@ try {
     return detail && detail.querySelector('h1') && getComputedStyle(detail).viewTransitionName === expected
   }, name)
   console.log('PASS rendered gaps, focus overlay, instant menus, reduced motion and shared card')
+
+  await open('super_admin')
+  await page.locator('main select').first().selectOption('12')
+  const trend = page.locator('.kapt-trend')
+  const operations = page.getByRole('heading',{name:'Operations requiring attention'})
+  const summary = page.getByText(/All-time KAPT invoice shares/)
+  for (const width of [1533,1024,768,320]) {
+    await page.setViewportSize({width,height:947})
+    const labels = await trend.locator('div:last-child span:visible').evaluateAll(nodes =>
+      nodes.map(el => el.getBoundingClientRect().toJSON()))
+    assert.ok(labels.length >= 2)
+    assert.ok(labels.every((label,i) => !i || label.left >= labels[i-1].right), 'Overlapping month labels at '+width)
+    for (const action of ['Show','Hide']) {
+      const button = page.getByRole('button',{name:new RegExp(action+' data table for Volume by month created')})
+      await button.waitFor()
+      const box = await summary.boundingBox()
+      assert.ok((await operations.boundingBox()).y > box.y + box.height)
+      await button.click()
+    }
+  }
+  await page.setViewportSize({width:1458,height:947})
+  await page.locator('aside nav button[aria-label=Accounts]').click()
+  const sorted = page.locator('th[aria-sort]').first()
+  const direction = await sorted.getAttribute('aria-sort')
+  await sorted.locator('button').click()
+  assert.notEqual(await sorted.getAttribute('aria-sort'),direction)
+  await page.locator('td input[type=checkbox]').first().check()
+  await page.locator('tr[data-state=selected]').first().waitFor()
+  console.log('PASS trend labels, table expansion, account sorting and selection')
 } finally {
   await browser.close()
 }

@@ -333,7 +333,7 @@ export function HatchedBreakdownCard({
       <div className="space-y-4">
         {rows.map((row) => (
           <div key={row.label} className="space-y-2">
-            <div className="flex items-center justify-between gap-2 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span className="text-muted-foreground">{row.label}</span>
               <span className="flex items-center gap-2 font-medium text-foreground tabular-nums">
                 {row.amountLabel}
@@ -343,7 +343,7 @@ export function HatchedBreakdownCard({
               </span>
             </div>
             <div
-              className="kapt-track h-[10px] w-full rounded-md overflow-hidden"
+              className="kapt-track h-[10px] w-full rounded-full overflow-hidden"
               role="img"
               aria-label={`${row.label}: ${row.amountLabel}, ${formatPercent(row.percent)} of total`}
             >
@@ -406,8 +406,8 @@ export function DotMatrixActivityChart({
   const [activeLabel, setActiveLabel] = useState<string | null>(null);
   const maxDots = 6;
   const activeColor = accent === 'emerald' ? 'bg-success' : 'bg-brand';
-  const softColor = accent === 'emerald' ? 'bg-success-soft' : 'bg-info-soft';
-  const midColor = accent === 'emerald' ? 'bg-success-soft' : 'bg-info-soft';
+  const softColor = 'bg-muted-foreground/55';
+  const midColor = 'bg-muted-foreground/80';
 
   const activeColumn = columns.find((c) => c.label === activeLabel);
   const headingId = useId();
@@ -506,12 +506,13 @@ export function SteppedAreaChart({
 }) {
   const width = 260;
   const height = 128;
-  const maxVal = Math.max(...points.map((p) => p.value), 100);
+  const maxVal = Math.max(...points.map((p) => p.value), 1);
   const stepX = width / Math.max(points.length - 1, 1);
   const headingId = useId();
 
   // Build crisp SVG step path
   const coords = points.map((p, i) => ({
+    label: p.label,
     x: i * stepX,
     y: height - (p.value / maxVal) * (height - 24) - 8,
   }));
@@ -532,15 +533,16 @@ export function SteppedAreaChart({
 
   return (
     <SurfaceCard className="flex flex-col justify-between h-full">
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex flex-wrap gap-2 items-center justify-between mb-3">
         <h3 id={headingId} className="font-display text-base font-semibold tracking-[-0.015em] text-foreground">
           {title}
         </h3>
         <span className="text-sm font-semibold text-foreground tabular-nums">{highlightValue}</span>
       </div>
 
-      <div className="relative w-full">
-        <svg
+      <div className="kapt-trend">
+        <div className="relative">
+        <svg preserveAspectRatio="none"
           viewBox={`0 0 ${width} ${height}`}
           className="w-full h-[140px] overflow-visible"
           role="img"
@@ -551,18 +553,22 @@ export function SteppedAreaChart({
             {peak.label} at {formatValue(peak.value)}.
           </title>
           <defs>
-            <pattern id="kapt-rose-stripes" width="6" height="6" patternUnits="userSpaceOnUse">
+            <pattern id={headingId + "-stripes"} patternTransform="rotate(35)" width="6" height="6" patternUnits="userSpaceOnUse">
               <line x1="0" y1="0" x2="0" y2="6" stroke="var(--ds-fill)" strokeOpacity="0.18" strokeWidth="1.5" />
             </pattern>
           </defs>
-          <path d={areaPath} fill="url(#kapt-rose-stripes)" aria-hidden="true" />
-          <path d={linePath} fill="none" stroke="var(--ds-fill)" strokeWidth="2" strokeLinejoin="round" aria-hidden="true" />
-          <circle cx={peakPoint.x} cy={peakPoint.y} r="4" fill="var(--ds-fill)" stroke="var(--ds-surface)" strokeWidth="2" aria-hidden="true" />
+          <path d={areaPath} fill={"url(#" + headingId + "-stripes)"} aria-hidden="true" />
+          <path d={linePath} vectorEffect="non-scaling-stroke" fill="none" stroke="var(--ds-fill)" strokeWidth="2" strokeLinejoin="round" aria-hidden="true" />
         </svg>
-
-        <div className="flex items-center justify-between text-sm text-subtle mt-1 px-1" aria-hidden="true">
-          {points.map((p) => (
-            <span key={p.label}>{p.label}</span>
+        <span aria-hidden="true" className="kapt-peak"
+          style={{left: (peakPoint.x / width * 100) + '%', top: (peakPoint.y / height * 100) + '%'}} />
+        </div>
+        <div className="relative mt-2 h-6 text-sm text-subtle" aria-hidden="true">
+          {coords.map((point, i) => (
+            <span key={point.label} style={{left: (point.x / width * 100) + '%'}}
+              className={i === 0 || i === coords.length - 1 ? 'endpoint' : i % 3 === 0 ? 'major' : undefined}>
+              {point.label}
+            </span>
           ))}
         </div>
       </div>

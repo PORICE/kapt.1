@@ -138,12 +138,45 @@ body { font-size: 1rem; line-height: 1.5; }
   :where(main,dialog) :is(input,select,textarea):enabled { font-size: 1rem; }
 }
 
-main table thead { background: var(--ds-panel); color: var(--ds-muted); }
-main table th { font: var(--ds-Header); }
-main table tbody tr:hover { background-color: var(--ds-panel); }
-.kapt-table thead { position: sticky; top: 0; z-index: 1; }
-.kapt-table td, .kapt-table th { padding-inline: var(--spacing-4); }
-.kapt-table td { height: 56px; font-size: var(--ds-sizeLabel); }
+.kapt-shell main table {
+  border-collapse:separate;
+  border-spacing:0;
+  font-variant-numeric:tabular-nums;
+}
+.kapt-shell main table :is(th,td) {
+  padding-inline:var(--ds-s8);
+  vertical-align:middle;
+}
+.kapt-shell main table :is(th,td):first-child {
+  padding-inline-start:var(--ds-s12);
+  border-start-start-radius:var(--ds-rinput);
+  border-end-start-radius:var(--ds-rinput);
+}
+.kapt-shell main table :is(th,td):last-child {
+  padding-inline-end:var(--ds-s12);
+  border-start-end-radius:var(--ds-rinput);
+  border-end-end-radius:var(--ds-rinput);
+}
+.kapt-shell main thead th {
+  background:var(--ds-panel);
+  color:var(--ds-muted);
+  font:var(--ds-Header);
+  height:46px;
+  padding-block:var(--ds-s8);
+}
+.kapt-shell main thead th:has(button) {padding-block:0}
+.kapt-shell main thead th[aria-sort] {color:var(--foreground)}
+.kapt-shell main tbody td {
+  height:54px;
+  padding-block:var(--ds-s8);
+  font-size:var(--ds-sizeLabel);
+  border-bottom:1px solid var(--ds-line);
+}
+.kapt-shell main tbody tr:last-child td {border-bottom:0}
+.kapt-shell main tbody tr:is(:hover,:focus-within,[data-state=selected],[aria-selected=true]) td {
+  background-color:var(--ds-panel);
+}
+.kapt-table thead {position:sticky;top:0;z-index:1}
 .kapt-table .text-right { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 main[data-dashboard] { container: workspace / inline-size; }
@@ -527,6 +560,23 @@ button.kapt-card:enabled:hover {box-shadow:0 4px 16px rgb(0 0 0 / .08)}
 .kapt-heading {gap:var(--ds-s8) var(--ds-s16);margin-bottom:var(--ds-s16)}
 .kapt-heading > :first-child {flex:1 1 14rem;min-width:0}
 .kapt-heading > :last-child:not(:first-child) {display:flex;flex-wrap:wrap;gap:var(--ds-s8)}
+.kapt-status {font:var(--ds-Label)}
+td .kapt-status {font-size:var(--ds-sizeHeader)}
+.kapt-trend {
+  margin-inline:var(--ds-s32);
+  container-type:inline-size;
+}
+.kapt-trend span {position:absolute;translate:-50% 0;white-space:nowrap}
+.kapt-trend .kapt-peak {
+  width:10px;height:10px;translate:-50% -50%;
+  border-radius:50%;background:var(--ds-fill);border:2px solid var(--card);
+}
+@container (width < 680px) {
+  .kapt-trend div:has(> span:nth-child(7)) span:not(.endpoint,.major) {display:none}
+}
+@container (width < 320px) {
+  .kapt-trend div:has(> .endpoint) span:not(.endpoint) {display:none}
+}
 .kapt-track {background:repeating-linear-gradient(120deg,var(--secondary) 0 3px,var(--border) 3px 5px)}
 .kapt-track > div {border-radius:var(--ds-rpill)}
 .kapt-shell main h1 {
@@ -561,11 +611,6 @@ button.kapt-card:enabled:hover {box-shadow:0 4px 16px rgb(0 0 0 / .08)}
   .kapt-shell main .space-y-6 > :not(:last-child) {margin-block-end:var(--ds-s16)}
   .kapt-shell main .kapt-card h3.font-display {font-size:18px}
 }
-.kapt-shell thead {background:var(--secondary);color:var(--ds-muted)}
-.kapt-shell th {font:var(--ds-Header);padding-block:var(--ds-s12)}
-.kapt-shell th:first-child {border-radius:12px 0 0 12px}
-.kapt-shell th:last-child {border-radius:0 12px 12px 0}
-.kapt-shell tbody tr:is(:hover,[data-state=selected]) {background:var(--secondary)}
 .kapt-shell .kapt-tiles {padding:16px;background:var(--card);border-radius:var(--ds-rcard)}
 .kapt-tiles > .kapt-card {border-radius:var(--ds-rpanel);box-shadow:none}
 .kapt-tiles > .kapt-card:not(.kapt-featured) {background:var(--secondary)}
@@ -589,7 +634,7 @@ button.kapt-card:enabled:hover {box-shadow:0 4px 16px rgb(0 0 0 / .08)}
   button:enabled:active:not(.ds-ref button),button[data-press]:not(.ds-ref button) {scale:.98}
 }
 @media(hover:hover) and (prefers-reduced-motion:no-preference) {
-  [data-variant=default]:enabled:hover,.kapt-card:not(:has(.kapt-card:hover)):hover,tbody tr:hover {translate:0 -1px}
+  [data-variant=default]:enabled:hover,.kapt-card:not(:has(.kapt-card:hover)):hover {translate:0 -1px}
 }
 
 .kapt-featured {
