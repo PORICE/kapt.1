@@ -44,6 +44,7 @@ export function StandMarketplacePanel({
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [projects, setProjects] = useState<StandProject[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [awardNotice, setAwardNotice] = useState<string | null>(null);
 
@@ -60,6 +61,7 @@ export function StandMarketplacePanel({
   const loadData = async () => {
     if (!user) return;
     setLoading(true);
+    setLoadError(null);
     try {
       const [partnerList, briefList, quoteList, projList] = await Promise.all([
         listVerifiedPartners(false),
@@ -71,8 +73,15 @@ export function StandMarketplacePanel({
       setBriefs(briefList);
       setQuotations(quoteList);
       setProjects(projList);
+      setSelectedQuote((current) => {
+        if (!current) return null;
+        const quoteStillExists = quoteList.some((q) => q.id === current.quoteId && q.briefId === current.briefId);
+        return quoteStillExists ? current : null;
+      });
     } catch (err) {
-      notify.error(getErrorMessage(err));
+      const message = getErrorMessage(err);
+      setLoadError(message);
+      notify.error(message);
     } finally {
       setLoading(false);
     }
@@ -322,6 +331,15 @@ export function StandMarketplacePanel({
               title="Briefs and quotations"
               subtitle="Compare quotations for each brief, review the cost breakdown, then confirm one contract."
             />
+            {loadError && !loading && (
+              <div className="mb-4 flex flex-col gap-3 rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="text-[13px] font-medium text-[#B91C1C]">Could not load stand builder data</div>
+                  <p className="mt-1 text-[12px] text-[#7F1D1D]">{loadError}</p>
+                </div>
+                <Button type="button" variant="secondary" size="sm" onClick={() => { void loadData(); }}>Try again</Button>
+              </div>
+            )}
             {loading ? (
               <div className="space-y-3">
                 <div className="text-[12px] text-[#5B6270]">Loading your briefs and quotations…</div>
@@ -390,7 +408,7 @@ export function StandMarketplacePanel({
                           </div>
                         ) : (
                           <div className="space-y-3">
-                            <div className="flex items-center justify-between gap-3 px-1">
+                            <div className="flex flex-col gap-1 px-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                               <div className="text-[12px] text-[#525866]">{formatPlural(briefQuotes.length, 'quotation')} received</div>
                               {brief.status !== 'Awarded' && <div className="text-[12px] text-[#5B6270]">Select a quote to review the award summary.</div>}
                             </div>
@@ -408,7 +426,7 @@ export function StandMarketplacePanel({
                                 const canAward = brief.status !== 'Awarded' && q.status !== 'Declined';
                                 return (
                                   <MovingRow as="div" key={q.id}>
-                                    <div className={`grid grid-cols-1 gap-3 p-4 md:grid-cols-12 md:items-start md:gap-4 ${isAccepted ? 'bg-[#F0FDF4]/40' : isSelected ? 'bg-[#F6F7F9]' : ''}`}>
+                                    <div className={`grid grid-cols-1 gap-3 p-4 md:grid-cols-12 md:items-start md:gap-4 border-l-2 ${isAccepted ? 'bg-[#F0FDF4]/40 border-l-[#16A34A]' : isSelected ? 'bg-[#F6F7F9] border-l-[#111315]' : 'border-l-transparent'}`}>
                                       <div className="md:col-span-3 min-w-0">
                                         <div className="flex items-center gap-2">
                                           <span className="text-[13px] font-semibold text-[#111315] truncate">{q.partnerName}</span>
@@ -432,12 +450,14 @@ export function StandMarketplacePanel({
                                         <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-[#5B6270] md:hidden">Scope</div>
                                         <p className="text-[13px] leading-relaxed text-[#525866]">{q.scopeSummary}</p>
                                       </div>
-                                      <div className="md:col-span-2 md:flex md:justify-end">
+                                      <div className="md:col-span-2 flex md:justify-end">
                                         {canAward ? (
                                           <Button
                                             variant={isSelected ? 'primary' : 'secondary'}
                                             size="sm"
                                             className="w-full md:w-auto"
+                                            aria-pressed={isSelected}
+                                            aria-label={isSelected ? `Selected ${q.partnerName} quote for review` : `Review ${q.partnerName} quote`}
                                             onClick={() => setSelectedQuote(isSelected ? null : { briefId: brief.id, quoteId: q.id })}
                                           >
                                             {isSelected ? 'Selected' : 'Review'}
@@ -467,8 +487,8 @@ export function StandMarketplacePanel({
           </SurfaceCard>
         </div>
 
-        <div className="space-y-6 lg:col-span-4">
-          <SurfaceCard className="space-y-4">
+        <div className="space-y-6 lg:col-span-4 lg:sticky lg:top-6 lg:self-start">
+          <SurfaceCard className={`space-y-4 ${selectedQuotation ? 'border-[#D1D5DB]' : ''}`}>
             <CardHeader
               title={selectedQuotation ? 'Award summary' : 'Confirmed project'}
               subtitle={selectedQuotation ? 'Review the selected quote before confirming the contract.' : 'Awarded stand contracts and commercial summary.'}
