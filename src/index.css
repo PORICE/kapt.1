@@ -583,20 +583,32 @@ aside.kapt-dock nav {flex:0 1 auto}
 .rail-theme,.workspace-shortcuts {display:flex;align-items:center;justify-content:center}
 .dock-compact .rail-theme {flex-direction:column}
 .rail-theme [aria-pressed=true],.workspace-shortcuts button:hover {background:var(--secondary)}
-.workspace-shortcuts button {min-height:40px;padding-inline:16px;font-size:14px;white-space:nowrap}
-.workspace-shortcuts button[aria-current=page] {background:var(--primary);color:var(--primary-foreground)}
 @media(max-height:800px) {
   .rail-head,.rail-foot {padding-block:0}
   .rail-theme button[aria-pressed=true] {display:none}
   aside.kapt-dock .rail-head {display:flex;flex-direction:column;max-height:none}
 }
-@media(min-width:768px) and (max-width:1240px){.workspace-shortcuts {display:none}}
-@media(max-width:767px){
-  .kapt-topbar .workspace-shortcuts {position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);box-shadow:0 4px 24px #0002}
-  .workspace-shortcuts button {width:44px;min-height:44px;padding:0}
-  main[data-dashboard] {padding-bottom:calc(96px + env(safe-area-inset-bottom))}
-}
 
+.workspace-shortcuts {display:none}
+@media(max-width:767px){
+  .kapt-shell:is(.dock-expanded,.dock-compact) {height:100dvh;min-height:0}
+  .kapt-shell:is(.dock-expanded,.dock-compact) > .kapt-topbar {flex:none}
+  .kapt-shell:is(.dock-expanded,.dock-compact) > footer {display:none}
+  main[data-dashboard] {min-height:0;overflow-y:auto;scroll-padding-block:16px}
+  .workspace-shortcuts {
+    display:flex;flex:none;align-self:center;margin:8px auto calc(8px + env(safe-area-inset-bottom));
+    padding:4px;gap:4px;background:var(--card);border-radius:var(--ds-rpill);
+    box-shadow:0 3px 16px rgb(0 0 0/.06)
+  }
+  .workspace-shortcuts button {
+    display:grid;place-items:center;width:44px;height:44px;border-radius:50%;
+    color:var(--ds-muted)
+  }
+  .workspace-shortcuts button:is([aria-current=page],[data-current=true]){
+    color:var(--primary-foreground);background:var(--primary)
+  }
+  dialog.kapt-dock nav button {min-height:44px;flex-shrink:0}
+}
 /* Keep the five stage values aligned when labels wrap. */
 .stage-short {display:none}
 .kapt-stages button {display:flex;flex-direction:column;justify-content:end;min-width:0}

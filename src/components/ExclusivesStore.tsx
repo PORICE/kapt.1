@@ -80,7 +80,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
       if(last.current.startsWith('category/') && /^(service|rent)\//.test(page)) setOrigin(last.current)
       if(!page) setOrigin('')
       if(previous) previous.focus()
-      else {anchor.current?.focus({preventScroll:true}); window.scrollTo(0,0)}
+      else {anchor.current?.focus({preventScroll:true}); anchor.current?.closest('main')?.scrollTo(0,0); window.scrollTo(0,0)}
     }
     last.current=page
   },[page])

@@ -198,10 +198,11 @@ function KaptAppShell() {
   const [exhibitorTab, setExhibitorTab] = useDashboardTab<ExhibitorTab>('exhibitor', EXHIBITOR_NAV, 'overview');
   const [partnerTab, setPartnerTab] = useDashboardTab<PartnerTab>('partner', PARTNER_NAV, 'overview');
   const [adminTab, setAdminTab] = useDashboardTab<AdminTab>('admin', ADMIN_NAV, 'overview');
-  const focusKey = [activePage, organiserTab, exhibitorTab, partnerTab, adminTab];
+  const focusKey = [activePage, effectiveRole, organiserTab, exhibitorTab, partnerTab, adminTab];
   useEffect(() => {
     const element = mainRef.current;
     if (!element) return;
+    element.scrollTop = 0;
     if (document.activeElement && document.activeElement !== document.body) return;
     element.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -350,7 +351,7 @@ function KaptAppShell() {
     }
   };
 
-  // Compute Center Navigation Items based on whether user is inside a Role Dashboard
+  // Shared destinations for the rail, workspace search and mobile shortcuts.
   const roleNavItems: { id: string; label: string; active: boolean; onClick: () => void }[] =
     inRoleDashboard
       ? effectiveRole === 'super_admin' && activePage === 'admin'
@@ -571,24 +572,11 @@ function KaptAppShell() {
           <div className="flex h-full flex-col">{sidebarContents(false, true)}</div>
         </dialog>
       )}
-      {/* Single 3-zone Top Bar: swaps seamlessly between Role Dashboard Navigation and Public Visitor Calendar */}
+      {/* The dashboard rail owns module navigation on desktop. */}
       <header className="kapt-topbar w-full sticky top-0 z-30">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-8 min-h-16 flex items-center justify-between gap-2 sm:gap-4">
           {inRoleDashboard && desktopView && <KaptLogo />}
-          {inRoleDashboard && <nav aria-label="Workspace shortcuts" className="workspace-shortcuts">
-            {roleNavItems.filter((item,index)=>index<4 || item.active).map(item=>{
-              const Icon=moduleIcons[item.id] ?? FileText;
-              return <UiButton variant="plain" size="custom" key={item.id}
-                aria-label={`Go to ${item.label}`} aria-current={item.active?'page':undefined}
-                onClick={item.onClick}>
-                <Icon size={20} className="md:hidden" aria-hidden/>
-                <span className="hidden md:inline">{item.label}</span>
-              </UiButton>
-            })}
-            <UiButton variant="ghost" size="icon" className="md:hidden" aria-label="More modules" onClick={()=>drawer.current?.showModal()}><Menu size={20}/></UiButton>
-          </nav>}
-          {inRoleDashboard && <UiButton variant="ghost" size="icon" aria-label="Open navigation" aria-haspopup="dialog" className="inline-flex h-11 w-11 items-center justify-center rounded-lg border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden" onClick={() => drawer.current?.showModal()}><Menu size={20} aria-hidden="true" /></UiButton>}
-          {inRoleDashboard && <span className="min-w-0 flex-1 text-sm font-medium leading-tight [overflow-wrap:anywhere] md:hidden">{roleNavItems.find(item => item.active)?.label}</span>}
+          {inRoleDashboard && <span className="min-w-0 flex-1 text-base font-medium leading-tight [overflow-wrap:anywhere] md:hidden">{roleNavItems.find(item => item.active)?.label}</span>}
           {!inRoleDashboard && <a
             href="#top"
             onClick={handleLogoClick}
@@ -600,7 +588,7 @@ function KaptAppShell() {
           </a>}
 
           {!inRoleDashboard && <nav
-            aria-label={inRoleDashboard ? 'Dashboard modules' : 'Primary navigation'}
+            aria-label="Primary navigation"
             className="hidden md:flex items-center gap-2 overflow-x-auto"
           >
             {roleNavItems.map((item) => (
@@ -656,7 +644,7 @@ function KaptAppShell() {
         </div>
 
         {/* Mobile nav strip */}
-        {roleNavItems.length > 0 && !inRoleDashboard && (
+        {roleNavItems.length > 1 && !inRoleDashboard && (
           <div className="md:hidden border-t border-secondary px-4 py-2 flex items-center gap-2 overflow-x-auto">
             {roleNavItems.map((item) => (
               <UiButton variant="plain" size="custom"
@@ -746,6 +734,23 @@ function KaptAppShell() {
           <span>Powered by KAPT</span>
         </div>
       </footer>}
+
+      {inRoleDashboard && !desktopView && (
+        <nav className="workspace-shortcuts" aria-label="Workspace shortcuts">
+          {roleNavItems.slice(0,4).map(item => {
+            const Icon = moduleIcons[item.id] ?? FileText
+            return <UiButton key={item.id} variant="plain" size="custom"
+              aria-label={`Go to ${item.label}`} aria-current={item.active ? 'page' : undefined}
+              onClick={item.onClick}><Icon size={20} aria-hidden /></UiButton>
+          })}
+          <UiButton variant="plain" size="custom" aria-label="Open navigation"
+            aria-haspopup="dialog"
+            data-current={roleNavItems.slice(4).some(item=>item.active) || undefined}
+            onClick={()=>drawer.current?.showModal()}>
+            <Menu size={20} aria-hidden />
+          </UiButton>
+        </nav>
+      )}
 
       <LegalAcceptancePanel
         open={legalPanelOpen}
