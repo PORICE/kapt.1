@@ -36,7 +36,7 @@ export function WorkspaceSkeleton({
               ))}
             </div>
 
-            <div className="h-44 grid grid-cols-5 gap-2 items-end pt-2 border-b border-[#E5E7EB]">
+            <div className="h-44 grid grid-cols-5 gap-2 items-end pt-2 border-b border-border">
               <Skeleton className="h-20 w-full rounded-t-[8px]" />
               <Skeleton className="h-40 w-full rounded-t-[8px]" />
               <Skeleton className="h-28 w-full rounded-t-[8px]" />
@@ -86,7 +86,7 @@ export function WorkspaceSkeleton({
             <Skeleton className="h-8 w-24" />
           </div>
         </div>
-        <div className="divide-y divide-[#F2F4F7]">
+        <div className="divide-y divide-secondary">
           {[0, 1, 2].map((row) => (
             <div key={row} className="flex items-center justify-between gap-4 py-3">
               <div className="space-y-2 flex-1 min-w-0">
@@ -110,7 +110,7 @@ export function ListSkeleton({
   label?: string;
 }) {
   return (
-    <div role="status" aria-live="polite" aria-label={label} className="divide-y divide-[#F2F4F7]">
+    <div role="status" aria-live="polite" aria-label={label} className="divide-y divide-secondary">
       <span className="sr-only">{label}</span>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex items-center justify-between gap-4 py-3">

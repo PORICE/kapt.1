@@ -70,8 +70,8 @@ export function AccountMenu({
       <DropdownMenuTrigger asChild>
         <UiButton variant="plain" size="custom" type="button" aria-label={`Account menu for ${name || email || 'your account'}`}
           className={`relative flex min-h-11 items-center gap-2 rounded-full border border-border bg-card hover:bg-secondary focus-visible:ring-2 ${compact ? "w-11 justify-center" : "pl-1 pr-2"}`}>
-          <Avatar className="size-8"><AvatarFallback className="bg-primary text-xs font-semibold text-white">{initials(name, email)}</AvatarFallback></Avatar>
-          {onReviewTerms && <span aria-hidden className="absolute right-0 top-0 size-2.5 rounded-full bg-blue-600 ring-2 ring-white" />}
+          <Avatar className="size-8"><AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">{initials(name, email)}</AvatarFallback></Avatar>
+          {onReviewTerms && <span aria-hidden className="absolute right-0 top-0 size-2.5 rounded-full bg-orange ring-2 ring-card" />}
           {!compact && <span className="hidden max-w-[120px] truncate text-xs font-medium sm:block">{name || email}</span>}
           {!compact && <ChevronDown aria-hidden size={16} />}
         </UiButton>

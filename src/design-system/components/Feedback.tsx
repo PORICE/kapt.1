@@ -82,7 +82,7 @@ export function ToastProvider({ children }: ToolkitProviderProps) {
   return <ToastContext.Provider value={api}>
     {children}
     <Toaster closeButton position="bottom-right" mobileOffset={16} toastOptions={{
-      classNames: {toast: 'rounded-[14px] border-border bg-card text-foreground', description:'text-muted-foreground'}
+      classNames: {toast: 'rounded-xl border-border bg-card text-foreground', description:'text-muted-foreground'}
     }} />
   </ToastContext.Provider>
 }
@@ -162,7 +162,7 @@ export function ConfirmProvider({ children }: ToolkitProviderProps) {
       {children}
       <AlertDialog open={!!request} onOpenChange={next => { if (!next) settle({ confirmed: false }) }}>
         {request && (
-          <AlertDialogContent className="max-h-[90dvh] overflow-auto rounded-[20px] p-4 sm:max-w-[440px] sm:p-6"
+          <AlertDialogContent className="max-h-[90dvh] overflow-auto rounded-2xl p-4 sm:max-w-[440px] sm:p-6"
             onOpenAutoFocus={event => {
               opener.current = document.activeElement as HTMLElement
               if (reasonRef.current) { event.preventDefault(); reasonRef.current.focus() }

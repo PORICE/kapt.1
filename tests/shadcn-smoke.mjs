@@ -35,7 +35,7 @@ try {
       await main.getByText(retained[role],{exact:true}).first().waitFor()
       assert.equal(await main.locator('[aria-label="Next actions"]').count(),0)
       assert.equal(await main.getByText(/^(Action queue|New stand briefs|Quotes sent|10% KAPT fee)$/).count(),0)
-      assert.equal(await page.locator('aside.kapt-dock').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(0, 0, 0)')
+      assert.equal(await page.locator('aside.kapt-dock nav').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)')
       if(role==='organiser'){
         await main.getByRole('button',{name:/Incomplete checklists/}).click()
         await main.locator('#stage-detail').getByText(/Example Ltd/).waitFor()
@@ -153,16 +153,9 @@ try {
     await account.click()
     await page.getByRole('menuitem',{name:'More',exact:true}).click()
     await page.getByRole('menuitem',{name:'Design system reference'}).click()
-    await page.getByText('Component preview',{exact:true}).waitFor()
-    await page.getByText('Exhibitor counts by stage').waitFor()
-    await page.getByRole('button',{name:/^default$/i}).first().click()
-    await page.getByText('Sample action: default',{exact:true}).waitFor()
-    await page.getByText('Preview loading',{exact:true}).click()
-    await page.getByRole('button',{name:'Sending…'}).waitFor()
-    await page.getByRole('tab',{name:'Feedback'}).click()
-    await page.getByRole('button',{name:'Open example dialog'}).click()
-    await page.getByRole('dialog',{name:'Quote preview'}).waitFor()
-    await page.keyboard.press('Escape')
+    const reference = page.locator('iframe[title="KAPT design system"]')
+    await reference.waitFor()
+    assert.equal(await reference.getAttribute('src'),'/design-system')
   }
   await page.close()
  }

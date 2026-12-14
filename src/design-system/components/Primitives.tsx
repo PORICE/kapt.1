@@ -11,7 +11,7 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import { Command, CommandInput, CommandList, CommandItem, CommandEmpty } from '@/components/ui/command'
 import { FieldLabel } from '@/components/ui/field';
 import React from 'react';
-import { Info, Check, AlertTriangle, Clock, XCircle, ChevronDown, RefreshCw } from 'lucide-react';
+import { Check, AlertTriangle, ChevronDown, RefreshCw } from 'lucide-react';
 
 export function KaptLogo({
   variant = 'default',
@@ -20,30 +20,30 @@ export function KaptLogo({
   variant?: 'default' | 'partners' | 'admin';
   size?: 'sm' | 'md' | 'lg';
 }) {
-  const iconSize = size === 'sm' ? 'h-6 w-6 rounded-[7px]' : size === 'lg' ? 'h-9 w-9 rounded-[10px]' : 'h-7 w-7 rounded-[8px]';
-  const textSize = size === 'sm' ? 'text-[17px]' : size === 'lg' ? 'text-[24px]' : 'text-[20px]';
+  const iconSize = size === 'sm' ? 'h-6 w-6' : size === 'lg' ? 'h-9 w-9' : 'h-7 w-7';
+  const textSize = size === 'sm' ? 'text-xl' : size === 'lg' ? 'text-3xl' : 'text-xl';
 
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 select-none">
       <span
-        className={`${iconSize} inline-flex items-center justify-center bg-gradient-to-br from-[#F59E0B] via-[#E5851A] to-[#C96A09] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]`}
+        className={`${iconSize} inline-flex items-center justify-center kapt-mark rounded-full`}
         aria-hidden="true"
       >
         <svg viewBox="0 0 20 20" fill="none" className="w-[58%] h-[58%]">
           <path
             d="M4.5 4.5V15.5M4.5 10L11.5 4.5M7.5 8.5L14.5 15.5"
-            stroke="#FFFFFF"
+            stroke="var(--ds-white)"
             strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         </svg>
       </span>
-      <span className={`font-display font-bold tracking-[-0.035em] text-[#111315] ${textSize}`}>
+      <span className={`font-display font-semibold tracking-[-0.035em] text-foreground ${textSize}`}>
         kapt.
       </span>
       {variant !== 'default' && (
-        <span className="text-[13px] font-medium text-[#525866] tracking-normal">
+        <span className="text-sm font-medium text-muted-foreground tracking-normal">
           {variant}
         </span>
       )}
@@ -72,7 +72,7 @@ export function KaptTopBar({
   onPrimaryAction: () => void;
 }) {
   return (
-    <header className="w-full bg-white/95 backdrop-blur-md border-b border-[#E5E7EB]/80 sticky top-0 z-30">
+    <header className="w-full bg-card/95 backdrop-blur-md border-b border-border/80 sticky top-0 z-30">
       <div className="max-w-[1380px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-6">
         <a
           href="#top"
@@ -80,7 +80,7 @@ export function KaptTopBar({
             e.preventDefault();
             onSelect(navItems[0]?.id ?? '');
           }}
-          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] rounded-lg"
+          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
         >
           <KaptLogo variant={brandVariant} />
         </a>
@@ -96,10 +96,10 @@ export function KaptTopBar({
                 key={item.id}
                 type="button"
                 onClick={() => onSelect(item.id)}
-                className={`px-4 py-2 rounded-[10px] text-[13px] font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   isActive
-                    ? 'bg-[#111315] text-white'
-                    : 'text-[#525866] hover:text-[#111315] hover:bg-[#F2F4F7]'
+                    ? 'bg-foreground text-inverse'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
                 }`}
               >
                 {item.label}
@@ -122,7 +122,7 @@ export function SurfaceCard({
   ref, style,
   children,
   className = '',
-  padding = 'p-4 sm:p-6',
+  padding = 'kapt-pad',
 }: {
   children: React.ReactNode;
   className?: string;
@@ -132,7 +132,7 @@ export function SurfaceCard({
 }) {
   return (
     <Card ref={ref} style={style}
-      className={`kapt-card block gap-0 overflow-visible ring-0 bg-card rounded-[16px] sm:rounded-[20px] border border-[#E5E7EB]/85 shadow-[0_1px_2px_rgba(17,19,21,0.04)] ${padding} ${className}`}
+      className={`kapt-card block gap-0 overflow-visible ring-0 bg-card rounded-2xl border-0 shadow-none ${padding} ${className}`}
     >
       {children}
     </Card>
@@ -151,11 +151,11 @@ export function CardHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
       <div>
-        <h3 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
+        <h3 className="font-display text-base font-semibold tracking-[-0.015em] text-foreground">
           {title}
         </h3>
         {subtitle && (
-          <p className="text-[13px] text-[#525866] mt-1">{subtitle}</p>
+          <p className="text-sm text-muted-foreground mt-1">{subtitle}</p>
         )}
       </div>
       {action && <div className="min-w-0 max-w-full">{action}</div>}
@@ -165,7 +165,7 @@ export function CardHeader({
 
 import { Button as ActionButton } from '@/components/ui/button'
 
-// Legacy colours map to the new variants while existing screens migrate.
+// Both call sites use the same primary action.
 type ButtonProps = Omit<React.ComponentProps<typeof ActionButton>, 'variant'> & {
   variant?: React.ComponentProps<typeof ActionButton>['variant'] | 'primary'
 }
@@ -190,11 +190,11 @@ export function SegmentedTabs<T extends string>({
   return (
     <ToggleGroup type="single" value={value} aria-label={ariaLabel} spacing={2}
       onValueChange={next => { if (next) onChange(next as T) }}
-      className={`max-w-full flex-wrap rounded-xl border border-border bg-muted p-1 ${className}`}>
+      className={`max-w-full flex-wrap rounded-full border border-border bg-muted p-1 ${className}`}>
       {options.map(opt => (
         <ToggleGroupItem key={opt.value} value={opt.value}
-          className="h-auto min-h-11 whitespace-normal rounded-lg px-4 text-[13px] font-medium text-muted-foreground hover:text-foreground relative isolate data-[state=on]:bg-transparent data-[state=on]:text-foreground">
-          {value === opt.value && <Indicator group={group} className="bg-card shadow-xs" />}
+          className="h-auto min-h-11 whitespace-normal rounded-lg px-4 text-sm font-medium text-muted-foreground hover:text-foreground relative isolate data-[state=on]:bg-transparent data-[state=on]:text-inverse">
+          {value === opt.value && <Indicator group={group} className="bg-foreground" />}
           {opt.label}
         </ToggleGroupItem>
       ))}
@@ -261,33 +261,13 @@ export function SemanticStatus({
   tone: SemanticTone;
   label: string;
 }) {
-  const config: Record<SemanticTone, { color: string; icon: React.ReactNode }> = {
-    success: {
-      color: 'bg-[#DCFCE7] text-[#166534]',
-      icon: <Check className="w-3.5 h-3.5 shrink-0" />,
-    },
-    warning: {
-      color: 'bg-[#FEF3C7] text-[#92400E]',
-      icon: <Clock className="w-3.5 h-3.5 shrink-0" />,
-    },
-    danger: {
-      color: 'bg-[#FEE4E2] text-[#B42318]',
-      icon: <XCircle className="w-3.5 h-3.5 shrink-0" />,
-    },
-    info: {
-      color: 'bg-[#DBEAFE] text-[#1D4ED8]',
-      icon: <Info className="w-3.5 h-3.5 shrink-0" />,
-    },
-    neutral: {
-      color: 'bg-[#F2F4F7] text-[#525866]',
-      icon: <Clock className="w-3.5 h-3.5 shrink-0" />,
-    },
-  };
-
-  const { color, icon } = config[tone];
+  const color = {
+    success: 'text-success', warning: 'text-warning', danger: 'text-danger',
+    info: 'text-brand', neutral: 'text-muted-foreground',
+  }[tone];
 
   return (
-    <Badge variant="outline" className={`h-auto max-w-full gap-2 whitespace-normal break-words rounded-lg border-transparent px-2 py-1 text-[13px] ${color}`}>{icon}<span>{label}</span></Badge>
+    <Badge variant="outline" className={`h-auto max-w-full gap-2 whitespace-normal break-words rounded-lg border-transparent px-2 py-1 text-sm ${color}`}><span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current"/><span className="text-foreground">{label}</span></Badge>
   );
 }
 
@@ -331,18 +311,18 @@ export function Field({
     <div className={className}>
       <FieldLabel
         htmlFor={id}
-        className="mb-2 block text-sm font-medium text-[#525866]"
+        className="mb-2 block text-sm font-medium text-muted-foreground"
       >
         {label}
         {required && (
-          <span aria-hidden="true" className="ml-1 text-[#DC2626]">
+          <span aria-hidden="true" className="ml-1 text-danger">
             *
           </span>
         )}
       </FieldLabel>
       {children}
       {hint && !error && (
-        <p id={`${id}-hint`} className="mt-1 text-[13px] text-[#525866]">
+        <p id={`${id}-hint`} className="mt-1 text-sm text-muted-foreground">
           {hint}
         </p>
       )}
@@ -350,7 +330,7 @@ export function Field({
         <p
           id={`${id}-error`}
           role="alert"
-          className="mt-1 text-[13px] font-medium text-[#DC2626]"
+          className="mt-1 text-sm font-medium text-danger"
         >
           {error}
         </p>
@@ -367,7 +347,7 @@ export function Skeleton({ className = '' }: { className?: string }) {
   return (
     <Placeholder
       aria-hidden="true"
-      className={`kapt-skeleton rounded-[10px] ${className}`}
+      className={`kapt-skeleton rounded-lg ${className}`}
     />
   );
 }
@@ -386,7 +366,7 @@ export function LoadingState({
       role="status"
       aria-live="polite"
       aria-label={label}
-      className={`py-4 divide-y divide-[#F2F4F7] ${className}`}
+      className={`py-4 divide-y divide-secondary ${className}`}
     >
       <span className="sr-only">{label}</span>
       {Array.from({ length: rows }, (_, i) => (
@@ -417,12 +397,12 @@ export function EmptyState({
 }) {
   return (
     <div
-      className={`flex flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-[#E5E7EB] bg-[#F9FAFB] px-6 py-8 text-center ${className}`}
+      className={`flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-secondary px-6 py-8 text-center ${className}`}
     >
-      {icon && <div className="text-[#525866]">{icon}</div>}
-      <h3 className="font-display text-[16px] font-semibold text-[#111315]">{title}</h3>
+      {icon && <div className="text-muted-foreground">{icon}</div>}
+      <h3 className="font-display text-base font-semibold text-foreground">{title}</h3>
       {description && (
-        <p className="max-w-md text-[13px] leading-relaxed text-[#525866]">{description}</p>
+        <p className="max-w-md text-sm leading-relaxed text-muted-foreground">{description}</p>
       )}
       {action && <div className="pt-2">{action}</div>}
     </div>
@@ -443,11 +423,11 @@ export function ErrorState({
   return (
     <Alert
       role="alert"
-      className={`flex flex-col items-center justify-center gap-2 rounded-[14px] border border-[#FECACA] bg-[#FEF2F2] px-6 py-8 text-center ${className}`}
+      className={`flex flex-col items-center justify-center gap-2 rounded-xl border border-danger-soft bg-danger-soft px-6 py-8 text-center ${className}`}
     >
-      <AlertTriangle className="h-5 w-5 text-[#DC2626]" aria-hidden="true" />
-      <h3 className="font-display text-[16px] font-semibold text-[#111315]">{title}</h3>
-      <p className="max-w-md text-[13px] leading-relaxed text-[#525866]">{description}</p>
+      <AlertTriangle className="h-5 w-5 text-danger" aria-hidden="true" />
+      <h3 className="font-display text-base font-semibold text-foreground">{title}</h3>
+      <p className="max-w-md text-sm leading-relaxed text-muted-foreground">{description}</p>
       {onRetry && (
         <Button variant="secondary" size="sm" onClick={onRetry} className="mt-2">
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />

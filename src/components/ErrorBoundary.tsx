@@ -19,15 +19,15 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#F6F7F9] flex items-center justify-center p-6">
+        <div className="min-h-screen bg-background flex items-center justify-center p-6">
           <SurfaceCard className="max-w-lg w-full space-y-4">
-            <h1 className="font-display text-[22px] font-semibold text-[#111315]">
+            <h1 className="font-display text-3xl font-semibold text-foreground">
               Unable to complete request
             </h1>
-            <p className="text-[14px] text-[#525866] leading-relaxed">
+            <p className="text-sm text-muted-foreground leading-relaxed">
               A platform permission or data error occurred. You can reload the workspace to recover.
             </p>
-            <pre className="p-4 rounded-[10px] bg-[#F6F7F9] border border-[#E5E7EB] text-[12px] font-mono text-[#525866] overflow-x-auto max-h-40">
+            <pre className="p-4 rounded-lg bg-background border border-border text-xs font-mono text-muted-foreground overflow-x-auto max-h-40">
               {this.state.message}
             </pre>
             <Button variant="primary" onClick={() => window.location.reload()}>
@@ -41,4 +41,3 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
     return this.props.children;
   }
 }
-

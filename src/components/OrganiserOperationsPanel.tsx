@@ -1,3 +1,4 @@
+import {defaultExhibitionColor} from '../design-system/tokens'
 import {useDraft} from './useDraft'
 import {useSearchSource} from '@/components/WorkspaceSearch'
 import {RecordList} from '@/components/RecordList'
@@ -166,7 +167,7 @@ export function OrganiserOperationsPanel({
   const orgWorkspaces = portfolio.filter(matchesEvent)
   const request = React.useRef(0)
   const brandDraft = useDraft('brand.'+user?.uid+'.'+currentId, {
-    eventZone:venueZone(selectedEx),brandColor:selectedEx?.primaryColor || '#1D4ED8',
+    eventZone:venueZone(selectedEx),brandColor:selectedEx?.primaryColor || defaultExhibitionColor,
     welcomeMsg:(selectedEx as Exhibition & {welcomeMessage?:string})?.welcomeMessage || 'Welcome to your exhibition workspace. Prepare your stand, rentals, and visitor meetings.',
     tagline:(selectedEx as Exhibition & {bannerTagline?:string})?.bannerTagline || 'Official Exhibitor Portal'
   })
@@ -255,10 +256,10 @@ export function OrganiserOperationsPanel({
   if (exhibitions.length === 0) {
     return (
       <SurfaceCard className="py-6 text-center space-y-2">
-        <h2 className="font-display text-[20px] font-semibold text-[#111315]">
+        <h2 className="font-display text-xl font-semibold text-foreground">
           No exhibitions under this organiser workspace yet
         </h2>
-        <p className="text-[14px] text-[#525866] max-w-md mx-auto">
+        <p className="text-sm text-muted-foreground max-w-md mx-auto">
           Create your first exhibition to see the invitations, licences and announcements workspace.
         </p>
         <div className="flex justify-center">
@@ -426,16 +427,16 @@ export function OrganiserOperationsPanel({
     <div className="space-y-6">
       {/* Dashboard Page Title */}
       <div>
-        <p className="text-[13px] text-[#525866]">
+        <p className="text-sm text-muted-foreground">
           {orgName} · Organiser Portal
         </p>
-        <h1 className="font-display text-[30px] font-semibold tracking-[-0.025em] text-[#111315] mt-1">
+        <h1 className="font-display text-3xl font-semibold tracking-[-0.025em] text-foreground mt-1">
           {tabHeading}
         </h1>
       </div>
 
       {feedback && (
-        <div className="p-4 rounded-[12px] bg-[#F0FDF4] border border-[#BBF7D0] text-[13px] text-[#15803D] flex items-center gap-2">
+        <div className="p-4 rounded-lg bg-success-soft border border-success-soft text-sm text-success flex items-center gap-2">
           <Check className="w-4 h-4 shrink-0" />
           <span>{feedback}</span>
         </div>
@@ -468,7 +469,7 @@ export function OrganiserOperationsPanel({
                 }
                 detailPanel={
                   stage ? (
-                    <div id="stage-detail" className="text-[13px] max-h-44 overflow-y-auto">
+                    <div id="stage-detail" className="text-sm max-h-44 overflow-y-auto">
                       {stage === 'expected' ? (
                         <Button size="sm" variant="link" onClick={() => onTabChange('exhibitions')}>
                           View exhibitions
@@ -489,7 +490,7 @@ export function OrganiserOperationsPanel({
                         );
                         if (filteredWorkspaces.length === 0) {
                           return (
-                            <p className="text-[#5B6270]">
+                            <p className="text-subtle">
                               {stage === 'ready'
                                 ? 'No exhibitors have reached 100% checklist readiness yet.'
                                 : 'No active exhibitor portals yet.'}
@@ -497,16 +498,16 @@ export function OrganiserOperationsPanel({
                           );
                         }
                         return (
-                          <ul className="divide-y divide-[#E5E7EB]">
+                          <ul className="divide-y divide-border">
                             {filteredWorkspaces.map((w) => (
                               <li key={w.id} className="flex items-center justify-between gap-2 py-1">
-                                <span className="text-[#111315] font-medium truncate">
+                                <span className="text-foreground font-medium truncate">
                                   {w.companyName}
                                   {w.standNumber ? (
-                                    <span className="font-normal text-[#5B6270]"> · Stand {w.standNumber}</span>
+                                    <span className="font-normal text-subtle"> · Stand {w.standNumber}</span>
                                   ) : null}
                                 </span>
-                                <span className="text-[#525866] font-medium tabular-nums shrink-0">
+                                <span className="text-muted-foreground font-medium tabular-nums shrink-0">
                                   {w.readinessPercent}%
                                 </span>
                               </li>
@@ -636,7 +637,7 @@ export function OrganiserOperationsPanel({
               subtitle={[selectedEx?.venue, selectedEx?.startDate && formatDate(selectedEx.startDate)].filter(Boolean).join(' · ')}
               action={
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="secondary" size="sm" onClick={() => onTabChange('invitations')}>
+                  <Button size="sm" onClick={() => onTabChange('invitations')}>
                     <Mail className="w-3.5 h-3.5" />
                     Invite exhibitors
                   </Button>
@@ -656,17 +657,18 @@ export function OrganiserOperationsPanel({
               }
             />
             {invitations.length === 0 ? (
-              <div className="py-6 text-[13px] text-[#525866]">
-                No invitations recorded. Open Invitations to add your first exhibitor.
+              <div className="space-y-2 rounded-xl bg-secondary p-4 text-base leading-6 text-foreground">
+                <p className="font-semibold">No invitations recorded.</p>
+                <p>Open <span className="font-medium">Invitations</span> to add your first exhibitor.</p>
               </div>
             ) : (
-              <div className="divide-y divide-[#F2F4F7] text-[13px]">
+              <div className="divide-y divide-secondary text-sm">
                 {invitations.slice(0, 4).map((inv) => (
                   <MovingRow as="div" key={inv.id}>
                     <div className="py-4 flex items-center justify-between gap-2">
                       <div>
-                        <div className="font-medium text-[#111315]">{inv.companyName}</div>
-                        <div className="text-[12px] text-[#525866]">
+                        <div className="font-medium text-foreground">{inv.companyName}</div>
+                        <div className="text-xs text-muted-foreground">
                           {inv.contactEmail} · Stand {inv.standNumber || 'TBD'}
                         </div>
                       </div>
@@ -687,17 +689,17 @@ export function OrganiserOperationsPanel({
       {/* TAB: Managed Exhibitions */}
       {activeTab === 'exhibitions' && (
         <SurfaceCard>
-          <p className="text-[13px] text-[#525866] mb-4">
+          <p className="text-sm text-muted-foreground mb-4">
             Track verification status, capacity, and dates across your portfolio.
           </p>
 
-          <div className="flex flex-wrap items-center gap-4 mb-6 p-4 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB]">
+          <div className="flex flex-wrap items-center gap-4 mb-6 p-4 rounded-xl bg-secondary border border-border">
             <div className="flex items-center gap-2">
-              <span className="text-[12px] font-medium text-[#525866]">Status:</span>
+              <span className="text-xs font-medium text-muted-foreground">Status:</span>
               <select
                 value={exhibitionStatusFilter}
                 onChange={(e) => setExhibitionStatusFilter(e.target.value)}
-                className="h-9 px-3 rounded-lg border border-[#E5E7EB] bg-white text-[13px] text-[#111315] focus:outline-none focus:ring-2 focus:ring-[#111315] cursor-pointer"
+                className="h-9 px-3 rounded-lg border border-border bg-card text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
               >
                 <option value="All">All statuses</option>
                 <option value="Preparing">Preparing</option>
@@ -709,11 +711,11 @@ export function OrganiserOperationsPanel({
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-[12px] font-medium text-[#525866]">Location:</span>
+              <span className="text-xs font-medium text-muted-foreground">Location:</span>
               <select
                 value={exhibitionLocationFilter}
                 onChange={(e) => setExhibitionLocationFilter(e.target.value)}
-                className="h-9 px-3 rounded-lg border border-[#E5E7EB] bg-white text-[13px] text-[#111315] focus:outline-none focus:ring-2 focus:ring-[#111315] cursor-pointer"
+                className="h-9 px-3 rounded-lg border border-border bg-card text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
               >
                 <option value="All">All locations</option>
                 {availableLocations.map(loc => (
@@ -725,16 +727,16 @@ export function OrganiserOperationsPanel({
             {(exhibitionStatusFilter !== 'All' || exhibitionLocationFilter !== 'All') && (
               <button
                 onClick={() => { setExhibitionStatusFilter('All'); setExhibitionLocationFilter('All'); }}
-                className="text-[12px] font-medium text-[#111315] hover:underline ml-auto"
+                className="text-xs font-medium text-foreground hover:underline ml-auto"
               >
                 Clear filters
               </button>
             )}
           </div>
 
-          <div className="divide-y divide-[#F2F4F7]">
+          <div className="divide-y divide-secondary">
             {filteredExhibitions.length === 0 ? (
-              <div className="py-6 text-center text-sm text-[#525866]">
+              <div className="py-6 text-center text-sm text-muted-foreground">
                 No exhibitions found matching the selected status or location filter.
               </div>
             ) : (
@@ -744,8 +746,8 @@ export function OrganiserOperationsPanel({
                   className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                 >
                   <div>
-                    <div className="text-[14px] font-semibold text-[#111315]">{ex.name}</div>
-                    <div className="text-[12px] text-[#525866] mt-1 tabular-nums">
+                    <div className="text-sm font-semibold text-foreground">{ex.name}</div>
+                    <div className="text-xs text-muted-foreground mt-1 tabular-nums">
                       {formatDateRange(ex.startDate, ex.endDate)} · {ex.venue}, {ex.city}, {ex.country} ·{' '}
                       {formatNumber(ex.expectedExhibitors)} expected
                     </div>
@@ -828,7 +830,7 @@ export function OrganiserOperationsPanel({
                   }
                 />
 
-                <p role="status" className="text-[13px] text-[#525866]">
+                <p role="status" className="text-sm text-muted-foreground">
                   {inviteCount > availableLicences
                     ? `${formatNumber(availableLicences)} licences remaining — ${formatNumber(inviteCount - availableLicences)} of ${formatNumber(inviteCount)} will be recorded without a licence allocation.`
                     : `${formatNumber(availableLicences)} of ${formatNumber(totalPurchased)} licences remaining for ${selectedEx?.name}. Recorded locally in KAPT.`}
@@ -836,25 +838,25 @@ export function OrganiserOperationsPanel({
 
                 {showCsvBox ? (
                   <div className="space-y-4">
-                    <div className="text-[12px] text-[#525866]">
-                      Format: <code className="font-mono text-[#111315]">companyName,contactName,contactEmail,standNumber</code>
+                    <div className="text-xs text-muted-foreground">
+                      Format: <code className="font-mono text-foreground">companyName,contactName,contactEmail,standNumber</code>
                     </div>
                     <input
                       type="file"
                       accept=".csv,text/csv"
                       onChange={handleCsvFileUpload}
                       aria-label="Upload exhibitor CSV"
-                      className="block w-full text-[12px] text-[#525866] file:mr-4 file:py-2 file:px-4 file:rounded-[8px] file:border file:border-[#E5E7EB] file:bg-white file:text-[12px] file:font-medium file:text-[#111315]"
+                      className="block w-full text-xs text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-md file:border file:border-border file:bg-card file:text-xs file:font-medium file:text-foreground"
                     />
                     <Textarea
                       rows={4}
                       value={csvText}
                       onChange={(e) => setCsvText(e.target.value)}
                       placeholder={'Company Name,Contact Name,contact@example.com,Stand\nExample Company,Example Person,example@example.com,C01'}
-                      className="w-full p-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                      className="w-full p-4 rounded-lg border border-border bg-background font-mono text-xs focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                     />
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[12px] text-[#525866] tabular-nums">
+                      <span className="text-xs text-muted-foreground tabular-nums">
                         {formatPlural(parsedCsvRows.length, 'valid row')} detected {parsedCsvRows.length > 25 && '· Split into groups of 25 or fewer.'}
                       </span>
                       <Button
@@ -874,7 +876,7 @@ export function OrganiserOperationsPanel({
                     {inviteDraft.notice()}
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                       <div>
-                        <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="inv-comp">
+                        <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="inv-comp">
                           Exhibiting company
                         </label>
                         <Input
@@ -884,11 +886,11 @@ export function OrganiserOperationsPanel({
                           value={companyName}
                           onChange={(e) => setCompanyName(e.target.value)}
                           placeholder="Global Aviation Ltd"
-                          className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                          className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                         />
                       </div>
                       <div>
-                        <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="inv-cname">
+                        <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="inv-cname">
                           Contact person
                         </label>
                         <Input
@@ -897,11 +899,11 @@ export function OrganiserOperationsPanel({
                           value={contactName}
                           onChange={(e) => setContactName(e.target.value)}
                           placeholder="James Morgan"
-                          className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                          className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                         />
                       </div>
                       <div>
-                        <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="inv-email">
+                        <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="inv-email">
                           Business email
                         </label>
                         <Input
@@ -911,11 +913,11 @@ export function OrganiserOperationsPanel({
                           value={contactEmail}
                           onChange={(e) => setContactEmail(e.target.value)}
                           placeholder="exhibitor@company.com"
-                          className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                          className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                         />
                       </div>
                       <div>
-                        <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="inv-stand">
+                        <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="inv-stand">
                           Stand number
                         </label>
                         <Input
@@ -923,7 +925,7 @@ export function OrganiserOperationsPanel({
                           value={standNumber}
                           onChange={(e) => setStandNumber(e.target.value)}
                           placeholder="Stand B12"
-                          className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                          className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                         />
                       </div>
                     </div>
@@ -958,7 +960,7 @@ export function OrganiserOperationsPanel({
               {loading ? (
                 <ListSkeleton rows={4} label="Loading invitations…" />
               ) : invitations.length === 0 ? (
-                <div className="py-6 text-center text-[13px] text-[#525866]">
+                <div className="py-6 text-center text-sm text-muted-foreground">
                   No invitations recorded yet. Add an individual exhibitor or CSV batch above.
                 </div>
               ) : (
@@ -966,22 +968,22 @@ export function OrganiserOperationsPanel({
                 {visible=><div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
+                      <tr className="border-b border-border text-xs font-medium text-muted-foreground">
                         <th className="py-2 pr-4">Company</th>
                         <th className="py-2 px-4">Stand</th>
                         <th className="py-2 px-4">Status</th>
                         <th className="py-2 pl-4 text-right">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
+                    <tbody className="divide-y divide-secondary text-sm">
                       {visible.map((inv) => (
                         <MovingRow as="tr" key={inv.id}>
                           <tr className="h-[46px]">
                             <td className="py-2 pr-4">
-                              <div className="font-medium text-[#111315]">{inv.companyName}</div>
-                              <div className="text-[12px] text-[#5B6270]">{inv.contactEmail}</div>
+                              <div className="font-medium text-foreground">{inv.companyName}</div>
+                              <div className="text-xs text-subtle">{inv.contactEmail}</div>
                             </td>
-                            <td className="py-2 px-4 text-[#525866]">{inv.standNumber || 'TBD'}</td>
+                            <td className="py-2 px-4 text-muted-foreground">{inv.standNumber || 'TBD'}</td>
                             <td className="py-2 px-4">
                               <SemanticStatus
                                 tone={inv.status === 'accepted' ? 'success' : 'warning'}
@@ -1038,7 +1040,7 @@ export function OrganiserOperationsPanel({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="batch-qty">
+                    <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="batch-qty">
                       Number of 50-licence batches
                     </label>
                     <Input
@@ -1048,7 +1050,7 @@ export function OrganiserOperationsPanel({
                       max={20}
                       value={batchCount}
                       onChange={(e) => setBatchCount(Math.max(1, Number(e.target.value) || 1))}
-                      className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[14px] font-mono tabular-nums"
+                      className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm font-mono tabular-nums"
                     />
                   </div>
                   <Button variant="primary" className="w-full" onClick={handlePurchaseBatch}>
@@ -1057,28 +1059,28 @@ export function OrganiserOperationsPanel({
                   </Button>
                 </div>
 
-                <div className="p-4 rounded-[14px] bg-[#F6F7F9] border border-[#E5E7EB]/80 space-y-2 text-[13px]">
+                <div className="p-4 rounded-xl bg-background border border-border/80 space-y-2 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-[#525866]">Total licences</span>
-                    <span className="font-mono font-semibold text-[#111315] tabular-nums">
+                    <span className="text-muted-foreground">Total licences</span>
+                    <span className="font-mono font-semibold text-foreground tabular-nums">
                       {formatNumber(batchCount * 50)}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[#525866]">Gross value ($100 each)</span>
-                    <span className="font-mono text-[#111315] tabular-nums">
+                    <span className="text-muted-foreground">Gross value ($100 each)</span>
+                    <span className="font-mono text-foreground tabular-nums">
                       {formatMoney(batchCount * 5000)}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[#525866]">KAPT payable (80%)</span>
-                    <span className="font-mono font-semibold text-[#111315] tabular-nums">
+                    <span className="text-muted-foreground">KAPT payable (80%)</span>
+                    <span className="font-mono font-semibold text-foreground tabular-nums">
                       {formatMoney(batchCount * 4000)}
                     </span>
                   </div>
-                  <div className="flex justify-between pt-2 border-t border-[#E5E7EB]">
-                    <span className="text-[#15803D] font-medium">Organiser earnings (20%)</span>
-                    <span className="font-mono font-semibold text-[#15803D] tabular-nums">
+                  <div className="flex justify-between pt-2 border-t border-border">
+                    <span className="text-success font-medium">Organiser earnings (20%)</span>
+                    <span className="font-mono font-semibold text-success tabular-nums">
                       {formatMoney(batchCount * 1000)}
                     </span>
                   </div>
@@ -1103,7 +1105,7 @@ export function OrganiserOperationsPanel({
               }
             />
             {batchHistory.length === 0 ? (
-              <div className="py-6 text-center text-[13px] text-[#525866]">
+              <div className="py-6 text-center text-sm text-muted-foreground">
                 No licence batches purchased yet. Select Order licence batch to issue an invoice.
               </div>
             ) : (
@@ -1111,7 +1113,7 @@ export function OrganiserOperationsPanel({
               {visible=><div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
+                    <tr className="border-b border-border text-xs font-medium text-muted-foreground">
                       <th className="py-2 pr-4">Invoice</th>
                       <th className="py-2 px-4">Licences</th>
                       <th className="py-2 px-4">Deadline</th>
@@ -1119,18 +1121,18 @@ export function OrganiserOperationsPanel({
                       <th className="py-2 pl-4 text-right">KAPT Payable</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
+                  <tbody className="divide-y divide-secondary text-sm">
                     {visible.map((b) => (
                       <MovingRow as="tr" key={b.id}>
                         <tr className="h-[46px]">
                           <td className="py-2 pr-4">
-                            <div className="font-mono font-medium text-[#111315]">{b.invoiceNumber}</div>
-                            <div className="text-[12px] text-[#5B6270]">{b.exhibitionName}</div>
+                            <div className="font-mono font-medium text-foreground">{b.invoiceNumber}</div>
+                            <div className="text-xs text-subtle">{b.exhibitionName}</div>
                           </td>
-                          <td className="py-2 px-4 tabular-nums text-[#525866]">
+                          <td className="py-2 px-4 tabular-nums text-muted-foreground">
                             {formatNumber(b.assignedCount)} / {formatNumber(b.licenceQuantity)}
                           </td>
-                          <td className="py-2 px-4 font-mono text-[13px] text-[#525866] tabular-nums">
+                          <td className="py-2 px-4 font-mono text-sm text-muted-foreground tabular-nums">
                             {formatDate(b.paymentDeadline)}
                           </td>
                           <td className="py-2 px-4">
@@ -1145,7 +1147,7 @@ export function OrganiserOperationsPanel({
                               label={b.paymentStatus}
                             />
                           </td>
-                          <td className="py-2 pl-4 text-right font-mono font-semibold text-[#111315] tabular-nums">
+                          <td className="py-2 pl-4 text-right font-mono font-semibold text-foreground tabular-nums">
                             {formatMoney(b.kaptShareAmount)}
                           </td>
                         </tr>
@@ -1177,7 +1179,7 @@ export function OrganiserOperationsPanel({
                 </select>
               </label>
               <div>
-                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="br-color">
+                <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="br-color">
                   Primary exhibition colour
                 </label>
                 <div className="flex items-center gap-2">
@@ -1186,24 +1188,24 @@ export function OrganiserOperationsPanel({
                     type="color"
                     value={brandColor}
                     onChange={(e) => setBrandColor(e.target.value)}
-                    className="h-10 w-14 rounded-[8px] border border-[#E5E7EB] bg-white p-1 cursor-pointer"
+                    className="h-10 w-14 rounded-md border border-border bg-card p-1 cursor-pointer"
                   />
-                  <span className="font-mono text-[13px] text-[#111315]">{brandColor}</span>
+                  <span className="font-mono text-sm text-foreground">{brandColor}</span>
                 </div>
               </div>
               <div>
-                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="br-tag">
+                <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="br-tag">
                   Portal subtitle
                 </label>
                 <Input
                   id="br-tag"
                   value={tagline}
                   onChange={(e) => setTagline(e.target.value)}
-                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                  className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                 />
               </div>
               <div>
-                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="br-msg">
+                <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="br-msg">
                   Public exhibition welcome note
                 </label>
                 <Textarea
@@ -1211,7 +1213,7 @@ export function OrganiserOperationsPanel({
                   rows={3}
                   value={welcomeMsg}
                   onChange={(e) => setWelcomeMsg(e.target.value)}
-                  className="w-full p-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                  className="w-full p-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                 />
               </div>
               <Button type="submit" variant="primary">
@@ -1226,56 +1228,56 @@ export function OrganiserOperationsPanel({
               title="Live exhibitor workspace preview"
               subtitle="Reflects the active light exhibitor layout and accent colour."
             />
-            <div className="rounded-[16px] overflow-hidden border border-[#E5E7EB] bg-[#F6F7F9] p-4 flex gap-4">
-              <div className="w-10 shrink-0 rounded-[12px] bg-[#111315] p-2 flex flex-col items-center justify-between">
+            <div className="rounded-xl overflow-hidden border border-border bg-background p-4 flex gap-4">
+              <div className="w-10 shrink-0 rounded-lg bg-foreground p-2 flex flex-col items-center justify-between">
                 <span
                   style={{ backgroundColor: brandColor }}
                   className="w-5 h-5 rounded-full border border-white/20"
                   aria-hidden="true"
                 />
-                <span className="text-[10px] font-mono text-white/60">KAPT</span>
+                <span className="text-xs font-mono text-white/60">KAPT</span>
               </div>
 
               <div className="min-w-0 flex-1 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-[11px] text-[#525866] truncate">
+                    <div className="text-xs text-muted-foreground truncate">
                       Example Exhibitor Ltd · Stand B12 · Organiser invited
                     </div>
-                    <h4 className="font-display text-[20px] font-semibold text-[#111315] mt-1 truncate">
+                    <h4 className="font-display text-xl font-semibold text-foreground mt-1 truncate">
                       {selectedEx.name}
                     </h4>
                   </div>
                   <span
                     style={{ borderColor: brandColor, color: brandColor }}
-                    className="rounded-full border bg-white px-3 py-1 text-[11px] font-medium shrink-0"
+                    className="rounded-full border bg-card px-3 py-1 text-xs font-medium shrink-0"
                   >
                     {tagline || 'Official Exhibitor Portal'}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-3 space-y-2">
-                    <div className="flex items-center justify-between text-[12px] font-semibold text-[#111315]">
+                  <div className="rounded-lg border border-border bg-card p-3 space-y-2">
+                    <div className="flex items-center justify-between text-xs font-semibold text-foreground">
                       <span>Preparation milestones</span>
                       <span className="font-mono tabular-nums">63%</span>
                     </div>
-                    <div className="h-1.5 rounded-full bg-[#F2F4F7] overflow-hidden">
+                    <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
                       <div
                         style={{ backgroundColor: brandColor, width: '63%' }}
                         className="h-full rounded-full"
                       />
                     </div>
                   </div>
-                  <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-3 space-y-2">
-                    <div className="text-[12px] font-semibold text-[#111315]">Committed expenditure</div>
-                    <div className="font-mono text-[14px] font-semibold text-[#111315] tabular-nums">
+                  <div className="rounded-lg border border-border bg-card p-3 space-y-2">
+                    <div className="text-xs font-semibold text-foreground">Committed expenditure</div>
+                    <div className="font-mono text-sm font-semibold text-foreground tabular-nums">
                       $16,000 / $25,000
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-[12px] text-[#525866] pt-2 border-t border-[#E5E7EB]">
+                <div className="flex items-center justify-between text-xs text-muted-foreground pt-2 border-t border-border">
                   <span className="truncate">{selectedEx.venue}, {selectedEx.city}</span>
                   <span className="font-mono tabular-nums shrink-0">
                     {formatDate(selectedEx.startDate)} · Powered by KAPT
@@ -1304,7 +1306,7 @@ export function OrganiserOperationsPanel({
               <form data-reveal="" onSubmit={handlePublishAnnouncement} className="space-y-4">
                 {announcementDraft.notice()}
                 <div>
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="ann-title">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="ann-title">
                     Headline
                   </label>
                   <Input
@@ -1314,11 +1316,11 @@ export function OrganiserOperationsPanel({
                     value={annTitle}
                     onChange={(e) => setAnnTitle(e.target.value)}
                     placeholder="Build-up pass collection schedule"
-                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="ann-body">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="ann-body">
                     Message
                   </label>
                   <Textarea
@@ -1329,7 +1331,7 @@ export function OrganiserOperationsPanel({
                     value={annBody}
                     onChange={(e) => setAnnBody(e.target.value)}
                     placeholder="Loading bay slots open 48 hours prior to opening..."
-                    className="w-full p-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="w-full p-4 rounded-lg border border-border bg-background text-sm"
                   />
                 </div>
                 <div className="flex justify-end">
@@ -1358,18 +1360,18 @@ export function OrganiserOperationsPanel({
               }
             />
             {announcements.length === 0 ? (
-              <div className="py-6 text-center text-[13px] text-[#525866]">
+              <div className="py-6 text-center text-sm text-muted-foreground">
                 No announcements published for this exhibition yet.
               </div>
             ) : (
-              <div className="divide-y divide-[#F2F4F7]">
+              <div className="divide-y divide-secondary">
                 {announcements.map((a) => (
                   <MovingRow as="div" key={a.id}>
                     <div className="py-4">
-                      <div className="font-display text-[15px] font-semibold text-[#111315]">
+                      <div className="font-display text-base font-semibold text-foreground">
                         {a.title}
                       </div>
-                      <p className="text-[13px] text-[#525866] mt-1">{a.body}</p>
+                      <p className="text-sm text-muted-foreground mt-1">{a.body}</p>
                     </div>
                   </MovingRow>
                 ))}
@@ -1385,13 +1387,13 @@ export function OrganiserOperationsPanel({
           <SurfaceCard padding="p-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#15803D] shrink-0" />
-                <span className="text-[13px] text-[#525866]">
+                <ShieldCheck className="w-4 h-4 text-success shrink-0" />
+                <span className="text-sm text-muted-foreground">
                   Aggregate totals only — exhibitor leads, PII, budgets, and quotes remain private.
                 </span>
               </div>
               {selectedEx && (
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     variant="secondary"
                     size="sm"
@@ -1431,10 +1433,10 @@ export function OrganiserOperationsPanel({
 
           {engagementStats.length === 0 ? (
             <SurfaceCard padding="p-6" className="text-center space-y-2">
-              <div className="text-[14px] font-semibold text-[#111315]">
+              <div className="text-sm font-semibold text-foreground">
                 No stand engagement recorded yet
               </div>
-              <p className="text-[13px] text-[#525866]">
+              <p className="text-sm text-muted-foreground">
                 Aggregate QR scans, appointment totals, and stand breakdowns will appear here automatically once visitors interact with participating stands.
               </p>
             </SurfaceCard>
@@ -1495,7 +1497,7 @@ export function OrganiserOperationsPanel({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
+                      <tr className="border-b border-border text-xs font-medium text-muted-foreground">
                         <th className="py-2 pr-4">Stand</th>
                         <th className="py-2 px-4">Exhibitor</th>
                         <th className="py-2 px-4 text-right">Unique visitors</th>
@@ -1504,24 +1506,24 @@ export function OrganiserOperationsPanel({
                         <th className="py-2 pl-4 text-right">Total interactions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
+                    <tbody className="divide-y divide-secondary text-sm">
                       {engagementStats.map((st) => (
                         <MovingRow as="tr" key={st.id}>
                           <tr className="h-[46px]">
-                            <td className="py-2 pr-4 font-mono font-semibold text-[#111315]">
+                            <td className="py-2 pr-4 font-mono font-semibold text-foreground">
                               {st.standNumber}
                             </td>
-                            <td className="py-2 px-4 font-medium text-[#111315]">{st.companyName}</td>
-                            <td className="py-2 px-4 text-right font-mono tabular-nums text-[#525866]">
+                            <td className="py-2 px-4 font-medium text-foreground">{st.companyName}</td>
+                            <td className="py-2 px-4 text-right font-mono tabular-nums text-muted-foreground">
                               {formatNumber(st.uniqueVisitorsCount)}
                             </td>
-                            <td className="py-2 px-4 text-right font-mono tabular-nums text-[#525866]">
+                            <td className="py-2 px-4 text-right font-mono tabular-nums text-muted-foreground">
                               {formatNumber(st.qrScansCount)}
                             </td>
-                            <td className="py-2 px-4 text-right font-mono tabular-nums text-[#525866]">
+                            <td className="py-2 px-4 text-right font-mono tabular-nums text-muted-foreground">
                               {formatNumber(st.appointmentsCount)}
                             </td>
-                            <td className="py-2 pl-4 text-right font-mono font-semibold tabular-nums text-[#111315]">
+                            <td className="py-2 pl-4 text-right font-mono font-semibold tabular-nums text-foreground">
                               {formatNumber(st.interactionsCount)}
                             </td>
                           </tr>

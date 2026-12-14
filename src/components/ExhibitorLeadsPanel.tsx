@@ -346,18 +346,18 @@ export function ExhibitorLeadsPanel({
       )}
 
       {bannerMsg && (
-        <div className="p-4 rounded-[12px] bg-[#DCFCE7] text-[#15803D] text-[13px] font-medium flex items-center justify-between">
+        <div className="p-4 rounded-lg bg-success-soft text-success text-sm font-medium flex items-center justify-between">
           <span>{bannerMsg}</span>
-          <UiButton variant="plain" size="custom" type="button" onClick={() => setBannerMsg('')} className="text-[12px] underline cursor-pointer">
+          <UiButton variant="plain" size="custom" type="button" onClick={() => setBannerMsg('')} className="text-xs underline cursor-pointer">
             Dismiss
           </UiButton>
         </div>
       )}
 
       {errorMsg && (
-        <div className="p-4 rounded-[12px] bg-[#FEE2E2] text-[#DC2626] text-[13px] font-medium flex items-center justify-between">
+        <div className="p-4 rounded-lg bg-danger-soft text-danger text-sm font-medium flex items-center justify-between">
           <span>{errorMsg}</span>
-          <UiButton variant="plain" size="custom" type="button" onClick={() => setErrorMsg('')} className="text-[12px] underline cursor-pointer">
+          <UiButton variant="plain" size="custom" type="button" onClick={() => setErrorMsg('')} className="text-xs underline cursor-pointer">
             Dismiss
           </UiButton>
         </div>
@@ -368,13 +368,13 @@ export function ExhibitorLeadsPanel({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-full sm:w-auto">
-              <Search className="w-3.5 h-3.5 text-[#5B6270] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-subtle absolute left-3 top-1/2 -translate-y-1/2" />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search contacts or companies..."
                 aria-label="Search leads"
-                className="h-9 pl-6 pr-4 w-full sm:w-64 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                className="h-9 pl-6 pr-4 w-full sm:w-64 rounded-lg border border-border bg-background text-sm"
               />
             </div>
 
@@ -440,7 +440,7 @@ export function ExhibitorLeadsPanel({
         </div>
 
         {showAddForm && (
-          <form data-reveal="" onSubmit={handleCreateManualLead} className="pt-4 border-t border-[#F2F4F7] grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <form data-reveal="" onSubmit={handleCreateManualLead} className="pt-4 border-t border-secondary grid grid-cols-1 sm:grid-cols-12 gap-2">
             {leadDraft.notice()}
             <Input
               required
@@ -448,7 +448,7 @@ export function ExhibitorLeadsPanel({
               value={manName}
               onChange={(e) => setManName(e.target.value)}
               placeholder="Full name"
-              className="sm:col-span-3 h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+              className="sm:col-span-3 h-9 px-4 rounded-lg border border-border bg-background text-sm"
             />
             <Input
               required
@@ -456,19 +456,19 @@ export function ExhibitorLeadsPanel({
               value={manEmail}
               onChange={(e) => setManEmail(e.target.value)}
               placeholder="Work email"
-              className="sm:col-span-3 h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+              className="sm:col-span-3 h-9 px-4 rounded-lg border border-border bg-background text-sm"
             />
             <Input
               required
               value={manCompany}
               onChange={(e) => setManCompany(e.target.value)}
               placeholder="Company"
-              className="sm:col-span-3 h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+              className="sm:col-span-3 h-9 px-4 rounded-lg border border-border bg-background text-sm"
             />
             <select
               value={manRating}
               onChange={(e) => setManRating(e.target.value as LeadRating)}
-              className="sm:col-span-3 h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+              className="sm:col-span-3 h-9 px-2 rounded-lg border border-border bg-card text-sm"
             >
               <option value="Hot">Hot priority</option>
               <option value="Warm">Warm priority</option>
@@ -479,13 +479,13 @@ export function ExhibitorLeadsPanel({
               value={manJobTitle}
               onChange={(e) => setManJobTitle(e.target.value)}
               placeholder="Job title"
-              className="sm:col-span-3 h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+              className="sm:col-span-3 h-9 px-4 rounded-lg border border-border bg-background text-sm"
             />
             <Input
               value={manCategory}
               onChange={(e) => setManCategory(e.target.value)}
               placeholder="Interest area"
-              className="sm:col-span-3 h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+              className="sm:col-span-3 h-9 px-4 rounded-lg border border-border bg-background text-sm"
             />
             <Input
               type="number"
@@ -493,13 +493,13 @@ export function ExhibitorLeadsPanel({
               value={manValue}
               onChange={(e) => setManValue(e.target.value)}
               placeholder="Est. value ($)"
-              className="sm:col-span-2 h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px]"
+              className="sm:col-span-2 h-9 px-4 rounded-lg border border-border bg-background font-mono text-sm"
             />
             <Input
               value={manNotes}
               onChange={(e) => setManNotes(e.target.value)}
               placeholder="Conversation notes..."
-              className="sm:col-span-2 h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+              className="sm:col-span-2 h-9 px-4 rounded-lg border border-border bg-background text-sm"
             />
             <Button type="submit" variant="primary" size="sm" loading={savingLead} className="sm:col-span-2">
               <UserPlus className="w-3.5 h-3.5" />
@@ -509,9 +509,9 @@ export function ExhibitorLeadsPanel({
         )}
 
         {showCsvForm && (
-          <form data-reveal="" onSubmit={handleImportCsv} className="pt-4 border-t border-[#F2F4F7] space-y-2">
+          <form data-reveal="" onSubmit={handleImportCsv} className="pt-4 border-t border-secondary space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-[12px] text-[#525866]">
+              <div className="text-xs text-muted-foreground">
                 Paste CSV rows (<span className="font-mono">Name, Email, Company, Job Title, Rating, Value</span>). Duplicate emails are automatically skipped.
               </div>
               <UiButton variant="plain" size="custom"
@@ -521,7 +521,7 @@ export function ExhibitorLeadsPanel({
                     'Claire Njoroge,claire@riftvalleylogistics.example.com,Rift Valley Logistics,Procurement Director,Hot,68000\nTariq Hassan,thassan@gulfhangars.example.com,Gulf Hangar Systems,Operations VP,Warm,42000'
                   )
                 }
-                className="text-[12px] font-medium text-[#1D4ED8] hover:underline cursor-pointer"
+                className="text-xs font-medium text-brand hover:underline cursor-pointer"
               >
                 Load sample CSV
               </UiButton>
@@ -531,7 +531,7 @@ export function ExhibitorLeadsPanel({
               value={csvText}
               onChange={(e) => setCsvText(e.target.value)}
               placeholder="Jane Doe,jane@company.com,Acme Aviation,VP Procurement,Hot,85000"
-              className="w-full p-4 rounded-[12px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
+              className="w-full p-4 rounded-lg border border-border bg-background font-mono text-xs"
             />
             <div className="flex justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={() => setShowCsvForm(false)}>
@@ -554,11 +554,11 @@ export function ExhibitorLeadsPanel({
           />
 
           {filteredLeads.length === 0 ? (
-            <div className="py-6 text-center text-[13px] text-[#525866]">
+            <div className="py-6 text-center text-sm text-muted-foreground">
               No leads match your current filter. Share your Stand QR or add a lead above.
             </div>
           ) : (
-            <div className="divide-y divide-[#F2F4F7]">
+            <div className="divide-y divide-secondary">
               {filteredLeads.map((lead) => {
                 const active = selectedLead?.id === lead.id;
                 return (
@@ -566,13 +566,13 @@ export function ExhibitorLeadsPanel({
                     <UiButton variant="plain" size="custom"
                       type="button"
                       onClick={() => setSelectedLeadId(lead.id)}
-                      className={`w-full py-4 px-4 -mx-4 rounded-[12px] text-left flex items-center justify-between gap-4 cursor-pointer transition-colors ${
-                        active ? 'bg-[#F6F7F9]' : 'hover:bg-[#F9FAFB]'
+                      className={`w-full py-4 px-4 -mx-4 rounded-lg text-left flex items-center justify-between gap-4 cursor-pointer transition-colors ${
+                        active ? 'bg-background' : 'hover:bg-secondary'
                       }`}
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="text-[14px] font-semibold text-[#111315] truncate">
+                          <span className="text-sm font-semibold text-foreground truncate">
                             {lead.fullName}
                           </span>
                           <SemanticStatus
@@ -586,17 +586,17 @@ export function ExhibitorLeadsPanel({
                             label={lead.rating}
                           />
                         </div>
-                        <div className="text-[12px] text-[#525866] truncate mt-1">
+                        <div className="text-xs text-muted-foreground truncate mt-1">
                           {lead.company}
                           {lead.jobTitle ? ` · ${lead.jobTitle}` : ''} · {lead.source}
                         </div>
                       </div>
 
                       <div className="text-right shrink-0">
-                        <div className="font-mono text-[13px] font-semibold text-[#111315] tabular-nums">
+                        <div className="font-mono text-sm font-semibold text-foreground tabular-nums">
                           {formatMoney(lead.estimatedValue || 0)}
                         </div>
-                        <div className="font-mono text-[12px] text-[#5B6270] tabular-nums">
+                        <div className="font-mono text-xs text-subtle tabular-nums">
                           {formatDate(lead.captureDay)}
                         </div>
                       </div>
@@ -610,17 +610,17 @@ export function ExhibitorLeadsPanel({
 
         <SurfaceCard className="lg:col-span-5 space-y-4">
           {!selectedLead ? (
-            <div className="py-6 text-center text-[13px] text-[#525866]">
+            <div className="py-6 text-center text-sm text-muted-foreground">
               {leads.length ? 'Choose a lead to review consent and qualification.' : 'Add a lead or import a CSV to start tracking follow-up.'}
             </div>
           ) : (
             <form onSubmit={handleUpdateDetail} className="space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h3 className="font-display text-[18px] font-semibold text-[#111315]">
+                  <h3 className="font-display text-xl font-semibold text-foreground">
                     {selectedLead.fullName}
                   </h3>
-                  <div className="text-[13px] text-[#525866]">
+                  <div className="text-sm text-muted-foreground">
                     {selectedLead.company}
                     {selectedLead.jobTitle ? ` · ${selectedLead.jobTitle}` : ''}
                   </div>
@@ -631,24 +631,24 @@ export function ExhibitorLeadsPanel({
                 />
               </div>
 
-              <div className="p-4 rounded-[12px] bg-[#F6F7F9] space-y-2 text-[12px]">
+              <div className="p-4 rounded-lg bg-background space-y-2 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-[#525866]">Email</span>
-                  <span className="font-mono text-[#111315]">{selectedLead.email}</span>
+                  <span className="text-muted-foreground">Email</span>
+                  <span className="font-mono text-foreground">{selectedLead.email}</span>
                 </div>
                 {selectedLead.phone && (
                   <div className="flex items-center justify-between">
-                    <span className="text-[#525866]">Phone</span>
-                    <span className="font-mono text-[#111315]">{selectedLead.phone}</span>
+                    <span className="text-muted-foreground">Phone</span>
+                    <span className="font-mono text-foreground">{selectedLead.phone}</span>
                   </div>
                 )}
                 <div className="flex items-center justify-between">
-                  <span className="text-[#525866]">Source</span>
-                  <span className="font-medium text-[#111315]">{selectedLead.source}</span>
+                  <span className="text-muted-foreground">Source</span>
+                  <span className="font-medium text-foreground">{selectedLead.source}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#525866]">Consent scope</span>
-                  <span className="inline-flex items-center gap-2 text-[#15803D] font-medium">
+                  <span className="text-muted-foreground">Consent scope</span>
+                  <span className="inline-flex items-center gap-2 text-success font-medium">
                     <ShieldCheck className="w-3.5 h-3.5" />
                     Direct stand data share ({formatDate(selectedLead.captureDay)})
                   </span>
@@ -657,13 +657,13 @@ export function ExhibitorLeadsPanel({
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1">
                     Rating
                   </label>
                   <select
                     value={editRating}
                     onChange={(e) => setEditRating(e.target.value as LeadRating)}
-                    className="w-full h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                    className="w-full h-9 px-2 rounded-lg border border-border bg-card text-sm"
                   >
                     <option value="Hot">Hot</option>
                     <option value="Warm">Warm</option>
@@ -672,7 +672,7 @@ export function ExhibitorLeadsPanel({
                 </div>
 
                 <div>
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1">
                     Est. deal value ($)
                   </label>
                   <Input
@@ -680,55 +680,55 @@ export function ExhibitorLeadsPanel({
                     min={0}
                     value={editValue}
                     onChange={(e) => setEditValue(e.target.value)}
-                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px] tabular-nums"
+                    className="w-full h-9 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1">
                     Interest category
                   </label>
                   <Input
                     value={editCategory}
                     onChange={(e) => setEditCategory(e.target.value)}
-                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1">
                     Assigned owner
                   </label>
                   <Input
                     value={editAssignee}
                     onChange={(e) => setEditAssignee(e.target.value)}
-                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                <label className="block text-sm font-medium text-muted-foreground mb-1">
                   Follow-up date
                 </label>
                 <Input
                   type="date"
                   value={editFollowUp}
                   onChange={(e) => setEditFollowUp(e.target.value)}
-                  className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
+                  className="w-full h-9 px-4 rounded-lg border border-border bg-background font-mono text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                <label className="block text-sm font-medium text-muted-foreground mb-1">
                   Qualification notes
                 </label>
                 <Textarea
                   rows={3}
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
-                  className="w-full p-2 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                  className="w-full p-2 rounded-lg border border-border bg-background text-sm"
                 />
               </div>
 

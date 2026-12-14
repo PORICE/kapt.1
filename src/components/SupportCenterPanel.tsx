@@ -163,7 +163,7 @@ export function SupportCenterPanel({
   };
 
   return (
-    <SurfaceCard className="space-y-4 border border-[#111315]/15">
+    <SurfaceCard className="space-y-4 border border-foreground/15">
       <CardHeader
         title="KAPT Help Centre & Customer Support"
         subtitle="Search operational FAQs, open a request, and follow the conversation with the KAPT operations desk."
@@ -189,13 +189,13 @@ export function SupportCenterPanel({
       {view === 'faq' && (
         <div className="space-y-2">
           <div className="relative">
-            <Search className="w-4 h-4 text-[#5B6270] absolute left-3 top-2.5" aria-hidden="true" />
+            <Search className="w-4 h-4 text-subtle absolute left-3 top-2.5" aria-hidden="true" />
             <Input
               value={faqQuery}
               onChange={(e) => setFaqQuery(e.target.value)}
               placeholder="Search help articles (e.g. ZIP export, 80/20 billing, QR, rentals)…"
               aria-label="Search help centre"
-              className="w-full h-9 pl-8 pr-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+              className="w-full h-9 pl-8 pr-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
             />
           </div>
 
@@ -215,11 +215,11 @@ export function SupportCenterPanel({
               {filteredFaqs.map((faq) => (
                 <MovingRow as="div" key={faq.id}>
                   <div
-                    className="p-4 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70 space-y-2"
+                    className="p-4 rounded-lg bg-background border border-border/70 space-y-2"
                   >
-                    <div className="text-[12px] font-medium text-[#2563EB]">{faq.category}</div>
-                    <div className="text-[12px] font-semibold text-[#111315]">{faq.question}</div>
-                    <p className="text-[13px] text-[#525866] leading-relaxed">{faq.answer}</p>
+                    <div className="text-xs font-medium text-brand">{faq.category}</div>
+                    <div className="text-xs font-semibold text-foreground">{faq.question}</div>
+                    <p className="text-sm text-muted-foreground leading-relaxed">{faq.answer}</p>
                   </div>
                 </MovingRow>
               ))}
@@ -235,7 +235,7 @@ export function SupportCenterPanel({
           {submittedNotice && (
             <div
               role="status"
-              className="rounded-[10px] border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-2 text-[12px] text-[#15803D]"
+              className="rounded-lg border border-success-soft bg-success-soft px-4 py-2 text-xs text-success"
             >
               {submittedNotice}
             </div>
@@ -243,14 +243,14 @@ export function SupportCenterPanel({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
-              <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="sup-cat">
+              <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="sup-cat">
                 Category
               </label>
               <select
                 id="sup-cat"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as SupportTicketCategory)}
-                className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                className="w-full h-9 px-4 rounded-lg border border-border bg-card text-sm"
               >
                 {SUPPORT_TICKET_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -260,14 +260,14 @@ export function SupportCenterPanel({
               </select>
             </div>
             <div>
-              <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="sup-prio">
+              <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="sup-prio">
                 Priority
               </label>
               <select
                 id="sup-prio"
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as SupportTicketPriority)}
-                className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                className="w-full h-9 px-4 rounded-lg border border-border bg-card text-sm"
               >
                 <option value="Normal">Normal</option>
                 <option value="Urgent">Urgent (Live exhibition issue)</option>
@@ -276,7 +276,7 @@ export function SupportCenterPanel({
           </div>
 
           <div>
-            <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="sup-subj">
+            <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="sup-subj">
               Subject
             </label>
             <Input
@@ -286,12 +286,12 @@ export function SupportCenterPanel({
               onChange={(e) => setSubject(e.target.value)}
               placeholder="Brief summary of the assistance needed"
               aria-invalid={formError ? true : undefined}
-              className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+              className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
             />
           </div>
 
           <div>
-            <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="sup-desc">
+            <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="sup-desc">
               Details
             </label>
             <Textarea
@@ -302,7 +302,7 @@ export function SupportCenterPanel({
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Include stand number, invoice reference, or rental order number if applicable…"
               aria-invalid={formError ? true : undefined}
-              className="w-full p-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+              className="w-full p-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
             />
           </div>
 
@@ -314,13 +314,13 @@ export function SupportCenterPanel({
           />
 
           {formError && (
-            <p role="alert" className="text-[13px] font-medium text-[#DC2626]">
+            <p role="alert" className="text-sm font-medium text-danger">
               {formError}
             </p>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <span className="text-[12px] text-[#5B6270]">
+            <span className="text-xs text-subtle">
               Routed automatically to the specialist team · receipts are logged in-app.
             </span>
             <Button type="submit" variant="primary" size="sm" loading={submitting}>
@@ -334,7 +334,7 @@ export function SupportCenterPanel({
       {view === 'tickets' && (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <div className="text-[13px] font-semibold text-[#111315]">
+            <div className="text-sm font-semibold text-foreground">
               Your support tickets ({formatNumber(tickets.length)})
             </div>
             <Button size="sm" variant="secondary" onClick={() => setView('new')}>
@@ -369,14 +369,14 @@ export function SupportCenterPanel({
               <UiButton variant="plain" size="custom"
                 type="button"
                 onClick={() => setSelectedTicketId('')}
-                className="text-[12px] font-medium text-[#1D4ED8] hover:underline cursor-pointer"
+                className="text-xs font-medium text-brand hover:underline cursor-pointer"
               >
                 ← All tickets
               </UiButton>
 
-              <div className="rounded-[12px] border border-[#E5E7EB] bg-[#F6F7F9] p-4 space-y-2">
+              <div className="rounded-lg border border-border bg-background p-4 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-mono text-[12px] text-[#5B6270]">{selectedTicket.id}</div>
+                  <div className="font-mono text-xs text-subtle">{selectedTicket.id}</div>
                   <div className="flex flex-wrap items-center gap-2">
                     {selectedTicket.priority === 'Urgent' && (
                       <SemanticStatus tone="danger" label="Urgent" />
@@ -393,12 +393,12 @@ export function SupportCenterPanel({
                     />
                   </div>
                 </div>
-                <div className="text-[14px] font-semibold text-[#111315]">{selectedTicket.subject}</div>
-                <div className="text-[12px] text-[#525866]">
+                <div className="text-sm font-semibold text-foreground">{selectedTicket.subject}</div>
+                <div className="text-xs text-muted-foreground">
                   {selectedTicket.category} · {selectedTicket.assignedTeam || 'Support Desk'} ·{' '}
                   {selectedTicket.exhibitionName || 'Platform'}
                 </div>
-                <div className="text-[12px] text-[#5B6270]">
+                <div className="text-xs text-subtle">
                   Opened {formatRelative(supportTimeMillis(selectedTicket.createdAt) ?? Date.now())}
                 </div>
                 <SupportSlaBadge ticket={selectedTicket} />
@@ -408,7 +408,7 @@ export function SupportCenterPanel({
                 <SupportThread ticket={selectedTicket} />
               </div>
 
-              <div className="border-t border-[#F2F4F7] pt-4">
+              <div className="border-t border-secondary pt-4">
                 <SupportComposer
                   ticket={selectedTicket}
                   authorRole="customer"
@@ -419,7 +419,7 @@ export function SupportCenterPanel({
               </div>
             </div>
           ) : (
-            <div className="divide-y divide-[#F2F4F7]">
+            <div className="divide-y divide-secondary">
               {sortedTickets.map((ticket) => (
                 <MovingRow as="UiButton" key={ticket.id}>
                   <UiButton variant="plain" size="custom"
@@ -427,14 +427,14 @@ export function SupportCenterPanel({
                     onClick={() => {
                       setSelectedTicketId(ticket.id);
                     }}
-                    className="w-full text-left py-4 px-2 -mx-2 rounded-[10px] transition-colors hover:bg-[#F6F7F9] cursor-pointer"
+                    className="w-full text-left py-4 px-2 -mx-2 rounded-lg transition-colors hover:bg-background cursor-pointer"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="font-medium text-[13px] text-[#111315] truncate">
+                        <div className="font-medium text-sm text-foreground truncate">
                           {ticket.subject}
                         </div>
-                        <div className="text-[12px] text-[#525866] mt-1">
+                        <div className="text-xs text-muted-foreground mt-1">
                           {ticket.category} · {ticket.assignedTeam || 'Support Desk'}
                         </div>
                         <div className="mt-1">

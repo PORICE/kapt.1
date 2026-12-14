@@ -46,12 +46,16 @@ try {
   await page.emulateMedia({reducedMotion:'reduce'})
   assert.equal(await hero.evaluate(e=>getComputedStyle(e).animationName),'none')
   await page.emulateMedia({reducedMotion:'no-preference'})
-  const card = page.locator('[style*="view-transition-name"]').first()
+  const card = page.locator('main [style*="view-transition-name"]').first()
   const name = await card.evaluate(e=>getComputedStyle(e).viewTransitionName)
   assert.ok(name.startsWith('event-'))
   await page.getByRole('button',{name:'Exhibition details'}).click()
   await page.getByRole('heading',{name:'Design preview'}).waitFor()
-  assert.equal(await card.evaluate(e=>getComputedStyle(e).viewTransitionName),name)
+  // Read the live detail card after the list card has left the view transition.
+  await page.waitForFunction(expected => {
+    const detail = document.querySelector('main [style*="view-transition-name"]')
+    return detail && detail.querySelector('h1') && getComputedStyle(detail).viewTransitionName === expected
+  }, name)
   console.log('PASS rendered gaps, focus overlay, instant menus, reduced motion and shared card')
 } finally {
   await browser.close()

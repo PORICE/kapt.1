@@ -380,7 +380,7 @@ export function AdminDataTable<T>({
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[220px] flex-1">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5B6270]"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle"
               aria-hidden="true"
             />
             <Input
@@ -393,14 +393,14 @@ export function AdminDataTable<T>({
               }}
               placeholder={searchPlaceholder}
               aria-label={`${caption}: search`}
-              className="min-h-11 w-full rounded-[10px] border border-[#E5E7EB] bg-white pl-8 pr-3 text-[13px] text-[#111315] placeholder:text-[#5B6270] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+              className="min-h-11 w-full rounded-lg border border-border bg-card pl-8 pr-3 text-sm text-foreground placeholder:text-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
 
           {facets.map((facet) => (
             <div key={facet.key} className="relative inline-flex items-center">
               <Filter
-                className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#525866]"
+                className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-muted-foreground"
                 aria-hidden="true"
               />
               <select
@@ -411,7 +411,7 @@ export function AdminDataTable<T>({
                   setPage(1);
                   setActiveViewId(null);
                 }}
-                className="min-h-11 appearance-none rounded-[10px] border border-[#E5E7EB] bg-white pl-8 pr-8 text-[13px] font-medium text-[#111315] hover:bg-[#F9FAFB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+                className="min-h-11 appearance-none rounded-lg border border-border bg-card pl-8 pr-8 text-sm font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value={ALL_FACET_VALUE}>{facet.label}: All</option>
                 {facet.options.map((option) => (
@@ -420,7 +420,7 @@ export function AdminDataTable<T>({
                   </option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-[#525866]" aria-hidden="true" />
+              <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
             </div>
           ))}
 
@@ -429,7 +429,7 @@ export function AdminDataTable<T>({
               type="button"
               disabled={sortedRows.length === 0}
               onClick={exportCsv}
-              className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-[#E5E7EB] bg-white px-3 text-[13px] font-medium text-[#111315] transition-colors hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Export CSV
@@ -440,7 +440,7 @@ export function AdminDataTable<T>({
             <UiButton variant="outline" size="sm"
               type="button"
               onClick={() => setSavingView(true)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-dashed border-[#E5E7EB] bg-white px-3 text-[12px] font-medium text-[#525866] hover:border-[#111315] hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-dashed border-border bg-card px-3 text-xs font-medium text-muted-foreground hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Save view
             </UiButton>
@@ -458,21 +458,21 @@ export function AdminDataTable<T>({
 
         {/* Saved views */}
         {savedViewsStorageKey && (savedViews.length > 0 || savingView) && (
-          <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#525866]">
-            <span className="font-medium text-[#111315]">Saved views:</span>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">Saved views:</span>
             {savedViews.map((view) => (
               <span
                 key={view.id}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-[999px] border pl-3 pr-1 ${
+                className={`inline-flex min-h-11 items-center gap-2 rounded-full border pl-3 pr-1 ${
                   activeViewId === view.id
-                    ? 'border-[#111315] bg-[#111315] text-white'
-                    : 'border-[#E5E7EB] bg-white text-[#111315]'
+                    ? 'border-foreground bg-foreground text-inverse'
+                    : 'border-border bg-card text-foreground'
                 }`}
               >
                 <UiButton variant="plain" size="custom"
                   type="button"
                   onClick={() => applySavedView(view)}
-                  className="min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-1"
+                  className="min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                 >
                   {view.name}
                 </UiButton>
@@ -480,7 +480,7 @@ export function AdminDataTable<T>({
                   type="button"
                   onClick={() => deleteSavedView(view.id)}
                   aria-label={`Delete saved view ${view.name}`}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-full opacity-70 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full opacity-70 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </UiButton>
@@ -498,19 +498,19 @@ export function AdminDataTable<T>({
                   }}
                   aria-label="Saved view name"
                   placeholder="View name"
-                  className="min-h-11 rounded-[8px] border border-[#E5E7EB] bg-white px-3 text-[12px] text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+                  className="min-h-11 rounded-md border border-border bg-card px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 <UiButton variant="plain" size="custom"
                   type="button"
                   onClick={saveCurrentView}
-                  className="min-h-11 rounded-[8px] bg-[#111315] px-3 text-[12px] font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+                  className="min-h-11 rounded-md bg-foreground px-3 text-xs font-medium text-inverse focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Save view
                 </UiButton>
                 <UiButton variant="plain" size="custom"
                   type="button"
                   onClick={() => setSavingView(false)}
-                  className="min-h-11 rounded-[8px] px-3 text-[12px] text-[#525866] hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+                  className="min-h-11 rounded-md px-3 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Cancel
                 </UiButton>
@@ -519,7 +519,7 @@ export function AdminDataTable<T>({
               <UiButton variant="plain" size="custom"
                 type="button"
                 onClick={() => setSavingView(true)}
-                className="min-h-11 rounded-[8px] border border-dashed border-[#E5E7EB] px-3 text-[12px] font-medium text-[#525866] hover:border-[#111315] hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+                className="min-h-11 rounded-md border border-dashed border-border px-3 text-xs font-medium text-muted-foreground hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Save view
               </UiButton>
@@ -533,9 +533,9 @@ export function AdminDataTable<T>({
         <div
           role="region"
           aria-label={`${caption}: bulk actions`}
-          className="flex flex-wrap items-center gap-2 rounded-[12px] border border-[#E5E7EB] bg-[#F6F7F9] px-3 py-2"
+          className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background px-3 py-2"
         >
-          <span className="text-[13px] font-medium text-[#111315]">
+          <span className="text-sm font-medium text-foreground">
             {formatNumber(selectedRows.length)} selected
           </span>
           {bulkActions.map((action) => (
@@ -544,7 +544,7 @@ export function AdminDataTable<T>({
               type="button"
               disabled={busyActionId === action.id}
               onClick={() => runBulkAction(action)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-[#E5E7EB] bg-white px-3 text-[13px] font-medium text-[#111315] transition-colors hover:bg-[#F2F4F7] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {busyActionId === action.id ? 'Working…' : action.label}
             </UiButton>
@@ -559,7 +559,7 @@ export function AdminDataTable<T>({
       )}
 
       {/* Result count */}
-      <p aria-live="polite" className="text-[13px] text-[#525866]">
+      <p aria-live="polite" className="text-sm text-muted-foreground">
         Showing {formatNumber(sortedRows.length === 0 ? 0 : (currentPage - 1) * pageSize + 1)}–
         {formatNumber(Math.min(currentPage * pageSize, sortedRows.length))} of{' '}
         {formatPlural(sortedRows.length, 'record')}
@@ -571,7 +571,7 @@ export function AdminDataTable<T>({
         <Table className="w-full border-collapse text-left">
           <caption className="sr-only">{caption}</caption>
           <TableHeader>
-            <TableRow className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
+            <TableRow className="border-b border-border text-xs font-medium text-muted-foreground">
               {selectable && (
                 <TableHead scope="col" className="w-10 py-2 pr-2">
                   <input
@@ -579,7 +579,7 @@ export function AdminDataTable<T>({
                     checked={allFilteredSelected}
                     onChange={toggleSelectAll}
                     aria-label={`Select all filtered records in ${caption}`}
-                    className="h-4 w-4 rounded border-[#E5E7EB] accent-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+                    className="h-4 w-4 rounded border-border accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </TableHead>
               )}
@@ -597,7 +597,7 @@ export function AdminDataTable<T>({
                       <UiButton variant="plain" size="custom"
                         type="button"
                         onClick={() => toggleSort(column.key)}
-                        className={`inline-flex min-h-11 items-center gap-2 rounded-[6px] px-1 text-[12px] font-medium hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
+                        className={`inline-flex min-h-11 items-center gap-2 rounded-md px-1 text-xs font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                           alignRight ? 'flex-row-reverse' : ''
                         }`}
                       >
@@ -618,12 +618,12 @@ export function AdminDataTable<T>({
               })}
             </TableRow>
           </TableHeader>
-          <TableBody className="divide-y divide-[#F2F4F7] text-[13px]">
+          <TableBody className="divide-y divide-secondary text-sm">
             <AnimatePresence initial={false}>{pageRows.length === 0 ? (
               <TableRow key="empty">
                 <TableCell
                   colSpan={detailColumns.length + (selectable ? 1 : 0)}
-                  className="py-8 text-center text-[13px] text-[#525866]"
+                  className="py-8 text-center text-sm text-muted-foreground"
                 >
                   {emptyMessage}
                 </TableCell>
@@ -641,7 +641,7 @@ export function AdminDataTable<T>({
                             checked={selected.has(key)}
                             onChange={() => toggleRow(key)}
                             aria-label={`Select record ${key}`}
-                            className="h-4 w-4 rounded border-[#E5E7EB] accent-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+                            className="h-4 w-4 rounded border-border accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           />
                         </TableCell>
                       )}
@@ -665,7 +665,7 @@ export function AdminDataTable<T>({
       </div>
 
       {/* Pagination */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#525866]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <label className="inline-flex items-center gap-2">
           Rows per page
           <select
@@ -675,7 +675,7 @@ export function AdminDataTable<T>({
               setPage(1);
             }}
             aria-label={`${caption}: rows per page`}
-            className="min-h-11 rounded-[8px] border border-[#E5E7EB] bg-white px-2 text-[12px] font-medium text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+            className="min-h-11 rounded-md border border-border bg-card px-2 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {pageSizeOptions.map((option) => (
               <option key={option} value={option}>

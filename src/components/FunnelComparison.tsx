@@ -6,9 +6,9 @@ export default function FunnelComparison({ stages }: {stages: {label:string, val
   const reduced = useReducedMotion()
   const data = stages.map(stage => ({stage:stage.label, count:Number(stage.valueLabel.replaceAll(',', ''))}))
   return (
-    <figure className="rounded-[20px] border border-border bg-card p-4 sm:p-6">
+    <figure className="rounded-2xl border border-border bg-card p-4 sm:p-6">
       <figcaption className="mb-4 font-display text-base font-semibold">Exhibitor counts by stage</figcaption>
-      <ChartContainer config={{count:{label:'Exhibitors', color:'var(--chart-1)'}}} className="aspect-auto h-[260px] w-full text-[13px]">
+      <ChartContainer config={{count:{label:'Exhibitors', color:'var(--chart-1)'}}} className="aspect-auto h-[260px] w-full text-sm">
         <BarChart accessibilityLayer data={data} layout="vertical" margin={{right:24}}>
           <CartesianGrid horizontal={false} />
           <XAxis type="number" allowDecimals={false} />

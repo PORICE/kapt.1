@@ -82,14 +82,14 @@ export function MonthGridCalendar({
   const todayIso = toIsoDate();
 
   return (
-    <div className="rounded-[16px] border border-[#E5E7EB] bg-white p-4 sm:p-4">
+    <div className="rounded-xl border border-border bg-card p-4 sm:p-4">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <UiButton variant="ghost" size="icon"
             type="button"
             aria-label="Previous month"
             onClick={() => onMonthKeyChange(shiftMonthKey(safeKey, -1))}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-[8px] border border-[#E5E7EB] bg-white text-[#525866] hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </UiButton>
@@ -97,26 +97,26 @@ export function MonthGridCalendar({
             type="button"
             aria-label="Next month"
             onClick={() => onMonthKeyChange(shiftMonthKey(safeKey, 1))}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-[8px] border border-[#E5E7EB] bg-white text-[#525866] hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </UiButton>
           <UiButton variant="outline" size="sm"
             type="button"
             onClick={() => onMonthKeyChange(toMonthKey())}
-            className="inline-flex min-h-11 items-center gap-2 rounded-[8px] border border-[#E5E7EB] bg-white px-4 text-[12px] font-medium text-[#111315] hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+            className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-card px-4 text-xs font-medium text-foreground hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Today
           </UiButton>
         </div>
-        <h2 className="font-display text-[17px] font-semibold text-[#111315]" aria-live="polite">
+        <h2 className="font-display text-xl font-semibold text-foreground" aria-live="polite">
           {formatMonthName(safeKey)}
         </h2>
       </div>
 
-      <div className="divide-y divide-[#E5E7EB] md:hidden">
-        {eventsByDate.size === 0 && <p className="py-6 text-sm text-[#525866]">No exhibitions this month.</p>}
+      <div className="divide-y divide-border md:hidden">
+        {eventsByDate.size === 0 && <p className="py-6 text-sm text-muted-foreground">No exhibitions this month.</p>}
         {cells.map(cell => {
           if (!cell || !eventsByDate.has(cell.date)) return null;
           return <section key={cell.date} className="space-y-2 py-4">
@@ -125,9 +125,9 @@ export function MonthGridCalendar({
               {cell.date === todayIso && ' · Today'}
             </h3>
             {eventsByDate.get(cell.date)?.map(ex => (
-              <UiButton variant="plain" size="custom" key={ex.id} type="button" className="block min-h-11 w-full rounded-xl bg-[#F2F4F7] p-4 text-left text-sm font-medium [overflow-wrap:anywhere] hover:bg-[#E5E7EB] focus-visible:ring-2" onClick={() => onOpenExhibition(ex)}>
+              <UiButton variant="plain" size="custom" key={ex.id} type="button" className="block min-h-11 w-full rounded-xl bg-secondary p-4 text-left text-sm font-medium [overflow-wrap:anywhere] hover:bg-border focus-visible:ring-2" onClick={() => onOpenExhibition(ex)}>
                 {ex.name}
-                <span className="block font-normal text-[#525866]">{ex.city}, {ex.country}</span>
+                <span className="block font-normal text-muted-foreground">{ex.city}, {ex.country}</span>
               </UiButton>
             ))}
           </section>;
@@ -135,11 +135,11 @@ export function MonthGridCalendar({
       </div>
       <div className="hidden overflow-x-auto md:block">
         <div className="min-w-[760px]">
-          <div className="grid grid-cols-7 gap-px rounded-t-[12px] bg-[#E5E7EB]">
+          <div className="grid grid-cols-7 gap-px rounded-t-[12px] bg-border">
             {WEEKDAYS.map((day) => (
               <div
                 key={day}
-                className="bg-[#F6F7F9] px-2 py-2 text-center text-[12px] font-semibold text-[#525866]"
+                className="bg-background px-2 py-2 text-center text-xs font-semibold text-muted-foreground"
               >
                 {day}
               </div>
@@ -148,21 +148,21 @@ export function MonthGridCalendar({
           <div
             ref={slide} role="grid"
             aria-label={`Exhibitions in ${formatMonthName(safeKey)}`}
-            className="grid grid-cols-7 gap-px rounded-b-[12px] bg-[#E5E7EB]"
+            className="grid grid-cols-7 gap-px rounded-b-[12px] bg-border"
           >
             {cells.map((cell, index) =>
               cell === null ? (
-                <div key={`blank-${index}`} className="min-h-[112px] bg-[#F9FAFB]" aria-hidden="true" />
+                <div key={`blank-${index}`} className="min-h-[112px] bg-secondary" aria-hidden="true" />
               ) : (
                 <div
                   key={cell.date}
                   role="gridcell"
                   aria-label={cell.date}
-                  className={`min-h-[112px] bg-white p-2 ${cell.date === todayIso ? 'ring-1 ring-inset ring-[#111315]' : ''}`}
+                  className={`min-h-[112px] bg-card p-2 ${cell.date === todayIso ? 'ring-1 ring-inset ring-ring' : ''}`}
                 >
                   <div
-                    className={`mb-1 text-right text-[12px] tabular-nums ${
-                      cell.date === todayIso ? 'font-semibold text-[#111315]' : 'text-[#525866]'
+                    className={`mb-1 text-right text-xs tabular-nums ${
+                      cell.date === todayIso ? 'font-semibold text-foreground' : 'text-muted-foreground'
                     }`}
                   >
                     {cell.day}
@@ -174,7 +174,7 @@ export function MonthGridCalendar({
                         type="button"
                         title={`${ex.name} · ${ex.city}, ${ex.country}`}
                         onClick={() => onOpenExhibition(ex)}
-                        className="block w-full truncate rounded-[4px] border border-[#E5E7EB] bg-[#F2F4F7] px-2 py-2 text-left text-[12px] font-medium text-[#111315] transition-colors hover:border-[#111315]/40 hover:bg-[#E5E7EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+                        className="block w-full truncate rounded-md border border-border bg-secondary px-2 py-2 text-left text-xs font-medium text-foreground transition-colors hover:border-foreground/40 hover:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                       >
                         {ex.name}
                       </UiButton>
@@ -186,7 +186,7 @@ export function MonthGridCalendar({
                           const first = (eventsByDate.get(cell.date) ?? [])[3];
                           if (first) onOpenExhibition(first);
                         }}
-                        className="block w-full truncate rounded-[4px] px-2 py-2 text-left text-[12px] font-medium text-[#525866] hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
+                        className="block w-full truncate rounded-md px-2 py-2 text-left text-xs font-medium text-muted-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                       >
                         +{(eventsByDate.get(cell.date) ?? []).length - 3} more
                       </UiButton>

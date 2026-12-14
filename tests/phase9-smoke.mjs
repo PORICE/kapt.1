@@ -93,6 +93,11 @@ try{
   await p.getByRole('button',{name:'Next',exact:true}).click()
   assert.equal(await p.locator('tbody tr').count(),2)
  }
+ const openInvite = async () => {
+   const trigger = p.getByRole('button',{name:'Invite exhibitor',exact:true})
+   if (await trigger.isVisible()) await trigger.click()
+ }
+ await openInvite()
  await p.locator('#inv-comp').fill('Sample company')
  await nav('Overview')
  await p.keyboard.press('Control+k')
@@ -103,6 +108,7 @@ try{
  if(!before) {
    assert.match(await p.locator('main').innerText(),/Active Portals\s+0/)
    await nav('Invitations')
+   await openInvite()
    assert.equal(await p.locator('#inv-comp').inputValue(),'')
    assert.match(await p.locator('main').innerText(),/0 of 0 licences remaining/)
    await nav('Overview')
@@ -121,6 +127,7 @@ try{
  await nav('Invitations')
  await shot(14)
  if(!before) {
+   await openInvite()
    assert.equal(await p.locator('#inv-comp').inputValue(),'Sample company')
    await p.getByRole('button',{name:'Discard draft'}).click()
    assert.equal(await p.locator('#inv-comp').inputValue(),'')
@@ -130,7 +137,7 @@ try{
  {
  const {p,nav,shot}=await open('exhibitor')
  await shot(5)
- if(!before)assert.match(await p.locator('main').innerText(),/Not started/)
+ if(!before)assert.match(await p.locator('main').innerText(),/No checklist milestones yet/)
  await nav('Connect')
  await shot(8)
  if(!before){

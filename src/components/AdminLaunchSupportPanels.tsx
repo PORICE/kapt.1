@@ -164,7 +164,7 @@ export function AdminSupportPanel({
                 aria-label="Filter tickets by status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as 'All' | SupportTicketStatus)}
-                className="min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px]"
+                className="min-h-11 px-4 rounded-md border border-border bg-card text-xs"
               >
                 <option value="All">All statuses</option>
                 <option value="Open">Open</option>
@@ -177,7 +177,7 @@ export function AdminSupportPanel({
                 onChange={(e) =>
                   setPriorityFilter(e.target.value as 'All' | SupportTicketPriority)
                 }
-                className="min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px]"
+                className="min-h-11 px-4 rounded-md border border-border bg-card text-xs"
               >
                 <option value="All">All priorities</option>
                 <option value="Urgent">Urgent</option>
@@ -188,22 +188,22 @@ export function AdminSupportPanel({
         />
 
         {filtered.length === 0 ? (
-          <div className="py-6 text-center text-[13px] text-[#525866]">
+          <div className="py-6 text-center text-sm text-muted-foreground">
             No support tickets match the active filter.
           </div>
         ) : (
-          <div className="divide-y divide-[#F2F4F7]">
+          <div className="divide-y divide-secondary">
             {filtered.map((t) => (
               <MovingRow as="UiButton" key={t.id}>
                 <UiButton variant="plain" size="custom"
                   type="button"
                   onClick={() => setSelectedId(t.id)}
-                  className={`w-full text-left py-4 px-4 -mx-4 rounded-[12px] transition-colors cursor-pointer ${
-                    selected?.id === t.id ? 'bg-[#F6F7F9]' : 'hover:bg-[#F6F7F9]/60'
+                  className={`w-full text-left py-4 px-4 -mx-4 rounded-lg transition-colors cursor-pointer ${
+                    selected?.id === t.id ? 'bg-background' : 'hover:bg-background/60'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="font-medium text-[13px] text-[#111315] truncate">
+                    <div className="font-medium text-sm text-foreground truncate">
                       {t.subject}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -220,13 +220,13 @@ export function AdminSupportPanel({
                       />
                     </div>
                   </div>
-                  <div className="text-[12px] text-[#525866] mt-1">
+                  <div className="text-xs text-muted-foreground mt-1">
                     {t.requesterName} ({t.requesterRole}) · {t.category} ·{' '}
                     {t.exhibitionName || 'Platform'}
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     <SupportSlaBadge ticket={t} />
-                    <span className="text-[12px] text-[#5B6270]">
+                    <span className="text-xs text-subtle">
                       {supportThreadMessages(t).length} message
                       {supportThreadMessages(t).length === 1 ? '' : 's'}
                     </span>
@@ -256,32 +256,32 @@ export function AdminSupportPanel({
           />
 
           <div className="space-y-4">
-            <div className="p-4 rounded-[12px] bg-[#F6F7F9] space-y-2">
+            <div className="p-4 rounded-lg bg-background space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="font-mono text-[12px] text-[#5B6270]">{selected.id}</div>
+                <div className="font-mono text-xs text-subtle">{selected.id}</div>
                 <SupportSlaBadge ticket={selected} />
               </div>
-              <div className="text-[14px] font-semibold text-[#111315]">{selected.subject}</div>
-              <div className="text-[12px] text-[#525866]">
+              <div className="text-sm font-semibold text-foreground">{selected.subject}</div>
+              <div className="text-xs text-muted-foreground">
                 From {selected.requesterName} ({selected.requesterRole}) · {selected.requesterEmail}
               </div>
-              <div className="text-[12px] text-[#525866]">
+              <div className="text-xs text-muted-foreground">
                 {selected.category} · {selected.assignedTeam || 'Support Desk'} ·{' '}
                 {selected.exhibitionName || 'Platform'}
               </div>
-              <div className="text-[12px] text-[#5B6270]">
+              <div className="text-xs text-subtle">
                 Opened {formatRelative(supportTimeMillis(selected.createdAt) ?? Date.now())}
               </div>
             </div>
 
               <div>
-                <div className="text-[13px] font-semibold text-[#111315]">Conversation</div>
+                <div className="text-sm font-semibold text-foreground">Conversation</div>
                 <div className="mt-2 max-h-[320px] overflow-y-auto pr-1">
                   <SupportThread ticket={selected} />
                 </div>
               </div>
 
-              <div className="border-t border-[#F2F4F7] pt-4">
+              <div className="border-t border-secondary pt-4">
                 <SupportComposer
                   ticket={selected}
                   authorRole="kapt"
@@ -293,18 +293,18 @@ export function AdminSupportPanel({
 
               <form
                 onSubmit={handleSaveTicket}
-                className="space-y-4 border-t border-[#F2F4F7] pt-4"
+                className="space-y-4 border-t border-secondary pt-4"
               >
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-status">
+                    <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="adm-tkt-status">
                       Status
                     </label>
                     <select
                       id="adm-tkt-status"
                       value={editStatus}
                       onChange={(e) => setEditStatus(e.target.value as SupportTicketStatus)}
-                      className="w-full h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                      className="w-full h-9 px-2 rounded-lg border border-border bg-card text-sm"
                     >
                       <option value="Open">Open</option>
                       <option value="In progress">In progress</option>
@@ -312,14 +312,14 @@ export function AdminSupportPanel({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-prio">
+                    <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="adm-tkt-prio">
                       Priority
                     </label>
                     <select
                       id="adm-tkt-prio"
                       value={editPriority}
                       onChange={(e) => setEditPriority(e.target.value as SupportTicketPriority)}
-                      className="w-full h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                      className="w-full h-9 px-2 rounded-lg border border-border bg-card text-sm"
                     >
                       <option value="Normal">Normal</option>
                       <option value="Urgent">Urgent</option>
@@ -328,19 +328,19 @@ export function AdminSupportPanel({
                 </div>
 
                 <div>
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-team">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="adm-tkt-team">
                     Assigned KAPT permission group / team
                   </label>
                   <Input
                     id="adm-tkt-team"
                     value={editTeam}
                     onChange={(e) => setEditTeam(e.target.value)}
-                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="adm-tkt-notes">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="adm-tkt-notes">
                     Resolution summary
                   </label>
                   <Textarea
@@ -349,9 +349,9 @@ export function AdminSupportPanel({
                     value={editNotes}
                     onChange={(e) => setEditNotes(e.target.value)}
                     placeholder="Summarise the outcome. This is added to the conversation when the ticket is marked Resolved."
-                    className="w-full p-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="w-full p-4 rounded-lg border border-border bg-background text-sm"
                   />
-                  <p className="mt-1 text-[13px] text-[#5B6270]">
+                  <p className="mt-1 text-sm text-subtle">
                     Resolving with a summary posts it to the customer thread and logs a notice in-app
                     (no external email is sent).
                   </p>
@@ -493,7 +493,7 @@ export function AdminLaunchReadinessPanel({
   return (
     <div className="space-y-6">
       {feedback && (
-        <div className="p-4 rounded-[12px] bg-[#F0FDF4] border border-[#BBF7D0] text-[13px] text-[#15803D]">
+        <div className="p-4 rounded-lg bg-success-soft border border-success-soft text-sm text-success">
           {feedback}
         </div>
       )}
@@ -524,20 +524,20 @@ export function AdminLaunchReadinessPanel({
           />
 
           {unpaidBatches.length === 0 ? (
-            <div className="py-6 text-[13px] text-[#15803D] flex items-center gap-2">
+            <div className="py-6 text-sm text-success flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4" />
               All issued organiser licence batch invoices are reconciled as Paid.
             </div>
           ) : (
-            <div className="divide-y divide-[#F2F4F7] text-[13px]">
+            <div className="divide-y divide-secondary text-sm">
               {unpaidBatches.map((b) => (
                 <MovingRow as="div" key={b.id}>
                   <div className="py-4 flex items-center justify-between gap-2">
                     <div>
-                      <div className="font-medium text-[#111315]">
+                      <div className="font-medium text-foreground">
                         {b.invoiceNumber} · {b.organiserName}
                       </div>
-                      <div className="text-[12px] text-[#525866]">
+                      <div className="text-xs text-muted-foreground">
                         {b.exhibitionName} · Due {formatDate(b.paymentDeadline)} ·{' '}
                         {formatMoney(b.kaptShareAmount)} KAPT share
                       </div>
@@ -580,7 +580,7 @@ export function AdminLaunchReadinessPanel({
             subtitle="Transition ended events to 5-day reporting or read-only archive."
           />
 
-          <div className="divide-y divide-[#F2F4F7] text-[13px] max-h-[280px] overflow-y-auto pr-1">
+          <div className="divide-y divide-secondary text-sm max-h-[280px] overflow-y-auto pr-1">
             {exhibitions.map((ex) => {
               const linked = workspaces.filter((w) => w.exhibitionId === ex.id);
               const activeCount = linked.filter((w) => w.licenceStatus === 'active').length;
@@ -591,8 +591,8 @@ export function AdminLaunchReadinessPanel({
                     className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                   >
                     <div>
-                      <div className="font-medium text-[#111315]">{ex.name}</div>
-                      <div className="text-[12px] text-[#525866] tabular-nums">
+                      <div className="font-medium text-foreground">{ex.name}</div>
+                      <div className="text-xs text-muted-foreground tabular-nums">
                         Ends {formatDate(ex.endDate)} · {formatNumber(activeCount)} active /{' '}
                         {formatPlural(expiredCount, 'expired workspace')}
                       </div>
@@ -697,12 +697,12 @@ export function AdminLaunchReadinessPanel({
       <SurfaceCard className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-start gap-2">
-            <Rocket className="w-5 h-5 text-[#111315] mt-1 shrink-0" />
+            <Rocket className="w-5 h-5 text-foreground mt-1 shrink-0" />
             <div>
-              <h2 className="font-display text-[17px] font-semibold text-[#111315]">
+              <h2 className="font-display text-xl font-semibold text-foreground">
                 Commercial launch readiness
               </h2>
-              <p className="text-[13px] text-[#525866]">
+              <p className="text-sm text-muted-foreground">
                 Failed checks appear first. Expand any section to review individual evidence.
               </p>
             </div>
@@ -736,46 +736,46 @@ export function AdminLaunchReadinessPanel({
             return (
               <div
                 key={sec}
-                className="rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9]/70 overflow-hidden"
+                className="rounded-xl border border-border bg-background/70 overflow-hidden"
               >
                 <button
                   type="button"
                   aria-expanded={open}
                   onClick={() => toggleSection(sec, hasPending)}
-                  className="w-full min-h-11 px-4 py-3 flex items-center justify-between gap-4 text-left hover:bg-[#F2F4F7]/70 transition-colors cursor-pointer"
+                  className="w-full min-h-11 px-4 py-3 flex items-center justify-between gap-4 text-left hover:bg-secondary/70 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     {hasPending ? (
-                      <ShieldAlert className="w-4 h-4 text-[#C96A09] shrink-0" />
+                      <ShieldAlert className="w-4 h-4 text-warning shrink-0" />
                     ) : (
-                      <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                     )}
-                    <span className="text-[13px] font-semibold text-[#111315] truncate">{sec}</span>
+                    <span className="text-sm font-semibold text-foreground truncate">{sec}</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono text-[12px] font-medium text-[#525866] tabular-nums">
+                    <span className="font-mono text-xs font-medium text-muted-foreground tabular-nums">
                       {formatNumber(passed)}/{formatNumber(items.length)}
                     </span>
                     {open ? (
-                      <ChevronUp className="w-4 h-4 text-[#525866]" />
+                      <ChevronUp className="w-4 h-4 text-muted-foreground" />
                     ) : (
-                      <ChevronDown className="w-4 h-4 text-[#525866]" />
+                      <ChevronDown className="w-4 h-4 text-muted-foreground" />
                     )}
                   </div>
                 </button>
                 {open && (
-                  <div className="px-4 pb-4 pt-2 border-t border-[#E5E7EB]/70 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 bg-white">
+                  <div className="px-4 pb-4 pt-2 border-t border-border/70 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 bg-card">
                     {items.map((item) => (
                       <MovingRow as="div" key={item.id}>
-                        <div className="flex items-start gap-2 text-[12px]">
+                        <div className="flex items-start gap-2 text-xs">
                           {item.passed ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A] mt-1 shrink-0" />
+                            <CheckCircle2 className="w-3.5 h-3.5 text-success mt-1 shrink-0" />
                           ) : (
-                            <ShieldAlert className="w-3.5 h-3.5 text-[#C96A09] mt-1 shrink-0" />
+                            <ShieldAlert className="w-3.5 h-3.5 text-warning mt-1 shrink-0" />
                           )}
                           <div>
-                            <div className="font-medium text-[#111315]">{item.title}</div>
-                            <div className="text-[12px] text-[#5B6270]">{item.evidence}</div>
+                            <div className="font-medium text-foreground">{item.title}</div>
+                            <div className="text-xs text-subtle">{item.evidence}</div>
                           </div>
                         </div>
                       </MovingRow>

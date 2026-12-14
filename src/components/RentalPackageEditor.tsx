@@ -76,7 +76,7 @@ export function RentalPackageEditor({pkg, products, stock, initial, preview, rep
         <h3 className="font-semibold">Package summary</h3>
         <div aria-live="polite" className="space-y-2 text-sm">
           <div className="flex justify-between"><span>{formatPlural(count,'item')} · Rental subtotal</span><strong>{formatMoney(subtotal)}</strong></div>
-          {standard && <p className="text-emerald-700">Package savings of {formatMoney(discount)} included</p>}
+          {standard && <p className="text-success">Package savings of {formatMoney(discount)} included</p>}
           <div className="flex justify-between"><span>Refundable deposit</span><span>{formatMoney(Math.round(subtotal*.2))}</span></div>
           {count===20 && <p>20-item limit reached.</p>}
         </div>

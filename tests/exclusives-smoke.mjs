@@ -147,6 +147,8 @@ await p.keyboard.press('Escape')
 await click('Remove item')
 await p.getByText('Cart (0)').waitFor()
 await click('Back to Exclusives')
+// The retained Mesh search excludes packages. Clear it before browsing all bundles.
+await p.getByRole('searchbox',{name:'Search Exclusives'}).clear()
 await p.getByRole('link',{name:'View all Rental packages'}).click()
 await check('Packages')
 await p.evaluate(()=>location.hash='exhibitor/services')

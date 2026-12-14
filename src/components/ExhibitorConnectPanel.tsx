@@ -3,6 +3,7 @@ import { LoadFailure } from '@/components/LoadFailure'
 import { venueZone } from '../utils/venueTime'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { CountUp } from '@/components/motion/CountUp'
+import { Expand } from '@/components/motion/Expand'
 import { Button as UiButton } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
@@ -73,6 +74,8 @@ export function ExhibitorConnectPanel({
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'All' | AppointmentStatus>('All');
   const [dateFilter, setDateFilter] = useState('All dates');
+  const [query, setQuery] = useState('');
+  const [timeView, setTimeView] = useState<'All' | 'Upcoming' | 'Today' | 'Past'>('All');
   const [showSettingsForm, setShowSettingsForm] = useState(false);
   const [showManualForm, setShowManualForm] = useState(false);
 
@@ -149,12 +152,47 @@ export function ExhibitorConnectPanel({
   const bookedKeySet = useMemo(() => new Set(bookedSlots.map((s) => s.id)), [bookedSlots]);
 
   const filteredAppointments = useMemo(() => {
-    return appointments.filter((a) => {
+    const tz = venueZone(exhibition);
+    const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const q = query.trim().toLowerCase();
+    const filtered = appointments.filter((a) => {
       if (statusFilter !== 'All' && a.status !== statusFilter) return false;
       if (dateFilter !== 'All dates' && a.slotDate !== dateFilter) return false;
+      if (timeView !== 'All') {
+        const isUpcoming = a.status === 'Scheduled' || a.status === 'Rescheduled';
+        const isPast = a.status === 'Completed' || a.status === 'Cancelled';
+        if (timeView === 'Upcoming' && !isUpcoming) return false;
+        if (timeView === 'Today' && a.slotDate !== localDate) return false;
+        if (timeView === 'Past' && !isPast) return false;
+      }
+      if (q) {
+        const hay = `${a.visitorName} ${a.visitorCompany} ${a.visitorEmail} ${a.assignedRep} ${a.passCode}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       return true;
     });
-  }, [appointments, statusFilter, dateFilter]);
+    const rank = (s: AppointmentStatus) =>
+      s === 'Scheduled' || s === 'Rescheduled' ? 0 : s === 'Checked in' ? 1 : s === 'Completed' ? 2 : 3;
+    return filtered.slice().sort((a, b) => {
+      const ra = rank(a.status);
+      const rb = rank(b.status);
+      if (ra !== rb) return ra - rb;
+      const da = `${a.slotDate}T${a.slotTime}`;
+      const db = `${b.slotDate}T${b.slotTime}`;
+      // Upcoming/active: soonest first. Completed/cancelled: most recent first.
+      return ra <= 1 ? da.localeCompare(db) : db.localeCompare(da);
+    });
+  }, [appointments, statusFilter, dateFilter, query, timeView, exhibition]);
+
+  const groupedAppointments = useMemo(() => {
+    const groups: { date: string; items: Appointment[] }[] = [];
+    for (const apt of filteredAppointments) {
+      const last = groups[groups.length - 1];
+      if (!last || last.date !== apt.slotDate) groups.push({ date: apt.slotDate, items: [apt] });
+      else last.items.push(apt);
+    }
+    return groups;
+  }, [filteredAppointments]);
 
   const selectedAppointment = useMemo(
     () => appointments.find((a) => a.id === selectedAptId) ?? null,
@@ -174,10 +212,28 @@ export function ExhibitorConnectPanel({
     [workspace.exhibitionId, standNumber, workspace.standNumber, workspace.id]
   );
 
-  const scheduledCount = useMemo(
-    () => appointments.filter((a) => a.status === 'Scheduled' || a.status === 'Rescheduled').length,
+  const readinessIssues = useMemo(() => {
+    const issues: { tone: 'warning' | 'danger'; text: string }[] = [];
+    if (!profile) return issues;
+    if (!profile.bookingEnabled) issues.push({ tone: 'warning', text: 'Public booking is paused. Visitors can open the link, but booking will be unavailable until you turn booking back on.' });
+    if (!profile.qrEnabled) issues.push({ tone: 'warning', text: 'Stand QR check-in is paused. The QR/link still points to your stand page, but QR check-in is marked inactive.' });
+    if (!profile.standNumber || profile.standNumber.trim().toUpperCase() === 'TBD') issues.push({ tone: 'warning', text: 'Stand number is TBD. Set a real stand number so the visitor page and QR label match your stand.' });
+    if (profile.availableDates.length === 0) issues.push({ tone: 'danger', text: 'No available dates are configured. Visitors cannot choose a meeting day until you add dates.' });
+    if (profile.timeSlots.length === 0) issues.push({ tone: 'danger', text: 'No time slots are configured. Visitors cannot book a meeting until you add slots.' });
+    if (profile.representatives.length === 0) issues.push({ tone: 'danger', text: 'No representatives are configured. Add at least one representative for meeting assignment.' });
+    return issues;
+  }, [profile]);
+
+  const upcomingAppointments = useMemo(
+    () =>
+      appointments
+        .filter((a) => a.status === 'Scheduled' || a.status === 'Rescheduled')
+        .slice()
+        .sort((a, b) => `${a.slotDate}T${a.slotTime}`.localeCompare(`${b.slotDate}T${b.slotTime}`)),
     [appointments]
   );
+  const scheduledCount = upcomingAppointments.length;
+  const nextUpcoming = upcomingAppointments[0] ?? null;
   const checkedInCount = useMemo(
     () => appointments.filter((a) => a.status === 'Checked in' || a.status === 'Completed').length,
     [appointments]
@@ -283,16 +339,31 @@ export function ExhibitorConnectPanel({
     const slotChanged =
       rescheduleDate !== selectedAppointment.slotDate ||
       rescheduleTime !== selectedAppointment.slotTime;
-    await updateAppointmentDetails({
-      appointment: selectedAppointment,
-      timeZone:venueZone(exhibition),
-      notes: editNotes,
-      slotDate: rescheduleDate,
-      slotTime: rescheduleTime,
-      status: slotChanged ? 'Rescheduled' : selectedAppointment.status,
-    });
-    await loadConnect();
-    await onMutated();
+    if (slotChanged) {
+      const key = makeSlotKey(rescheduleDate, rescheduleTime);
+      const conflict = appointments.find(
+        (a) => a.id !== selectedAppointment.id && a.status !== 'Cancelled' && makeSlotKey(a.slotDate, a.slotTime) === key
+      );
+      if (conflict || bookedKeySet.has(key)) {
+        const who = conflict ? ` for ${conflict.visitorName} (${conflict.visitorCompany})` : '';
+        notify.error(`The ${rescheduleTime} slot on ${formatDate(rescheduleDate)} is already reserved${who}. Pick another time.`);
+        return;
+      }
+    }
+    try {
+      await updateAppointmentDetails({
+        appointment: selectedAppointment,
+        timeZone: venueZone(exhibition),
+        notes: editNotes,
+        slotDate: rescheduleDate,
+        slotTime: rescheduleTime,
+        status: slotChanged ? 'Rescheduled' : selectedAppointment.status,
+      });
+      await loadConnect();
+      await onMutated();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
+    }
   };
 
   const [copying, setCopying] = useState(false)
@@ -313,53 +384,64 @@ export function ExhibitorConnectPanel({
   if (loadError) return <LoadFailure error={loadError} retry={loadConnect} />
   if (loading || !profile) {
     return (
-      <SurfaceCard className="py-6 text-center text-[14px] text-[#525866]">
+      <SurfaceCard className="py-6 text-center text-sm text-muted-foreground">
         Loading Stand Connect & booking engine...
       </SurfaceCard>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Live Meeting Counters */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <SurfaceCard padding="p-4">
-          <div className="text-[12px] text-[#525866]">Upcoming meetings</div>
-          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
+          <div className="text-xs text-muted-foreground">Upcoming meetings</div>
+          <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
             <CountUp>{scheduledCount}</CountUp>
           </div>
-          <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
-            {profile.durationMinutes} min slots
+          <div className="mt-1 text-xs text-subtle">
+            {nextUpcoming ? (
+              <div className="space-y-1">
+                <div className="font-medium text-muted-foreground">Next scheduled meeting</div>
+                <div className="truncate">
+                  <span className="font-mono tabular-nums text-foreground">{formatDate(nextUpcoming.slotDate)} · {nextUpcoming.slotTime}</span>
+                  <span className="text-subtle"> · {nextUpcoming.visitorName}</span>
+                </div>
+                <div className="truncate text-subtle">{nextUpcoming.visitorCompany}{nextUpcoming.assignedRep ? ` · Rep: ${nextUpcoming.assignedRep}` : ''}</div>
+              </div>
+            ) : (
+              <span>No scheduled meetings</span>
+            )}
           </div>
         </SurfaceCard>
 
         <SurfaceCard padding="p-4">
-          <div className="text-[12px] text-[#525866]">Checked in & completed</div>
-          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
+          <div className="text-xs text-muted-foreground">Checked in & completed</div>
+          <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
             <CountUp>{checkedInCount}</CountUp>
           </div>
-          <div className="text-[12px] text-[#5B6270] mt-1">
+          <div className="text-xs text-subtle mt-1">
             Recorded on stand
           </div>
         </SurfaceCard>
       </div>
 
       {savedBanner && (
-        <div className="p-4 rounded-[12px] bg-[#DCFCE7] text-[#15803D] text-[13px] font-medium flex items-center justify-between">
+        <div className="p-4 rounded-lg bg-success-soft text-success text-sm font-medium flex items-center justify-between">
           <span>{savedBanner}</span>
           <UiButton variant="plain" size="custom"
             type="button"
             onClick={() => setSavedBanner('')}
-            className="text-[12px] underline cursor-pointer"
+            className="text-xs underline cursor-pointer"
           >
             Dismiss
           </UiButton>
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left Column: Stand QR Card + Settings */}
-        <div className="lg:col-span-5 space-y-6">
+        <div className="lg:col-span-5 space-y-4">
           <SurfaceCard className="space-y-4">
             <CardHeader
               title={`Stand ${profile.standNumber} QR & booking link`}
@@ -372,16 +454,33 @@ export function ExhibitorConnectPanel({
               }
             />
 
-            <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-[16px] bg-[#F6F7F9] border border-[#E5E7EB]">
+            {readinessIssues.length > 0 && (
+              <div className="space-y-2">
+                {readinessIssues.map((issue) => (
+                  <div
+                    key={issue.text}
+                    className={`rounded-lg border px-3 py-2 text-xs leading-5 ${
+                      issue.tone === 'danger'
+                        ? 'border-danger-soft bg-danger-soft text-danger'
+                        : 'border-warning-soft bg-warning-soft text-warning'
+                    }`}
+                  >
+                    {issue.text}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-xl bg-background border border-border">
               <QrCodeSvg value={publicUrl} size={132} label={`QR code for ${profile.companyName} Stand ${profile.standNumber}`} />
-              <div className="space-y-2 flex-1 min-w-0">
-                <div className="text-[14px] font-semibold text-[#111315]">
+              <div className="space-y-2 flex-1 min-w-0 w-full">
+                <div className="text-sm font-semibold text-foreground">
                   {profile.companyName}
                 </div>
-                <div className="text-[12px] text-[#525866] leading-relaxed">
+                <div className="text-xs text-muted-foreground leading-relaxed">
                   {profile.tagline || 'Meet our specialists directly at the exhibition stand.'}
                 </div>
-                <div className="text-[12px] font-mono text-[#525866] truncate bg-white px-2 py-2 rounded-[8px] border border-[#E5E7EB]">
+                <div className="text-xs font-mono text-muted-foreground truncate bg-card px-2 py-2 rounded-md border border-border">
                   {publicUrl}
                 </div>
                 <div className="flex flex-wrap gap-2 pt-1">
@@ -396,23 +495,28 @@ export function ExhibitorConnectPanel({
                     </Button>
                   )}
                 </div>
+                {(!profile.bookingEnabled || profile.availableDates.length === 0 || profile.timeSlots.length === 0 || profile.representatives.length === 0) && (
+                  <p className="text-xs leading-5 text-subtle">
+                    Link preview/copy is available, but visitors may not be able to complete a booking until the issues above are fixed.
+                  </p>
+                )}
               </div>
             </div>
 
-            <div className="rounded-[12px] border border-[#E5E7EB]/80 bg-white px-4 py-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12px]">
+            <div className="rounded-lg border border-border/80 bg-card px-4 py-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               <div className="min-w-0">
-                <span className="text-[#5B6270]">Location: </span>
-                <span className="font-medium text-[#111315]">{profile.meetingLocation}</span>
+                <span className="text-subtle">Location: </span>
+                <span className="font-medium text-foreground">{profile.meetingLocation}</span>
               </div>
               <div className="min-w-0">
-                <span className="text-[#5B6270]">Booking rules: </span>
-                <span className="font-medium text-[#111315] tabular-nums">
+                <span className="text-subtle">Booking rules: </span>
+                <span className="font-medium text-foreground tabular-nums">
                   {profile.durationMinutes}m · Max {profile.maxDailyBookings}/day · {profile.bufferMinutes}m buffer
                 </span>
               </div>
               <div className="sm:col-span-2 min-w-0 truncate">
-                <span className="text-[#5B6270]">Reps: </span>
-                <span className="font-medium text-[#111315]">{profile.representatives.join(', ')}</span>
+                <span className="text-subtle">Reps: </span>
+                <span className="font-medium text-foreground">{profile.representatives.join(', ')}</span>
               </div>
             </div>
 
@@ -436,23 +540,23 @@ export function ExhibitorConnectPanel({
             </div>
 
             {showSettingsForm && (
-              <form data-reveal="" onSubmit={handleSaveSettings} className="pt-4 border-t border-[#F2F4F7] space-y-4">
+              <form data-reveal="" onSubmit={handleSaveSettings} className="pt-4 border-t border-secondary space-y-4">
                 <div className="grid grid-cols-2 gap-2">
-                  <label className="flex items-center gap-2 text-[13px] font-medium text-[#111315] cursor-pointer">
+                  <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
                     <input
                       type="checkbox"
                       checked={bookingEnabled}
                       onChange={(e) => setBookingEnabled(e.target.checked)}
-                      className="rounded border-[#E5E7EB]"
+                      className="rounded border-border"
                     />
                     Public booking active
                   </label>
-                  <label className="flex items-center gap-2 text-[13px] font-medium text-[#111315] cursor-pointer">
+                  <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
                     <input
                       type="checkbox"
                       checked={qrEnabled}
                       onChange={(e) => setQrEnabled(e.target.checked)}
-                      className="rounded border-[#E5E7EB]"
+                      className="rounded border-border"
                     />
                     Stand QR check-in active
                   </label>
@@ -460,24 +564,24 @@ export function ExhibitorConnectPanel({
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                    <label className="block text-sm font-medium text-muted-foreground mb-1">
                       Stand number
                     </label>
                     <Input
                       required
                       value={standNumber}
                       onChange={(e) => setStandNumber(e.target.value)}
-                      className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                      className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                    <label className="block text-sm font-medium text-muted-foreground mb-1">
                       Meeting duration
                     </label>
                     <select
                       value={durationMinutes}
                       onChange={(e) => setDurationMinutes(Number(e.target.value) as 15 | 30 | 45 | 60)}
-                      className="w-full h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                      className="w-full h-9 px-2 rounded-lg border border-border bg-card text-sm"
                     >
                       <option value={15}>15 minutes</option>
                       <option value={30}>30 minutes</option>
@@ -489,7 +593,7 @@ export function ExhibitorConnectPanel({
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                    <label className="block text-sm font-medium text-muted-foreground mb-1">
                       Buffer (mins)
                     </label>
                     <Input
@@ -498,11 +602,11 @@ export function ExhibitorConnectPanel({
                       max={60}
                       value={bufferMinutes}
                       onChange={(e) => setBufferMinutes(Number(e.target.value) || 0)}
-                      className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px]"
+                      className="w-full h-9 px-4 rounded-lg border border-border bg-background font-mono text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                    <label className="block text-sm font-medium text-muted-foreground mb-1">
                       Max daily bookings
                     </label>
                     <Input
@@ -511,75 +615,75 @@ export function ExhibitorConnectPanel({
                       max={100}
                       value={maxDailyBookings}
                       onChange={(e) => setMaxDailyBookings(Number(e.target.value) || 1)}
-                      className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px]"
+                      className="w-full h-9 px-4 rounded-lg border border-border bg-background font-mono text-sm"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1">
                     Meeting location
                   </label>
                   <Input
                     required
                     value={meetingLocation}
                     onChange={(e) => setMeetingLocation(e.target.value)}
-                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1">
                     Available dates (comma-separated YYYY-MM-DD)
                   </label>
                   <Input
                     value={datesCsv}
                     onChange={(e) => setDatesCsv(e.target.value)}
-                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
+                    className="w-full h-9 px-4 rounded-lg border border-border bg-background font-mono text-xs"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1">
                     Time slots (comma-separated HH:MM)
                   </label>
                   <Input
                     value={slotsCsv}
                     onChange={(e) => setSlotsCsv(e.target.value)}
-                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
+                    className="w-full h-9 px-4 rounded-lg border border-border bg-background font-mono text-xs"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1">
                     Assigned representatives (comma-separated)
                   </label>
                   <Input
                     value={repsCsv}
                     onChange={(e) => setRepsCsv(e.target.value)}
-                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1">
                     Public booking headline
                   </label>
                   <Input
                     value={tagline}
                     onChange={(e) => setTagline(e.target.value)}
-                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1">
                     Cancellation policy note
                   </label>
                   <Input
                     value={cancellationPolicy}
                     onChange={(e) => setCancellationPolicy(e.target.value)}
-                    className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
                   />
                 </div>
 
@@ -591,12 +695,12 @@ export function ExhibitorConnectPanel({
             )}
 
             {showManualForm && (
-              <form data-reveal="" onSubmit={handleManualBook} className="pt-4 border-t border-[#F2F4F7] space-y-2">
-                <div className="text-[13px] font-semibold text-[#111315]">
+              <form data-reveal="" onSubmit={handleManualBook} className="pt-4 border-t border-secondary space-y-2">
+                <div className="text-sm font-semibold text-foreground">
                   Schedule internal appointment
                 </div>
                 {bookingError && (
-                  <div className="p-2 rounded-[10px] bg-[#FEE2E2] text-[#DC2626] text-[12px]">
+                  <div className="p-2 rounded-lg bg-danger-soft text-danger text-xs">
                     {bookingError}
                   </div>
                 )}
@@ -604,7 +708,7 @@ export function ExhibitorConnectPanel({
                   <select
                     value={manDate}
                     onChange={(e) => setManDate(e.target.value)}
-                    className="h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
+                    className="h-9 px-2 rounded-lg border border-border bg-card font-mono text-xs"
                   >
                     {profile.availableDates.map((d) => (
                       <option key={d} value={d}>
@@ -615,7 +719,7 @@ export function ExhibitorConnectPanel({
                   <select
                     value={manTime}
                     onChange={(e) => setManTime(e.target.value)}
-                    className="h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
+                    className="h-9 px-2 rounded-lg border border-border bg-card font-mono text-xs"
                   >
                     {profile.timeSlots.map((t) => {
                       const taken = bookedKeySet.has(makeSlotKey(manDate, t));
@@ -634,7 +738,7 @@ export function ExhibitorConnectPanel({
                   value={manName}
                   onChange={(e) => setManName(e.target.value)}
                   placeholder="Visitor full name"
-                  className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                  className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <Input
@@ -643,20 +747,20 @@ export function ExhibitorConnectPanel({
                     value={manEmail}
                     onChange={(e) => setManEmail(e.target.value)}
                     placeholder="Work email"
-                    className="h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="h-9 px-4 rounded-lg border border-border bg-background text-sm"
                   />
                   <Input
                     required
                     value={manCompany}
                     onChange={(e) => setManCompany(e.target.value)}
                     placeholder="Company name"
-                    className="h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="h-9 px-4 rounded-lg border border-border bg-background text-sm"
                   />
                 </div>
                 <select
                   value={manRep}
                   onChange={(e) => setManRep(e.target.value)}
-                  className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                  className="w-full h-9 px-4 rounded-lg border border-border bg-card text-sm"
                 >
                   {profile.representatives.map((r) => (
                     <option key={r} value={r}>
@@ -668,7 +772,7 @@ export function ExhibitorConnectPanel({
                   value={manNotes}
                   onChange={(e) => setManNotes(e.target.value)}
                   placeholder="Agenda or preparation notes"
-                  className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                  className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
                 />
                 <Button type="submit" variant="primary" size="sm" loading={bookingBusy} className="w-full">
                   {bookingBusy ? 'Booking slot...' : 'Confirm & lock time slot'}
@@ -679,7 +783,7 @@ export function ExhibitorConnectPanel({
         </div>
 
         {/* Right Column: Internal Appointment Calendar & Check-In */}
-        <div className="lg:col-span-7 space-y-6">
+        <div className="lg:col-span-7 space-y-4">
           <SurfaceCard className="space-y-4">
             <CardHeader
               title="Appointment calendar"
@@ -689,7 +793,7 @@ export function ExhibitorConnectPanel({
                   aria-label="Filter appointments by date"
                   value={dateFilter}
                   onChange={(e) => setDateFilter(e.target.value)}
-                  className="h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
+                  className="h-9 px-4 rounded-lg border border-border bg-card font-mono text-xs"
                 >
                   <option value="All dates">All dates</option>
                   {profile.availableDates.map((d) => (
@@ -701,39 +805,79 @@ export function ExhibitorConnectPanel({
               }
             />
 
-            <div className="overflow-x-auto pb-1">
-              <SegmentedTabs
-                value={statusFilter}
-                onChange={setStatusFilter}
-                options={[
-                  { value: 'All', label: 'All' },
-                  { value: 'Scheduled', label: 'Scheduled' },
-                  { value: 'Checked in', label: 'Checked in' },
-                  { value: 'Completed', label: 'Completed' },
-                  { value: 'Cancelled', label: 'Cancelled' },
-                ]}
+            <div className="flex flex-col gap-2">
+              <Input
+                aria-label="Search appointments"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search visitor, company, email, rep, or pass code"
+                className="h-9 w-full px-4 rounded-lg border border-border bg-background text-sm"
               />
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="overflow-x-auto pb-1">
+                  <SegmentedTabs
+                    value={timeView}
+                    onChange={setTimeView}
+                    options={[
+                      { value: 'All', label: 'All' },
+                      { value: 'Upcoming', label: 'Upcoming' },
+                      { value: 'Today', label: 'Today' },
+                      { value: 'Past', label: 'Past' },
+                    ]}
+                  />
+                </div>
+                <div className="text-xs text-subtle tabular-nums shrink-0">
+                  {filteredAppointments.length} shown
+                </div>
+              </div>
+              <div className="overflow-x-auto pb-1">
+                <SegmentedTabs
+                  value={statusFilter}
+                  onChange={setStatusFilter}
+                  options={[
+                    { value: 'All', label: 'All' },
+                    { value: 'Scheduled', label: 'Scheduled' },
+                    { value: 'Checked in', label: 'Checked in' },
+                    { value: 'Completed', label: 'Completed' },
+                    { value: 'Cancelled', label: 'Cancelled' },
+                  ]}
+                />
+              </div>
             </div>
 
             {filteredAppointments.length === 0 ? (
               <div className="py-6 text-center space-y-2">
-                <Calendar className="w-6 h-6 text-[#5B6270] mx-auto" />
-                <div className="text-[13px] font-medium text-[#111315]">
+                <Calendar className="w-6 h-6 text-subtle mx-auto" />
+                <div className="text-sm font-medium text-foreground">
                   No appointments in this view
                 </div>
-                <p className="text-[13px] text-[#525866]">
+                <p className="text-sm text-muted-foreground">
                   Share your booking link or use Add meeting to schedule a stand appointment.
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-[#F2F4F7]">
-                {filteredAppointments.map((apt) => {
-                  const isSelected = selectedAptId === apt.id;
-                  return (
-                    <MovingRow as="div" key={apt.id}>
+              <div className="space-y-4">
+                {groupedAppointments.map((group) => (
+                  <div key={group.date} className="space-y-1">
+                    <div className="-mx-1 px-1 py-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold uppercase tracking-[0.05em] text-subtle">
+                          {formatDate(group.date)}
+                        </span>
+                        <span className="h-px flex-1 bg-secondary" />
+                        <span className="font-mono text-xs tabular-nums text-subtle">
+                          {group.items.length}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="divide-y divide-secondary">
+                      {group.items.map((apt) => {
+                        const isSelected = selectedAptId === apt.id;
+                        return (
+                          <MovingRow as="div" key={apt.id}>
                       <div
-                        className={`py-4 px-4 -mx-4 rounded-[12px] transition-colors ${
-                          isSelected ? 'bg-[#F6F7F9]' : 'hover:bg-[#F9FAFB]'
+                        className={`py-4 px-4 -mx-4 rounded-lg transition-colors ${
+                          isSelected ? 'bg-background' : 'hover:bg-secondary'
                         }`}
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -743,10 +887,10 @@ export function ExhibitorConnectPanel({
                             className="text-left min-w-0 flex-1 cursor-pointer"
                           >
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-mono text-[12px] font-semibold text-[#111315] tabular-nums">
+                              <span className="font-mono text-xs font-semibold text-foreground tabular-nums">
                                 {formatDate(apt.slotDate)} · {apt.slotTime} {apt.timeZone || venueZone(exhibition)}
                               </span>
-                              <span className="font-mono text-[12px] text-[#525866]">
+                              <span className="font-mono text-xs text-muted-foreground">
                                 {apt.passCode}
                               </span>
                               <SemanticStatus
@@ -762,14 +906,14 @@ export function ExhibitorConnectPanel({
                                 label={apt.status}
                               />
                             </div>
-                            <div className="text-[14px] font-semibold text-[#111315] mt-1">
+                            <div className="text-sm font-semibold text-foreground mt-1">
                               {apt.visitorName} · {apt.visitorCompany}
                             </div>
-                            <div className="text-[12px] text-[#525866] mt-1">
+                            <div className="text-xs text-muted-foreground mt-1">
                               Rep: {apt.assignedRep} · {apt.visitorEmail}
                             </div>
                             {apt.notes && (
-                              <p className="text-[13px] text-[#525866] mt-1 line-clamp-1">
+                              <p className="text-sm text-muted-foreground mt-1 line-clamp-1">
                                 Note: {apt.notes}
                               </p>
                             )}
@@ -810,26 +954,26 @@ export function ExhibitorConnectPanel({
                                 aria-label={`Cancel appointment with ${apt.visitorName}`}
                                 onClick={() => handleStatusChange(apt, 'Cancelled')}
                               >
-                                <XCircle className="w-3.5 h-3.5 text-[#DC2626]" />
+                                <XCircle className="w-3.5 h-3.5 text-danger" />
                               </Button>
                             )}
                           </div>
                         </div>
 
-                        {isSelected && (
+                        <Expand show={isSelected}>
                           <form data-reveal=""
                             onSubmit={handleSaveAppointmentChanges}
-                            className="mt-4 pt-4 border-t border-[#E5E7EB] space-y-2"
+                            className="mt-4 pt-4 border-t border-border space-y-2"
                           >
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                               <div>
-                                <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                                <label className="block text-sm font-medium text-muted-foreground mb-1">
                                   Reschedule date
                                 </label>
                                 <select
                                   value={rescheduleDate}
                                   onChange={(e) => setRescheduleDate(e.target.value)}
-                                  className="w-full h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
+                                  className="w-full h-9 px-2 rounded-lg border border-border bg-card font-mono text-xs"
                                 >
                                   {profile.availableDates.map((d) => (
                                     <option key={d} value={d}>
@@ -839,13 +983,13 @@ export function ExhibitorConnectPanel({
                                 </select>
                               </div>
                               <div>
-                                <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                                <label className="block text-sm font-medium text-muted-foreground mb-1">
                                   Reschedule slot
                                 </label>
                                 <select
                                   value={rescheduleTime}
                                   onChange={(e) => setRescheduleTime(e.target.value)}
-                                  className="w-full h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white font-mono text-[12px]"
+                                  className="w-full h-9 px-2 rounded-lg border border-border bg-card font-mono text-xs"
                                 >
                                   {profile.timeSlots.map((t) => (
                                     <option key={t} value={t}>
@@ -857,7 +1001,7 @@ export function ExhibitorConnectPanel({
                             </div>
 
                             <div>
-                              <label className="block text-[13px] font-medium text-[#525866] mb-1">
+                              <label className="block text-sm font-medium text-muted-foreground mb-1">
                                 Post-meeting notes
                               </label>
                               <Textarea
@@ -865,7 +1009,7 @@ export function ExhibitorConnectPanel({
                                 value={editNotes}
                                 onChange={(e) => setEditNotes(e.target.value)}
                                 placeholder="Capture discussion outcome, agreed next steps, or technical specs..."
-                                className="w-full p-2 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                                className="w-full p-2 rounded-lg border border-border bg-card text-sm"
                               />
                             </div>
 
@@ -883,11 +1027,14 @@ export function ExhibitorConnectPanel({
                               </Button>
                             </div>
                           </form>
-                        )}
+                        </Expand>
                       </div>
                     </MovingRow>
-                  );
-                })}
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </SurfaceCard>

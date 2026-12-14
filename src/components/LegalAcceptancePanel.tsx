@@ -90,14 +90,14 @@ export function LegalAcceptancePanel({
                 type="button"
                 onClick={() => setTab(id)}
                 aria-pressed={active}
-                className={`inline-flex min-h-[44px] flex-1 items-center justify-center rounded-[10px] border px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-1 ${
+                className={`inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${
                   active
-                    ? 'border-[#111315] bg-[#111315] text-white'
-                    : 'border-[#E5E7EB] bg-white text-[#111315] hover:bg-[#F2F4F7]'
+                    ? 'border-foreground bg-foreground text-inverse'
+                    : 'border-border bg-card text-foreground hover:bg-secondary'
                 }`}
               >
                 {id === 'terms' ? 'Terms of Service' : 'Privacy Policy'}
-                <span className={`ml-2 text-[12px] ${active ? 'text-white/80' : 'text-[#5B6270]'}`}>
+                <span className={`ml-2 text-xs ${active ? 'text-inverse/80' : 'text-subtle'}`}>
                   {version}
                 </span>
               </UiButton>
@@ -107,13 +107,13 @@ export function LegalAcceptancePanel({
 
         <LegalDocumentView document={document} />
 
-        <div className="mt-6 rounded-[12px] border border-[#E5E7EB] bg-[#F9FAFB] p-4">
-          <label className="flex items-start gap-2 text-[13px] text-[#525866]">
+        <div className="mt-6 rounded-lg border border-border bg-secondary p-4">
+          <label className="flex items-start gap-2 text-sm text-muted-foreground">
             <input
               type="checkbox"
               checked={accepted}
               onChange={(event) => setAccepted(event.target.checked)}
-              className="mt-1 h-4 w-4 rounded border-[#E5E7EB] accent-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+              className="mt-1 h-4 w-4 rounded border-border accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
             <span>
               I have read the Terms of Service (version {termsVersion}) and the Privacy Policy (version{' '}

@@ -1,3 +1,4 @@
+import {defaultExhibitionColor} from '../design-system/tokens'
 import {useSelection} from '@/components/useSelection'
 import { WorkspaceSkeleton } from '@/components/Skeletons'
 import { LoadFailure } from '@/components/LoadFailure'
@@ -96,7 +97,7 @@ export function RoleWorkspacePage({
   const [expectedExhibitors, setExpectedExhibitors] = useState('250');
   const [website, setWebsite] = useState('');
   const [description, setDescription] = useState('');
-  const [primaryColor, setPrimaryColor] = useState('#1D4ED8');
+  const [primaryColor, setPrimaryColor] = useState(defaultExhibitionColor);
   const [submitting, setSubmitting] = useState(false);
   const [createErrors, setCreateErrors] = useState<Record<string, string>>({});
 
@@ -128,7 +129,7 @@ export function RoleWorkspacePage({
     startDate !== '2027-08-18' ||
     endDate !== '2027-08-20' ||
     expectedExhibitors !== '250' ||
-    primaryColor !== '#1D4ED8';
+    primaryColor !== defaultExhibitionColor;
 
   const todayIso = () => toIsoDate();
 
@@ -259,10 +260,10 @@ export function RoleWorkspacePage({
   if (!user) {
     return (
       <SurfaceCard className="max-w-xl mx-auto py-6 text-center space-y-4">
-        <h1 className="font-display text-[24px] font-semibold text-[#111315]">
+        <h1 className="font-display text-3xl font-semibold text-foreground">
           Sign in to access your dashboard
         </h1>
-        <p className="text-[14px] text-[#525866] max-w-md mx-auto">
+        <p className="text-sm text-muted-foreground max-w-md mx-auto">
           Organisers, exhibitors, and service partners manage events, preparation, and
           quotations from isolated role dashboards.
         </p>
@@ -278,10 +279,10 @@ export function RoleWorkspacePage({
   if (!profile && !isSuperAdmin && demoRole === 'default') {
     return (
       <SurfaceCard className="max-w-xl mx-auto py-6 text-center space-y-4">
-        <h1 className="font-display text-[24px] font-semibold text-[#111315]">
+        <h1 className="font-display text-3xl font-semibold text-foreground">
           Complete role onboarding
         </h1>
-        <p className="text-[14px] text-[#525866] max-w-md mx-auto">
+        <p className="text-sm text-muted-foreground max-w-md mx-auto">
           Choose whether you are participating as an organiser, exhibitor, or service provider to
           initialize your account.
         </p>
@@ -441,19 +442,19 @@ export function RoleWorkspacePage({
             title="Pending exhibition invitations"
             subtitle="Accept an organiser invitation to activate your branded exhibitor workspace."
           />
-          <div className="divide-y divide-[#F2F4F7]">
+          <div className="divide-y divide-secondary">
             {pendingInvites.map((inv) => (
               <div
                 key={inv.id}
                 className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
               >
                 <div className="flex items-start gap-2">
-                  <Mail className="w-4 h-4 text-[#111315] mt-1 shrink-0" />
+                  <Mail className="w-4 h-4 text-foreground mt-1 shrink-0" />
                   <div>
-                    <div className="text-[14px] font-semibold text-[#111315]">
+                    <div className="text-sm font-semibold text-foreground">
                       {inv.exhibitionName}
                     </div>
-                    <div className="text-[12px] text-[#525866]">
+                    <div className="text-xs text-muted-foreground">
                       Invited by {inv.organiserName} · {inv.companyName} · Stand {inv.standNumber || 'TBD'}
                     </div>
                   </div>
@@ -484,14 +485,14 @@ export function RoleWorkspacePage({
             {Object.keys(createErrors).length > 0 && (
               <div
                 role="alert"
-                className="p-4 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#DC2626]"
+                className="p-4 rounded-lg bg-danger-soft border border-danger-soft text-sm text-danger"
               >
                 Please fix the highlighted fields below.
               </div>
             )}
 
             <fieldset>
-              <legend className="text-[12px] font-semibold uppercase tracking-wide text-[#525866] mb-4">
+              <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-4">
                 Event
               </legend>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -501,7 +502,7 @@ export function RoleWorkspacePage({
                     value={eventName}
                     onChange={(e) => setEventName(e.target.value)}
                     placeholder="e.g. East Africa Manufacturing Expo"
-                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                    className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                     {...fieldControlProps('ev-name', { error: createErrors.eventName })}
                   />
                 </Field>
@@ -511,7 +512,7 @@ export function RoleWorkspacePage({
                     id="ev-industry"
                     value={industry}
                     onChange={(e) => setIndustry(e.target.value)}
-                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                    className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                     {...fieldControlProps('ev-industry', { error: createErrors.industry })}
                   />
                 </Field>
@@ -533,7 +534,7 @@ export function RoleWorkspacePage({
             </fieldset>
 
             <fieldset>
-              <legend className="text-[12px] font-semibold uppercase tracking-wide text-[#525866] mb-4">
+              <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-4">
                 Venue
               </legend>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -542,7 +543,7 @@ export function RoleWorkspacePage({
                     id="ev-country"
                     value={country}
                     onChange={(e) => {setCountry(e.target.value);setZoneOverride('')}}
-                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                    className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                     {...fieldControlProps('ev-country', { error: createErrors.country })}
                   />
                 </Field>
@@ -552,7 +553,7 @@ export function RoleWorkspacePage({
                     id="ev-city"
                     value={city}
                     onChange={(e) => {setCity(e.target.value);setZoneOverride('')}}
-                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                    className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                     {...fieldControlProps('ev-city', { error: createErrors.city })}
                   />
                 </Field>
@@ -570,7 +571,7 @@ export function RoleWorkspacePage({
                     value={venue}
                     onChange={(e) => setVenue(e.target.value)}
                     placeholder="Convention Centre"
-                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                    className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                     {...fieldControlProps('ev-venue', { error: createErrors.venue })}
                   />
                 </Field>
@@ -578,7 +579,7 @@ export function RoleWorkspacePage({
             </fieldset>
 
             <fieldset>
-              <legend className="text-[12px] font-semibold uppercase tracking-wide text-[#525866] mb-4">
+              <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-4">
                 Commercials
               </legend>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -590,7 +591,7 @@ export function RoleWorkspacePage({
                     max={50000}
                     value={expectedExhibitors}
                     onChange={(e) => setExpectedExhibitors(e.target.value)}
-                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] tabular-nums focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                    className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm tabular-nums focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                     {...fieldControlProps('ev-expected', { error: createErrors.expectedExhibitors })}
                   />
                 </Field>
@@ -602,9 +603,9 @@ export function RoleWorkspacePage({
                       type="color"
                       value={primaryColor}
                       onChange={(e) => setPrimaryColor(e.target.value)}
-                      className="h-10 w-12 rounded-[8px] border border-[#E5E7EB] bg-white p-1 cursor-pointer"
+                      className="h-10 w-12 rounded-md border border-border bg-card p-1 cursor-pointer"
                     />
-                    <span className="font-mono text-[12px] text-[#525866]">{primaryColor}</span>
+                    <span className="font-mono text-xs text-muted-foreground">{primaryColor}</span>
                   </div>
                 </Field>
 
@@ -616,7 +617,7 @@ export function RoleWorkspacePage({
                       value={website}
                       onChange={(e) => setWebsite(e.target.value)}
                       placeholder="https://exhibition.com"
-                      className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                      className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                       {...fieldControlProps('ev-web', { error: createErrors.website })}
                     />
                   </Field>
@@ -627,7 +628,7 @@ export function RoleWorkspacePage({
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="Brief overview for discovering exhibitors"
-                      className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                      className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                     />
                   </Field>
                 </div>
@@ -676,13 +677,13 @@ export function RoleWorkspacePage({
             }
           />
           {publicExhibitions.length === 0 ? (
-            <div className="py-6 text-[13px] text-[#525866]">
+            <div className="py-6 text-sm text-muted-foreground">
               No published exhibitions are listed yet. Ask an organiser to publish an event.
             </div>
           ) : (
             <form onSubmit={handleJoinExhibition} className="space-y-2" noValidate>
               {Object.keys(joinErrors).length > 0 && (
-                <div role="alert" className="p-4 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#DC2626]">
+                <div role="alert" className="p-4 rounded-lg bg-danger-soft border border-danger-soft text-sm text-danger">
                   {joinErrors.exhibition ?? joinErrors.standNumber ?? 'Please correct the highlighted fields.'}
                 </div>
               )}
@@ -692,7 +693,7 @@ export function RoleWorkspacePage({
                     id="join-ex"
                     value={joinExhibitionId}
                     onChange={(e) => setJoinExhibitionId(e.target.value)}
-                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px] focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                    className="w-full h-10 px-4 rounded-lg border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                     {...fieldControlProps('join-ex', { error: joinErrors.exhibition })}
                   >
                     {publicExhibitions.map((ex) => (
@@ -708,7 +709,7 @@ export function RoleWorkspacePage({
                     value={joinStandNumber}
                     onChange={(e) => setJoinStandNumber(e.target.value)}
                     placeholder="e.g. B12"
-                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                    className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                     {...fieldControlProps('join-stand', { error: joinErrors.standNumber })}
                   />
                 </Field>
@@ -742,12 +743,12 @@ export function RoleWorkspacePage({
           />
         ) : (
           <SurfaceCard className="py-6 text-center space-y-4">
-            <Building2 className="w-8 h-8 text-[#5B6270] mx-auto" />
+            <Building2 className="w-8 h-8 text-subtle mx-auto" />
             <div className="space-y-2">
-              <h2 className="font-display text-[20px] font-semibold text-[#111315]">
+              <h2 className="font-display text-xl font-semibold text-foreground">
                 No exhibition workspace active
               </h2>
-              <p className="text-[14px] text-[#525866] max-w-md mx-auto">
+              <p className="text-sm text-muted-foreground max-w-md mx-auto">
                 Join a published exhibition to open a preparation workspace.
               </p>
             </div>
@@ -788,6 +789,3 @@ export function RoleWorkspacePage({
     </div>
   );
 }
-
-
-

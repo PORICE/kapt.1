@@ -125,13 +125,13 @@ export function ExhibitorReportsPanel({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-2">
             {windowInfo.isReadOnly ? (
-              <Lock className="w-5 h-5 text-[#B42318] mt-1 shrink-0" />
+              <Lock className="w-5 h-5 text-danger mt-1 shrink-0" />
             ) : (
-              <Clock className="w-5 h-5 text-[#2563EB] mt-1 shrink-0" />
+              <Clock className="w-5 h-5 text-brand mt-1 shrink-0" />
             )}
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-[17px] font-semibold text-[#111315]">
+                <h2 className="font-display text-xl font-semibold text-foreground">
                   Exhibition performance & ROI report
                 </h2>
                 <SemanticStatus
@@ -147,7 +147,7 @@ export function ExhibitorReportsPanel({
                   label={windowInfo.label}
                 />
               </div>
-              <p className="text-[13px] text-[#525866]">{windowInfo.detail}</p>
+              <p className="text-sm text-muted-foreground">{windowInfo.detail}</p>
             </div>
           </div>
 
@@ -166,68 +166,68 @@ export function ExhibitorReportsPanel({
         </div>
 
         {exportNotice && (
-          <div className="mt-4 text-[12px] font-medium text-[#15803D]">{exportNotice}</div>
+          <div className="mt-4 text-xs font-medium text-success">{exportNotice}</div>
         )}
       </SurfaceCard>
 
       {/* Primary Performance KPI Strip (§16.2) */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         <SurfaceCard padding="p-4">
-          <div className="text-[12px] text-[#525866]">Total leads</div>
-          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
+          <div className="text-xs text-muted-foreground">Total leads</div>
+          <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
             <CountUp>{metrics.totalLeads}</CountUp>
           </div>
-          <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
+          <div className="text-xs text-subtle mt-1 tabular-nums">
             {metrics.hotLeads} Hot · {metrics.warmLeads} Warm
           </div>
         </SurfaceCard>
 
         <SurfaceCard padding="p-4">
-          <div className="text-[12px] text-[#525866]">Qualified leads</div>
-          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
+          <div className="text-xs text-muted-foreground">Qualified leads</div>
+          <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
             <CountUp>{formatNumber(metrics.qualifiedLeads)}</CountUp>
           </div>
-          <div className="text-[12px] text-[#15803D] font-medium mt-1 tabular-nums">
+          <div className="text-xs text-success font-medium mt-1 tabular-nums">
             {formatPercent(metrics.qualificationRate, 1)} qualification rate
           </div>
         </SurfaceCard>
 
         <SurfaceCard padding="p-4">
-          <div className="text-[12px] text-[#525866]">Appointments</div>
-          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
+          <div className="text-xs text-muted-foreground">Appointments</div>
+          <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
             <CountUp>{formatNumber(metrics.totalAppointments)}</CountUp>
           </div>
-          <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
+          <div className="text-xs text-subtle mt-1 tabular-nums">
             {formatNumber(metrics.completedMeetings)} checked in / done
           </div>
         </SurfaceCard>
 
         <SurfaceCard padding="p-4">
-          <div className="text-[12px] text-[#525866]">Expenditure</div>
-          <div className="font-display text-[24px] font-semibold tabular-nums text-[#111315] mt-2">
+          <div className="text-xs text-muted-foreground">Expenditure</div>
+          <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
             <CountUp>{formatMoney(metrics.exhibitionExpenditure)}</CountUp>
           </div>
-          <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
+          <div className="text-xs text-subtle mt-1 tabular-nums">
             Actual paid {formatMoney(metrics.actualExpenditure)}
           </div>
         </SurfaceCard>
 
         <SurfaceCard padding="p-4">
-          <div className="text-[12px] text-[#525866]">Estimated pipeline</div>
-          <div className="font-display text-[24px] font-semibold tabular-nums text-[#111315] mt-2">
+          <div className="text-xs text-muted-foreground">Estimated pipeline</div>
+          <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
             <CountUp>{formatMoney(metrics.pipelineValue)}</CountUp>
           </div>
-          <div className="text-[13px] text-[#B45309] mt-1">
+          <div className="text-sm text-warning mt-1">
             Projected opportunity only
           </div>
         </SurfaceCard>
 
         <SurfaceCard padding="p-4">
-          <div className="text-[12px] text-[#525866]">Cost per lead</div>
-          <div className="font-display text-[24px] font-semibold tabular-nums text-[#111315] mt-2">
+          <div className="text-xs text-muted-foreground">Cost per lead</div>
+          <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
             <CountUp>{formatMoney(metrics.costPerLead)}</CountUp>
           </div>
-          <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
+          <div className="text-xs text-subtle mt-1 tabular-nums">
             Spend ÷ {formatPlural(metrics.totalLeads, 'lead')}
           </div>
         </SurfaceCard>
@@ -236,10 +236,10 @@ export function ExhibitorReportsPanel({
       {/* Charts Row: Daily Lead Generation & Lead Qualification (§16.2) */}
       {metrics.totalLeads === 0 ? (
         <SurfaceCard padding="p-6" className="text-center space-y-2">
-          <div className="text-[14px] font-semibold text-[#111315]">
+          <div className="text-sm font-semibold text-foreground">
             Lead activity & qualification charts
           </div>
-          <p className="text-[13px] text-[#525866]">
+          <p className="text-sm text-muted-foreground">
             Daily capture and qualification breakdowns will appear here once your stand records its first lead.
           </p>
         </SurfaceCard>
@@ -300,63 +300,63 @@ export function ExhibitorReportsPanel({
             subtitle="Calculated from recorded expenditure, lead ratings, and checked-in/completed stand meetings."
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-[13px]">
-            <div className="p-4 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70">
-              <div className="text-[#525866]">Cost per qualified lead</div>
-              <div className="font-display text-[20px] font-semibold text-[#111315] tabular-nums mt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <div className="p-4 rounded-lg bg-background border border-border/70">
+              <div className="text-muted-foreground">Cost per qualified lead</div>
+              <div className="font-display text-xl font-semibold text-foreground tabular-nums mt-1">
                 <CountUp>{formatMoney(metrics.costPerQualifiedLead)}</CountUp>
               </div>
-              <div className="text-[12px] text-[#5B6270] mt-1">
+              <div className="text-xs text-subtle mt-1">
                 Expenditure ÷ {formatPlural(metrics.qualifiedLeads, 'qualified lead')}
               </div>
             </div>
 
-            <div className="p-4 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70">
-              <div className="text-[#525866]">Cost per completed meeting</div>
-              <div className="font-display text-[20px] font-semibold text-[#111315] tabular-nums mt-1">
+            <div className="p-4 rounded-lg bg-background border border-border/70">
+              <div className="text-muted-foreground">Cost per completed meeting</div>
+              <div className="font-display text-xl font-semibold text-foreground tabular-nums mt-1">
                 <CountUp>{formatMoney(metrics.costPerMeeting)}</CountUp>
               </div>
-              <div className="text-[12px] text-[#5B6270] mt-1">
+              <div className="text-xs text-subtle mt-1">
                 Expenditure ÷ {formatPlural(metrics.completedMeetings, 'completed meeting')}
               </div>
             </div>
 
-            <div className="p-4 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70">
-              <div className="text-[#525866]">Budget utilisation</div>
-              <div className="font-display text-[20px] font-semibold text-[#111315] tabular-nums mt-1">
+            <div className="p-4 rounded-lg bg-background border border-border/70">
+              <div className="text-muted-foreground">Budget utilisation</div>
+              <div className="font-display text-xl font-semibold text-foreground tabular-nums mt-1">
                 <CountUp>{formatPercent(metrics.budgetUtilisation, 1)}</CountUp>
               </div>
-              <div className="text-[12px] text-[#5B6270] mt-1">
+              <div className="text-xs text-subtle mt-1">
                 Actual {formatMoney(metrics.actualExpenditure)} ÷ {formatMoney(metrics.plannedBudget)} cap
               </div>
             </div>
 
-            <div className="p-4 rounded-[12px] bg-[#F6F7F9] border border-[#E5E7EB]/70">
-              <div className="text-[#525866]">Realised ROI</div>
+            <div className="p-4 rounded-lg bg-background border border-border/70">
+              <div className="text-muted-foreground">Realised ROI</div>
               <div
-                className={`font-display text-[20px] font-semibold tabular-nums mt-1 ${
+                className={`font-display text-xl font-semibold tabular-nums mt-1 ${
                   metrics.realisedRoiPct === null
-                    ? 'text-[#5B6270]'
+                    ? 'text-subtle'
                     : metrics.realisedRoiPct >= 0
-                    ? 'text-[#15803D]'
-                    : 'text-[#B42318]'
+                    ? 'text-success'
+                    : 'text-danger'
                 }`}
               >
                 {metrics.realisedRoiPct === null
                   ? 'Awaiting sales profit'
                   : `${metrics.realisedRoiPct >= 0 ? '+' : ''}${formatPercent(metrics.realisedRoiPct, 1)}`}
               </div>
-              <div className="text-[12px] text-[#5B6270] mt-1">
+              <div className="text-xs text-subtle mt-1">
                 (Gross profit − spend) ÷ spend × 100
               </div>
             </div>
           </div>
 
-          <div className="pt-2 border-t border-[#F2F4F7] flex flex-col sm:flex-row sm:items-end gap-2">
+          <div className="pt-2 border-t border-secondary flex flex-col sm:flex-row sm:items-end gap-2">
             <div className="flex-1">
               <label
                 htmlFor="rep-gross-profit"
-                className="block text-[13px] font-medium text-[#525866] mb-1"
+                className="block text-sm font-medium text-muted-foreground mb-1"
               >
                 Attributed gross profit from confirmed deals ($)
               </label>
@@ -368,7 +368,7 @@ export function ExhibitorReportsPanel({
                 value={grossProfitInput}
                 onChange={(e) => setGrossProfitInput(e.target.value)}
                 placeholder="Enter confirmed gross profit to compute Realised ROI"
-                className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                className="w-full h-9 px-4 rounded-lg border border-border bg-background font-mono text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
               />
             </div>
             {grossProfitInput && (
@@ -378,10 +378,10 @@ export function ExhibitorReportsPanel({
             )}
           </div>
 
-          <div className="p-4 rounded-[12px] bg-[#F6F7F9] flex items-start gap-2 text-[12px] text-[#525866]">
-            <Info className="w-4 h-4 text-[#111315] mt-1 shrink-0" />
+          <div className="p-4 rounded-lg bg-background flex items-start gap-2 text-xs text-muted-foreground">
+            <Info className="w-4 h-4 text-foreground mt-1 shrink-0" />
             <span>
-              <strong className="text-[#111315]">ROI disclosure:</strong> Estimated sales pipeline (
+              <strong className="text-foreground">ROI disclosure:</strong> Estimated sales pipeline (
               {formatMoney(metrics.pipelineValue)}) reflects prospect opportunity estimates and is not
               realised revenue. Realised ROI is calculated only when confirmed attributed gross
               profit is entered above.
@@ -409,18 +409,18 @@ export function ExhibitorReportsPanel({
                 downloadTextFile(`kapt-report-${slug}.html`, html, 'text/html;charset=utf-8;');
                 notifyExport('Downloaded branded HTML exhibition performance report.');
               }}
-              className="w-full p-4 rounded-[12px] border border-[#E5E7EB] bg-white hover:bg-[#F6F7F9] transition-colors flex items-center justify-between text-left cursor-pointer"
+              className="w-full p-4 rounded-lg border border-border bg-card hover:bg-background transition-colors flex items-center justify-between text-left cursor-pointer"
             >
               <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4 text-[#111315]" />
+                <FileText className="w-4 h-4 text-foreground" />
                 <div>
-                  <div className="text-[13px] font-medium text-[#111315]">Branded performance report (HTML)</div>
-                  <div className="text-[12px] text-[#5B6270]">
+                  <div className="text-sm font-medium text-foreground">Branded performance report (HTML)</div>
+                  <div className="text-xs text-subtle">
                     Formatted ROI summary & expenditure overview
                   </div>
                 </div>
               </div>
-              <Download className="w-4 h-4 text-[#525866]" />
+              <Download className="w-4 h-4 text-muted-foreground" />
             </UiButton>
             <UiButton variant="plain" size="custom"
               type="button"
@@ -428,18 +428,18 @@ export function ExhibitorReportsPanel({
                 downloadTextFile(`kapt-leads-${slug}.csv`, buildLeadsCsvString(leads));
                 notifyExport(`Exported ${formatPlural(leads.length, 'lead record')} to CSV.`);
               }}
-              className="w-full p-4 rounded-[12px] border border-[#E5E7EB] bg-white hover:bg-[#F6F7F9] transition-colors flex items-center justify-between text-left cursor-pointer"
+              className="w-full p-4 rounded-lg border border-border bg-card hover:bg-background transition-colors flex items-center justify-between text-left cursor-pointer"
             >
               <div className="flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4 text-[#15803D]" />
+                <FileSpreadsheet className="w-4 h-4 text-success" />
                 <div>
-                  <div className="text-[13px] font-medium text-[#111315]">Leads register (CSV)</div>
-                  <div className="text-[12px] text-[#5B6270]">
+                  <div className="text-sm font-medium text-foreground">Leads register (CSV)</div>
+                  <div className="text-xs text-subtle">
                     {formatPlural(leads.length, 'record')} with qualification & consent status
                   </div>
                 </div>
               </div>
-              <Download className="w-4 h-4 text-[#525866]" />
+              <Download className="w-4 h-4 text-muted-foreground" />
             </UiButton>
 
             <UiButton variant="plain" size="custom"
@@ -451,20 +451,20 @@ export function ExhibitorReportsPanel({
                 );
                 notifyExport(`Exported ${formatPlural(appointments.length, 'appointment')} to CSV.`);
               }}
-              className="w-full p-4 rounded-[12px] border border-[#E5E7EB] bg-white hover:bg-[#F6F7F9] transition-colors flex items-center justify-between text-left cursor-pointer"
+              className="w-full p-4 rounded-lg border border-border bg-card hover:bg-background transition-colors flex items-center justify-between text-left cursor-pointer"
             >
               <div className="flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4 text-[#2563EB]" />
+                <FileSpreadsheet className="w-4 h-4 text-brand" />
                 <div>
-                  <div className="text-[13px] font-medium text-[#111315]">
+                  <div className="text-sm font-medium text-foreground">
                     Appointment history (CSV)
                   </div>
-                  <div className="text-[12px] text-[#5B6270]">
+                  <div className="text-xs text-subtle">
                     {formatPlural(appointments.length, 'scheduled, checked-in & completed meeting')}
                   </div>
                 </div>
               </div>
-              <Download className="w-4 h-4 text-[#525866]" />
+              <Download className="w-4 h-4 text-muted-foreground" />
             </UiButton>
 
             <UiButton variant="plain" size="custom"
@@ -473,20 +473,20 @@ export function ExhibitorReportsPanel({
                 downloadTextFile(`kapt-expenses-${slug}.csv`, buildExpensesCsvString(expenses));
                 notifyExport(`Exported ${formatPlural(expenses.length, 'expense item')} to CSV.`);
               }}
-              className="w-full p-4 rounded-[12px] border border-[#E5E7EB] bg-white hover:bg-[#F6F7F9] transition-colors flex items-center justify-between text-left cursor-pointer"
+              className="w-full p-4 rounded-lg border border-border bg-card hover:bg-background transition-colors flex items-center justify-between text-left cursor-pointer"
             >
               <div className="flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4 text-[#C96A09]" />
+                <FileSpreadsheet className="w-4 h-4 text-warning" />
                 <div>
-                  <div className="text-[13px] font-medium text-[#111315]">
+                  <div className="text-sm font-medium text-foreground">
                     Expense ledger (CSV)
                   </div>
-                  <div className="text-[12px] text-[#5B6270]">
+                  <div className="text-xs text-subtle">
                     {formatPlural(expenses.length, 'line item')} across Exclusives, build & manual costs
                   </div>
                 </div>
               </div>
-              <Download className="w-4 h-4 text-[#525866]" />
+              <Download className="w-4 h-4 text-muted-foreground" />
             </UiButton>
 
             <UiButton variant="plain" size="custom"
@@ -504,18 +504,18 @@ export function ExhibitorReportsPanel({
                 });
                 notifyExport('Generated consolidated exhibition ZIP archive.');
               }}
-              className="w-full p-4 rounded-[12px] border border-[#111315] bg-[#111315] text-white hover:bg-[#1E2125] transition-colors flex items-center justify-between text-left cursor-pointer"
+              className="w-full p-4 rounded-lg border border-foreground bg-foreground text-inverse hover:bg-foreground transition-colors flex items-center justify-between text-left cursor-pointer"
             >
               <div className="flex items-center gap-2">
-                <Archive className="w-4 h-4 text-white" />
+                <Archive className="w-4 h-4 text-inverse" />
                 <div>
-                  <div className="text-[13px] font-medium">Full consolidated ZIP bundle</div>
-                  <div className="text-[12px] text-white/75">
+                  <div className="text-sm font-medium">Full consolidated ZIP bundle</div>
+                  <div className="text-xs text-inverse/75">
                     HTML report + Leads CSV + Appointments CSV + Expenses CSV + Manifest
                   </div>
                 </div>
               </div>
-              <Download className="w-4 h-4 text-white" />
+              <Download className="w-4 h-4 text-inverse" />
             </UiButton>
           </div>
         </SurfaceCard>

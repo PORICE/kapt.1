@@ -130,21 +130,21 @@ export function OnboardingView({
       title: "I'm an exhibition organiser",
       subtitle: 'Manage your exhibitions, invite exhibitors, and track engagement.',
       commercial: 'Free organiser workspace · 20% licence share',
-      icon: <Building2 className="w-5 h-5 text-[#111315]" />,
+      icon: <Building2 className="w-5 h-5 text-foreground" />,
     },
     {
       id: 'exhibitor',
       title: "I'm an exhibitor",
       subtitle: 'Prepare your stand, manage budgets, rentals, leads, and appointments.',
       commercial: '$100 per exhibition workspace',
-      icon: <Briefcase className="w-5 h-5 text-[#111315]" />,
+      icon: <Briefcase className="w-5 h-5 text-foreground" />,
     },
     {
       id: 'partner',
       title: "I'm a service provider",
       subtitle: 'Receive and respond to quote requests for exhibition services.',
       commercial: 'Free listing · 10% commission on confirmed stand contracts',
-      icon: <Wrench className="w-5 h-5 text-[#111315]" />,
+      icon: <Wrench className="w-5 h-5 text-foreground" />,
     },
   ];
 
@@ -293,21 +293,21 @@ export function OnboardingView({
   return (
     <div ref={slide} className="max-w-4xl mx-auto space-y-6">
       <div>
-        <p className="text-[13px] font-medium text-[#525866]">Welcome to KAPT · Guided Role Onboarding</p>
-        <h1 className="font-display text-[32px] font-semibold tracking-[-0.025em] text-[#111315] mt-1">
+        <p className="text-sm font-medium text-brand">Welcome to KAPT · Guided Role Onboarding</p>
+        <h1 className="font-display text-4xl font-semibold tracking-[-0.025em] text-foreground mt-1">
           {step === 'role'
             ? 'How are you participating?'
             : step === 'details'
             ? `Complete your ${selectedRole} details`
             : 'Review your details'}
         </h1>
-        <p className="text-[15px] text-[#525866] mt-2">
+        <p className="text-base text-muted-foreground mt-2">
           Select your primary role to configure your multi-tenant workspace. Visitors can browse without an account.
         </p>
       </div>
 
       {/* Progress */}
-      <ol aria-label="Onboarding progress" className="flex items-center gap-2 text-[13px]">
+      <ol aria-label="Onboarding progress" className="flex items-center gap-2 text-sm">
         {[
           { n: 1, label: 'Role', id: 'role' },
           { n: 2, label: 'Organisation', id: 'details' },
@@ -317,16 +317,16 @@ export function OnboardingView({
           const complete = s.n < stepNumber;
           return (
             <React.Fragment key={s.id}>
-              {index > 0 && <span aria-hidden="true" className="h-px w-6 bg-[#E5E7EB]" />}
-              <li className={`flex items-center gap-2 ${active ? 'text-[#111315]' : 'text-[#525866]'}`}>
+              {index > 0 && <span aria-hidden="true" className="h-px w-6 bg-border" />}
+              <li className={`flex items-center gap-2 ${active ? 'text-foreground' : 'text-muted-foreground'}`}>
                 <span
                   aria-current={active ? 'step' : undefined}
-                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full border text-[12px] font-semibold ${
+                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full border text-xs font-semibold ${
                     active
-                      ? 'border-[#111315] bg-[#111315] text-white'
+                      ? 'border-foreground bg-foreground text-inverse'
                       : complete
-                      ? 'border-[#111315] text-[#111315]'
-                      : 'border-[#E5E7EB]'
+                      ? 'border-foreground text-foreground'
+                      : 'border-border'
                   }`}
                 >
                   {complete ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : s.n}
@@ -346,34 +346,34 @@ export function OnboardingView({
               const active = selectedRole === r.id;
               return (
                 <Radio.Item key={r.id} value={r.id}
-                  className={`text-left p-6 rounded-[20px] border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
+                  className={`text-left p-6 rounded-2xl border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     active
-                      ? 'bg-[#FFFBEB] border-[#111315] ring-1 ring-[#111315]'
-                      : 'bg-white border-[#E5E7EB]/85 hover:border-[#111315]/30'
+                      ? 'bg-warning-soft border-foreground ring-1 ring-ring'
+                      : 'bg-card border-border/85 hover:border-foreground/30'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-4">
-                    <span className="p-2 rounded-[10px] bg-[#F6F7F9] border border-[#E5E7EB]/70">{r.icon}</span>
-                    <span className="text-[12px] text-[#525866]">{r.commercial}</span>
+                    <span className="p-2 rounded-lg bg-background border border-border/70">{r.icon}</span>
+                    <span className="text-xs text-muted-foreground">{r.commercial}</span>
                   </div>
-                  <div className="font-display text-[17px] font-semibold text-[#111315]">{r.title}{active && <span className="ml-2 text-sm font-medium">✓ Selected</span>}</div>
-                  <p className="text-base text-[#525866] mt-2 leading-relaxed">{r.subtitle}</p>
+                  <div className="font-display text-xl font-semibold text-foreground">{r.title}{active && <span className="ml-2 text-sm font-medium">✓ Selected</span>}</div>
+                  <p className="text-base text-muted-foreground mt-2 leading-relaxed">{r.subtitle}</p>
                 </Radio.Item>
               );
             })}
             </RadioGroup>
             {/* Visitor path is deliberately distinct from a selectable role. */}
-            <div className="md:col-span-2 rounded-[20px] border border-dashed border-[#E5E7EB] bg-[#F9FAFB] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="md:col-span-2 rounded-2xl border border-dashed border-border bg-secondary p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="p-2 rounded-[10px] bg-white border border-[#E5E7EB]/70">
-                    <Compass className="w-5 h-5 text-[#111315]" aria-hidden="true" />
+                  <span className="p-2 rounded-lg bg-card border border-border/70">
+                    <Compass className="w-5 h-5 text-foreground" aria-hidden="true" />
                   </span>
-                  <div className="font-display text-[16px] font-semibold text-[#111315]">
+                  <div className="font-display text-base font-semibold text-foreground">
                     Just looking? Continue as visitor
                   </div>
                 </div>
-                <p className="text-[13px] text-[#525866] leading-relaxed">
+                <p className="text-sm text-muted-foreground leading-relaxed">
                   Browse upcoming exhibitions, check organiser verification, and book stand meetings — no registration
                   required.
                 </p>
@@ -397,12 +397,12 @@ export function OnboardingView({
       {step === 'details' && (
         <SurfaceCard>
           <form onSubmit={goToReview} className="space-y-4" noValidate>
-            <p className="text-[13px] text-[#525866]">
+            <p className="text-sm text-muted-foreground">
               Contact details are stored in a private, owner-only subcollection.
             </p>
 
             {errorMsg && (
-              <div role="alert" className="p-4 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#DC2626]">
+              <div role="alert" className="p-4 rounded-lg bg-danger-soft border border-danger-soft text-sm text-danger">
                 {errorMsg}
               </div>
             )}
@@ -413,7 +413,7 @@ export function OnboardingView({
                   id="onb-name"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315] aria-[invalid=true]:border-[#DC2626]"
+                  className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring aria-[invalid=true]:border-danger"
                   {...fieldControlProps('onb-name', { error: fieldErrors.displayName })}
                 />
               </Field>
@@ -424,7 +424,7 @@ export function OnboardingView({
                   value={organisationName}
                   onChange={(e) => setOrganisationName(e.target.value)}
                   placeholder="e.g. Acme Manufacturing Ltd"
-                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                  className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                   {...fieldControlProps('onb-org', { error: fieldErrors.organisationName })}
                 />
               </Field>
@@ -434,7 +434,7 @@ export function OnboardingView({
                   id="onb-country"
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
-                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                  className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                   {...fieldControlProps('onb-country', { error: fieldErrors.country })}
                 >
                   {!COUNTRIES.includes(country) && country ? (
@@ -455,7 +455,7 @@ export function OnboardingView({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+254 700 000 000"
-                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                  className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                   {...fieldControlProps('onb-phone', { error: fieldErrors.phone })}
                 />
               </Field>
@@ -468,7 +468,7 @@ export function OnboardingView({
                     value={website}
                     onChange={(e) => setWebsite(e.target.value)}
                     placeholder="https://company.com"
-                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                    className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                     {...fieldControlProps('onb-web', { error: fieldErrors.website })}
                   />
                 </Field>
@@ -481,20 +481,20 @@ export function OnboardingView({
                     value={serviceLocations}
                     onChange={(e) => setServiceLocations(e.target.value)}
                     placeholder="Nairobi, Dubai, Johannesburg"
-                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+                    className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                   />
                 </Field>
               )}
             </div>
 
             <div className="pt-1">
-              <div className="flex items-start gap-2 text-[13px] text-[#525866]">
+              <div className="flex items-start gap-2 text-sm text-muted-foreground">
                 <input
                   id="onb-consent"
                   type="checkbox"
                   checked={consentAccepted}
                   onChange={(e) => setConsentAccepted(e.target.checked)}
-                  className="mt-1 h-4 w-4 rounded border-[#E5E7EB] accent-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+                  className="mt-1 h-4 w-4 rounded border-border accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 <span>
                   <label htmlFor="onb-consent" className="cursor-pointer">
@@ -503,7 +503,7 @@ export function OnboardingView({
                   <UiButton variant="plain" size="custom"
                     type="button"
                     onClick={() => setLegalView('terms')}
-                    className="font-medium text-[#111315] underline underline-offset-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-1"
+                    className="font-medium text-foreground underline underline-offset-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                   >
                     Terms of Service (version {legalDocs.terms.version})
                   </UiButton>{' '}
@@ -511,7 +511,7 @@ export function OnboardingView({
                   <UiButton variant="plain" size="custom"
                     type="button"
                     onClick={() => setLegalView('privacy')}
-                    className="font-medium text-[#111315] underline underline-offset-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] focus-visible:ring-offset-1"
+                    className="font-medium text-foreground underline underline-offset-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                   >
                     Privacy Policy (version {legalDocs.privacy.version})
                   </UiButton>
@@ -520,7 +520,7 @@ export function OnboardingView({
                 </span>
               </div>
               {fieldErrors.consent && (
-                <p role="alert" className="mt-2 text-[13px] font-medium text-[#DC2626]">
+                <p role="alert" className="mt-2 text-sm font-medium text-danger">
                   {fieldErrors.consent}
                 </p>
               )}
@@ -543,14 +543,14 @@ export function OnboardingView({
       {step === 'review' && (
         <SurfaceCard>
           <form onSubmit={handleSubmit} className="space-y-4">
-            <h2 className="font-display text-[18px] font-semibold text-[#111315]">Review your details</h2>
+            <h2 className="font-display text-xl font-semibold text-foreground">Review your details</h2>
             {errorMsg && (
-              <div role="alert" className="p-4 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#DC2626]">
+              <div role="alert" className="p-4 rounded-lg bg-danger-soft border border-danger-soft text-sm text-danger">
                 {errorMsg}
               </div>
             )}
 
-            <dl className="divide-y divide-[#F2F4F7] rounded-[12px] border border-[#E5E7EB]">
+            <dl className="divide-y divide-secondary rounded-lg border border-border">
               {[
                 { label: 'Role', value: selectedRoleTitle.replace("I'm ", '').replace("I'm a", '').trim() || selectedRole },
                 { label: 'Contact person', value: displayName.trim() },
@@ -568,14 +568,14 @@ export function OnboardingView({
                   )})`,
                 },
               ].map((row) => (
-                <div key={row.label} className="flex items-start justify-between gap-4 px-4 py-4 text-[13px]">
-                  <dt className="text-[#525866]">{row.label}</dt>
-                  <dd className="max-w-[60%] break-words text-right font-medium text-[#111315]">{row.value}</dd>
+                <div key={row.label} className="flex items-start justify-between gap-4 px-4 py-4 text-sm">
+                  <dt className="text-muted-foreground">{row.label}</dt>
+                  <dd className="max-w-[60%] break-words text-right font-medium text-foreground">{row.value}</dd>
                 </div>
               ))}
             </dl>
 
-            <p className="text-[13px] text-[#525866]">
+            <p className="text-sm text-muted-foreground">
               What happens next: KAPT provisions your {selectedRole} workspace. Organisers and service providers are
               submitted for verification; exhibitors are ready to activate per exhibition. You&rsquo;ll receive a
               confirmation email to {user?.email || 'your account'}.
@@ -612,7 +612,7 @@ export function OnboardingView({
           ) : (
             <LegalDocumentView document={legalDocs.privacy} />
           )}
-          <p className="mt-6 rounded-[10px] border border-[#E5E7EB] bg-[#F9FAFB] p-4 text-[13px] leading-relaxed text-[#525866]">
+          <p className="mt-6 rounded-lg border border-border bg-secondary p-4 text-sm leading-relaxed text-muted-foreground">
             The version shown here is the version currently in force. When you accept, the version and a
             server-generated timestamp are recorded on your account, and we keep the record so the acceptance can
             be shown to you later.

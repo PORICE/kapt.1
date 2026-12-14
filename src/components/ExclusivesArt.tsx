@@ -1,12 +1,7 @@
 import {useId} from 'react'
 import {Bike, Images, Building2, Camera, Languages, Plane, Printer, CarFront, Armchair, Coffee, LampDesk, Monitor, MonitorSmartphone, PackageOpen, Sofa, Table2, Truck, Utensils} from 'lucide-react'
 
-const palettes = [
-  ['#f7cc9e','#df7646','#6e302d','#351d2d'],
-  ['#cbe6e9','#79adaf','#276373','#113644'],
-  ['#e2ddfc','#a198d9','#615992','#322c51'],
-  ['#e3e8bd','#acba73','#567151','#203f3d'],
-] as const
+import { palettes, artwork, brand } from '../design-system/tokens'
 
 const rentalPhotos = new Set([
   'prod-boardroom-table-6', 'prod-ergonomic-chairs-4', 'prod-lounge-sofa-set',
@@ -41,7 +36,7 @@ export function ExclusivesArt({category,title,product}:{category:string;title:st
       </pattern>
     </defs>
     <rect width="400" height="240" fill={'url(#'+id+')'}/>
-    <circle cx="296" cy="75" r="54" fill="#fff4ce"/>
+    <circle cx="296" cy="75" r="54" fill={artwork.sun}/>
     <path fill={light} d="M0 142L84 85l51 29 69-54 110 72 86-36v144H0Z"/>
     <path fill={mid} opacity=".6" d="M0 154Q91 95 205 152T400 130v110H0Z"/>
     {tour ? <>
@@ -69,11 +64,11 @@ export function ExclusivesArt({category,title,product}:{category:string;title:st
     </> : category==='staffing' && !/interpret/i.test(title) ? <>
       {[125,258].map((x,i)=><g key={x} transform={'translate('+x+' '+(i?6:24)+')'}>
         <path fill={ink} d="M-44 70a44 44 0 0 1 88 0v55h-88Z"/>
-        <path fill={i?'#995039':'#bd7653'} d="M-27 65q27 0 40-22l16 22v15q0 16-17 23v24h-24v-24q-15-7-15-23Z"/>
+        <path fill={artwork.skin[Number(Boolean(i))]} d="M-27 65q27 0 40-22l16 22v15q0 16-17 23v24h-24v-24q-15-7-15-23Z"/>
         <path fill={i?ink:mid} d="M-84 240l12-94q4-22 59-36l13 14 13-14q54 14 59 36l12 94Z"/>
         <path fill={sky} d="M-14 111l14 13 14-13-14 62Z"/>
         <path fill="none" stroke={light} strokeWidth="4" d="M-18 116l18 64 18-64"/>
-        <rect x="-14" y="175" width="28" height="35" rx="3" fill="#fff"/>
+        <rect x="-14" y="175" width="28" height="35" rx="3" fill={brand.white}/>
         <path stroke={ink} strokeWidth="3" d="M-9 189H9m-18 7H4"/>
       </g>)}
     </> : <>

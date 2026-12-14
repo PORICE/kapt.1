@@ -224,8 +224,8 @@ export function SupportAttachmentPicker({
       <div className="flex flex-wrap items-center gap-2">
         <label
           htmlFor={id}
-          className={`inline-flex items-center gap-2 min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium cursor-pointer focus-within:ring-2 focus-within:ring-[#111315] ${
-            disabled || reading ? 'opacity-60 pointer-events-none' : 'hover:bg-[#F6F7F9]'
+          className={`inline-flex items-center gap-2 min-h-11 px-4 rounded-md border border-border bg-card text-sm font-medium cursor-pointer focus-within:ring-2 focus-within:ring-ring ${
+            disabled || reading ? 'opacity-60 pointer-events-none' : 'hover:bg-background'
           }`}
         >
           <Paperclip className="w-3.5 h-3.5" aria-hidden="true" />
@@ -242,7 +242,7 @@ export function SupportAttachmentPicker({
           }}
           className="sr-only"
         />
-        <span className="text-[12px] text-[#5B6270]">
+        <span className="text-xs text-subtle">
           Up to {SUPPORT_ATTACHMENT_MAX_COUNT} files · {Math.round(SUPPORT_ATTACHMENT_MAX_BYTES / 1024)} KB each
         </span>
       </div>
@@ -252,7 +252,7 @@ export function SupportAttachmentPicker({
           {value.map((file, index) => (
             <li
               key={`${file.name}-${index}`}
-              className="inline-flex items-center gap-2 rounded-[8px] border border-[#E5E7EB] bg-[#F6F7F9] px-2 py-1 text-[13px] text-[#111315]"
+              className="inline-flex items-center gap-2 rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground"
             >
               <Paperclip className="w-3 h-3 shrink-0" aria-hidden="true" />
               <span className="max-w-[160px] truncate">{file.name}</span>
@@ -260,7 +260,7 @@ export function SupportAttachmentPicker({
                 type="button"
                 aria-label={`Remove ${file.name}`}
                 onClick={() => onChange(value.filter((_, i) => i !== index))}
-                className="text-[#5B6270] hover:text-[#DC2626] cursor-pointer"
+                className="text-subtle hover:text-danger cursor-pointer"
               >
                 <X className="w-3 h-3" aria-hidden="true" />
               </UiButton>
@@ -270,7 +270,7 @@ export function SupportAttachmentPicker({
       )}
 
       {error && (
-        <p role="alert" className="text-[13px] font-medium text-[#DC2626]">
+        <p role="alert" className="text-sm font-medium text-danger">
           {error}
         </p>
       )}
@@ -287,11 +287,11 @@ function SupportAttachmentList({ attachments }: { attachments?: SupportAttachmen
           <a
             href={file.dataUrl}
             download={file.name}
-            className="inline-flex items-center gap-2 rounded-[8px] border border-[#E5E7EB] bg-white px-2 py-1 text-[12px] font-medium text-[#1D4ED8] hover:underline"
+            className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-2 py-1 text-xs font-medium text-brand hover:underline"
           >
             <Paperclip className="w-3 h-3" aria-hidden="true" />
             {file.name}
-            <span className="text-[#5B6270]">({Math.max(1, Math.round(file.size / 1024))} KB)</span>
+            <span className="text-subtle">({Math.max(1, Math.round(file.size / 1024))} KB)</span>
           </a>
         </li>
       ))}
@@ -313,29 +313,29 @@ export function SupportThread({ ticket }: { ticket: SupportTicket }) {
         return (
           <article
             key={message.id}
-            className={`rounded-[12px] border p-4 ${
+            className={`rounded-lg border p-4 ${
               isKapt
-                ? 'border-[#DBEAFE] bg-[#EFF6FF]'
-                : 'border-[#E5E7EB] bg-white'
+                ? 'border-info-soft bg-info-soft'
+                : 'border-border bg-card'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
-              <div className="text-[12px] font-semibold text-[#111315]">
+              <div className="text-xs font-semibold text-foreground">
                 {message.authorName}
-                <span className="ml-2 font-normal text-[#5B6270]">
+                <span className="ml-2 font-normal text-subtle">
                   {isKapt ? 'KAPT Support' : 'Customer'}
                 </span>
               </div>
               <time
                 dateTime={toIsoTimestamp(message.createdAt) ?? undefined}
                 title={formatDateTime(message.createdAt)}
-                className="text-[13px] text-[#5B6270]"
+                className="text-sm text-subtle"
               >
                 {formatRelative(message.createdAt)}
               </time>
             </div>
             {message.body && (
-              <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-[#111315]">
+              <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground">
                 {message.body}
               </p>
             )}
@@ -402,7 +402,7 @@ export function SupportComposer({
     <form onSubmit={handleSubmit} className="space-y-2">
       {isKapt && (
         <div>
-          <label htmlFor={`${id}-canned`} className="mb-1 block text-[13px] font-medium text-[#525866]">
+          <label htmlFor={`${id}-canned`} className="mb-1 block text-sm font-medium text-muted-foreground">
             Canned reply
           </label>
           <select
@@ -413,7 +413,7 @@ export function SupportComposer({
               if (!canned) return;
               setBody((current) => (current.trim() ? `${current.trim()}\n\n${canned.body}` : canned.body));
             }}
-            className="w-full min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px]"
+            className="w-full min-h-11 px-4 rounded-md border border-border bg-card text-sm"
           >
             <option value="">Insert a standard reply…</option>
             {CANNED_REPLIES.map((item) => (
@@ -426,7 +426,7 @@ export function SupportComposer({
       )}
 
       <div>
-        <label htmlFor={`${id}-body`} className="mb-1 block text-[13px] font-medium text-[#525866]">
+        <label htmlFor={`${id}-body`} className="mb-1 block text-sm font-medium text-muted-foreground">
           {isKapt ? 'Reply to customer' : 'Add a reply'}
         </label>
         <Textarea
@@ -440,7 +440,7 @@ export function SupportComposer({
               ? 'Explain what you checked, what changed, and the next step…'
               : 'Add any detail that helps the support team…'
           }
-          className="w-full p-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+          className="w-full p-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
         />
       </div>
 
@@ -452,13 +452,13 @@ export function SupportComposer({
       />
 
       {error && (
-        <p role="alert" className="text-[13px] font-medium text-[#DC2626]">
+        <p role="alert" className="text-sm font-medium text-danger">
           {error}
         </p>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[12px] text-[#5B6270]">
+        <span className="text-xs text-subtle">
           {isKapt
             ? 'Replies are logged in-app; no external email is sent.'
             : 'Replies are stored on the ticket and visible to KAPT Support.'}

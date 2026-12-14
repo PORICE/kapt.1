@@ -1,3 +1,4 @@
+import {brand} from '../design-system/tokens'
 import React from 'react';
 
 function hashString(input: string): number {
@@ -69,7 +70,7 @@ export function QrCodeSvg({
 
   return (
     <div
-      className="inline-flex items-center justify-center p-2 bg-white border border-[#E5E7EB] rounded-[14px]"
+      className="inline-flex items-center justify-center p-2 bg-white border border-border rounded-xl"
       role="img"
       aria-label={label}
     >
@@ -79,7 +80,7 @@ export function QrCodeSvg({
         viewBox={`0 0 ${modules} ${modules}`}
         shapeRendering="crispEdges"
       >
-        <rect width={modules} height={modules} fill="#FFFFFF" />
+        <rect width={modules} height={modules} fill={brand.white} />
         {cells.map((cell) => (
           <rect
             key={`${cell.r}-${cell.c}`}
@@ -87,7 +88,7 @@ export function QrCodeSvg({
             y={cell.r}
             width={1}
             height={1}
-            fill="#111315"
+            fill={brand.black}
           />
         ))}
       </svg>

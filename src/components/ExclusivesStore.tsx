@@ -137,7 +137,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
             <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{i.subtitle}</span>
             <span className="mt-auto flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold">{price(i)}</span>
-              <span className="inline-flex items-center gap-2 rounded-full bg-secondary px-2 py-2 text-xs font-medium group-hover:bg-primary group-hover:text-white">
+              <span className="inline-flex items-center gap-2 rounded-full bg-secondary px-2 py-2 text-xs font-medium group-hover:bg-primary group-hover:text-primary-foreground">
                 {i.product && !remaining(i) ? 'Unavailable' : action(i)} <ArrowUpRight size={16}/>
               </span>
             </span>
@@ -148,8 +148,8 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
     <div className="flex flex-wrap items-center justify-between gap-2">
       {page ? <Button variant="outline" disabled={busy} onClick={()=>go(back)}><ArrowLeft size={16}/>Back to {back ? collections.find(section=>back.endsWith('/'+section.slug))?.title : "Exclusives"}</Button> :
         <label className="flex min-w-0 flex-1 basis-72 items-center gap-2 rounded-xl border border-border bg-card px-4 focus-within:ring-2">
-          <Search size={18} className="shrink-0 text-muted-foreground"/>
-          <Input type="search" aria-label="Search Exclusives" placeholder="Search services, experiences and rentals" className="border-0 px-0 shadow-none focus-visible:ring-0" value={search} onChange={e=>setSearch(e.target.value)}/>
+          <Search size={20} className="shrink-0 text-muted-foreground"/>
+          <Input type="search" aria-label="Search Exclusives" placeholder="Search services, experiences and rentals" className="border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" value={search} onChange={e=>setSearch(e.target.value)}/>
         </label>}
       <div className="flex flex-wrap gap-2">
         <Button variant={page==='activity'?'default':'outline'} disabled={busy} onClick={()=>go('activity')}><ClipboardList size={16}/>My requests & orders</Button>

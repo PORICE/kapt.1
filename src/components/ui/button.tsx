@@ -6,23 +6,23 @@ import { cn } from '@/lib/utils'
 import { Spinner } from './spinner'
 
 export const buttonVariants = cva(
-  'inline-flex shrink-0 max-w-full items-center justify-center gap-2 rounded-lg text-sm font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 transition-colors duration-150 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none [&_svg]:shrink-0',
+  'inline-flex shrink-0 max-w-full items-center justify-center gap-2 rounded-lg text-sm font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 transition-colors duration-150 disabled:cursor-not-allowed disabled:shadow-none [&_svg]:shrink-0',
   { variants: {
     variant: {
-      default: 'bg-primary text-primary-foreground shadow-xs hover:bg-[#26292E]',
+      default: 'bg-primary text-primary-foreground hover:bg-primary',
       secondary: 'bg-secondary text-secondary-foreground hover:bg-border',
       outline: 'border border-border bg-card text-foreground hover:bg-secondary',
       ghost: 'text-muted-foreground hover:bg-secondary hover:text-foreground',
-      destructive: 'bg-destructive text-white hover:bg-[#912018]',
-      link: 'text-[#1D4ED8] underline-offset-4 hover:underline',
-      accent: 'bg-[#B45309] text-white hover:bg-[#92400E]',
-      danger: 'border border-destructive bg-card text-destructive hover:bg-[#FEE4E2]',
+      destructive: 'bg-destructive text-destructive-foreground hover:brightness-95',
+      link: 'text-brand underline-offset-4 hover:underline',
+      accent: 'bg-primary text-primary-foreground hover:brightness-105',
+      danger: 'border border-destructive bg-card text-destructive hover:bg-danger-soft',
       plain: '',
     },
     size: {
       default: 'min-h-11 min-w-11 px-4 py-2',
-      sm: 'min-h-11 min-w-11 px-3 py-2 text-[13px]',
-      lg: 'min-h-12 px-4 py-2 text-[15px]',
+      sm: 'min-h-11 min-w-11 px-3 py-2 text-sm',
+      lg: 'min-h-12 px-4 py-2 text-base',
       icon: 'size-11',
       'icon-sm': 'size-11',
       'icon-xs': 'size-11',
@@ -41,10 +41,10 @@ type Props = React.ComponentProps<'button'> & VariantProps<typeof buttonVariants
 export function Button({ asChild, className, variant, size, loading, children, disabled, type, ...props }: Props) {
   const Comp = asChild ? Slot.Root : 'button'
   const control = (
-    <Comp data-slot="button" type={asChild ? undefined : type ?? 'button'}
+    <Comp data-slot="button" data-variant={variant ?? "default"} type={asChild ? undefined : type ?? 'button'}
       disabled={disabled || loading} aria-busy={loading || undefined}
       className={variant === 'plain' ? className : cn(buttonVariants({ variant, size }), className)} {...props}>
-      {loading && !asChild ? <><Spinner className="size-4" aria-hidden />{children}</> : children}
+      {loading && !asChild ? <><span className="opacity-0 inline-flex items-center gap-2">{children}</span><Spinner className="absolute size-4" aria-hidden /></> : children}
     </Comp>
   )
   if (size !== 'icon' || !props['aria-label'] || asChild) return control

@@ -31,7 +31,7 @@ export function WorkspaceSearch({items,help,expanded}:{expanded?:boolean;items:{
     requestAnimationFrame(run)
   }}>{label}</CommandItem>
   return <>
-    <Button size={expanded ? "default" : "icon"} className={expanded ? "w-full justify-start gap-2 text-muted-foreground" : undefined} variant="ghost" aria-label="Search workspace" aria-keyshortcuts="Control+k Meta+k" onClick={()=>setOpen(true)}><Search size={18}/>{expanded && "Search workspace"}</Button>
+    <Button size={expanded ? "default" : "icon"} className={expanded ? "w-full justify-start gap-2 text-muted-foreground" : undefined} variant="ghost" aria-label="Search workspace" aria-keyshortcuts="Control+k Meta+k" onClick={()=>setOpen(true)}><Search size={20}/>{expanded && "Search workspace"}</Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent data-instant="" className="p-0 overflow-hidden">
         <DialogTitle className="sr-only">Search workspace</DialogTitle>

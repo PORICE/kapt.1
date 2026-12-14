@@ -244,12 +244,12 @@ export function ExclusivesCatalogPanel({
               <PackagePhoto pkg={pkg}/>
               <span className="flex w-full flex-wrap items-center justify-between gap-2">
                 <span className="font-display font-semibold">{pkg.name}</span>
-                <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-800">Save {formatPercent(pkg.bundleDiscountPct)}</span>
+                <span className="rounded-full bg-success-soft px-2 py-1 text-xs font-semibold text-success">Save {formatPercent(pkg.bundleDiscountPct)}</span>
               </span>
               <span className="flex-1 text-sm text-muted-foreground">{pkg.subtitle}</span>
               <span className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
                 <span className="text-sm font-semibold">{preview && 'Demo · '}{loading ? 'Checking stock…' : complete ? formatMoney(bundlePrice)+' / event' : 'Limited availability'}</span>
-                <span className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm text-white"><Package size={16}/>Customize</span>
+                <span className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm text-primary-foreground"><Package size={16}/>Customize</span>
               </span>
             </button>
           })}
@@ -264,32 +264,32 @@ export function ExclusivesCatalogPanel({
           {preview && <p className="text-sm">Demo inventory · No orders or payments will be made.</p>}
           {cartPackage && cart.length>0 && <Button variant="secondary" disabled={submitting} onClick={()=>window.location.hash='exhibitor/exclusives/package/'+cartPackage.id}>Edit package</Button>}
           {confirmMessage && (
-            <div className="rounded-[12px] bg-[#F0FDF4] border border-[#BBF7D0] p-4 text-[12px] text-[#15803D] flex items-start gap-2">
+            <div className="rounded-lg bg-success-soft border border-success-soft p-4 text-xs text-success flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-1" />
               <span>{confirmMessage}</span>
             </div>
           )}
 
           <AnimatePresence initial={false}>{cart.length === 0 ? (
-            <div className="py-6 text-center text-[13px] text-[#5B6270] space-y-2">
+            <div className="py-6 text-center text-sm text-subtle space-y-2">
               <ShoppingBag className="w-6 h-6 mx-auto" />
               <div>Add furniture, electronics, or a turnkey package to reserve inventory.</div>
             </div>
           ) : (
             <React.Fragment key="filled">
               {selectedPackageName && (
-                <div className="text-[12px] font-medium text-[#15803D] bg-[#F0FDF4] px-4 py-2 rounded-[8px]">
+                <div className="text-xs font-medium text-success bg-success-soft px-4 py-2 rounded-md">
                   {selectedPackageName} applied (-{formatPercent(activePkgSpec?.bundleDiscountPct ?? 0)})
                 </div>
               )}
 
-              <div className="divide-y divide-[#F2F4F7] text-[13px]">
+              <div className="divide-y divide-secondary text-sm">
                 <AnimatePresence propagate initial={false}>{cart.map((entry) => (
                   <MovingRow as="div" key={entry.product.id}>
                     <div className="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="font-medium text-[#111315] truncate">{entry.product.name}</div>
-                        <div className="font-mono text-[12px] text-[#525866] tabular-nums">
+                        <div className="font-medium text-foreground truncate">{entry.product.name}</div>
+                        <div className="font-mono text-xs text-muted-foreground tabular-nums">
                           {formatMoney(entry.product.rentalPrice)} × {entry.quantity}
                         </div>
                       </div>
@@ -298,11 +298,11 @@ export function ExclusivesCatalogPanel({
                           type="button"
                           aria-label="Decrease quantity" disabled={submitting}
                           onClick={() => adjustQty(entry.product.id, -1)}
-                          className="h-11 w-11 rounded-[8px] border border-[#E5E7EB] flex items-center justify-center hover:bg-[#F6F7F9] cursor-pointer"
+                          className="h-11 w-11 rounded-md border border-border flex items-center justify-center hover:bg-background cursor-pointer"
                         >
                           <Minus className="w-3 h-3" />
                         </UiButton>
-                        <span className="w-6 text-center font-mono text-[12px] tabular-nums">
+                        <span className="w-6 text-center font-mono text-xs tabular-nums">
                           {entry.quantity}
                         </span>
                         <UiButton variant="ghost" size="icon"
@@ -310,7 +310,7 @@ export function ExclusivesCatalogPanel({
                           aria-label="Increase quantity"
                           disabled={submitting || itemCount >= 20 || entry.quantity >= (availabilityMap.get(entry.product.id) ?? 0)}
                           onClick={() => adjustQty(entry.product.id, 1)}
-                          className="h-11 w-11 rounded-[8px] border border-[#E5E7EB] flex items-center justify-center hover:bg-[#F6F7F9] cursor-pointer"
+                          className="h-11 w-11 rounded-md border border-border flex items-center justify-center hover:bg-background cursor-pointer"
                         >
                           <Plus className="w-3 h-3" />
                         </UiButton>
@@ -318,7 +318,7 @@ export function ExclusivesCatalogPanel({
                           type="button"
                           aria-label="Remove item" disabled={submitting}
                           onClick={() => adjustQty(entry.product.id, -entry.quantity)}
-                          className="h-11 w-11 rounded-[8px] flex items-center justify-center text-[#5B6270] hover:text-[#DC2626] cursor-pointer"
+                          className="h-11 w-11 rounded-md flex items-center justify-center text-subtle hover:text-danger cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </UiButton>
@@ -328,22 +328,22 @@ export function ExclusivesCatalogPanel({
                 ))}</AnimatePresence>
               </div>
 
-              <div className="border-t border-[#E5E7EB] pt-4 space-y-2 text-[13px]">
-                <div className="flex justify-between text-[#525866]">
+              <div className="border-t border-border pt-4 space-y-2 text-sm">
+                <div className="flex justify-between text-muted-foreground">
                   <span>Rental subtotal</span>
-                  <span className="font-mono tabular-nums text-[#111315]">
+                  <span className="font-mono tabular-nums text-foreground">
                     {formatMoney(subtotal)}
                   </span>
                 </div>
-                <div className="flex justify-between text-[#525866]">
+                <div className="flex justify-between text-muted-foreground">
                   <span>Refundable security deposit (20%)</span>
-                  <span className="font-mono tabular-nums text-[#111315]">
+                  <span className="font-mono tabular-nums text-foreground">
                     {formatMoney(depositAmount)}
                   </span>
                 </div>
-                <div className="flex justify-between font-semibold text-[#111315] pt-2 border-t border-[#F2F4F7]">
+                <div className="flex justify-between font-semibold text-foreground pt-2 border-t border-secondary">
                   <span>Total commitment</span>
-                  <span className="font-mono text-[16px] tabular-nums">
+                  <span className="font-mono text-base tabular-nums">
                     {formatMoney(totalPayable)}
                   </span>
                 </div>
@@ -369,11 +369,11 @@ export function ExclusivesCatalogPanel({
           subtitle="Track logistics dispatch and confirm equipment condition on stand arrival."
         />
         {myOrders.length === 0 ? (
-          <div className="py-6 text-center text-[13px] text-[#525866]">
+          <div className="py-6 text-center text-sm text-muted-foreground">
             No equipment rental orders placed for this exhibition yet.
           </div>
         ) : (
-          <div className="divide-y divide-[#F2F4F7] text-[13px]">
+          <div className="divide-y divide-secondary text-sm">
             {myOrders.map((ord) => (
               <MovingRow as="div" key={ord.id}>
                 <div
@@ -381,26 +381,26 @@ export function ExclusivesCatalogPanel({
                 >
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono font-semibold text-[#111315]">{ord.orderNumber}</span>
+                      <span className="font-mono font-semibold text-foreground">{ord.orderNumber}</span>
                       {ord.packageName && (
-                        <span className="text-[12px] text-[#525866]">· {ord.packageName}</span>
+                        <span className="text-xs text-muted-foreground">· {ord.packageName}</span>
                       )}
-                      <span className="text-[12px] text-[#5B6270] tabular-nums">
+                      <span className="text-xs text-subtle tabular-nums">
                         · Stand {ord.standNumber} · {formatDateRange(ord.startDate, ord.endDate)}
                       </span>
                     </div>
-                    <div className="text-[13px] text-[#525866]">{ord.itemSummary}</div>
+                    <div className="text-sm text-muted-foreground">{ord.itemSummary}</div>
                     {ord.conditionNotes && (
-                      <div className="text-[12px] text-[#5B6270]">Condition: {ord.conditionNotes}</div>
+                      <div className="text-xs text-subtle">Condition: {ord.conditionNotes}</div>
                     )}
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
                     <div className="text-right">
-                      <div className="font-mono font-semibold text-[#111315] tabular-nums">
+                      <div className="font-mono font-semibold text-foreground tabular-nums">
                         {formatMoney(ord.totalAmount)}
                       </div>
-                      <div className="text-[12px] text-[#5B6270] tabular-nums">
+                      <div className="text-xs text-subtle tabular-nums">
                         incl. {formatMoney(ord.depositAmount)} deposit
                       </div>
                     </div>

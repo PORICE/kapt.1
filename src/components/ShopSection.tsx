@@ -41,9 +41,9 @@ export function ShopSection({title, path, children, wide = false}: {
         </a>
         {!(edges.start && edges.end) && <div className="hidden gap-2 sm:flex">
           <Button variant="outline" size="icon" className="rounded-full" aria-label={'Previous '+title}
-            aria-controls={id} disabled={edges.start} onClick={()=>move(-1)}><ChevronLeft size={18}/></Button>
+            aria-controls={id} disabled={edges.start} onClick={()=>move(-1)}><ChevronLeft size={20}/></Button>
           <Button variant="outline" size="icon" className="rounded-full" aria-label={'Next '+title}
-            aria-controls={id} disabled={edges.end} onClick={()=>move(1)}><ChevronRight size={18}/></Button>
+            aria-controls={id} disabled={edges.end} onClick={()=>move(1)}><ChevronRight size={20}/></Button>
         </div>}
       </div>
     </div>

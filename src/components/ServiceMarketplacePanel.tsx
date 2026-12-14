@@ -34,9 +34,9 @@ import {
 } from '../firebase/marketplaceService';
 import type { ServiceCategory, ServiceListing, ServiceQuoteRequest } from '../firebase/marketplaceService';
 
-const fieldClass = 'min-h-11 w-full rounded-[10px] border border-[#E5E7EB] bg-white px-4 py-2 text-[14px] font-normal text-[#111315]';
-const labelClass = 'grid min-w-0 gap-2 text-sm font-medium text-[#525866]';
-const mutedClass = 'text-[13px] text-[#525866]';
+const fieldClass = 'min-h-11 w-full rounded-lg border border-border bg-card px-4 py-2 text-sm font-normal text-foreground';
+const labelClass = 'grid min-w-0 gap-2 text-sm font-medium text-muted-foreground';
+const mutedClass = 'text-sm text-muted-foreground';
 
 type Feed<T> = { state: 'loading' } | { state: 'error'; message: string; retry: () => void } | { state: 'ready'; records: T[] };
 
@@ -90,8 +90,8 @@ function useMarketplaceWrite() {
   }
 
   const notice = feedback && (
-    <p role={feedback.error ? 'alert' : 'status'} className={`flex items-start gap-2 rounded-xl p-4 text-sm ${feedback.error ? 'bg-[#FEE4E2] text-[#B42318]' : 'bg-[#DCFCE7] text-[#166534]'}`}>
-      {feedback.error ? <AlertTriangle size={18} aria-hidden /> : <CheckCircle2 size={18} aria-hidden />}
+    <p role={feedback.error ? 'alert' : 'status'} className={`flex items-start gap-2 rounded-xl p-4 text-sm ${feedback.error ? 'bg-danger-soft text-danger' : 'bg-success-soft text-success'}`}>
+      {feedback.error ? <AlertTriangle size={20} aria-hidden /> : <CheckCircle2 size={20} aria-hidden />}
       {feedback.message}
     </p>
   );
@@ -135,10 +135,10 @@ function QuoteRequestList({
           {visible=><ul className="grid gap-4">
           {visible.map((request) => (
             <MovingRow as="li" key={request.id}>
-              <li className="min-w-0 space-y-4 rounded-[14px] border border-[#E5E7EB] p-4">
+              <li className="min-w-0 space-y-4 rounded-xl border border-border p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h4 className="text-lg font-semibold text-[#111315]">{request.serviceTitle}</h4>
+                    <h4 className="text-lg font-semibold text-foreground">{request.serviceTitle}</h4>
                     <p className={mutedClass}>{request.providerName} · {request.companyName} · {request.exhibitionName}</p>
                   </div>
                   <SemanticStatus
@@ -146,12 +146,12 @@ function QuoteRequestList({
                     label={request.status === 'Requested' ? 'Awaiting provider quote' : request.status === 'Quoted' ? (providerView ? 'Quote sent' : 'Quote received') : 'Withdrawn'}
                   />
                 </div>
-                <p className="whitespace-pre-wrap break-words text-sm text-[#525866]">{request.details}</p>
+                <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{request.details}</p>
                 {request.quote && (
-                  <div className="rounded-xl bg-[#F6F7F9] p-4 text-sm">
+                  <div className="rounded-xl bg-background p-4 text-sm">
                     <p className={mutedClass}>Quoted amount</p>
                     <p className="text-2xl font-semibold tabular-nums tracking-tight">{formatMoneyCode(request.quote.amount, request.quote.currency)}</p>
-                    <p className="mt-4 border-t border-[#E5E7EB] pt-4 whitespace-pre-wrap break-words text-[#525866]">{request.quote.terms}</p>
+                    <p className="mt-4 border-t border-border pt-4 whitespace-pre-wrap break-words text-muted-foreground">{request.quote.terms}</p>
                   </div>
                 )}
                 {request.status === 'Requested' && action?.(request)}
@@ -196,7 +196,7 @@ function RequestEditor({ listing, initial, onDraft, onSend, busy, onCancel }: {
     onDraft(next.length || note ? JSON.stringify({selected:next,notes:note}) : '')
   }
   return (
-    <form data-reveal="" className="space-y-4 rounded-[14px] bg-background p-4" onSubmit={async event=>{
+    <form data-reveal="" className="space-y-4 rounded-xl bg-background p-4" onSubmit={async event=>{
       event.preventDefault()
       if (pending) return
       if (!selected.length) return setError('Select at least one service.')
@@ -384,17 +384,17 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
       {notice}
       <QuoteRequestList providerView feed={requests} empty="No service quote requests yet. Ensure your provider profile and listings are published." action={(request) => (
         selected === request.id ? (
-          <form data-reveal="" className="max-w-xl space-y-4 rounded-[14px] bg-[#F6F7F9] p-4" onSubmit={(event) => void sendQuote(event, request)}>
+          <form data-reveal="" className="max-w-xl space-y-4 rounded-xl bg-background p-4" onSubmit={(event) => void sendQuote(event, request)}>
             {draft.notice(request.id,()=>setSelected(undefined))}
             <div className="grid gap-2 sm:grid-cols-2">
-              <label className={labelClass}><span>Quote amount <span aria-hidden="true" className="text-[#B42318]">*</span></span>
+              <label className={labelClass}><span>Quote amount <span aria-hidden="true" className="text-danger">*</span></span>
                 <Input value={draft.field(request.id)[0]?.amount ?? ''} onChange={event => editDraft(request.id, 'amount', event.target.value)} name="amount" type="number" className={fieldClass} required min="0.01" max="1000000000" step="0.01" />
               </label>
-              <label className={labelClass}><span>Currency <span aria-hidden="true" className="text-[#B42318]">*</span></span>
+              <label className={labelClass}><span>Currency <span aria-hidden="true" className="text-danger">*</span></span>
                 <Input value={draft.field(request.id)[0]?.currency ?? ''} onChange={event => editDraft(request.id, 'currency', event.target.value)} name="currency" className={fieldClass} required pattern="[A-Za-z]{3}" maxLength={3} placeholder="KES" />
               </label>
             </div>
-            <label className={labelClass}><span>Scope and terms <span aria-hidden="true" className="text-[#B42318]">*</span></span>
+            <label className={labelClass}><span>Scope and terms <span aria-hidden="true" className="text-danger">*</span></span>
               <Textarea value={draft.field(request.id)[0]?.terms ?? ''} onChange={event => editDraft(request.id, 'terms', event.target.value)} name="terms" className={fieldClass} required minLength={10} maxLength={2000} rows={4} />
             </label>
             <div className="flex flex-wrap gap-2">
@@ -476,16 +476,16 @@ export function AdminServiceMarketplace() {
           {notice}
           <form key={editing?.id ?? 'new'} onSubmit={(event) => void saveListing(event)} className="space-y-2">
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className={labelClass}><span>Service title <span aria-hidden="true" className="text-[#B42318]">*</span></span>
+              <label className={labelClass}><span>Service title <span aria-hidden="true" className="text-danger">*</span></span>
                 <Input name="title" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.title} />
               </label>
-              <label className={labelClass}><span>Provider name <span aria-hidden="true" className="text-[#B42318]">*</span></span>
+              <label className={labelClass}><span>Provider name <span aria-hidden="true" className="text-danger">*</span></span>
                 <Input name="providerName" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.providerName} />
               </label>
             </div>
             {!editing && (
               <div className={labelClass}>
-                <span>Provider account <span aria-hidden="true" className="text-[#B42318]">*</span></span>
+                <span>Provider account <span aria-hidden="true" className="text-danger">*</span></span>
                 <input type="hidden" name="providerUid" value={providerUid} />
                 <ChoicePicker label="Select a verified partner" value={providerUid} onChange={setProviderUid}
                   options={providers.map(provider => ({ value: provider.uid, label: [provider.organisationName, provider.displayName].filter(Boolean).join(' · ') }))} />
@@ -497,7 +497,7 @@ export function AdminServiceMarketplace() {
                 <Skeleton className="h-11 w-full" />
               </div>
             )}
-            {!editing && providerFeed.state === 'error' && <p role="alert" className="text-sm text-[#B42318]">Could not load provider accounts.</p>}
+            {!editing && providerFeed.state === 'error' && <p role="alert" className="text-sm text-danger">Could not load provider accounts.</p>}
             {!editing && providerFeed.state === 'ready' && !providers.length && (
               <p className={mutedClass}>A verified provider is required. Verify a partner in Accounts before adding a listing.</p>
             )}
@@ -505,11 +505,11 @@ export function AdminServiceMarketplace() {
               <label className={labelClass}>Category
                 <select name="category" className={fieldClass} defaultValue={editing?.category}><CategoryOptions /></select>
               </label>
-              <label className={labelClass}><span>Service location <span aria-hidden="true" className="text-[#B42318]">*</span></span>
+              <label className={labelClass}><span>Service location <span aria-hidden="true" className="text-danger">*</span></span>
                 <Input name="location" className={fieldClass} required minLength={2} maxLength={160} defaultValue={editing?.location} />
               </label>
             </div>
-            <label className={labelClass}><span>Description <span aria-hidden="true" className="text-[#B42318]">*</span></span>
+            <label className={labelClass}><span>Description <span aria-hidden="true" className="text-danger">*</span></span>
               <Textarea name="description" className={fieldClass} required minLength={10} maxLength={1000} rows={3} defaultValue={editing?.description} />
             </label>
             <label className="flex items-center gap-2 text-sm">
@@ -544,7 +544,7 @@ export function AdminServiceMarketplace() {
         {!formOpen && notice}
         <FeedContents feed={listings} label="listings" empty="No services have been added yet.">
           {(records) => (
-            <ul className="divide-y divide-[#E5E7EB]">
+            <ul className="divide-y divide-border">
               {[...records].sort((a, b) => a.title.localeCompare(b.title)).map((listing) => (
                 <MovingRow as="li" key={listing.id}>
                   <li className="flex flex-wrap items-center justify-between gap-2 py-4">

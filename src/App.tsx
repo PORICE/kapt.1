@@ -1,19 +1,21 @@
-import { NavigationIcon } from './components/NavigationIcon'
+import { Sun, Moon } from 'lucide-react'
+import { light, dark, variables } from './design-system/tokens'
+
 import { ChevronsUpDown, UserRoundCog } from 'lucide-react'
 import {WorkspaceSearch} from './components/WorkspaceSearch'
 import { MorphIcon } from './components/motion/MorphIcon'
 import { Indicator } from '@/components/motion/Indicator'
 import { MotionProvider } from './components/motion/MotionProvider'
 import { Button as UiButton } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
+
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import React, { useEffect, useRef, useState } from 'react';
 import { HelpCircle, PanelLeftClose, PanelLeftOpen, Menu, X, LayoutDashboard, Store, CalendarDays, Users, FileText, Wallet, ListChecks, Hammer, ChartColumn, Mail, Briefcase, Package, Contact, Bell, ShieldCheck } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider, DemoRole, useAuth } from './firebase/authContext';
 import { seedFullDemoSuite } from './firebase/phase3Service';
-import { KaptLogo, Button, SemanticStatus, Skeleton, SurfaceCard } from './design-system/components/Primitives';
-import { WorkspaceSkeleton, ListSkeleton } from './components/Skeletons';
+import { KaptLogo, Button, Skeleton } from './design-system/components/Primitives';
+import { WorkspaceSkeleton } from './components/Skeletons';
 import { ToolkitProvider, notify } from './design-system/components/Feedback';
 import { AccountMenu } from './components/AccountMenu';
 import { PublicCalendarPage } from './pages/PublicCalendarPage';
@@ -28,15 +30,10 @@ import { LegalAcceptancePanel } from './components/LegalAcceptancePanel';
 import { getPublishedLegalVersions } from './firebase/legalService';
 import { getErrorMessage } from './utils/errors';
 
-const ComponentLab = React.lazy(() => import('./components/ComponentLab'))
 const RoleWorkspacePage = React.lazy(() => import('./pages/RoleWorkspacePage').then(m => ({ default: m.RoleWorkspacePage })))
 const SuperAdminPage = React.lazy(() => import('./pages/SuperAdminPage').then(m => ({ default: m.SuperAdminPage })))
 const OnboardingView = React.lazy(() => import('./pages/OnboardingView').then(m => ({ default: m.OnboardingView })))
-const FoundationsSection = React.lazy(() => import('./sections/DesignSystemSections').then(m => ({ default: m.FoundationsSection })))
-const TypographyAndSpatialSection = React.lazy(() => import('./sections/DesignSystemSections').then(m => ({ default: m.TypographyAndSpatialSection })))
-const SignatureDataVizSection = React.lazy(() => import('./sections/DesignSystemSections').then(m => ({ default: m.SignatureDataVizSection })))
-const ComponentsAndTablesSection = React.lazy(() => import('./sections/DesignSystemSections').then(m => ({ default: m.ComponentsAndTablesSection })))
-const RoleBlueprintsSection = React.lazy(() => import('./sections/RoleBlueprintsSection').then(m => ({ default: m.RoleBlueprintsSection })))
+const DesignSystemReference = React.lazy(() => import('./sections/DesignSystemSections'))
 
 type AppPage = 'calendar' | 'workspace' | 'onboarding' | 'admin' | 'design-system';
 
@@ -151,6 +148,13 @@ function writeBooleanStorage(key: string, value: boolean) {
 }
 
 function KaptAppShell() {
+  const [night, setNight] = useState(() => readBooleanStorage('kapt-night'))
+  React.useLayoutEffect(() => {
+    const root = document.documentElement
+    Object.entries(variables(night ? dark : light)).forEach(([key, value]) => root.style.setProperty(key, String(value)))
+    root.classList.toggle('dark', night)
+    writeBooleanStorage('kapt-night', night)
+  }, [night])
   const {
     user,
     profile,
@@ -440,14 +444,15 @@ function KaptAppShell() {
       ];
     const groups = effectiveRole === 'exhibitor' ? exhibitorDesktopGroups : desktopGroups;
     return <React.Fragment>
+      <div className="rail-head">
       {(!compact || isSuperAdmin) && <div className={`flex shrink-0 items-center justify-between px-2 ${compact ? 'pb-1' : 'h-16 border-b border-white/15'}`}>
         {isSuperAdmin ? (
-          <label className="relative flex h-11 min-w-0 flex-1 items-center justify-center rounded-full text-white hover:bg-white/10 focus-within:ring-2 focus-within:ring-white"
+          <label className="relative flex h-11 min-w-0 flex-1 items-center justify-center rounded-full text-foreground hover:bg-secondary focus-within:ring-2 focus-within:ring-ring"
             title={compact ? 'Switch role view' : undefined}>
             {compact && <UserRoundCog size={20} aria-hidden="true" />}
             <select
               aria-label="Switch role view"
-              className={`h-11 w-full cursor-pointer appearance-none border-0 bg-transparent text-sm font-semibold text-white [color-scheme:dark] ${compact ? 'absolute inset-0 opacity-0' : 'truncate pl-3 pr-8'}`}
+              className={`h-11 w-full cursor-pointer appearance-none border-0 bg-transparent text-sm font-semibold text-foreground  ${compact ? 'absolute inset-0 opacity-0' : 'truncate pl-3 pr-8'}`}
               value={demoRole}
               onChange={event => {
                 if (mobile) drawer.current?.close();
@@ -455,17 +460,22 @@ function KaptAppShell() {
               }}
             >
               {ROLE_SWITCHER_OPTIONS.map(option => (
-                <option key={option.id} value={option.id} className="bg-black text-white">{option.label}</option>
+                <option key={option.id} value={option.id} className="bg-card text-foreground">{option.label}</option>
               ))}
             </select>
             {!compact && <ChevronsUpDown className="pointer-events-none absolute right-3" size={16} aria-hidden="true" />}
           </label>
-        ) : <span className="pl-2 font-display text-xl font-bold tracking-tight">KAPT</span>}
-        {mobile && <UiButton variant="ghost" size="icon" aria-label="Close navigation" className="inline-flex h-11 w-11 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" onClick={() => drawer.current?.close()}><X size={20} aria-hidden="true" /></UiButton>}
+        ) : <span className="pl-2 font-display text-xl font-semibold tracking-tight">KAPT</span>}
+        {mobile && <UiButton variant="ghost" size="icon" aria-label="Close navigation" className="inline-flex h-11 w-11 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => drawer.current?.close()}><X size={20} aria-hidden="true" /></UiButton>}
       </div>}
-      {!mobile && <div className="flex justify-center px-2">{workspaceSearch}</div>}
+
+      {!mobile && desktopView && <div className="rail-theme">
+        <UiButton variant="ghost" size="icon" aria-label="Use light theme" aria-pressed={!night} onClick={()=>setNight(false)}><Sun size={20}/></UiButton>
+        <UiButton variant="ghost" size="icon" aria-label="Use dark theme" aria-pressed={night} onClick={()=>setNight(true)}><Moon size={20}/></UiButton>
+      </div>}
+      </div>
       <nav aria-label="Dashboard modules" className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain p-2 ${compact ? '[scrollbar-width:none]' : '[scrollbar-width:thin]'}`}>
-        {!compact && <p className="shrink-0 px-3 py-2 text-xs font-semibold text-white capitalize">{effectiveRole === 'super_admin' ? 'Super Admin' : effectiveRole} workspace</p>}
+        {!compact && <p className="shrink-0 px-3 py-2 text-xs font-semibold text-foreground capitalize">{effectiveRole === 'super_admin' ? 'Super Admin' : effectiveRole} workspace</p>}
         {groups.map(([label, ids]) => {
           const renderItems = ids.map(id => {
             const item = roleNavItems.find(entry => entry.id === id);
@@ -473,20 +483,20 @@ function KaptAppShell() {
             const Icon = moduleIcons[id] ?? FileText;
             const control = <UiButton variant="plain" size="custom" key={id} aria-label={item.label}
               aria-current={item.active ? 'page' : undefined} onClick={() => { item.onClick(); drawer.current?.close(); }}
-              className={`flex min-h-7 w-full shrink basis-11 items-center gap-2 rounded-full px-3 text-left text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${compact ? 'justify-center' : 'justify-start'} ${item.active ? 'relative isolate font-semibold text-white' : 'text-white hover:bg-white/10'}`}>
-              {item.active && <Indicator group={mobile ? "mobile-nav" : "desktop-nav"} className="bg-white/20" />}
-              <NavigationIcon icon={Icon} active={item.active} />{!compact && item.label}
+              className={`flex min-h-7 w-full shrink basis-11 items-center gap-2 rounded-full px-3 text-left text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${compact ? 'justify-center' : 'justify-start'} ${item.active ? 'relative isolate font-medium text-card' : 'text-foreground hover:bg-secondary'}`}>
+              {item.active && <Indicator group={mobile ? "mobile-nav" : "desktop-nav"} className="bg-foreground" />}
+              <Icon size={20} aria-hidden />{!compact && item.label}
             </UiButton>;
             return compact ? <Tooltip key={id}><TooltipTrigger asChild>{control}</TooltipTrigger><TooltipContent side="right">{item.label}</TooltipContent></Tooltip> : control;
           });
 
           return <React.Fragment key={label}>
-            {label && !compact && <p className="shrink-0 px-3 pb-1 pt-2 text-[11px] uppercase tracking-wider font-semibold text-white/65">{label}</p>}
+            {label && !compact && <p className="shrink-0 px-3 pb-1 pt-2 text-xs uppercase tracking-wider font-semibold text-foreground/65">{label}</p>}
             {renderItems}
           </React.Fragment>;
         })}
       </nav>
-      <Separator className="mx-3 w-auto! bg-white/20!" />
+      <div className="rail-foot flex flex-col">
       {activePage === 'workspace' && (profile || isSuperAdmin || demoRole !== 'default') && (
         <div className="shrink-0 px-2 pt-1">
           <UiButton variant="plain" size="custom"
@@ -499,27 +509,28 @@ function KaptAppShell() {
               if (mobile) drawer.current?.close();
               setSupportOpen(true);
             }}
-            className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-medium text-white hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white cursor-pointer ${compact ? 'justify-center' : 'justify-start'}`}
+            className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-medium text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${compact ? 'justify-center' : 'justify-start'}`}
           >
-            <HelpCircle size={18} aria-hidden="true" />
+            <HelpCircle size={20} aria-hidden="true" />
             {!compact && 'Help & Support'}
           </UiButton>
         </div>
       )}
-      {!mobile && accountMenu && <div className="flex justify-center px-2 py-1">{accountMenu}</div>}
+
       {!mobile && <UiButton variant="plain" size="custom" data-compact-label={compact ? "Expand sidebar" : undefined} aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => tablet ? setTabletExpanded(compact) : setCollapsed(!compact)}
-        className="mx-2 flex min-h-11 items-center justify-center gap-2 rounded-full text-xs text-white hover:bg-white/10">
+        className="mx-2 flex min-h-11 items-center justify-center gap-2 rounded-full text-xs text-foreground hover:bg-secondary">
         <MorphIcon active={compact} first={PanelLeftClose} second={PanelLeftOpen} />{!compact && "Collapse sidebar"}
       </UiButton>}
+      </div>
     </React.Fragment>;
   }
 
   const roleLabel = effectiveRole ? ROLE_LABELS[effectiveRole] ?? effectiveRole : 'My account';
 
-  const workspaceSearch = inRoleDashboard && <WorkspaceSearch expanded={desktopView && !compactSidebar} key={effectiveRole} items={roleNavItems}
+  const workspaceSearch = inRoleDashboard && <WorkspaceSearch expanded={false} key={effectiveRole} items={roleNavItems}
               help={activePage==='workspace' ? ()=>setSupportOpen(true):undefined}/>;
   const accountMenu = user && <AccountMenu
-    compact={inRoleDashboard && desktopView && compactSidebar}
+    compact={!desktopView}
     dashboard={inRoleDashboard}
     onReviewTerms={needsLegalAcceptance ? () => setLegalPanelOpen(true) : undefined}
     name={user.displayName || user.email || 'KAPT user'}
@@ -542,33 +553,46 @@ function KaptAppShell() {
   />;
 
   return (
-    <div className={`kapt-shell min-h-screen bg-[#F6F7F9] text-[#111315] flex flex-col ${inRoleDashboard ? (compactSidebar ? 'dock-compact' : 'dock-expanded') : ''}`}>
+    <div className={`kapt-shell min-h-screen bg-background text-foreground flex flex-col ${inRoleDashboard ? (compactSidebar ? 'dock-compact' : 'dock-expanded') : ''}`}>
       {/* Skip to content */}
       <a
         href="#kapt-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:z-[130] focus:m-4 focus:rounded-[10px] focus:border focus:border-[#E5E7EB] focus:bg-white focus:px-4 focus:py-2 focus:text-[13px] focus:font-medium focus:text-[#111315] focus:shadow-[0_4px_16px_rgba(17,19,21,0.12)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:z-[130] focus:m-4 focus:rounded-lg focus:border focus:border-border focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-none"
       >
         Skip to content
       </a>
 
-      {inRoleDashboard && <aside className={`kapt-dock fixed inset-y-4 left-4 z-40 hidden flex-col rounded-[30px] bg-black py-2 text-white shadow-xl md:flex w-(--dock-width)`}>
+      {inRoleDashboard && <aside className={`kapt-dock fixed inset-y-4 left-4 z-40 hidden flex-col rounded-full bg-card py-2 text-foreground md:flex w-(--dock-width)`}>
           {sidebarContents(compactSidebar, false)}
         </aside>}
       {inRoleDashboard && (
         <dialog ref={drawer} aria-label="Dashboard navigation" onClick={event => { if (event.target === event.currentTarget) drawer.current?.close(); }}
-          className="kapt-dock fixed inset-y-3 left-3 m-0 h-[calc(100dvh-1.5rem)] max-h-none w-72 max-w-[85vw] rounded-[30px] border-0 bg-black p-0 text-white backdrop:bg-black/35">
+          className="kapt-dock fixed inset-y-3 left-3 m-0 h-[calc(100dvh-1.5rem)] max-h-none w-72 max-w-[85vw] rounded-2xl border-0 bg-card p-0 text-foreground backdrop:bg-black/35">
           <div className="flex h-full flex-col">{sidebarContents(false, true)}</div>
         </dialog>
       )}
       {/* Single 3-zone Top Bar: swaps seamlessly between Role Dashboard Navigation and Public Visitor Calendar */}
-      {(!inRoleDashboard || !desktopView) && <header className="w-full bg-white/95 backdrop-blur-md border-b border-[#E5E7EB]/80 sticky top-0 z-30">
+      <header className="kapt-topbar w-full sticky top-0 z-30">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
-          {inRoleDashboard && <UiButton variant="ghost" size="icon" aria-label="Open navigation" aria-haspopup="dialog" className="inline-flex h-11 w-11 items-center justify-center rounded-lg border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] md:hidden" onClick={() => drawer.current?.showModal()}><Menu size={18} aria-hidden="true" /></UiButton>}
+          {inRoleDashboard && desktopView && <KaptLogo />}
+          {inRoleDashboard && <nav aria-label="Workspace shortcuts" className="workspace-shortcuts">
+            {roleNavItems.filter((item,index)=>index<4 || item.active).map(item=>{
+              const Icon=moduleIcons[item.id] ?? FileText;
+              return <UiButton variant="plain" size="custom" key={item.id}
+                aria-label={`Go to ${item.label}`} aria-current={item.active?'page':undefined}
+                onClick={item.onClick}>
+                <Icon size={20} className="md:hidden" aria-hidden/>
+                <span className="hidden md:inline">{item.label}</span>
+              </UiButton>
+            })}
+            <UiButton variant="ghost" size="icon" className="md:hidden" aria-label="More modules" onClick={()=>drawer.current?.showModal()}><Menu size={20}/></UiButton>
+          </nav>}
+          {inRoleDashboard && <UiButton variant="ghost" size="icon" aria-label="Open navigation" aria-haspopup="dialog" className="inline-flex h-11 w-11 items-center justify-center rounded-lg border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden" onClick={() => drawer.current?.showModal()}><Menu size={20} aria-hidden="true" /></UiButton>}
           {inRoleDashboard && <span className="min-w-0 flex-1 truncate text-sm font-semibold md:hidden">{roleNavItems.find(item => item.active)?.label}</span>}
           {!inRoleDashboard && <a
             href="#top"
             onClick={handleLogoClick}
-            className="inline-flex min-h-11 items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] rounded-lg shrink-0"
+            className="inline-flex min-h-11 items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg shrink-0"
           >
             <KaptLogo
               variant={inRoleDashboard && activePage === 'admin' ? 'admin' : 'default'}
@@ -584,10 +608,10 @@ function KaptAppShell() {
                 key={item.id}
                 type="button"
                 onClick={item.onClick}
-                className={`inline-flex min-h-11 items-center px-4 rounded-[10px] text-[13px] font-medium whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
+                className={`inline-flex min-h-11 items-center px-4 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   item.active
-                    ? 'bg-[#111315] text-white'
-                    : 'text-[#525866] hover:text-[#111315] hover:bg-[#F2F4F7]'
+                    ? 'bg-foreground text-inverse'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
                 }`}
               >
                 {item.label}
@@ -596,6 +620,9 @@ function KaptAppShell() {
           </nav>}
 
           <div className="flex items-center gap-2 shrink-0">
+            {(!inRoleDashboard || !desktopView) && (<UiButton variant="ghost" size="icon" aria-label="Use dark theme" aria-pressed={night} onClick={()=>setNight(!night)}>
+              {night ? <Moon size={20}/> : <Sun size={20}/>}
+            </UiButton>)}
             {workspaceSearch}
             {!authReady ? (
               <div role="status" aria-label="Checking session…">
@@ -613,7 +640,7 @@ function KaptAppShell() {
                     aria-label="Switch role view"
                     value={activePage === 'design-system' ? 'design-system' : demoRole}
                     onChange={(event) => handleRoleSelectChange(event.target.value)}
-                    className="hidden md:inline-flex min-h-11 items-center px-2 rounded-[9px] border border-[#E5E7EB] bg-[#F6F7F9] text-[12px] font-medium text-[#111315] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+                    className="hidden md:inline-flex min-h-11 items-center px-2 rounded-md border border-border bg-background text-xs font-medium text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {ROLE_SWITCHER_OPTIONS.map((option) => (
                       <option key={option.id} value={option.id}>
@@ -630,14 +657,14 @@ function KaptAppShell() {
 
         {/* Mobile nav strip */}
         {roleNavItems.length > 0 && !inRoleDashboard && (
-          <div className="md:hidden border-t border-[#F2F4F7] px-4 py-2 flex items-center gap-2 overflow-x-auto">
+          <div className="md:hidden border-t border-secondary px-4 py-2 flex items-center gap-2 overflow-x-auto">
             {roleNavItems.map((item) => (
               <UiButton variant="plain" size="custom"
                 key={item.id}
                 type="button"
                 onClick={item.onClick}
-                className={`inline-flex min-h-11 items-center px-3 rounded-[8px] text-[12px] font-medium whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] ${
-                  item.active ? 'bg-[#111315] text-white' : 'text-[#525866]'
+                className={`inline-flex min-h-11 items-center px-3 rounded-md text-xs font-medium whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  item.active ? 'bg-foreground text-inverse' : 'text-muted-foreground'
                 }`}
               >
                 {item.label}
@@ -645,7 +672,7 @@ function KaptAppShell() {
             ))}
           </div>
         )}
-      </header>}
+      </header>
 
       <main
         data-dashboard={inRoleDashboard || undefined}
@@ -709,78 +736,12 @@ function KaptAppShell() {
           />
         )}
 
-        {activePage === 'design-system' && (
-          <div className="space-y-6">
-            <section
-              aria-labelledby="design-system-reference-title"
-              className="rounded-[20px] border border-[#E5E7EB] bg-white p-6 shadow-[0_1px_2px_rgba(17,19,21,0.03)] sm:p-8"
-            >
-              <p className="text-[12px] font-semibold uppercase tracking-wide text-[#525866]">
-                Reference only · not production
-              </p>
-              <h1
-                id="design-system-reference-title"
-                className="font-display text-[28px] font-semibold tracking-[-0.025em] text-[#111315] mt-1"
-              >
-                Design system reference
-              </h1>
-              <p className="mt-2 max-w-3xl text-[14px] leading-relaxed text-[#525866]">
-                This page documents KAPT’s tokens, components, data visualisation, and role blueprints
-                for product teams. It is <strong className="font-semibold text-[#111315]">not</strong> a
-                production workspace, customer-data view, or operational dashboard. Example names, KPIs,
-                counts, statuses, dates, and chart data are{' '}
-                <strong className="font-semibold text-[#111315]">illustrative sample content</strong>;
-                embedded controls demonstrate component behaviour only.
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <span className="rounded-full border border-[#E5E7EB] bg-[#F6F7F9] px-2 py-1 text-[12px] font-medium text-[#525866]">
-                  Sample data
-                </span>
-                <span className="rounded-full border border-[#E5E7EB] bg-[#F6F7F9] px-2 py-1 text-[12px] font-medium text-[#525866]">
-                  No production writes
-                </span>
-                <span className="rounded-full border border-[#E5E7EB] bg-[#F6F7F9] px-2 py-1 text-[12px] font-medium text-[#525866]">
-                  Reference only
-                </span>
-              </div>
-            </section>
-
-            <SurfaceCard className="space-y-4">
-              <h2 className="text-xl font-semibold">Workspace patterns</h2>
-              <div className="grid gap-6 md:grid-cols-2">
-                <div className="space-y-2 text-sm text-[#525866]">
-                  <p>Navigation uses a 232px expanded sidebar, a 64px floating rail on tablets and a drawer on phones. Keep the current page visible.</p>
-                  <p>Use 44px controls, 16px phone inputs, 16px legal copy and 14px table rows. Pair statuses with text and icons.</p>
-                  <p>Show feedback beside the affected content. Keep retry actions local and use a labelled restricted state for unavailable views.</p>
-                  <p>Use 150–240ms transitions and respect reduced motion. Dialogs restore keyboard focus when dismissed.</p>
-                </div>
-                <div className="space-y-2 rounded-[14px] border border-[#E5E7EB] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-lg font-semibold">Stand photography</h3>
-                    <SemanticStatus tone="success" label="Quote received" />
-                  </div>
-                  <p className="text-sm text-[#525866]">Sample provider · Nairobi</p>
-                  <div className="rounded-xl bg-[#F6F7F9] p-3">
-                    <p className="text-[13px] text-[#525866]">Quoted amount</p>
-                    <p className="text-2xl font-semibold tabular-nums">KES 45,000</p>
-                    <p className="mt-3 text-sm">Delivery within two days.</p>
-                  </div>
-                </div>
-              </div>
-            </SurfaceCard>
-            <React.Suspense fallback={<ListSkeleton rows={3} label="Loading preview…" />}><ComponentLab /></React.Suspense>
-            <FoundationsSection />
-            <TypographyAndSpatialSection />
-            <SignatureDataVizSection />
-            <ComponentsAndTablesSection />
-            <RoleBlueprintsSection />
-          </div>
-        )}
+        {activePage === 'design-system' && <DesignSystemReference />}
         </React.Suspense>
       </main>
 
-      {!(inRoleDashboard && effectiveRole === 'exhibitor') && <footer className="border-t border-[#E5E7EB]/80 bg-white mt-8">
-        <div className="max-w-[1380px] mx-auto px-4 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[13px] text-[#525866]">
+      {!(inRoleDashboard && effectiveRole === 'exhibitor') && <footer className="border-t border-border/80 bg-card mt-8">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
           <span>kapt. · Everything exhibition. One place.</span>
           <span>Powered by KAPT</span>
         </div>

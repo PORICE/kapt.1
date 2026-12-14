@@ -28,7 +28,7 @@ export function ExclusivesWidget({onBrowse}: {onBrowse: () => void}) {
   <section aria-label="Exclusives marketplace" className="space-y-4">
     <div className="flex items-center justify-between gap-2">
       <h2 className="flex items-center gap-2 font-display font-semibold">
-        <ShoppingBag size={18} aria-hidden="true"/> Exclusives
+        <ShoppingBag size={20} aria-hidden="true"/> Exclusives
       </h2>
       <div className="flex items-center gap-2">
         <div aria-hidden="true" className="flex gap-1">

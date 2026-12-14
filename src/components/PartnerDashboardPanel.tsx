@@ -145,11 +145,11 @@ export function PartnerDashboardPanel({
       <section className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <p className="text-[13px] text-[#525866]">
+            <p className="text-sm text-muted-foreground">
               {providerLabel}
               {myPartners[0]?.serviceLocations && ` · ${myPartners[0].serviceLocations}`}
             </p>
-            <h1 className="font-display text-[30px] font-semibold tracking-[-0.025em] text-[#111315] mt-1">
+            <h1 className="font-display text-3xl font-semibold tracking-[-0.025em] text-foreground mt-1">
               Service quote requests
             </h1>
           </div>
@@ -247,11 +247,11 @@ export function PartnerDashboardPanel({
       {/* Compact Dashboard Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-[13px] text-[#525866]">
+          <p className="text-sm text-muted-foreground">
             {activePartner?.companyName || profile?.organisationName || 'Service provider'}
             {activePartner?.serviceLocations && ` · ${activePartner.serviceLocations}`}
           </p>
-          <h1 className="font-display text-[30px] font-semibold tracking-[-0.025em] text-[#111315] mt-1">
+          <h1 className="font-display text-3xl font-semibold tracking-[-0.025em] text-foreground mt-1">
             {{ overview: 'Overview', enquiries: 'Stand briefs', quotations: 'Stand quotations', projects: 'Projects', commissions: 'Commissions', profile: 'Profile' }[activeTab]}
           </h1>
         </div>
@@ -271,10 +271,10 @@ export function PartnerDashboardPanel({
       {!activePartner && activeTab !== 'profile' && (
         <SurfaceCard className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="text-[14px] font-semibold text-[#111315]">
+            <div className="text-sm font-semibold text-foreground">
               Offer stand construction services
             </div>
-            <div className="text-[12px] text-[#525866] mt-1">
+            <div className="text-xs text-muted-foreground mt-1">
               Add your construction capabilities to respond to stand building enquiries.
             </div>
           </div>
@@ -348,20 +348,20 @@ export function PartnerDashboardPanel({
                 }
               />
               {briefs.length === 0 ? (
-                <div className="py-6 text-[13px] text-[#525866]">
+                <div className="py-6 text-sm text-muted-foreground">
                   No open briefs yet. Keep your service locations and portfolio current while you wait.
                 <Button size="sm" variant="link" onClick={()=>onTabChange('profile')}>Review profile</Button>
                 </div>
               ) : (
-                <div className="divide-y divide-[#F2F4F7] text-[13px]">
+                <div className="divide-y divide-secondary text-sm">
                   {briefs.slice(0, 4).map((b) => (
                     <MovingRow as="div" key={b.id}>
                       <div className="py-4 flex items-center justify-between gap-4">
                         <div className="min-w-0">
-                          <div className="font-semibold text-[#111315] truncate">
+                          <div className="font-semibold text-foreground truncate">
                             {b.companyName} · {b.exhibitionName}
                           </div>
-                          <div className="text-[12px] text-[#525866]">
+                          <div className="text-xs text-muted-foreground">
                             {b.standDimensions} · {b.budgetRange}
                           </div>
                         </div>
@@ -383,11 +383,11 @@ export function PartnerDashboardPanel({
               )}
             </SurfaceCard>
 
-            <SurfaceCard className="lg:col-span-4 space-y-4">
+            <SurfaceCard className="kapt-featured lg:col-span-4 space-y-4">
               <CardHeader title="Active builds" action={
                 <Button variant="secondary" size="sm" onClick={()=>onTabChange('projects')}>Projects <ArrowRight size={16}/></Button>
               }/>
-              <div className="font-display text-[28px] font-semibold tabular-nums">
+              <div className="font-display text-3xl font-semibold tabular-nums">
                 <CountUp>{formatNumber(activeBuilds)}</CountUp>
               </div>
               {activePartner && <div className="text-sm text-muted-foreground">
@@ -414,7 +414,7 @@ export function PartnerDashboardPanel({
                 {standDraft.notice()}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="q-amt">
+                    <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="q-amt">
                       Contract amount (USD)
                     </label>
                     <Input
@@ -425,11 +425,11 @@ export function PartnerDashboardPanel({
                       required
                       value={quoteAmount}
                       onChange={(e) => setQuoteAmount(e.target.value)}
-                      className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px] tabular-nums"
+                      className="w-full h-10 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="q-days">
+                    <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="q-days">
                       Turnaround (days)
                     </label>
                     <Input
@@ -440,12 +440,12 @@ export function PartnerDashboardPanel({
                       required
                       value={quoteDays}
                       onChange={(e) => setQuoteDays(e.target.value)}
-                      className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px] tabular-nums"
+                      className="w-full h-10 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="q-scope">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="q-scope">
                     Deliverables & scope summary
                   </label>
                   <Textarea
@@ -454,13 +454,13 @@ export function PartnerDashboardPanel({
                     required
                     value={quoteScope}
                     onChange={(e) => setQuoteScope(e.target.value)}
-                    className="w-full p-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                    className="w-full p-4 rounded-lg border border-border bg-background text-sm"
                   />
                 </div>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-[10px] bg-[#F6F7F9] p-4 text-[12px] text-[#525866]">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg bg-background p-4 text-xs text-muted-foreground">
                   <div>
                     Estimated builder net (90%):{' '}
-                    <span className="font-mono font-semibold text-[#111315] tabular-nums">
+                    <span className="font-mono font-semibold text-foreground tabular-nums">
                       {formatMoney(Math.round((Number(quoteAmount) || 0) * 0.9))}
                     </span>
                   </div>
@@ -489,12 +489,12 @@ export function PartnerDashboardPanel({
               subtitle="Review exhibitor dimensions and budget targets to submit or revise a binding quotation."
             />
             {briefs.length === 0 ? (
-              <div className="py-6 text-center text-[13px] text-[#525866]">
+              <div className="py-6 text-center text-sm text-muted-foreground">
                 No open briefs yet. Keep your service locations and portfolio current while you wait.{' '}
                 <Button size="sm" variant="link" onClick={()=>onTabChange('profile')}>Review profile</Button>
               </div>
             ) : (
-              <div className="divide-y divide-[#F2F4F7] text-[13px]">
+              <div className="divide-y divide-secondary text-sm">
                 {briefs.map((b) => {
                   const existingQuote = activePartner
                     ? quotations.find((q) => q.briefId === b.id && q.partnerId === activePartner.id)
@@ -504,12 +504,12 @@ export function PartnerDashboardPanel({
                     <MovingRow as="div" key={b.id}>
                       <div
                         className={`py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
-                          isSelected ? 'bg-[#F6F7F9] -mx-4 px-4 rounded-[12px]' : ''
+                          isSelected ? 'bg-background -mx-4 px-4 rounded-lg' : ''
                         }`}
                       >
                         <div className="space-y-2 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-[#111315]">
+                            <span className="font-semibold text-foreground">
                               {b.companyName} · {b.exhibitionName}
                             </span>
                             {existingQuote && (
@@ -519,10 +519,10 @@ export function PartnerDashboardPanel({
                               />
                             )}
                           </div>
-                          <div className="text-[12px] text-[#525866]">
+                          <div className="text-xs text-muted-foreground">
                             {b.standDimensions} · Target {b.budgetRange}
                           </div>
-                          <div className="text-[12px] text-[#5B6270]">{b.designPreferences}</div>
+                          <div className="text-xs text-subtle">{b.designPreferences}</div>
                         </div>
                         <Button
                           variant={existingQuote ? 'secondary' : 'primary'}
@@ -545,7 +545,7 @@ export function PartnerDashboardPanel({
       ) : activeTab === 'quotations' ? (
         <SurfaceCard>
           {quotations.length === 0 ? (
-            <div className="py-6 text-center text-[13px] text-[#525866]">
+            <div className="py-6 text-center text-sm text-muted-foreground">
               No quotations yet. Open a stand brief to prepare your first offer.{' '}
               <Button variant="link" onClick={()=>onTabChange('enquiries')}>View stand briefs</Button>
             </div>
@@ -555,9 +555,9 @@ export function PartnerDashboardPanel({
               return [brief?.companyName, brief?.exhibitionName, r.partnerName, r.scopeSummary].filter(Boolean).join(' ');
             }} status={r=>r.status}>
               {visible=><div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-[13px]">
+              <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
+                  <tr className="border-b border-border text-xs font-medium text-muted-foreground">
                     <th className="py-2 pr-4">Exhibitor & Scope</th>
                     <th className="py-2 px-4">Turnaround</th>
                     <th className="py-2 px-4 text-right">Amount</th>
@@ -565,7 +565,7 @@ export function PartnerDashboardPanel({
                     <th className="py-2 pl-4 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F2F4F7]">
+                <tbody className="divide-y divide-secondary">
                   {visible.map((q) => {
                     const matchedBrief = briefs.find((b) => b.id === q.briefId);
                     const canRevise = Boolean(matchedBrief && activePartner && isVerifiedPartner && (q.status === 'Submitted' || q.status === 'Revised'));
@@ -573,15 +573,15 @@ export function PartnerDashboardPanel({
                       <MovingRow as="tr" key={q.id}>
                         <tr className="h-[52px]">
                           <td className="py-4 pr-4">
-                            <div className="font-medium text-[#111315]">
+                            <div className="font-medium text-foreground">
                               {matchedBrief ? `${matchedBrief.companyName} · ${matchedBrief.exhibitionName}` : q.partnerName}
                             </div>
-                            <div className="text-[12px] text-[#525866]">{q.scopeSummary}</div>
+                            <div className="text-xs text-muted-foreground">{q.scopeSummary}</div>
                           </td>
-                          <td className="py-4 px-4 font-mono text-[13px] tabular-nums text-[#525866]">
+                          <td className="py-4 px-4 font-mono text-sm tabular-nums text-muted-foreground">
                             {formatPlural(q.deliveryDays, 'day')}
                           </td>
-                          <td className="py-4 px-4 text-right font-mono font-semibold text-[#111315] tabular-nums">
+                          <td className="py-4 px-4 text-right font-mono font-semibold text-foreground tabular-nums">
                             {formatMoney(q.amount)}
                           </td>
                           <td className="py-4 px-4 text-right">
@@ -623,17 +623,17 @@ export function PartnerDashboardPanel({
       ) : activeTab === 'projects' ? (
         <SurfaceCard>
           {projects.length > 0 && (
-            <p className="text-[13px] text-[#525866] mb-4 tabular-nums">
+            <p className="text-sm text-muted-foreground mb-4 tabular-nums">
               {formatNumber(activeBuilds)} active · {formatNumber(projects.length - activeBuilds)} completed
             </p>
           )}
           {projects.length === 0 ? (
-            <div className="py-6 text-center text-[13px] text-[#525866]">
+            <div className="py-6 text-center text-sm text-muted-foreground">
               Projects appear when an exhibitor awards a quotation.{' '}
               <Button variant="link" onClick={()=>onTabChange('quotations')}>Review quotations</Button>
             </div>
           ) : (
-            <div className="divide-y divide-[#F2F4F7] text-[13px]">
+            <div className="divide-y divide-secondary text-sm">
               {[...projects].sort((a, b) => Number(a.stage === 'Completed') - Number(b.stage === 'Completed')).map((p) => (
                 <MovingRow as="div" key={p.id}>
                   <div
@@ -641,7 +641,7 @@ export function PartnerDashboardPanel({
                   >
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-[#111315]">
+                        <span className="font-semibold text-foreground">
                           {p.exhibitorCompany} · {p.exhibitionName}
                         </span>
                         <SemanticStatus
@@ -649,7 +649,7 @@ export function PartnerDashboardPanel({
                           label={p.stage}
                         />
                       </div>
-                      <div className="text-[12px] text-[#525866] mt-1 tabular-nums">
+                      <div className="text-xs text-muted-foreground mt-1 tabular-nums">
                         Contract {formatMoney(p.contractValue)} · Net proceeds{' '}
                         {formatMoney(p.builderNetProceeds)} · KAPT commission{' '}
                         {formatMoney(p.commissionAmount)}
@@ -676,7 +676,7 @@ export function PartnerDashboardPanel({
                           setBusyId(null);
                         }
                       }}
-                      className="min-h-11 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
+                      className="min-h-11 px-4 rounded-lg border border-border bg-card text-sm font-medium"
                     >
                       {PROJECT_STAGES.map((st) => (
                         <option key={st} value={st}>
@@ -693,41 +693,41 @@ export function PartnerDashboardPanel({
       ) : activeTab === 'commissions' ? (
         <SurfaceCard>
           {commissions.length > 0 && (
-            <p className="text-[13px] text-[#525866] mb-4 tabular-nums">
+            <p className="text-sm text-muted-foreground mb-4 tabular-nums">
               {formatMoney(totalCommissionDue)} total KAPT commission · {formatNumber(openCommissions)} awaiting settlement
             </p>
           )}
           {commissions.length === 0 ? (
-            <div className="py-6 text-center text-[13px] text-[#525866]">
+            <div className="py-6 text-center text-sm text-muted-foreground">
               No commission statements yet. Statements appear after a contract is awarded.
             </div>
           ) : (
             <RecordList label="commissions" rows={commissions} name={r=>r.invoiceNumber} status={r=>r.paymentStatus}>
               {visible=><div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-[13px]">
+              <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
+                  <tr className="border-b border-border text-xs font-medium text-muted-foreground">
                     <th className="py-2 pr-4">Invoice & Exhibition</th>
                     <th className="py-2 px-4 text-right">Contract Value</th>
                     <th className="py-2 px-4 text-right">10% Commission</th>
                     <th className="py-2 pl-4 text-right">Settlement</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F2F4F7]">
+                <tbody className="divide-y divide-secondary">
                   {visible.map((c) => (
                     <MovingRow as="tr" key={c.id}>
                       <tr className="h-[52px]">
                         <td className="py-4 pr-4">
-                          <div className="font-mono font-medium text-[#111315] flex items-center gap-2">
-                            <Receipt className="w-3.5 h-3.5 text-[#525866]" />
+                          <div className="font-mono font-medium text-foreground flex items-center gap-2">
+                            <Receipt className="w-3.5 h-3.5 text-muted-foreground" />
                             {c.invoiceNumber}
                           </div>
-                          <div className="text-[12px] text-[#5B6270]">{c.exhibitionName}</div>
+                          <div className="text-xs text-subtle">{c.exhibitionName}</div>
                         </td>
-                        <td className="py-4 px-4 text-right font-mono tabular-nums text-[#525866]">
+                        <td className="py-4 px-4 text-right font-mono tabular-nums text-muted-foreground">
                           {formatMoney(c.contractValue)}
                         </td>
-                        <td className="py-4 px-4 text-right font-mono font-semibold text-[#111315] tabular-nums">
+                        <td className="py-4 px-4 text-right font-mono font-semibold text-foreground tabular-nums">
                           {formatMoney(c.commissionAmount)}
                         </td>
                         <td className="py-4 pl-4 text-right">
@@ -763,7 +763,7 @@ export function PartnerDashboardPanel({
           />
           <form onSubmit={handleSaveProfile} className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="p-comp">
+              <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="p-comp">
                 Company name
               </label>
               <Input
@@ -771,11 +771,11 @@ export function PartnerDashboardPanel({
                 required
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
-                className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm"
               />
             </div>
             <div>
-              <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="p-loc">
+              <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="p-loc">
                 Service locations
               </label>
               <Input
@@ -783,11 +783,11 @@ export function PartnerDashboardPanel({
                 required
                 value={locations}
                 onChange={(e) => setLocations(e.target.value)}
-                className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm"
               />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="p-cap">
+              <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="p-cap">
                 Core capabilities
               </label>
               <Input
@@ -795,11 +795,11 @@ export function PartnerDashboardPanel({
                 required
                 value={capabilities}
                 onChange={(e) => setCapabilities(e.target.value)}
-                className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm"
               />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="p-port">
+              <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="p-port">
                 Portfolio highlight
               </label>
               <Textarea
@@ -808,11 +808,11 @@ export function PartnerDashboardPanel({
                 required
                 value={portfolio}
                 onChange={(e) => setPortfolio(e.target.value)}
-                className="w-full p-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                className="w-full p-4 rounded-lg border border-border bg-background text-sm"
               />
             </div>
             <div className="md:col-span-2 flex items-center justify-between">
-              <span className="text-[12px] text-[#15803D]">
+              <span className="text-xs text-success">
                 {savedProfileMsg ? 'Partner profile updated' : ''}
               </span>
               <Button type="submit" variant="primary" disabled={busyId === 'save-profile'}>

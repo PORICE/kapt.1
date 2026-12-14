@@ -1,5 +1,10 @@
 import {createRoot} from 'react-dom/client';
-import App from './App.tsx';
 import './index.css';
 
-createRoot(document.getElementById('root')!).render(<App />);
+const entry = /^\/design-system\/?$/.test(location.pathname)
+  ? import('./preview/DesignSystem')
+  : import('./App.tsx')
+
+entry.then(({ default: Page }) => {
+  createRoot(document.getElementById('root')!).render(<Page />)
+})

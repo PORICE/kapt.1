@@ -525,7 +525,7 @@ export function ExhibitorPlanWorkspace({
       onClick={() => onTabChange(tab)}
       className={'inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-2 ' +
         (inverse ? 'text-white hover:bg-white/15' : 'text-muted-foreground hover:bg-secondary hover:text-foreground')}>
-      <ArrowUpRight size={18} aria-hidden="true" />
+      <ArrowUpRight size={20} aria-hidden="true" />
     </UiButton>
   );
 
@@ -561,11 +561,11 @@ export function ExhibitorPlanWorkspace({
       {/* Compact Workspace Switcher & Context Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <div className="text-[12px] text-[#525866]">
+          <div className="text-xs text-muted-foreground">
             {activeTab === 'exclusives' ? workspace.exhibitionName : workspace.companyName} · Stand {workspace.standNumber || 'TBD'} ·{' '}
             {workspace.accessSource === 'organiser_invited' ? 'Organiser invited' : 'Direct access'}
           </div>
-          <h1 className="font-display text-[26px] sm:text-[28px] font-semibold tracking-[-0.025em] text-[#111315] mt-1">
+          <h1 className="font-display text-3xl sm:text-3xl font-semibold tracking-[-0.025em] text-foreground mt-1">
             {activeTab === 'exclusives' ? 'Exclusives' : activeTab === 'overview'
               ? workspace.exhibitionName
               : `${workspace.exhibitionName} — ${
@@ -595,9 +595,9 @@ export function ExhibitorPlanWorkspace({
         <SurfaceCard padding="p-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-start gap-2">
-              <Lock className="w-4 h-4 text-[#B42318] mt-1 shrink-0" />
-              <div className="text-[13px] text-[#525866]">
-                <span className="font-semibold text-[#111315]">{lifecycleWindow.label}: </span>
+              <Lock className="w-4 h-4 text-danger mt-1 shrink-0" />
+              <div className="text-sm text-muted-foreground">
+                <span className="font-semibold text-foreground">{lifecycleWindow.label}: </span>
                 {lifecycleWindow.detail}
               </div>
             </div>
@@ -612,12 +612,12 @@ export function ExhibitorPlanWorkspace({
       {announcements.length > 0 && activeTab === 'overview' && (
         <SurfaceCard padding="p-4">
           <div className="flex items-start gap-2">
-            <Megaphone className="w-4 h-4 text-[#C96A09] mt-1 shrink-0" />
+            <Megaphone className="w-4 h-4 text-warning mt-1 shrink-0" />
             <div className="space-y-2">
-              <div className="text-[13px] font-semibold text-[#111315]">
+              <div className="text-sm font-semibold text-foreground">
                 Organiser update: {announcements[0].title}
               </div>
-              <p className="text-[13px] text-[#525866]">{announcements[0].body}</p>
+              <p className="text-sm text-muted-foreground">{announcements[0].body}</p>
             </div>
           </div>
         </SurfaceCard>
@@ -630,29 +630,29 @@ export function ExhibitorPlanWorkspace({
           {/* Bento Row 1: KPI Strip + Quick Actions (7-col) & Committed Budget Breakdown (5-col) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <div className="lg:col-span-7 flex flex-col gap-4">
-              <div className="kapt-metrics grid gap-4">
-                <SurfaceCard padding="p-4">
+              <div className="kapt-tiles kapt-metrics grid gap-4">
+                <SurfaceCard className="kapt-featured" padding="p-4">
                   <div className="flex items-center justify-between -my-2 -mr-2">
-                    <span className="text-[12px] text-[#525866]">Exclusives</span>
+                    <span className="text-xs text-muted-foreground">Exclusives</span>
                     {follow('exclusives', 'Exclusives')}
                   </div>
-                  <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
+                  <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
                     <CountUp>{formatNumber(workspaceRentals.length)}</CountUp>
                   </div>
-                  <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
+                  <div className="text-xs text-subtle mt-1 tabular-nums">
                     {formatMoney(exclusivesTotal)} rented
                   </div>
                 </SurfaceCard>
 
                 <SurfaceCard padding="p-4">
                   <div className="flex items-center justify-between -my-2 -mr-2">
-                    <span className="text-[12px] text-[#525866]">Stand Build</span>
+                    <span className="text-xs text-muted-foreground">Stand Build</span>
                     {follow('builders', 'stand builders')}
                   </div>
-                  <div className="font-display text-[22px] font-semibold tabular-nums text-[#111315] mt-2 truncate">
+                  <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2 truncate">
                     {activeProject ? activeProject.stage : formatPlural(workspaceQuotes.length, 'quote')}
                   </div>
-                  <div className="text-[12px] text-[#5B6270] mt-1 truncate">
+                  <div className="text-xs text-subtle mt-1 truncate">
                     {activeProject ? activeProject.partnerName : `${formatPlural(workspaceBriefs.length, 'brief')} active`}
                   </div>
                 </SurfaceCard>
@@ -667,14 +667,14 @@ export function ExhibitorPlanWorkspace({
                   <UiButton variant="plain" size="custom"
                     type="button"
                     onClick={() => onTabChange('exclusives')}
-                    className="text-left p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9] hover:bg-white hover:border-[#111315]/30 transition-colors cursor-pointer space-y-2"
+                    className="text-left p-4 rounded-xl border border-border bg-background hover:bg-card hover:border-foreground/30 transition-colors cursor-pointer space-y-2"
                   >
                     <span className="flex items-center justify-between">
                       <Armchair size={16} aria-hidden="true" />
                       <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground" />
                     </span>
-                    <div className="text-[13px] font-semibold text-[#111315]">Order furniture</div>
-                    <div className="text-[12px] text-[#525866]">
+                    <div className="text-sm font-semibold text-foreground">Order furniture</div>
+                    <div className="text-xs text-muted-foreground">
                       Reserve KAPT Exclusives
                     </div>
                   </UiButton>
@@ -682,16 +682,16 @@ export function ExhibitorPlanWorkspace({
                   <UiButton variant="plain" size="custom"
                     type="button"
                     onClick={() => onTabChange('builders')}
-                    className="text-left p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9] hover:bg-white hover:border-[#111315]/30 transition-colors cursor-pointer space-y-2"
+                    className="text-left p-4 rounded-xl border border-border bg-background hover:bg-card hover:border-foreground/30 transition-colors cursor-pointer space-y-2"
                   >
                     <span className="flex items-center justify-between">
                       <Hammer size={16} aria-hidden="true" />
                       <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground" />
                     </span>
-                    <div className="text-[13px] font-semibold text-[#111315]">
+                    <div className="text-sm font-semibold text-foreground">
                       {workspaceQuotes.length > 0 ? 'Compare quotes' : 'Find builder'}
                     </div>
-                    <div className="text-[12px] text-[#525866]">
+                    <div className="text-xs text-muted-foreground">
                       {workspaceQuotes.length > 0
                         ? `${formatPlural(workspaceQuotes.length, 'proposal')} ready`
                         : 'Submit stand brief'}
@@ -701,14 +701,14 @@ export function ExhibitorPlanWorkspace({
                   <UiButton variant="plain" size="custom"
                     type="button"
                     onClick={() => onTabChange('connect')}
-                    className="text-left p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9] hover:bg-white hover:border-[#111315]/30 transition-colors cursor-pointer space-y-2"
+                    className="text-left p-4 rounded-xl border border-border bg-background hover:bg-card hover:border-foreground/30 transition-colors cursor-pointer space-y-2"
                   >
                     <span className="flex items-center justify-between">
                       <CalendarClock size={16} aria-hidden="true" />
                       <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground" />
                     </span>
-                    <div className="text-[13px] font-semibold text-[#111315]">Connect & QR</div>
-                    <div className="text-[12px] text-[#525866]">
+                    <div className="text-sm font-semibold text-foreground">Connect & QR</div>
+                    <div className="text-xs text-muted-foreground">
                       {formatPlural(scheduledMeetingsCount, 'meeting')} scheduled
                     </div>
                   </UiButton>
@@ -716,14 +716,14 @@ export function ExhibitorPlanWorkspace({
                   <UiButton variant="plain" size="custom"
                     type="button"
                     onClick={() => onTabChange('leads')}
-                    className="text-left p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9] hover:bg-white hover:border-[#111315]/30 transition-colors cursor-pointer space-y-2"
+                    className="text-left p-4 rounded-xl border border-border bg-background hover:bg-card hover:border-foreground/30 transition-colors cursor-pointer space-y-2"
                   >
                     <span className="flex items-center justify-between">
                       <Contact2 size={16} aria-hidden="true" />
                       <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground" />
                     </span>
-                    <div className="text-[13px] font-semibold text-[#111315]">Leads CRM</div>
-                    <div className="text-[12px] text-[#525866]">
+                    <div className="text-sm font-semibold text-foreground">Leads CRM</div>
+                    <div className="text-xs text-muted-foreground">
                       {formatNumber(leads.length)} captured · {formatNumber(hotLeadsCount)} Hot
                     </div>
                   </UiButton>
@@ -801,7 +801,7 @@ export function ExhibitorPlanWorkspace({
 
               {tasks.length === 0 ? (
                 <div className="py-6 text-center space-y-2">
-                  <p className="text-[13px] text-[#525866]">
+                  <p className="text-sm text-muted-foreground">
                     No checklist milestones yet for this exhibition.
                   </p>
                   <Button variant="primary" size="sm" onClick={handleLoadStarterChecklist}>
@@ -809,26 +809,26 @@ export function ExhibitorPlanWorkspace({
                   </Button>
                 </div>
               ) : (
-                <div className="divide-y divide-[#F2F4F7]">
+                <div className="divide-y divide-secondary">
                   {tasks.slice(0, 5).map((t) => (
                     <MovingRow as="UiButton" key={t.id}>
                       <UiButton variant="plain" size="custom"
                         type="button"
                         aria-pressed={t.completed} aria-busy={pendingTask === t.id} aria-disabled={!!pendingTask || lifecycleWindow.isReadOnly}
                         onClick={() => handleToggleTask(t)}
-                        className="w-full py-4 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-[#F6F7F9]/70 px-2 -mx-2 rounded-[10px]"
+                        className="w-full py-4 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-background/70 px-2 -mx-2 rounded-lg"
                       >
                         <div className="flex items-start gap-2 min-w-0">
-                          <span className={t.completed ? "text-[#15803D]" : "text-muted-foreground"}><MorphIcon active={t.completed} first={Square} second={CheckSquare} size={16}/></span>
+                          <span className={t.completed ? "text-success" : "text-muted-foreground"}><MorphIcon active={t.completed} first={Square} second={CheckSquare} size={16}/></span>
                           <div className="min-w-0">
                             <div
-                              className={`text-[13px] font-medium truncate ${
-                                t.completed ? 'line-through text-[#5B6270]' : 'text-[#111315]'
+                              className={`text-sm font-medium truncate ${
+                                t.completed ? 'line-through text-subtle' : 'text-foreground'
                               }`}
                             >
                               {t.title}
                             </div>
-                            <div className="text-[12px] text-[#525866]">
+                            <div className="text-xs text-muted-foreground">
                               {t.category} · Due {formatDate(t.dueDate)}
                             </div>
                           </div>
@@ -850,7 +850,7 @@ export function ExhibitorPlanWorkspace({
               <ExclusivesWidget onBrowse={() => onTabChange('exclusives')} />
               <SurfaceCard className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <BarChart3 size={18} aria-hidden="true" />
+                  <BarChart3 size={20} aria-hidden="true" />
                   <h2 className="font-display font-semibold">ROI report</h2>
                 </div>
                 <div className="flex flex-wrap items-end justify-between gap-4">
@@ -873,8 +873,8 @@ export function ExhibitorPlanWorkspace({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <SurfaceCard className="lg:col-span-8 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-[13px] text-[#525866] tabular-nums">
-                <span className="font-semibold text-[#111315]">{formatPlural(openTasks.length, 'outstanding task')}</span>
+              <div className="text-sm text-muted-foreground tabular-nums">
+                <span className="font-semibold text-foreground">{formatPlural(openTasks.length, 'outstanding task')}</span>
                 {completedTasksCount > 0 && ` · ${formatNumber(completedTasksCount)} completed`}
               </div>
               {tasks.length === 0 && (
@@ -892,20 +892,20 @@ export function ExhibitorPlanWorkspace({
                 onChange={(e) => setTaskTitle(e.target.value)}
                 placeholder="Add preparation task..."
                 aria-label="Task title"
-                className="sm:col-span-5 h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                className="sm:col-span-5 h-10 px-4 rounded-lg border border-border bg-background text-sm"
               />
               <Input
                 value={taskCategory}
                 onChange={(e) => setTaskCategory(e.target.value)}
                 aria-label="Category"
-                className="sm:col-span-3 h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                className="sm:col-span-3 h-10 px-4 rounded-lg border border-border bg-background text-sm"
               />
               <Input
                 type="date"
                 value={taskDueDate}
                 onChange={(e) => setTaskDueDate(e.target.value)}
                 aria-label="Due date"
-                className="sm:col-span-2 h-10 px-2 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
+                className="sm:col-span-2 h-10 px-2 rounded-lg border border-border bg-background font-mono text-xs"
               />
               <Button type="submit" variant="primary" size="sm" className="sm:col-span-2 h-10">
                 <Plus className="w-3.5 h-3.5" />
@@ -914,17 +914,17 @@ export function ExhibitorPlanWorkspace({
             </form>
 
             <AnimatePresence initial={false}>{tasks.length === 0 ? (
-              <div className="py-6 text-center text-[13px] text-[#525866]">
+              <div className="py-6 text-center text-sm text-muted-foreground">
                 No tasks added yet. Add a custom task above or load the 4-item starter checklist.
               </div>
             ) : (
               <div key="filled" className="space-y-4">
                 {openTasks.length === 0 ? (
-                  <div className="py-4 text-center text-[13px] text-[#15803D] bg-[#F0FDF4] rounded-[12px] border border-[#BBF7D0]">
+                  <div className="py-4 text-center text-sm text-success bg-success-soft rounded-lg border border-success-soft">
                     All preparation tasks are complete.
                   </div>
                 ) : (
-                  <div className="divide-y divide-[#F2F4F7]">
+                  <div className="divide-y divide-secondary">
                     <AnimatePresence propagate initial={false}>{openTasks.map((t) => (
                       <MovingRow as="div" key={t.id}>
                         <div className="py-4 flex items-center justify-between gap-2">
@@ -936,10 +936,10 @@ export function ExhibitorPlanWorkspace({
                           >
                             <span className="text-muted-foreground"><MorphIcon active={t.completed} first={Square} second={CheckSquare} size={16}/></span>
                             <div className="min-w-0">
-                              <div className="text-[14px] font-medium text-[#111315]">
+                              <div className="text-sm font-medium text-foreground">
                                 {t.title}
                               </div>
-                              <div className="text-[12px] text-[#525866]">
+                              <div className="text-xs text-muted-foreground">
                                 {t.category} · {t.assignee} · Due {formatDate(t.dueDate)}
                               </div>
                             </div>
@@ -949,7 +949,7 @@ export function ExhibitorPlanWorkspace({
                             type="button"
                             aria-label={`Delete task ${t.title}`}
                             onClick={() => handleDeleteTask(t.id)}
-                            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-[#5B6270] hover:bg-[#FEF2F2] hover:text-[#DC2626] cursor-pointer"
+                            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-subtle hover:bg-danger-soft hover:text-danger cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </UiButton>
@@ -960,21 +960,21 @@ export function ExhibitorPlanWorkspace({
                 )}
 
                 {completedTasks.length > 0 && (
-                  <div className="pt-2 border-t border-[#F2F4F7]">
+                  <div className="pt-2 border-t border-secondary">
                     <UiButton
                       variant="plain"
                       size="custom"
                       type="button"
                       aria-expanded={showCompletedTasks}
                       onClick={() => setShowCompletedTasks((v) => !v)}
-                      className="flex min-h-11 items-center gap-2 text-[13px] font-medium text-[#525866] hover:text-[#111315] cursor-pointer"
+                      className="flex min-h-11 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer"
                     >
                       {showCompletedTasks ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                       Completed ({formatNumber(completedTasks.length)})
                     </UiButton>
 
                     {showCompletedTasks && (
-                      <div className="divide-y divide-[#F2F4F7] mt-2">
+                      <div className="divide-y divide-secondary mt-2">
                         {completedTasks.map((t) => (
                           <MovingRow as="div" key={t.id}>
                             <div className="py-4 flex items-center justify-between gap-2">
@@ -984,12 +984,12 @@ export function ExhibitorPlanWorkspace({
                                 onClick={() => handleToggleTask(t)}
                                 className="flex min-h-11 items-start gap-2 text-left cursor-pointer min-w-0 flex-1"
                               >
-                                <span className="text-[#15803D]"><MorphIcon active={t.completed} first={Square} second={CheckSquare} size={16}/></span>
+                                <span className="text-success"><MorphIcon active={t.completed} first={Square} second={CheckSquare} size={16}/></span>
                                 <div className="min-w-0">
-                                  <div className="text-[14px] font-medium line-through text-[#5B6270]">
+                                  <div className="text-sm font-medium line-through text-subtle">
                                     {t.title}
                                   </div>
-                                  <div className="text-[12px] text-[#525866]">
+                                  <div className="text-xs text-muted-foreground">
                                     {t.category} · {t.assignee} · Due {formatDate(t.dueDate)}
                                   </div>
                                 </div>
@@ -999,7 +999,7 @@ export function ExhibitorPlanWorkspace({
                                 type="button"
                                 aria-label={`Delete task ${t.title}`}
                                 onClick={() => handleDeleteTask(t.id)}
-                                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-[#5B6270] hover:bg-[#FEF2F2] hover:text-[#DC2626] cursor-pointer"
+                                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-subtle hover:bg-danger-soft hover:text-danger cursor-pointer"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </UiButton>
@@ -1024,10 +1024,10 @@ export function ExhibitorPlanWorkspace({
               value={teamNotes}
               onChange={(e) => setTeamNotes(e.target.value)}
               placeholder="Record shipping reference numbers, contractor contacts, or stand briefing notes..."
-              className="w-full p-4 rounded-[12px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+              className="w-full p-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
             />
             <div className="flex items-center justify-between">
-              <span className="text-[12px] text-[#15803D]">
+              <span className="text-xs text-success">
                 {notesSavedMsg ? 'Notes saved' : ''}
               </span>
               <Button variant="primary" size="sm" onClick={handleSaveNotesAndBudget}>
@@ -1089,15 +1089,15 @@ export function ExhibitorPlanWorkspace({
               ]}
               footer={
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between text-[13px]">
-                    <span className="text-[#525866]">Remaining planned budget</span>
-                    <span className="font-mono font-semibold text-[#111315] tabular-nums">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Remaining planned budget</span>
+                    <span className="font-mono font-semibold text-foreground tabular-nums">
                       {formatMoney(remainingBudget)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[13px]">
-                    <span className="text-[#525866]">Actual paid to date</span>
-                    <span className="font-mono text-[#111315] tabular-nums">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Actual paid to date</span>
+                    <span className="font-mono text-foreground tabular-nums">
                       {formatMoney(totalActual)} (Est. {formatMoney(totalEstimated)})
                     </span>
                   </div>
@@ -1108,7 +1108,7 @@ export function ExhibitorPlanWorkspace({
                         value={plannedBudget}
                         onChange={(e) => setPlannedBudget(Math.max(0, Number(e.target.value) || 0))}
                         aria-label="Planned total budget"
-                        className="h-9 flex-1 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px] tabular-nums"
+                        className="h-9 flex-1 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
                       />
                       <Button
                         variant="primary"
@@ -1140,12 +1140,12 @@ export function ExhibitorPlanWorkspace({
                 value={expTitle}
                 onChange={(e) => setExpTitle(e.target.value)}
                 placeholder="Expense description..."
-                className="sm:col-span-4 h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                className="sm:col-span-4 h-9 px-4 rounded-lg border border-border bg-background text-sm"
               />
               <select
                 value={expCat}
                 onChange={(e) => setExpCat(e.target.value as ExpenseCategory)}
-                className="sm:col-span-3 h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-white text-[12px]"
+                className="sm:col-span-3 h-9 px-2 rounded-lg border border-border bg-card text-xs"
               >
                 {EXPENSE_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -1163,7 +1163,7 @@ export function ExhibitorPlanWorkspace({
                   setExpActual(e.target.value);
                 }}
                 placeholder="$ Amount"
-                className="sm:col-span-3 h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px] tabular-nums"
+                className="sm:col-span-3 h-9 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
               />
               <Button type="submit" variant="primary" size="sm" className="sm:col-span-2">
                 <Wallet className="w-3.5 h-3.5" />
@@ -1172,27 +1172,27 @@ export function ExhibitorPlanWorkspace({
             </form>
 
             <AnimatePresence initial={false}>{expenses.length === 0 ? (
-              <div className="py-6 text-center text-[13px] text-[#525866]">
+              <div className="py-6 text-center text-sm text-muted-foreground">
                 No expenses recorded yet. Log exhibition space or travel costs above.
               </div>
             ) : (
               <div key="filled" className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
+                    <tr className="border-b border-border text-xs font-medium text-muted-foreground">
                       <th className="py-2 pr-4">Item</th>
                       <th className="py-2 px-4">Category</th>
                       <th className="py-2 px-4 text-right">Committed</th>
                       <th className="py-2 pl-4 text-right">Remove</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F2F4F7] text-[13px]">
+                  <tbody className="divide-y divide-secondary text-sm">
                     <AnimatePresence propagate initial={false}>{expenses.map((ex) => (
                       <MovingRow as="tr" key={ex.id}>
                         <tr className="h-[44px]">
-                          <td className="py-2 pr-4 font-medium text-[#111315]">{ex.title}</td>
-                          <td className="py-2 px-4 text-[#525866]">{ex.category}</td>
-                          <td className="py-2 px-4 text-right font-mono text-[#111315] tabular-nums">
+                          <td className="py-2 pr-4 font-medium text-foreground">{ex.title}</td>
+                          <td className="py-2 px-4 text-muted-foreground">{ex.category}</td>
+                          <td className="py-2 px-4 text-right font-mono text-foreground tabular-nums">
                             {formatMoney(ex.committedAmount)}
                           </td>
                           <td className="py-2 pl-4 text-right">
@@ -1209,7 +1209,7 @@ export function ExhibitorPlanWorkspace({
                                 await deleteWorkspaceExpense(workspace.id, ex.id);
                                 await loadAll();
                               }}
-                              className="inline-flex size-11 items-center justify-center rounded-lg text-[#5B6270] hover:text-[#DC2626] cursor-pointer"
+                              className="inline-flex size-11 items-center justify-center rounded-lg text-subtle hover:text-danger cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </UiButton>
@@ -1249,10 +1249,10 @@ export function ExhibitorPlanWorkspace({
               <form
                 data-reveal=""
                 onSubmit={handleInviteTeam}
-                className="mb-6 p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9] grid grid-cols-1 sm:grid-cols-12 gap-4 items-end"
+                className="mb-6 p-4 rounded-xl border border-border bg-background grid grid-cols-1 sm:grid-cols-12 gap-4 items-end"
               >
                 <div className="sm:col-span-4">
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="tm-name">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="tm-name">
                     Full name
                   </label>
                   <Input
@@ -1262,11 +1262,11 @@ export function ExhibitorPlanWorkspace({
                     value={memberName}
                     onChange={(e) => setMemberName(e.target.value)}
                     placeholder="e.g. Jordan Rivera"
-                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                    className="w-full h-10 px-4 rounded-lg border border-border bg-card text-sm"
                   />
                 </div>
                 <div className="sm:col-span-4">
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="tm-email">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="tm-email">
                     Email address
                   </label>
                   <Input
@@ -1276,11 +1276,11 @@ export function ExhibitorPlanWorkspace({
                     value={memberEmail}
                     onChange={(e) => setMemberEmail(e.target.value)}
                     placeholder="colleague@company.com"
-                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                    className="w-full h-10 px-4 rounded-lg border border-border bg-card text-sm"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="tm-role">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="tm-role">
                     Exhibition role
                   </label>
                   <Input
@@ -1288,7 +1288,7 @@ export function ExhibitorPlanWorkspace({
                     required
                     value={memberRole}
                     onChange={(e) => setMemberRole(e.target.value)}
-                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                    className="w-full h-10 px-4 rounded-lg border border-border bg-card text-sm"
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -1301,17 +1301,17 @@ export function ExhibitorPlanWorkspace({
             )}
 
             {team.length === 0 ? (
-              <div className="py-6 text-center text-[13px] text-[#525866]">
+              <div className="py-6 text-center text-sm text-muted-foreground">
                 No additional team members yet. Click Invite member above to add a colleague.
               </div>
             ) : (
-              <div className="divide-y divide-[#F2F4F7] text-[13px]">
+              <div className="divide-y divide-secondary text-sm">
                 {team.map((m) => (
                   <MovingRow as="div" key={m.id}>
                     <div className="py-4 flex items-center justify-between gap-2">
                       <div>
-                        <div className="font-medium text-[#111315]">{m.name}</div>
-                        <div className="text-[12px] text-[#525866]">
+                        <div className="font-medium text-foreground">{m.name}</div>
+                        <div className="text-xs text-muted-foreground">
                           {m.roleTitle} · {m.email}
                         </div>
                       </div>
@@ -1395,10 +1395,10 @@ export function ExhibitorPlanWorkspace({
               <form
                 data-reveal=""
                 onSubmit={handleAddDocument}
-                className="mb-6 p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9] grid grid-cols-1 sm:grid-cols-12 gap-4 items-end"
+                className="mb-6 p-4 rounded-xl border border-border bg-background grid grid-cols-1 sm:grid-cols-12 gap-4 items-end"
               >
                 <div className="sm:col-span-4">
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="doc-title">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="doc-title">
                     Document title
                   </label>
                   <Input
@@ -1408,18 +1408,18 @@ export function ExhibitorPlanWorkspace({
                     value={docTitle}
                     onChange={(e) => setDocTitle(e.target.value)}
                     placeholder="Stand B12 Structural Drawing v2"
-                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                    className="w-full h-10 px-4 rounded-lg border border-border bg-card text-sm"
                   />
                 </div>
                 <div className="sm:col-span-3">
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="doc-cat">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="doc-cat">
                     Category
                   </label>
                   <select
                     id="doc-cat"
                     value={docCat}
                     onChange={(e) => setDocCat(e.target.value as WorkspaceDocument['category'])}
-                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                    className="w-full h-10 px-4 rounded-lg border border-border bg-card text-sm"
                   >
                     <option value="Stand Design">Stand Design</option>
                     <option value="Floorplan">Floorplan</option>
@@ -1429,7 +1429,7 @@ export function ExhibitorPlanWorkspace({
                   </select>
                 </div>
                 <div className="sm:col-span-3">
-                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="doc-url">
+                  <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="doc-url">
                     Document URL / Reference
                   </label>
                   <Input
@@ -1438,7 +1438,7 @@ export function ExhibitorPlanWorkspace({
                     value={docUrl}
                     onChange={(e) => setDocUrl(e.target.value)}
                     placeholder="https://files.company.com/stand-b12.pdf"
-                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                    className="w-full h-10 px-4 rounded-lg border border-border bg-card text-sm"
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -1451,17 +1451,17 @@ export function ExhibitorPlanWorkspace({
             )}
 
             {documents.length === 0 ? (
-              <div className="py-6 text-center text-[13px] text-[#525866]">
+              <div className="py-6 text-center text-sm text-muted-foreground">
                 No documents yet. Click Add document above to link a drawing or manifest.
               </div>
             ) : (
-              <div className="divide-y divide-[#F2F4F7] text-[13px]">
+              <div className="divide-y divide-secondary text-sm">
                 {documents.map((d) => (
                   <MovingRow as="div" key={d.id}>
                     <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium text-[#111315]">{d.title}</span>
+                          <span className="font-medium text-foreground">{d.title}</span>
                           <SemanticStatus
                             tone={
                               d.approvalStatus === 'Approved'
@@ -1473,7 +1473,7 @@ export function ExhibitorPlanWorkspace({
                             label={d.approvalStatus}
                           />
                         </div>
-                        <div className="text-[12px] text-[#525866] truncate mt-1">
+                        <div className="text-xs text-muted-foreground truncate mt-1">
                           {d.category} · {d.referenceUrl}
                         </div>
                       </div>
@@ -1488,7 +1488,7 @@ export function ExhibitorPlanWorkspace({
                           );
                           await loadAll();
                         }}
-                        className="min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium shrink-0"
+                        className="min-h-11 px-4 rounded-md border border-border bg-card text-sm font-medium shrink-0"
                       >
                         <option value="Draft">Draft</option>
                         <option value="Submitted">Submitted</option>
