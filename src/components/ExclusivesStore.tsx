@@ -2,6 +2,7 @@ import {ShopSection} from './ShopSection'
 import {useEffect, useRef, useState, type ReactNode} from 'react'
 import {ArrowLeft, ArrowUpRight, CalendarDays, ClipboardList, MapPin, Search, ShoppingBag, SlidersHorizontal} from 'lucide-react'
 import {Button} from './ui/button'
+import {Skeleton} from './ui/skeleton'
 import {Input} from './ui/input'
 import {ServiceCover, ServiceGallery} from './ServiceGallery'
 import {ExclusivesArt} from './ExclusivesArt'
@@ -119,11 +120,16 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
   const clear = () => {setSearch('');setCategory('');setFilter('All')}
   const selectStyle = 'min-h-11 max-w-full rounded-xl border border-border bg-card px-4 text-sm cursor-pointer'
   const rentalStatus = rentals?.loadError ? <div role="alert">Rentals unavailable. <Button variant="link" onClick={rentals.retry}>Retry rentals</Button></div>
-    : loading ? <p role="status">Checking rental availability…</p> : null
+    : loading ? (
+        <div role="status" aria-label="Checking rental availability…" className="py-1">
+          <span className="sr-only">Checking rental availability…</span>
+          <Skeleton className="h-5 w-48" />
+        </div>
+      ) : null
   const card = (i:Item) => <button type="button" key={i.key} data-offer={i.key} onClick={()=>go(i.key)}
           className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left transition-shadow hover:shadow-md focus-visible:ring-2">
           <span className="flex aspect-[2/1] w-full items-center overflow-hidden">
-            {i.listing ? <ServiceCover listing={i.listing}/> : <ExclusivesArt {...i}/>}
+            {i.listing ? <ServiceCover listing={i.listing}/> : <ExclusivesArt category={i.category} title={i.title} product={i.product}/>}
           </span>
           <span className="flex w-full flex-1 flex-col gap-2 p-4">
             <span className="text-xs font-medium text-muted-foreground">{labels[i.category] || i.category}</span>
@@ -170,7 +176,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
      </section> :
      page ? item ? <article className="grid overflow-hidden rounded-3xl border border-border bg-card lg:grid-cols-2">
        {item.listing ? <ServiceGallery key={item.key} listing={item.listing}/> :
-         <div className="flex items-center bg-secondary"><ExclusivesArt {...item}/></div>}
+         <div className="flex items-center bg-secondary"><ExclusivesArt category={item.category} title={item.title} product={item.product}/></div>}
        <div className="min-w-0 space-y-4 p-4 sm:p-6 [overflow-wrap:anywhere]">
          <p className="text-sm text-muted-foreground">{labels[item.category] || item.category}</p>
          <h2 className="font-display text-2xl font-semibold">{item.title}</h2>
@@ -191,17 +197,22 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
       <div className="flex flex-wrap items-center gap-2" aria-label="Browse Exclusives" role="group">
         {shortcuts.map(name=><Button variant={filter===name&&!category?'default':'outline'} key={name}
           aria-pressed={filter===name&&!category} className="rounded-full" onClick={()=>{setFilter(name);setCategory('')}}>{name}</Button>)}
-        {rentals && <Button variant="ghost" onClick={()=>go('packages')}>Rental packages <ArrowUpRight size={16}/></Button>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm text-muted-foreground" aria-live="polite">{formatPlural(matches.length,'listing')}</span>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <SlidersHorizontal size={16} aria-hidden="true"/>
-          <select id="service-category-filter" className={selectStyle+" !border-border"} aria-label="Category" value={category} onChange={e=>{setCategory(e.target.value);setFilter('All')}}>
-            <option value="">All categories</option>
-            {Object.keys(SERVICE_CATEGORIES).map(key=><option key={key} value={key}>{labels[key]}</option>)}
-            {categories.map(key=><option key={key}>{key}</option>)}
-          </select>
+          {['All','Rentals','Services'].includes(filter) && (
+            <>
+              <SlidersHorizontal size={16} aria-hidden="true"/>
+              <select id="service-category-filter" className={selectStyle+" !border-border"} aria-label="Category" value={category} onChange={e=>setCategory(e.target.value)}>
+                <option value="">{filter==='Rentals'?'All equipment types':filter==='Services'?'All service types':'All sub-categories'}</option>
+                {filter!=='Rentals' && Object.keys(SERVICE_CATEGORIES)
+                  .filter(key => filter==='Services' || !['accommodation','transport','staffing','experiences'].includes(key))
+                  .map(key=><option key={key} value={key}>{labels[key]}</option>)}
+                {filter!=='Services' && categories.map(key=><option key={key}>{key}</option>)}
+              </select>
+            </>
+          )}
           <select className={selectStyle+" !border-border"} aria-label="Sort listings" value={sort} onChange={e=>setSort(e.target.value)}>
             <option>Recommended</option><option value="Name">Name A–Z</option><option value="Price">Rental price low to high</option>
           </select>

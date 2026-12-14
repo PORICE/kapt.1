@@ -153,26 +153,6 @@ export function ExhibitorReportsPanel({
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Button
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                downloadConsolidatedExhibitionZip({
-                  workspace,
-                  exhibition,
-                  metrics,
-                  leads,
-                  appointments,
-                  expenses,
-                  documents,
-                  attributedGrossProfit,
-                });
-                notifyExport('Downloaded consolidated ZIP archive with report HTML, CSVs & manifest.');
-              }}
-            >
-              <Archive className="w-3.5 h-3.5" />
-              Download ZIP archive
-            </Button>
-            <Button
               variant="secondary"
               size="sm"
               onClick={() => {
@@ -181,24 +161,6 @@ export function ExhibitorReportsPanel({
             >
               <Printer className="w-3.5 h-3.5" />
               Print / PDF
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                const html = buildExhibitorHtmlReport({
-                  workspace,
-                  exhibition,
-                  metrics,
-                  expenses,
-                  attributedGrossProfit,
-                });
-                downloadTextFile(`kapt-report-${slug}.html`, html, 'text/html;charset=utf-8;');
-                notifyExport('Downloaded branded HTML exhibition performance report.');
-              }}
-            >
-              <FileText className="w-3.5 h-3.5" />
-              Branded report
             </Button>
           </div>
         </div>
@@ -272,52 +234,63 @@ export function ExhibitorReportsPanel({
       </div>
 
       {/* Charts Row: Daily Lead Generation & Lead Qualification (§16.2) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <div className="lg:col-span-6">
-          <DotMatrixActivityChart
-            title="Daily lead generation"
-            heroValue={`${formatNumber(metrics.totalLeads)}`}
-            comparisonText={`${formatPlural(metrics.dailySeries.length, 'active capture day')}`}
-            peakLabel={
-              metrics.dailySeries.length > 0
-                ? `Peak: ${
-                    [...metrics.dailySeries].sort((a, b) => b.count - a.count)[0].day.slice(5)
-                  }`
-                : 'No leads yet'
-            }
-            accent="emerald"
-            columns={dotColumns}
-          />
-        </div>
+      {metrics.totalLeads === 0 ? (
+        <SurfaceCard padding="p-6" className="text-center space-y-2">
+          <div className="text-[14px] font-semibold text-[#111315]">
+            Lead activity & qualification charts
+          </div>
+          <p className="text-[13px] text-[#525866]">
+            Daily capture and qualification breakdowns will appear here once your stand records its first lead.
+          </p>
+        </SurfaceCard>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          <div className="lg:col-span-6">
+            <DotMatrixActivityChart
+              title="Daily lead generation"
+              heroValue={`${formatNumber(metrics.totalLeads)}`}
+              comparisonText={`${formatPlural(metrics.dailySeries.length, 'active capture day')}`}
+              peakLabel={
+                metrics.dailySeries.length > 0
+                  ? `Peak: ${
+                      [...metrics.dailySeries].sort((a, b) => b.count - a.count)[0].day.slice(5)
+                    }`
+                  : 'No leads yet'
+              }
+              accent="emerald"
+              columns={dotColumns}
+            />
+          </div>
 
-        <div className="lg:col-span-6">
-          <HatchedBreakdownCard
-            title="Lead qualification breakdown"
-            heroAmount={formatPercent(metrics.qualificationRate)}
-            deltaLabel={`${formatNumber(metrics.qualifiedLeads)} of ${formatNumber(metrics.totalLeads)} qualified`}
-            rows={[
-              {
-                label: 'Hot leads',
-                amountLabel: `${formatNumber(metrics.hotLeads)}`,
-                percent: metrics.totalLeads ? (metrics.hotLeads / metrics.totalLeads) * 100 : 0,
-                hatchClass: 'kapt-hatch-emerald',
-              },
-              {
-                label: 'Warm leads',
-                amountLabel: `${formatNumber(metrics.warmLeads)}`,
-                percent: metrics.totalLeads ? (metrics.warmLeads / metrics.totalLeads) * 100 : 0,
-                hatchClass: 'kapt-hatch-amber',
-              },
-              {
-                label: 'Cold leads',
-                amountLabel: `${formatNumber(metrics.coldLeads)}`,
-                percent: metrics.totalLeads ? (metrics.coldLeads / metrics.totalLeads) * 100 : 0,
-                hatchClass: 'kapt-hatch-cobalt',
-              },
-            ]}
-          />
+          <div className="lg:col-span-6">
+            <HatchedBreakdownCard
+              title="Lead qualification breakdown"
+              heroAmount={formatPercent(metrics.qualificationRate)}
+              deltaLabel={`${formatNumber(metrics.qualifiedLeads)} of ${formatNumber(metrics.totalLeads)} qualified`}
+              rows={[
+                {
+                  label: 'Hot leads',
+                  amountLabel: `${formatNumber(metrics.hotLeads)}`,
+                  percent: metrics.totalLeads ? (metrics.hotLeads / metrics.totalLeads) * 100 : 0,
+                  hatchClass: 'kapt-hatch-emerald',
+                },
+                {
+                  label: 'Warm leads',
+                  amountLabel: `${formatNumber(metrics.warmLeads)}`,
+                  percent: metrics.totalLeads ? (metrics.warmLeads / metrics.totalLeads) * 100 : 0,
+                  hatchClass: 'kapt-hatch-amber',
+                },
+                {
+                  label: 'Cold leads',
+                  amountLabel: `${formatNumber(metrics.coldLeads)}`,
+                  percent: metrics.totalLeads ? (metrics.coldLeads / metrics.totalLeads) * 100 : 0,
+                  hatchClass: 'kapt-hatch-cobalt',
+                },
+              ]}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Standard ROI Calculations & Individual CSV Downloads (§16.3 & §16.4) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -418,11 +391,37 @@ export function ExhibitorReportsPanel({
 
         <SurfaceCard className="lg:col-span-5 space-y-4">
           <CardHeader
-            title="Individual data downloads"
-            subtitle="Export raw CSV tables or the full exhibition archive ahead of workspace expiration."
+            title="Exports & downloads"
+            subtitle="Download the branded HTML report, individual CSV tables, or the consolidated ZIP archive."
           />
 
           <div className="space-y-2">
+            <UiButton variant="plain" size="custom"
+              type="button"
+              onClick={() => {
+                const html = buildExhibitorHtmlReport({
+                  workspace,
+                  exhibition,
+                  metrics,
+                  expenses,
+                  attributedGrossProfit,
+                });
+                downloadTextFile(`kapt-report-${slug}.html`, html, 'text/html;charset=utf-8;');
+                notifyExport('Downloaded branded HTML exhibition performance report.');
+              }}
+              className="w-full p-4 rounded-[12px] border border-[#E5E7EB] bg-white hover:bg-[#F6F7F9] transition-colors flex items-center justify-between text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-[#111315]" />
+                <div>
+                  <div className="text-[13px] font-medium text-[#111315]">Branded performance report (HTML)</div>
+                  <div className="text-[12px] text-[#5B6270]">
+                    Formatted ROI summary & expenditure overview
+                  </div>
+                </div>
+              </div>
+              <Download className="w-4 h-4 text-[#525866]" />
+            </UiButton>
             <UiButton variant="plain" size="custom"
               type="button"
               onClick={() => {

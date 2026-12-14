@@ -1,5 +1,4 @@
 import { MovingRow } from '@/components/motion/MovingRow'
-import { CountUp } from '@/components/motion/CountUp'
 import { Button as UiButton } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
@@ -8,13 +7,15 @@ import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Download,
   Lock,
   Mail,
-  MessageSquare,
   Rocket,
   ShieldAlert,
+  X,
 } from 'lucide-react';
 import { AuditLog, Exhibition, ExhibitorWorkspace, Organisation } from '../firebase/kaptService';
 import { UserProfile } from '../firebase/authContext';
@@ -70,9 +71,8 @@ export function AdminSupportPanel({
   const [statusFilter, setStatusFilter] = useState<'All' | SupportTicketStatus>('All');
   const [priorityFilter, setPriorityFilter] = useState<'All' | SupportTicketPriority>('All');
   const [selectedId, setSelectedId] = useState<string>(() => {
-    if (typeof window === 'undefined') return tickets[0]?.id ?? '';
-    const fromUrl = new URLSearchParams(window.location.search).get('ticket');
-    return fromUrl || (tickets[0]?.id ?? '');
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('ticket') || '';
   });
   const [editStatus, setEditStatus] = useState<SupportTicketStatus>('In progress');
   const [editPriority, setEditPriority] = useState<SupportTicketPriority>('Normal');
@@ -91,7 +91,7 @@ export function AdminSupportPanel({
   );
 
   const selected = useMemo(
-    () => filtered.find((t) => t.id === selectedId) ?? filtered[0] ?? null,
+    () => (selectedId ? filtered.find((t) => t.id === selectedId) ?? null : null),
     [filtered, selectedId]
   );
 
@@ -153,149 +153,126 @@ export function AdminSupportPanel({
   ).length;
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <SurfaceCard padding="p-4">
-          <div className="text-[12px] text-[#525866]">Total support tickets</div>
-          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1">
-            <CountUp>{formatNumber(tickets.length)}</CountUp>
-          </div>
-        </SurfaceCard>
-        <SurfaceCard padding="p-4">
-          <div className="text-[12px] text-[#525866]">Open queue</div>
-          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-1">
-            <CountUp>{openCount}</CountUp>
-          </div>
-        </SurfaceCard>
-        <SurfaceCard padding="p-4">
-          <div className="text-[12px] text-[#525866]">Urgent live requests</div>
-          <div className="font-display text-[28px] font-semibold tabular-nums text-[#B42318] mt-1">
-            <CountUp>{urgentCount}</CountUp>
-          </div>
-        </SurfaceCard>
-        <SurfaceCard padding="p-4">
-          <div className="text-[12px] text-[#525866]">SLA breached</div>
-          <div className="font-display text-[28px] font-semibold tabular-nums text-[#B42318] mt-1">
-            <CountUp>{slaBreachedCount}</CountUp>
-          </div>
-        </SurfaceCard>
-      </div>
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <SurfaceCard className={selected ? 'lg:col-span-7 space-y-4' : 'lg:col-span-12 space-y-4'}>
+        <CardHeader
+          title="Support ticket queue"
+          subtitle={`${formatNumber(openCount)} open · ${formatNumber(urgentCount)} urgent · ${formatNumber(slaBreachedCount)} SLA breached`}
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Filter tickets by status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as 'All' | SupportTicketStatus)}
+                className="min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px]"
+              >
+                <option value="All">All statuses</option>
+                <option value="Open">Open</option>
+                <option value="In progress">In progress</option>
+                <option value="Resolved">Resolved</option>
+              </select>
+              <select
+                aria-label="Filter tickets by priority"
+                value={priorityFilter}
+                onChange={(e) =>
+                  setPriorityFilter(e.target.value as 'All' | SupportTicketPriority)
+                }
+                className="min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px]"
+              >
+                <option value="All">All priorities</option>
+                <option value="Urgent">Urgent</option>
+                <option value="Normal">Normal</option>
+              </select>
+            </div>
+          }
+        />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <SurfaceCard className="lg:col-span-7 space-y-4">
+        {filtered.length === 0 ? (
+          <div className="py-6 text-center text-[13px] text-[#525866]">
+            No support tickets match the active filter.
+          </div>
+        ) : (
+          <div className="divide-y divide-[#F2F4F7]">
+            {filtered.map((t) => (
+              <MovingRow as="UiButton" key={t.id}>
+                <UiButton variant="plain" size="custom"
+                  type="button"
+                  onClick={() => setSelectedId(t.id)}
+                  className={`w-full text-left py-4 px-4 -mx-4 rounded-[12px] transition-colors cursor-pointer ${
+                    selected?.id === t.id ? 'bg-[#F6F7F9]' : 'hover:bg-[#F6F7F9]/60'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-medium text-[13px] text-[#111315] truncate">
+                      {t.subject}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {t.priority === 'Urgent' && <SemanticStatus tone="danger" label="Urgent" />}
+                      <SemanticStatus
+                        tone={
+                          t.status === 'Resolved'
+                            ? 'success'
+                            : t.status === 'In progress'
+                            ? 'info'
+                            : 'warning'
+                        }
+                        label={t.status}
+                      />
+                    </div>
+                  </div>
+                  <div className="text-[12px] text-[#525866] mt-1">
+                    {t.requesterName} ({t.requesterRole}) · {t.category} ·{' '}
+                    {t.exhibitionName || 'Platform'}
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <SupportSlaBadge ticket={t} />
+                    <span className="text-[12px] text-[#5B6270]">
+                      {supportThreadMessages(t).length} message
+                      {supportThreadMessages(t).length === 1 ? '' : 's'}
+                    </span>
+                  </div>
+                </UiButton>
+              </MovingRow>
+            ))}
+          </div>
+        )}
+      </SurfaceCard>
+
+      {selected && (
+        <SurfaceCard className="lg:col-span-5 space-y-4">
           <CardHeader
-            title="Customer support ticket queue"
-            subtitle="Triage urgent live exhibition requests from organisers, exhibitors, and partners."
+            title="Ticket triage & reply"
             action={
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label="Filter tickets by status"
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value as 'All' | SupportTicketStatus)}
-                  className="min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px]"
-                >
-                  <option value="All">All statuses</option>
-                  <option value="Open">Open</option>
-                  <option value="In progress">In progress</option>
-                  <option value="Resolved">Resolved</option>
-                </select>
-                <select
-                  aria-label="Filter tickets by priority"
-                  value={priorityFilter}
-                  onChange={(e) =>
-                    setPriorityFilter(e.target.value as 'All' | SupportTicketPriority)
-                  }
-                  className="min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[12px]"
-                >
-                  <option value="All">All priorities</option>
-                  <option value="Urgent">Urgent</option>
-                  <option value="Normal">Normal</option>
-                </select>
-              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="Close ticket panel"
+                onClick={() => setSelectedId('')}
+              >
+                <X className="w-4 h-4" />
+              </Button>
             }
           />
 
-          {filtered.length === 0 ? (
-            <div className="py-6 text-center text-[13px] text-[#525866]">
-              No support tickets match the active filter.
-            </div>
-          ) : (
-            <div className="divide-y divide-[#F2F4F7]">
-              {filtered.map((t) => (
-                <MovingRow as="UiButton" key={t.id}>
-                  <UiButton variant="plain" size="custom"
-                    type="button"
-                    onClick={() => setSelectedId(t.id)}
-                    className={`w-full text-left py-4 px-4 -mx-4 rounded-[12px] transition-colors cursor-pointer ${
-                      selected?.id === t.id ? 'bg-[#F6F7F9]' : 'hover:bg-[#F6F7F9]/60'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="font-medium text-[13px] text-[#111315] truncate">
-                        {t.subject}
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        {t.priority === 'Urgent' && <SemanticStatus tone="danger" label="Urgent" />}
-                        <SemanticStatus
-                          tone={
-                            t.status === 'Resolved'
-                              ? 'success'
-                              : t.status === 'In progress'
-                              ? 'info'
-                              : 'warning'
-                          }
-                          label={t.status}
-                        />
-                      </div>
-                    </div>
-                    <div className="text-[12px] text-[#525866] mt-1">
-                      {t.requesterName} ({t.requesterRole}) · {t.category} ·{' '}
-                      {t.exhibitionName || 'Platform'}
-                    </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-2">
-                      <SupportSlaBadge ticket={t} />
-                      <span className="text-[12px] text-[#5B6270]">
-                        {supportThreadMessages(t).length} message
-                        {supportThreadMessages(t).length === 1 ? '' : 's'}
-                      </span>
-                    </div>
-                  </UiButton>
-                </MovingRow>
-              ))}
-            </div>
-          )}
-        </SurfaceCard>
-
-        <SurfaceCard className="lg:col-span-5 space-y-4">
-          <CardHeader
-            title="Ticket triage & resolution"
-            subtitle="Reply in the conversation, assign specialist teams, and record the outcome. Notices are written to the in-app log — no external email is sent."
-          />
-
-          {!selected ? (
-            <div className="py-6 text-center text-[13px] text-[#5B6270] space-y-2">
-              <MessageSquare className="w-6 h-6 mx-auto" />
-              <div>Select a support ticket to inspect details and respond.</div>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="p-4 rounded-[12px] bg-[#F6F7F9] space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-mono text-[12px] text-[#5B6270]">{selected.id}</div>
-                  <SupportSlaBadge ticket={selected} />
-                </div>
-                <div className="text-[14px] font-semibold text-[#111315]">{selected.subject}</div>
-                <div className="text-[12px] text-[#525866]">
-                  From {selected.requesterName} ({selected.requesterRole}) · {selected.requesterEmail}
-                </div>
-                <div className="text-[12px] text-[#525866]">
-                  {selected.category} · {selected.assignedTeam || 'Support Desk'} ·{' '}
-                  {selected.exhibitionName || 'Platform'}
-                </div>
-                <div className="text-[12px] text-[#5B6270]">
-                  Opened {formatRelative(supportTimeMillis(selected.createdAt) ?? Date.now())}
-                </div>
+          <div className="space-y-4">
+            <div className="p-4 rounded-[12px] bg-[#F6F7F9] space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-mono text-[12px] text-[#5B6270]">{selected.id}</div>
+                <SupportSlaBadge ticket={selected} />
               </div>
+              <div className="text-[14px] font-semibold text-[#111315]">{selected.subject}</div>
+              <div className="text-[12px] text-[#525866]">
+                From {selected.requesterName} ({selected.requesterRole}) · {selected.requesterEmail}
+              </div>
+              <div className="text-[12px] text-[#525866]">
+                {selected.category} · {selected.assignedTeam || 'Support Desk'} ·{' '}
+                {selected.exhibitionName || 'Platform'}
+              </div>
+              <div className="text-[12px] text-[#5B6270]">
+                Opened {formatRelative(supportTimeMillis(selected.createdAt) ?? Date.now())}
+              </div>
+            </div>
 
               <div>
                 <div className="text-[13px] font-semibold text-[#111315]">Conversation</div>
@@ -384,10 +361,9 @@ export function AdminSupportPanel({
                   {saving ? 'Updating ticket…' : 'Update support ticket'}
                 </Button>
               </form>
-            </div>
-          )}
+          </div>
         </SurfaceCard>
-      </div>
+      )}
     </div>
   );
 }
@@ -477,7 +453,7 @@ export function AdminLaunchReadinessPanel({
     [batches]
   );
 
-  const sections: (
+  const sectionNames: (
     | 'Platform foundation'
     | 'Organiser operations'
     | 'Exhibitor operations'
@@ -493,6 +469,27 @@ export function AdminLaunchReadinessPanel({
     'Post-exhibition',
   ];
 
+  // Prioritise sections with failed/pending checks at the top and expand them by default.
+  const groupedSections = useMemo(() => {
+    const groups = sectionNames.map((sec) => {
+      const items = [...audit.items.filter((i) => i.section === sec)].sort(
+        (a, b) => Number(a.passed) - Number(b.passed)
+      );
+      const passed = items.filter((i) => i.passed).length;
+      return { sec, items, passed, hasPending: passed < items.length };
+    });
+    return groups.sort((a, b) => Number(b.hasPending) - Number(a.hasPending));
+  }, [audit.items]);
+
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+  const isSectionOpen = (sec: string, hasPending: boolean) =>
+    expandedSections[sec] ?? hasPending;
+  const toggleSection = (sec: string, hasPending: boolean) =>
+    setExpandedSections((prev) => ({
+      ...prev,
+      [sec]: !(prev[sec] ?? hasPending),
+    }));
+
   return (
     <div className="space-y-6">
       {feedback && (
@@ -506,7 +503,7 @@ export function AdminLaunchReadinessPanel({
         <SurfaceCard className="lg:col-span-6 space-y-4">
           <CardHeader
             title="Organiser payment deadlines"
-            subtitle="Invoices must settle at least 1 day prior to exhibition opening without abruptly disrupting exhibitor access."
+            subtitle="Due 1 day prior to exhibition opening."
             action={
               <Button
                 variant="primary"
@@ -580,7 +577,7 @@ export function AdminLaunchReadinessPanel({
         <SurfaceCard className="lg:col-span-6 space-y-4">
           <CardHeader
             title="Workspaces ready to close"
-            subtitle="Open the 5-day reporting period after an exhibition ends, or lock expired workspaces to read-only archive while preserving financial & rental records."
+            subtitle="Transition ended events to 5-day reporting or read-only archive."
           />
 
           <div className="divide-y divide-[#F2F4F7] text-[13px] max-h-[280px] overflow-y-auto pr-1">
@@ -706,48 +703,85 @@ export function AdminLaunchReadinessPanel({
                 Commercial launch readiness
               </h2>
               <p className="text-[13px] text-[#525866]">
-                Automated verification across all 6 roadmap pillars and live Firestore collections.
+                Failed checks appear first. Expand any section to review individual evidence.
               </p>
             </div>
           </div>
-          <SemanticStatus
-            tone={audit.passedCount === audit.totalCount ? 'success' : 'warning'}
-            label={`${formatNumber(audit.passedCount)} / ${formatNumber(audit.totalCount)} verified`}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <SemanticStatus
+              tone={audit.passedCount === audit.totalCount ? 'success' : 'warning'}
+              label={`${formatNumber(audit.passedCount)} / ${formatNumber(audit.totalCount)} verified`}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                const allOpen = groupedSections.every((g) => isSectionOpen(g.sec, g.hasPending));
+                const next: Record<string, boolean> = {};
+                for (const g of groupedSections) next[g.sec] = !allOpen;
+                setExpandedSections(next);
+              }}
+            >
+              {groupedSections.every((g) => isSectionOpen(g.sec, g.hasPending))
+                ? 'Collapse all'
+                : 'Expand all'}
+            </Button>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {sections.map((sec) => {
-            const items = audit.items.filter((i) => i.section === sec);
-            const passed = items.filter((i) => i.passed).length;
+        <div className="space-y-2">
+          {groupedSections.map(({ sec, items, passed, hasPending }) => {
+            const open = isSectionOpen(sec, hasPending);
             return (
               <div
                 key={sec}
-                className="p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9]/70 space-y-2"
+                className="rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9]/70 overflow-hidden"
               >
-                <div className="flex items-center justify-between">
-                  <div className="text-[13px] font-semibold text-[#111315]">{sec}</div>
-                  <span className="font-mono text-[12px] font-medium text-[#525866] tabular-nums">
-                    {formatNumber(passed)}/{formatNumber(items.length)}
-                  </span>
-                </div>
-                <div className="space-y-2">
-                  {items.map((item) => (
-                    <MovingRow as="div" key={item.id}>
-                      <div className="flex items-start gap-2 text-[12px]">
-                        {item.passed ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A] mt-1 shrink-0" />
-                        ) : (
-                          <ShieldAlert className="w-3.5 h-3.5 text-[#C96A09] mt-1 shrink-0" />
-                        )}
-                        <div>
-                          <div className="font-medium text-[#111315]">{item.title}</div>
-                          <div className="text-[12px] text-[#5B6270]">{item.evidence}</div>
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => toggleSection(sec, hasPending)}
+                  className="w-full min-h-11 px-4 py-3 flex items-center justify-between gap-4 text-left hover:bg-[#F2F4F7]/70 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {hasPending ? (
+                      <ShieldAlert className="w-4 h-4 text-[#C96A09] shrink-0" />
+                    ) : (
+                      <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0" />
+                    )}
+                    <span className="text-[13px] font-semibold text-[#111315] truncate">{sec}</span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="font-mono text-[12px] font-medium text-[#525866] tabular-nums">
+                      {formatNumber(passed)}/{formatNumber(items.length)}
+                    </span>
+                    {open ? (
+                      <ChevronUp className="w-4 h-4 text-[#525866]" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-[#525866]" />
+                    )}
+                  </div>
+                </button>
+                {open && (
+                  <div className="px-4 pb-4 pt-2 border-t border-[#E5E7EB]/70 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 bg-white">
+                    {items.map((item) => (
+                      <MovingRow as="div" key={item.id}>
+                        <div className="flex items-start gap-2 text-[12px]">
+                          {item.passed ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A] mt-1 shrink-0" />
+                          ) : (
+                            <ShieldAlert className="w-3.5 h-3.5 text-[#C96A09] mt-1 shrink-0" />
+                          )}
+                          <div>
+                            <div className="font-medium text-[#111315]">{item.title}</div>
+                            <div className="text-[12px] text-[#5B6270]">{item.evidence}</div>
+                          </div>
                         </div>
-                      </div>
-                    </MovingRow>
-                  ))}
-                </div>
+                      </MovingRow>
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })}

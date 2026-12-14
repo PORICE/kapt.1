@@ -321,8 +321,8 @@ export function ExhibitorConnectPanel({
 
   return (
     <div className="space-y-6">
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Live Meeting Counters */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <SurfaceCard padding="p-4">
           <div className="text-[12px] text-[#525866]">Upcoming meetings</div>
           <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
@@ -340,29 +340,6 @@ export function ExhibitorConnectPanel({
           </div>
           <div className="text-[12px] text-[#5B6270] mt-1">
             Recorded on stand
-          </div>
-        </SurfaceCard>
-
-        <SurfaceCard padding="p-4">
-          <div className="text-[12px] text-[#525866]">Public booking & QR</div>
-          <div className="mt-2">
-            <SemanticStatus
-              tone={profile.bookingEnabled ? 'success' : 'neutral'}
-              label={profile.bookingEnabled ? 'Active for visitors' : 'Paused'}
-            />
-          </div>
-          <div className="text-[12px] text-[#5B6270] mt-2">
-            Max {profile.maxDailyBookings}/day · {profile.bufferMinutes}m buffer
-          </div>
-        </SurfaceCard>
-
-        <SurfaceCard padding="p-4">
-          <div className="text-[12px] text-[#525866]">Meeting location</div>
-          <div className="font-display text-[16px] font-semibold text-[#111315] mt-2 truncate">
-            {profile.meetingLocation}
-          </div>
-          <div className="text-[12px] text-[#5B6270] mt-1 truncate">
-            Reps: {profile.representatives.join(', ')}
           </div>
         </SurfaceCard>
       </div>
@@ -387,6 +364,12 @@ export function ExhibitorConnectPanel({
             <CardHeader
               title={`Stand ${profile.standNumber} QR & booking link`}
               subtitle="Visitors scan this QR plaque or open your link with zero account required."
+              action={
+                <SemanticStatus
+                  tone={profile.bookingEnabled ? 'success' : 'neutral'}
+                  label={profile.bookingEnabled ? 'Active for visitors' : 'Paused'}
+                />
+              }
             />
 
             <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-[16px] bg-[#F6F7F9] border border-[#E5E7EB]">
@@ -413,6 +396,23 @@ export function ExhibitorConnectPanel({
                     </Button>
                   )}
                 </div>
+              </div>
+            </div>
+
+            <div className="rounded-[12px] border border-[#E5E7EB]/80 bg-white px-4 py-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12px]">
+              <div className="min-w-0">
+                <span className="text-[#5B6270]">Location: </span>
+                <span className="font-medium text-[#111315]">{profile.meetingLocation}</span>
+              </div>
+              <div className="min-w-0">
+                <span className="text-[#5B6270]">Booking rules: </span>
+                <span className="font-medium text-[#111315] tabular-nums">
+                  {profile.durationMinutes}m · Max {profile.maxDailyBookings}/day · {profile.bufferMinutes}m buffer
+                </span>
+              </div>
+              <div className="sm:col-span-2 min-w-0 truncate">
+                <span className="text-[#5B6270]">Reps: </span>
+                <span className="font-medium text-[#111315]">{profile.representatives.join(', ')}</span>
               </div>
             </div>
 
@@ -722,7 +722,7 @@ export function ExhibitorConnectPanel({
                   No appointments in this view
                 </div>
                 <p className="text-[13px] text-[#525866]">
-                  Share your booking link or add an internal stand meeting from the left panel.
+                  Share your booking link or use Add meeting to schedule a stand appointment.
                 </p>
               </div>
             ) : (

@@ -11,7 +11,7 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import { Command, CommandInput, CommandList, CommandItem, CommandEmpty } from '@/components/ui/command'
 import { FieldLabel } from '@/components/ui/field';
 import React from 'react';
-import { Info, Check, AlertTriangle, Clock, XCircle, ChevronDown, Loader2, RefreshCw } from 'lucide-react';
+import { Info, Check, AlertTriangle, Clock, XCircle, ChevronDown, RefreshCw } from 'lucide-react';
 
 export function KaptLogo({
   variant = 'default',
@@ -367,7 +367,7 @@ export function Skeleton({ className = '' }: { className?: string }) {
   return (
     <Placeholder
       aria-hidden="true"
-      className={`animate-pulse rounded-[10px] bg-[#ECEEF2] ${className}`}
+      className={`kapt-skeleton rounded-[10px] ${className}`}
     />
   );
 }
@@ -375,18 +375,29 @@ export function Skeleton({ className = '' }: { className?: string }) {
 export function LoadingState({
   label = 'Loading…',
   className = '',
+  rows = 3,
 }: {
   label?: string;
   className?: string;
+  rows?: number;
 }) {
   return (
     <div
       role="status"
       aria-live="polite"
-      className={`flex items-center justify-center gap-2 py-8 text-[13px] text-[#525866] ${className}`}
+      aria-label={label}
+      className={`py-4 divide-y divide-[#F2F4F7] ${className}`}
     >
-      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-      <span>{label}</span>
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-center justify-between gap-4 py-3">
+          <div className="space-y-2 flex-1 min-w-0">
+            <Skeleton className={`h-4 ${i % 2 === 0 ? 'w-48' : 'w-36'} max-w-full`} />
+            <Skeleton className="h-3 w-64 max-w-full" />
+          </div>
+          <Skeleton className="h-4 w-20 shrink-0" />
+        </div>
+      ))}
     </div>
   );
 }

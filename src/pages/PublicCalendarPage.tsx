@@ -1,6 +1,7 @@
 import {Confirmation, sharedCard, sharedDetail} from '@/components/motion/feedback'
 import {cleanName, cleanEmail, cleanPhone} from '@/utils/contact'
 import { LoadFailure } from '@/components/LoadFailure'
+import { CardGridSkeleton, ListSkeleton } from '@/components/Skeletons'
 import { venueZone, slotInstant } from '../utils/venueTime'
 import { CountUp } from '@/components/motion/CountUp'
 import { MovingRow } from '@/components/motion/MovingRow'
@@ -411,19 +412,11 @@ export function PublicCalendarPage({
     return list;
   }, [exhibitions, searchQuery, countryFilter, industryFilter, monthFilter, sortBy]);
 
-  const activeFilterChips: { id: string; label: string; clear: () => void }[] = [];
-  if (searchQuery.trim()) {
-    activeFilterChips.push({ id: 'search', label: searchQuery.trim(), clear: () => setSearchQuery('') });
-  }
-  if (countryFilter !== 'All countries') {
-    activeFilterChips.push({ id: 'country', label: countryFilter, clear: () => setCountryFilter('All countries') });
-  }
-  if (industryFilter !== 'All industries') {
-    activeFilterChips.push({ id: 'industry', label: industryFilter, clear: () => setIndustryFilter('All industries') });
-  }
-  if (monthFilter !== 'All dates') {
-    activeFilterChips.push({ id: 'month', label: monthFilter, clear: () => setMonthFilter('All dates') });
-  }
+  const hasActiveFilters =
+    Boolean(searchQuery.trim()) ||
+    countryFilter !== 'All countries' ||
+    industryFilter !== 'All industries' ||
+    monthFilter !== 'All dates';
 
   /** Month currently displayed in the month-grid calendar (`YYYY-MM`). */
   const [calendarMonthKey, setCalendarMonthKey] = useState(() => {
@@ -911,9 +904,17 @@ export function PublicCalendarPage({
                 </div>
               </div>
               <div>
-                <div className="text-[12px] text-[#5B6270]">Venue & city</div>
+                <div className="text-[12px] text-[#5B6270]">Venue &amp; city</div>
                 <div className="text-[14px] font-medium text-[#111315] mt-1">
-                  {selectedExhibition.venue}, {selectedExhibition.city}, {selectedExhibition.country}
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${selectedExhibition.venue}, ${selectedExhibition.city}, ${selectedExhibition.country}`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline decoration-[#E5E7EB] underline-offset-2 hover:decoration-[#111315]"
+                  >
+                    {selectedExhibition.venue}
+                  </a>
+                  , {selectedExhibition.city}, {selectedExhibition.country}
                 </div>
               </div>
               <div>
@@ -924,42 +925,25 @@ export function PublicCalendarPage({
               </div>
             </div>
 
-            {selectedExhibition.officialWebsite && (
-              <div className="pt-4 border-t border-[#F2F4F7] flex flex-wrap items-center gap-2 text-[13px] text-[#525866]">
-                <Globe className="w-4 h-4 text-[#111315]" aria-hidden="true" />
-                <span>Official website:</span>
+            <div className="pt-4 border-t border-[#F2F4F7] flex flex-wrap items-center gap-4 text-[13px]">
+              {selectedExhibition.officialWebsite && (
                 <a
                   href={selectedExhibition.officialWebsite}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium text-[#111315] underline decoration-[#E5E7EB] underline-offset-2 hover:decoration-[#111315]"
+                  className="inline-flex items-center gap-2 font-medium text-[#111315] underline decoration-[#E5E7EB] underline-offset-2 hover:decoration-[#111315]"
                 >
-                  {selectedExhibition.officialWebsite}
+                  <Globe className="w-4 h-4 text-[#111315]" aria-hidden="true" />
+                  Official website
                 </a>
-              </div>
-            )}
-
-            <div className="pt-4 border-t border-[#F2F4F7] flex flex-wrap items-center gap-2 text-[13px]">
-              <MapPin className="w-4 h-4 text-[#111315]" aria-hidden="true" />
-              <span className="text-[#525866]">Venue:</span>
-              <a
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${selectedExhibition.venue}, ${selectedExhibition.city}, ${selectedExhibition.country}`)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium text-[#111315] underline decoration-[#E5E7EB] underline-offset-2 hover:decoration-[#111315]"
-              >
-                {selectedExhibition.venue}
-              </a>
-            </div>
-
-            <div className="pt-4 border-t border-[#F2F4F7] flex flex-wrap items-center gap-2 text-[13px]">
-              <CalendarPlus className="w-4 h-4 text-[#111315]" aria-hidden="true" />
+              )}
               <a
                 href={`data:text/calendar;charset=utf-8,${encodeURIComponent(exhibitionIcs(selectedExhibition))}`}
                 download={`kapt-exhibition-${selectedExhibition.startDate.replace(/-/g, '')}.ics`}
-                className="font-medium text-[#111315] underline decoration-[#E5E7EB] underline-offset-2 hover:decoration-[#111315]"
+                className="inline-flex items-center gap-2 font-medium text-[#111315] underline decoration-[#E5E7EB] underline-offset-2 hover:decoration-[#111315]"
               >
-                Add exhibition dates to calendar (.ics)
+                <CalendarPlus className="w-4 h-4 text-[#111315]" aria-hidden="true" />
+                Add dates to calendar (.ics)
               </a>
             </div>
           </SurfaceCard>
@@ -1048,9 +1032,7 @@ export function PublicCalendarPage({
           </div>
 
           {loadingDirectory ? (
-            <div className="py-6 text-center text-[13px] text-[#525866]">
-              Loading participating exhibitor stands...
-            </div>
+            <ListSkeleton rows={3} label="Loading participating exhibitor stands…" />
           ) : directoryError ? <LoadFailure error={directoryError} retry={()=>retryDirectory(n=>n+1)} /> : bookingProfiles.length === 0 ? (
             <div className="py-6 text-center space-y-2">
               <QrCode className="w-7 h-7 text-[#5B6270] mx-auto" />
@@ -1063,55 +1045,54 @@ export function PublicCalendarPage({
             </div>
           ) : (
             <div className="space-y-6">
-              {/* Participating Exhibitor Selector */}
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-[12px] font-medium text-[#525866]">
-                    Participating exhibitor stands ({formatNumber(bookingProfiles.length)})
-                  </span>
-                  {visitorSession && (
-                    <span className="text-[12px] text-[#15803D] font-medium">
-                      Active exhibition pass: {visitorSession.firstName} ({visitorSession.company})
+              {/* Participating Exhibitor Selector (shown when multiple stands participate) */}
+              {bookingProfiles.length > 1 && (
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="text-[12px] font-medium text-[#525866]">
+                      Participating stands ({formatNumber(bookingProfiles.length)})
                     </span>
-                  )}
+                    {visitorSession && (
+                      <span className="text-[12px] text-[#15803D] font-medium">
+                        Active exhibition pass: {visitorSession.firstName} ({visitorSession.company})
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {bookingProfiles.map((bp) => {
+                      const selected = bp.workspaceId === activeBookingProfile?.workspaceId;
+                      const alreadyCheckedIn = visitorSession?.sharedWorkspaceIds.includes(bp.workspaceId);
+                      return (
+                        <UiButton variant="plain" size="custom"
+                          key={bp.workspaceId}
+                          type="button"
+                          onClick={() => setActiveProfileId(bp.workspaceId)}
+                          className={`text-left p-4 rounded-[14px] border transition-colors cursor-pointer ${
+                            selected
+                              ? 'border-[#111315] bg-[#F6F7F9]'
+                              : 'border-[#E5E7EB] bg-white hover:border-[#111315]/35'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[14px] font-semibold text-[#111315] truncate">
+                              {bp.companyName}
+                            </span>
+                            <span className="font-mono text-[12px] font-semibold text-[#525866] shrink-0">
+                              Stand {bp.standNumber}
+                            </span>
+                          </div>
+                          <div className="mt-2 flex items-center justify-between text-[12px] text-[#5B6270]">
+                            <span className="tabular-nums">{bp.durationMinutes} min slots</span>
+                            {alreadyCheckedIn && (
+                              <span className="text-[#15803D] font-medium">Details shared</span>
+                            )}
+                          </div>
+                        </UiButton>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                  {bookingProfiles.map((bp) => {
-                    const selected = bp.workspaceId === activeBookingProfile?.workspaceId;
-                    const alreadyCheckedIn = visitorSession?.sharedWorkspaceIds.includes(bp.workspaceId);
-                    return (
-                      <UiButton variant="plain" size="custom"
-                        key={bp.workspaceId}
-                        type="button"
-                        onClick={() => setActiveProfileId(bp.workspaceId)}
-                        className={`text-left p-4 rounded-[14px] border transition-colors cursor-pointer ${
-                          selected
-                            ? 'border-[#111315] bg-[#F6F7F9]'
-                            : 'border-[#E5E7EB] bg-white hover:border-[#111315]/35'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[14px] font-semibold text-[#111315] truncate">
-                            {bp.companyName}
-                          </span>
-                          <span className="font-mono text-[12px] font-semibold text-[#525866] shrink-0">
-                            Stand {bp.standNumber}
-                          </span>
-                        </div>
-                        <p className="text-[13px] text-[#525866] mt-1 line-clamp-1">
-                          {bp.meetingLocation}
-                        </p>
-                        <div className="mt-2 flex items-center justify-between text-[12px] text-[#5B6270]">
-                          <span className="tabular-nums">{bp.durationMinutes} min slots</span>
-                          {alreadyCheckedIn && (
-                            <span className="text-[#15803D] font-medium">Details shared</span>
-                          )}
-                        </div>
-                      </UiButton>
-                    );
-                  })}
-                </div>
-              </div>
+              )}
 
               {activeBookingProfile && (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -1146,7 +1127,7 @@ export function PublicCalendarPage({
                     </div>
 
                     {bookingError && (
-                      <div className="p-4 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#B91C1C]">
+                      <div role="alert" className="p-4 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#B91C1C]">
                         {bookingError}
                       </div>
                     )}
@@ -1192,57 +1173,40 @@ export function PublicCalendarPage({
                             })}
                           </ol>
 
-                          {bookingError && (
-                            <div
-                              role="alert"
-                              className="p-4 rounded-[10px] bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#B91C1C]"
+                          {/* Progressive summary: hidden until visitor selects a time or progresses */}
+                          {bookingStep !== 'review' && (Boolean(selectedTime) || bookingStep !== 'datetime' || Boolean(cleanName(visitorName))) && (
+                            <section
+                              aria-label="Booking summary"
+                              className="rounded-[12px] border border-[#E5E7EB] bg-[#F9FAFB] p-4 text-[13px] space-y-2"
                             >
-                              {bookingError}
-                            </div>
+                              <h3 className="mb-2 font-display text-[14px] font-semibold text-[#111315]">
+                                Selected appointment
+                              </h3>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[#525866]">Date &amp; time</span>
+                                <span className="max-w-[60%] break-words text-right font-mono text-[#111315]">
+                                  {selectedDate && selectedTime
+                                    ? `${formatDate(selectedDate)} ${selectedTime}`
+                                    : 'Not selected'}{' '}
+                                  {timeZoneName}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[#525866]">Duration</span>
+                                <span className="text-right font-mono text-[#111315]">
+                                  {activeBookingProfile.durationMinutes} min
+                                </span>
+                              </div>
+                              {cleanName(visitorName) && (
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[#525866]">Visitor</span>
+                                  <span className="max-w-[60%] truncate text-right font-medium text-[#111315]">
+                                    {cleanName(visitorName)}
+                                  </span>
+                                </div>
+                              )}
+                            </section>
                           )}
-
-                          {/* Persistent summary */}
-                          <section
-                            aria-label="Booking summary"
-                            className="rounded-[12px] border border-[#E5E7EB] bg-[#F9FAFB] p-4 text-[13px] space-y-2"
-                          >
-                            <h3 className="mb-2 font-display text-[14px] font-semibold text-[#111315]">
-                              Booking summary
-                            </h3>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[#525866]">Date &amp; time</span>
-                              <span className="max-w-[60%] break-words text-right font-mono text-[#111315]">
-                                {selectedDate && selectedTime
-                                  ? `${formatDate(selectedDate)} ${selectedTime}`
-                                  : 'Not selected'}{' '}
-                                {timeZoneName}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[#525866]">Exhibitor</span>
-                              <span className="max-w-[60%] truncate text-right font-medium text-[#111315]">
-                                {activeBookingProfile.companyName} · Stand {activeBookingProfile.standNumber}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[#525866]">Duration</span>
-                              <span className="text-right font-mono text-[#111315]">
-                                {activeBookingProfile.durationMinutes} min
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[#525866]">Visitor</span>
-                              <span className="max-w-[60%] truncate text-right font-medium text-[#111315]">
-                                {cleanName(visitorName) || 'Not entered'}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[#525866]">Consent</span>
-                              <span className="text-right font-medium text-[#111315]">
-                                {bookingConsent ? 'Given' : 'Not given'}
-                              </span>
-                            </div>
-                          </section>
 
                           {bookingStep === 'datetime' && (
                             <>
@@ -1894,13 +1858,8 @@ export function PublicCalendarPage({
                       </div>
                     ) : (
                       <div className="rounded-[16px] border border-[#E5E7EB] bg-[#F6F7F9] p-4 space-y-4">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[12px] font-semibold text-[#111315]">
-                            Stand QR & Visitor Pass
-                          </span>
-                          <span className="font-mono text-[12px] text-[#525866]">
-                            Stand {activeBookingProfile.standNumber}
-                          </span>
+                        <div className="text-[12px] font-semibold text-[#111315] text-center">
+                          Stand QR &amp; Visitor Pass
                         </div>
                         <div className="flex justify-center">
                           <QrCodeSvg
@@ -1910,7 +1869,7 @@ export function PublicCalendarPage({
                           />
                         </div>
                         <p className="text-[13px] text-[#525866] text-center leading-relaxed">
-                          Scan or submit your details on the left to generate a booking pass or activate 1-tap Stand QR check-in across {selectedExhibition.name}.
+                          Scan this QR code or complete the booking form to generate a pass or activate 1-tap Stand QR check-in across {selectedExhibition.name}.
                         </p>
                       </div>
                     )}
@@ -2074,14 +2033,11 @@ export function PublicCalendarPage({
       {/* Hero Discovery Header */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end rounded-[20px] border border-[#E5E7EB] bg-linear-to-br from-white via-white to-[#FEF3C7] p-4 sm:p-6">
         <div className="lg:col-span-8">
-          <p className="text-[13px] font-medium text-[#525866]">
-            Global Exhibition Discovery Calendar
-          </p>
-          <h1 className="kapt-reveal font-display text-[32px] sm:text-[42px] font-semibold tracking-[-0.03em] leading-[1.1] text-[#111315] mt-2 [text-wrap:balance]">
-            Your next exhibition starts here.
+          <h1 className="kapt-reveal font-display text-[32px] sm:text-[40px] font-semibold tracking-[-0.03em] leading-[1.1] text-[#111315] [text-wrap:balance]">
+            Exhibition calendar
           </h1>
-          <p className="text-base leading-relaxed text-[#525866] mt-4 max-w-2xl">
-            Discover exhibitions, verify organiser partnerships, and launch your exhibitor workspace in one search.
+          <p className="text-[14px] sm:text-base leading-relaxed text-[#525866] mt-2 max-w-2xl">
+            Browse upcoming exhibitions, book exhibitor meetings, or launch your exhibitor workspace.
           </p>
         </div>
 
@@ -2097,7 +2053,7 @@ export function PublicCalendarPage({
         </div>
       </div>
 
-      {/* Search & Multi-Facet Filter Bar */}
+      {/* Consolidated Search & Filter Bar */}
       <SurfaceCard padding="p-4">
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2">
           <div className="relative flex-1">
@@ -2108,7 +2064,7 @@ export function PublicCalendarPage({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search exhibitions by name, city, venue, or industry..."
               aria-label="Search exhibitions"
-              className="w-full h-10 pl-8 pr-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#111315] placeholder:text-[#5B6270] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
+              className="w-full h-11 pl-8 pr-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px] text-[#111315] placeholder:text-[#5B6270] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#111315]"
             />
           </div>
 
@@ -2144,35 +2100,23 @@ export function PublicCalendarPage({
               <option value="name">Sort: Name</option>
               <option value="country">Sort: Country</option>
             </select>
-          </div>
-          <div className="flex items-center gap-2 text-[13px] text-[#525866]">
-            <span>
+            <span className="text-[13px] text-[#525866] px-2">
               <CountUp>{formatPlural(filteredExhibitions.length, 'exhibition')}</CountUp>
             </span>
-            {activeFilterChips.map((chip) => (
-              <UiButton variant="outline" size="sm"
-                key={chip.id}
+            {hasActiveFilters && (
+              <Button
                 type="button"
-                onClick={chip.clear}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-4 text-[12px] font-medium text-[#525866] hover:bg-[#F2F4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315] cursor-pointer"
-              >
-                {chip.label}
-                <span aria-hidden="true">×</span>
-              </UiButton>
-            ))}
-            {activeFilterChips.length > 0 && (
-              <UiButton variant="plain" size="custom"
-                type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => {
                   setSearchQuery('');
                   setCountryFilter('All countries');
                   setIndustryFilter('All industries');
                   setMonthFilter('All dates');
                 }}
-                className="text-[12px] font-medium text-[#111315] hover:underline cursor-pointer"
               >
-                Clear all filters
-              </UiButton>
+                Reset
+              </Button>
             )}
           </div>
         </div>
@@ -2189,18 +2133,7 @@ export function PublicCalendarPage({
 
       {/* Loading State */}
       {loadError ? <LoadFailure error={loadError} retry={loadExhibitions} /> : loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Array.from({ length: getSkeletonCount() }, (_, n) => (
-            <SurfaceCard key={n} className="h-56 animate-pulse flex flex-col justify-between">
-              <div className="space-y-2">
-                <div className="h-4 w-24 bg-[#F2F4F7] rounded" />
-                <div className="h-6 w-3/4 bg-[#F2F4F7] rounded" />
-                <div className="h-4 w-1/2 bg-[#F2F4F7] rounded" />
-              </div>
-              <div className="h-4 w-full bg-[#F2F4F7] rounded" />
-            </SurfaceCard>
-          ))}
-        </div>
+        <CardGridSkeleton count={getSkeletonCount()} label="Loading exhibitions…" />
       ) : filteredExhibitions.length === 0 ? (
         <SurfaceCard className="py-6 text-center space-y-4">
           <CalendarIcon className="w-8 h-8 text-[#5B6270] mx-auto" />

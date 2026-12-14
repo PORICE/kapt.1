@@ -1601,7 +1601,7 @@ export function computeCommercialLaunchReadiness(params: {
       section: 'Post-exhibition',
       title: 'Financial reconciliation',
       passed: hasPaidBatch && params.commissions.length > 0,
-      evidence: `${formatPlural(params.tickets.length, 'support ticket')} tracked`,
+      evidence: `${params.batches.filter((b) => b.paymentStatus === 'Paid').length}/${params.batches.filter((b) => b.paymentStatus !== 'Cancelled').length} licence batches · ${params.commissions.filter((c) => c.paymentStatus === 'Paid').length}/${params.commissions.length} commissions paid`,
     },
   ];
 

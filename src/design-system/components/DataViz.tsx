@@ -106,12 +106,17 @@ export interface FunnelStage {
 export function HatchedFunnelChart({
   title,
   stages,
-  initialActiveId, onStageSelect,
+  initialActiveId,
+  onStageSelect,
+  headerAction,
+  detailPanel,
 }: {
   title: string;
   stages: FunnelStage[];
   initialActiveId?: string;
-  onStageSelect?: (id:string)=>void;
+  onStageSelect?: (id: string) => void;
+  headerAction?: React.ReactNode;
+  detailPanel?: React.ReactNode;
 }) {
   const [activeId, setActiveId] = useState<string>(initialActiveId ?? stages[2]?.id ?? stages[0]?.id);
   const activeStage = stages.find((s) => s.id === activeId) ?? stages[0];
@@ -123,112 +128,143 @@ export function HatchedFunnelChart({
 
   return (
     <SurfaceCard className="flex flex-col justify-between h-full">
-      <div className="flex items-center justify-between mb-6">
-        <h3 id={headingId} className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
-          {title}
-        </h3>
-        <span className="text-[13px] text-[#5B6270] tabular-nums">Select a stage for details</span>
-      </div>
-
-      <div className="relative pt-2">
-        {/* Top stage labels and values */}
-        <div className="grid grid-cols-5 gap-2 mb-3" role="group" aria-labelledby={headingId}>
-          {stages.map((stage) => {
-            const isActive = stage.id === activeStage.id;
-            return (
-              <button
-                key={stage.id}
-                type="button"
-                onClick={() => { setActiveId(stage.id); onStageSelect?.(stage.id) }}
-                aria-label={stageSummary(stage)}
-                aria-describedby={detailId}
-                className="text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 rounded-lg p-1 -m-1"
-              >
-                <div
-                  className={`text-[13px] truncate transition-colors ${
-                    isActive ? 'text-[#111315] font-medium' : 'text-[#5B6270] group-hover:text-[#525866]'
-                  }`}
-                >
-                  {stage.label}
-                </div>
-                <div
-                  className={`font-display text-[22px] sm:text-[24px] font-semibold tracking-[-0.025em] tabular-nums mt-1 transition-colors ${
-                    isActive ? 'text-[#111315]' : 'text-[#525866] group-hover:text-[#111315]'
-                  }`}
-                >
-                  <CountUp>{stage.valueLabel}</CountUp>
-                </div>
-              </button>
-            );
-          })}
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+          <h3 id={headingId} className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#111315]">
+            {title}
+          </h3>
+          {headerAction ?? (
+            <span className="text-[13px] text-[#5B6270] tabular-nums">
+              {activeStage.conversionLabel}
+            </span>
+          )}
         </div>
 
-        {/* Hatched + Active Funnel Bars */}
-        <div className="relative h-[208px] sm:h-[240px] grid grid-cols-5 gap-2 items-end pt-8 border-t border-[#F2F4F7]">
-          {/* Subtle y-axis guide lines */}
-          <div className="pointer-events-none absolute inset-x-0 top-8 bottom-0 flex flex-col justify-between" aria-hidden="true">
-            {[0, 1, 2].map((line) => (
-              <div key={line} className="w-full border-b border-dashed border-[#E5E7EB]/70" />
-            ))}
-          </div>
-
-          {stages.map((stage) => {
-            const isActive = stage.id === activeStage.id;
-            return (
-              <button
-                key={stage.id}
-                type="button"
-                onClick={() => { setActiveId(stage.id); onStageSelect?.(stage.id) }}
-                aria-label={stageSummary(stage)}
-                aria-describedby={detailId}
-                className="relative h-full flex items-end group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 rounded-t-[8px]"
-              >
-                {/* Soft vertical spotlight backdrop for active column */}
-                {isActive && (
-                  <div
-                    className="pointer-events-none absolute inset-x-0 top-0 bottom-0 bg-gradient-to-b from-[#DBEAFE]/35 to-transparent rounded-t-xl"
+        <div role="group" aria-labelledby={headingId}>
+          {/* Top stage metrics */}
+          <div className="grid grid-cols-5 gap-2 mb-4">
+            {stages.map((stage) => {
+              const isActive = stage.id === activeStage.id;
+              return (
+                <button
+                  key={stage.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveId(stage.id);
+                    onStageSelect?.(stage.id);
+                  }}
+                  aria-pressed={isActive}
+                  aria-label={stageSummary(stage)}
+                  aria-describedby={detailId}
+                  className="group text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 rounded-[8px] pb-2"
+                >
+                  <span
+                    className={`block text-[11px] sm:text-[13px] leading-snug transition-colors duration-150 ${
+                      isActive ? 'text-[#1D4ED8] font-medium' : 'text-[#5B6270] group-hover:text-[#111315]'
+                    }`}
+                  >
+                    {stage.label}
+                  </span>
+                  <span
+                    className={`mt-1 block font-display text-[18px] sm:text-[26px] font-semibold tracking-[-0.03em] tabular-nums leading-none transition-colors duration-150 ${
+                      isActive ? 'text-[#111315]' : 'text-[#64748B] group-hover:text-[#111315]'
+                    }`}
+                  >
+                    <CountUp>{stage.valueLabel}</CountUp>
+                  </span>
+                  <span
+                    className={`mt-2 block h-[2px] w-6 rounded-full transition-all duration-150 ${
+                      isActive ? 'bg-[#2563EB]' : 'bg-transparent group-hover:bg-[#CBD5E1]'
+                    }`}
                     aria-hidden="true"
                   />
-                )}
-                <div
-                  style={{ height: `${stage.percentHeight}%` }}
-                  className={`relative w-full rounded-t-[8px] transition-all duration-200 ${
-                    isActive
-                      ? 'bg-gradient-to-b from-[#3B82F6] to-[#1D4ED8] shadow-[0_6px_18px_rgba(37,99,235,0.22)]'
-                      : 'kapt-hatch-cobalt opacity-80 group-hover:opacity-100'
-                  }`}
-                  aria-hidden="true"
-                >
-                  {/* Top solid cap line matching screenshot */}
-                  <div
-                    className={`h-[3px] w-full rounded-t-[8px] ${
-                      isActive ? 'bg-[#1E40AF]' : 'bg-[#2563EB]'
-                    }`}
-                  />
-                </div>
-              </button>
-            );
-          })}
+                </button>
+              );
+            })}
+          </div>
 
-          {/* Floating frosted glass detail callout */}
-          <div
-            className="pointer-events-none absolute left-1/2 -translate-x-1/2 top-2 z-10 bg-white/95 backdrop-blur-md border border-[#E5E7EB] rounded-[12px] px-4 py-2 shadow-[0_8px_24px_rgba(17,19,21,0.08)] flex items-center gap-2 text-[13px] whitespace-nowrap"
-            aria-hidden="true"
-          >
-            <span className="font-semibold text-[#111315] tabular-nums">{activeStage.metricDetail}</span>
-            <span className="text-[#D1D5DB]">|</span>
-            <span className="text-[#525866] tabular-nums">{activeStage.conversionLabel}</span>
-            <span className="text-[#D1D5DB]">|</span>
-            <span className="text-[#111315] font-medium tabular-nums">{activeStage.deltaLabel}</span>
+          {/* Continuous shared plot grid & bars */}
+          <div className="relative h-[184px] sm:h-[212px] border-b border-[#E5E7EB]">
+            <div className="pointer-events-none absolute inset-0 flex flex-col justify-between" aria-hidden="true">
+              {[0, 1, 2].map((line) => (
+                <div key={line} className="w-full border-t border-dashed border-[#EEF2F6]" />
+              ))}
+              <div className="w-full" />
+            </div>
+
+            <div className="relative h-full grid grid-cols-5 gap-2 items-end">
+              {stages.map((stage) => {
+                const isActive = stage.id === activeStage.id;
+                const isZero = stage.percentHeight <= 0;
+                const barHeight = isZero ? 0 : Math.min(100, Math.max(8, stage.percentHeight));
+
+                return (
+                  <button
+                    key={stage.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveId(stage.id);
+                      onStageSelect?.(stage.id);
+                    }}
+                    aria-label={stageSummary(stage)}
+                    aria-describedby={detailId}
+                    className="relative h-full flex items-end group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 rounded-t-[8px]"
+                  >
+                    {isActive && (
+                      <div
+                        className="pointer-events-none absolute inset-x-0 top-0 bottom-0 bg-gradient-to-b from-[#EFF6FF]/75 to-transparent rounded-t-[8px]"
+                        aria-hidden="true"
+                      />
+                    )}
+
+                    {isZero ? (
+                      <div
+                        className={`relative h-[3px] w-full rounded-t-[4px] transition-colors duration-150 ${
+                          isActive ? 'bg-[#2563EB]' : 'bg-[#CBD5E1] group-hover:bg-[#94A3B8]'
+                        }`}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <div
+                        style={{ height: `${barHeight}%` }}
+                        className={`relative w-full rounded-t-[8px] transition-all duration-200 ${
+                          isActive
+                            ? 'bg-gradient-to-b from-[#3B82F6] to-[#1D4ED8] shadow-[0_8px_20px_rgba(37,99,235,0.20)]'
+                            : 'kapt-hatch-cobalt opacity-80 group-hover:opacity-100'
+                        }`}
+                        aria-hidden="true"
+                      >
+                        <div
+                          className={`h-[3px] w-full rounded-t-[8px] ${
+                            isActive ? 'bg-[#1E40AF]' : 'bg-[#2563EB]'
+                          }`}
+                        />
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
-        {/* Screen-reader detail for the selected stage (never hover-only) */}
-        <p id={detailId} aria-live="polite" className="mt-3 text-[13px] text-[#525866]">
-          <span className="font-medium text-[#111315]">{activeStage.label}</span>
-          <span className="sr-only"> selected.</span> {activeStage.metricDetail} · {activeStage.conversionLabel} ·{' '}
-          {activeStage.deltaLabel}
+        {/* Clean borderless readout line */}
+        <p id={detailId} aria-live="polite" className="mt-4 flex flex-wrap items-center gap-2 text-[13px] text-[#525866]">
+          <span className="inline-block w-2 h-2 rounded-full bg-[#2563EB] shrink-0" aria-hidden="true" />
+          <span className="font-semibold text-[#111315]">{activeStage.label}</span>
+          <span className="text-[#CBD5E1]" aria-hidden="true">·</span>
+          <span className="tabular-nums">{activeStage.metricDetail}</span>
+          <span className="text-[#CBD5E1]" aria-hidden="true">·</span>
+          <span className="tabular-nums">{activeStage.conversionLabel}</span>
+          <span className="text-[#CBD5E1]" aria-hidden="true">·</span>
+          <span className="font-medium text-[#111315] tabular-nums">{activeStage.deltaLabel}</span>
         </p>
+
+        {detailPanel && (
+          <div className="mt-3 pt-3 border-t border-[#F2F4F7]">
+            {detailPanel}
+          </div>
+        )}
       </div>
 
       <ChartDataTable
@@ -266,12 +302,14 @@ export function HatchedBreakdownCard({
   heroAmount,
   deltaLabel,
   rows,
+  footer,
 }: {
   title: string;
   heroAmount: string;
   deltaLabel: string;
   action?: React.ReactNode;
   rows: BreakdownRow[];
+  footer?: React.ReactNode;
 }) {
   const headingId = useId();
 
@@ -337,6 +375,10 @@ export function HatchedBreakdownCard({
           percent: formatPercent(row.percent),
         }))}
       />
+
+      {footer && (
+        <div className="mt-4 pt-4 border-t border-[#F2F4F7]">{footer}</div>
+      )}
     </SurfaceCard>
   );
 }

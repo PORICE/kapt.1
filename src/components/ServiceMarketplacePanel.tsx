@@ -1,4 +1,5 @@
 import {ExclusivesStore, type Rentals} from './ExclusivesStore'
+import { CardGridSkeleton, ListSkeleton } from './Skeletons'
 import {useDraft} from './useDraft'
 import {RecordList} from '@/components/RecordList'
 import { MovingRow } from '@/components/motion/MovingRow'
@@ -110,11 +111,7 @@ function FeedContents<T>({
   children: (records: T[]) => ReactNode;
 }) {
   if (feed.state === 'loading') return (
-    <div role="status" className="space-y-2">
-      <p className={mutedClass}>Loading {label}…</p>
-      <Skeleton className="h-6 w-1/3" />
-      <Skeleton className="h-20 w-full" />
-    </div>
+    <ListSkeleton rows={3} label={`Loading ${label}…`} />
   );
   if (feed.state === 'error') return (
     <ErrorState title={`Could not load ${label}`} description={feed.message} onRetry={feed.retry} />
@@ -306,7 +303,7 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest, renta
   return <ExclusivesStore services={[...samples,...published]} rentals={rentals} busy={busy} notice={notice}
     onLeave={()=>{setSelected(undefined);clearNotice()}}
     serviceStatus={!verified ? <p>Verify your email to browse services and experiences.</p>
-      : listings.state==='loading' ? <p role="status">Loading services…</p>
+      : listings.state==='loading' ? <CardGridSkeleton count={3} label="Loading services…" />
       : listings.state==='error' ? <ErrorState title="Could not load services" description={listings.message} onRetry={listings.retry}/> : null}
     editor={(listing,action)=>{
       if (listing.providerUid===userId) return <p>This is your listing.</p>
@@ -384,9 +381,8 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
 
   return (
     <SurfaceCard className="space-y-4">
-      <CardHeader title="Received requests" />
       {notice}
-      <QuoteRequestList providerView feed={requests} empty="No requests yet. Check your provider profile and ask support to confirm that your listings are published." action={(request) => (
+      <QuoteRequestList providerView feed={requests} empty="No service quote requests yet. Ensure your provider profile and listings are published." action={(request) => (
         selected === request.id ? (
           <form data-reveal="" className="max-w-xl space-y-4 rounded-[14px] bg-[#F6F7F9] p-4" onSubmit={(event) => void sendQuote(event, request)}>
             {draft.notice(request.id,()=>setSelected(undefined))}
@@ -417,6 +413,7 @@ export function AdminServiceMarketplace() {
   const requests = useFeed<ServiceQuoteRequest>(useMemo(adminServiceRequestsQuery, []));
   const providerFeed = useFeed<UserProfile>(useMemo(serviceProvidersQuery, []));
   const [editing, setEditing] = useState<ServiceListing>();
+  const [showForm, setShowForm] = useState(false);
   const providers = providerFeed.state === 'ready' ? providerFeed.records : [];
   const { busy, notice, run, showError } = useMarketplaceWrite();
 
@@ -450,22 +447,42 @@ export function AdminServiceMarketplace() {
       form.reset();
       setProviderUid('');
       setEditing(undefined);
+      setShowForm(false);
     }
   }
 
+  const formOpen = showForm || Boolean(editing);
+
   return (
     <div className="space-y-4">
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      {formOpen && (
         <SurfaceCard>
-          <CardHeader title={editing ? 'Edit service listing' : 'Add service listing'} />
+          <CardHeader
+            title={editing ? 'Edit service listing' : 'Add service listing'}
+            action={
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  setEditing(undefined);
+                  setShowForm(false);
+                }}
+              >
+                Cancel
+              </Button>
+            }
+          />
           {notice}
           <form key={editing?.id ?? 'new'} onSubmit={(event) => void saveListing(event)} className="space-y-2">
-            <label className={labelClass}><span>Service title <span aria-hidden="true" className="text-[#B42318]">*</span></span>
-              <Input name="title" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.title} />
-            </label>
-            <label className={labelClass}><span>Provider name <span aria-hidden="true" className="text-[#B42318]">*</span></span>
-              <Input name="providerName" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.providerName} />
-            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className={labelClass}><span>Service title <span aria-hidden="true" className="text-[#B42318]">*</span></span>
+                <Input name="title" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.title} />
+              </label>
+              <label className={labelClass}><span>Provider name <span aria-hidden="true" className="text-[#B42318]">*</span></span>
+                <Input name="providerName" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.providerName} />
+              </label>
+            </div>
             {!editing && (
               <div className={labelClass}>
                 <span>Provider account <span aria-hidden="true" className="text-[#B42318]">*</span></span>
@@ -474,51 +491,77 @@ export function AdminServiceMarketplace() {
                   options={providers.map(provider => ({ value: provider.uid, label: [provider.organisationName, provider.displayName].filter(Boolean).join(' · ') }))} />
               </div>
             )}
-            {!editing && providerFeed.state === 'loading' && <p role="status" className={mutedClass}>Loading provider accounts…</p>}
+            {!editing && providerFeed.state === 'loading' && (
+              <div role="status" aria-label="Loading provider accounts…">
+                <span className="sr-only">Loading provider accounts…</span>
+                <Skeleton className="h-11 w-full" />
+              </div>
+            )}
             {!editing && providerFeed.state === 'error' && <p role="alert" className="text-sm text-[#B42318]">Could not load provider accounts.</p>}
             {!editing && providerFeed.state === 'ready' && !providers.length && (
               <p className={mutedClass}>A verified provider is required. Verify a partner in Accounts before adding a listing.</p>
             )}
-            <label className={labelClass}>Category
-              <select name="category" className={fieldClass} defaultValue={editing?.category}><CategoryOptions /></select>
-            </label>
-            <label className={labelClass}><span>Service location <span aria-hidden="true" className="text-[#B42318]">*</span></span>
-              <Input name="location" className={fieldClass} required minLength={2} maxLength={160} defaultValue={editing?.location} />
-            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className={labelClass}>Category
+                <select name="category" className={fieldClass} defaultValue={editing?.category}><CategoryOptions /></select>
+              </label>
+              <label className={labelClass}><span>Service location <span aria-hidden="true" className="text-[#B42318]">*</span></span>
+                <Input name="location" className={fieldClass} required minLength={2} maxLength={160} defaultValue={editing?.location} />
+              </label>
+            </div>
             <label className={labelClass}><span>Description <span aria-hidden="true" className="text-[#B42318]">*</span></span>
-              <Textarea name="description" className={fieldClass} required minLength={10} maxLength={1000} rows={4} defaultValue={editing?.description} />
+              <Textarea name="description" className={fieldClass} required minLength={10} maxLength={1000} rows={3} defaultValue={editing?.description} />
             </label>
             <label className="flex items-center gap-2 text-sm">
               <Checkbox className="size-5" name="active" value="on" defaultChecked={editing?.active ?? true} /> Published in the directory
             </label>
             <div className="flex flex-wrap gap-2">
               <Button type="submit" size="sm" loading={busy} disabled={!editing && !providers.length}>Save listing</Button>
-              {editing && <Button size="sm" variant="secondary" disabled={busy} onClick={() => setEditing(undefined)}>Cancel edit</Button>}
             </div>
           </form>
         </SurfaceCard>
-        <SurfaceCard>
-          <CardHeader title="Service listings" />
-          <FeedContents feed={listings} label="listings" empty="No services have been added yet.">
-            {(records) => (
-              <ul className="divide-y divide-[#E5E7EB]">
-                {[...records].sort((a, b) => a.title.localeCompare(b.title)).map((listing) => (
-                  <MovingRow as="li" key={listing.id}>
-                    <li className="flex flex-wrap items-center justify-between gap-2 py-4">
-                      <div>
-                        <p className="font-semibold">{listing.title}</p>
-                        <p className={mutedClass}>{listing.providerName} · {listing.location}</p>
-                        <SemanticStatus tone={listing.active ? 'success' : 'neutral'} label={listing.active ? 'Published' : 'Hidden'} />
-                      </div>
-                      <Button size="sm" variant="secondary" disabled={busy} onClick={() => { setProviderUid(''); setEditing(listing) }}>Edit listing</Button>
-                    </li>
-                  </MovingRow>
-                ))}
-              </ul>
-            )}
-          </FeedContents>
-        </SurfaceCard>
-      </div>
+      )}
+
+      <SurfaceCard>
+        <CardHeader
+          title="Service listings"
+          action={
+            !formOpen ? (
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  setEditing(undefined);
+                  setProviderUid('');
+                  setShowForm(true);
+                }}
+              >
+                Add listing
+              </Button>
+            ) : undefined
+          }
+        />
+        {!formOpen && notice}
+        <FeedContents feed={listings} label="listings" empty="No services have been added yet.">
+          {(records) => (
+            <ul className="divide-y divide-[#E5E7EB]">
+              {[...records].sort((a, b) => a.title.localeCompare(b.title)).map((listing) => (
+                <MovingRow as="li" key={listing.id}>
+                  <li className="flex flex-wrap items-center justify-between gap-2 py-4">
+                    <div>
+                      <p className="font-semibold">{listing.title}</p>
+                      <p className={mutedClass}>{listing.providerName} · {listing.location}</p>
+                      <SemanticStatus tone={listing.active ? 'success' : 'neutral'} label={listing.active ? 'Published' : 'Hidden'} />
+                    </div>
+                    <Button size="sm" variant="secondary" disabled={busy} onClick={() => { setProviderUid(''); setEditing(listing); setShowForm(true); }}>Edit listing</Button>
+                  </li>
+                </MovingRow>
+              ))}
+            </ul>
+          )}
+        </FeedContents>
+      </SurfaceCard>
+
       <SurfaceCard>
         <CardHeader title="Marketplace quote requests" />
         <QuoteRequestList feed={requests} empty="No marketplace quote requests yet." />

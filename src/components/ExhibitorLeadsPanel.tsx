@@ -1,7 +1,6 @@
 import {cleanName, cleanEmail, cleanPhone} from '@/utils/contact'
 import {useDraft} from './useDraft'
 import { MovingRow } from '@/components/motion/MovingRow'
-import { CountUp } from '@/components/motion/CountUp'
 import { Button as UiButton } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
@@ -302,90 +301,49 @@ export function ExhibitorLeadsPanel({
 
   return (
     <div className="space-y-6">
-      {/* KPI Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <SurfaceCard padding="p-4">
-          <div className="text-[12px] text-[#525866]">Total leads</div>
-          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
-            <CountUp>{stats.total}</CountUp>
+      {/* Consolidated Analytics (hidden when zero leads recorded) */}
+      {leads.length > 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          <div className="lg:col-span-7">
+            <DotMatrixActivityChart
+              title="Lead capture mix"
+              heroValue={`${formatNumber(stats.total)}`}
+              comparisonText={`${formatNumber(stats.qrOrBookingCount)} floor (${formatNumber(stats.qrCount)} QR · ${formatNumber(stats.bookedCount)} booked)`}
+              peakLabel={`${formatNumber(stats.hotCount)} Hot · ${formatNumber(stats.warmCount)} Warm · ${formatNumber(stats.coldCount)} Cold`}
+              columns={dotColumns}
+              accent="emerald"
+            />
           </div>
-          <div className="text-[12px] text-[#5B6270] mt-1">
-            Isolated to Stand {workspace.standNumber || 'TBD'}
-          </div>
-        </SurfaceCard>
 
-        <SurfaceCard padding="p-4">
-          <div className="text-[12px] text-[#525866]">Hot leads</div>
-          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
-            <CountUp>{formatNumber(stats.hotCount)}</CountUp>
+          <div className="lg:col-span-5">
+            <HatchedBreakdownCard
+              title="Qualification pipeline"
+              heroAmount={formatMoney(stats.pipeline)}
+              deltaLabel={`${formatNumber(stats.total)} contacts · Stand ${workspace.standNumber || 'TBD'}`}
+              rows={[
+                {
+                  label: `Hot (${formatNumber(stats.hotCount)})`,
+                  amountLabel: formatMoney(stats.hotValue),
+                  percent: stats.pipeline ? (stats.hotValue / stats.pipeline) * 100 : 0,
+                  hatchClass: 'kapt-hatch-rose',
+                },
+                {
+                  label: `Warm (${formatNumber(stats.warmCount)})`,
+                  amountLabel: formatMoney(stats.warmValue),
+                  percent: stats.pipeline ? (stats.warmValue / stats.pipeline) * 100 : 0,
+                  hatchClass: 'kapt-hatch-amber',
+                },
+                {
+                  label: `Cold (${formatNumber(stats.coldCount)})`,
+                  amountLabel: formatMoney(stats.coldValue),
+                  percent: stats.pipeline ? (stats.coldValue / stats.pipeline) * 100 : 0,
+                  hatchClass: 'kapt-hatch-cobalt',
+                },
+              ]}
+            />
           </div>
-          <div className="text-[12px] text-[#5B6270] mt-1 tabular-nums">
-            {formatMoney(stats.hotValue)} priority value
-          </div>
-        </SurfaceCard>
-
-        <SurfaceCard padding="p-4">
-          <div className="text-[12px] text-[#525866]">Stand QR & bookings</div>
-          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
-            <CountUp>{formatNumber(stats.qrOrBookingCount)}</CountUp>
-          </div>
-          <div className="text-[12px] text-[#5B6270] mt-1">
-            {formatNumber(stats.qrCount)} QR · {formatNumber(stats.bookedCount)} booked
-          </div>
-        </SurfaceCard>
-
-        <SurfaceCard padding="p-4">
-          <div className="text-[12px] text-[#525866]">Est. Pipeline</div>
-          <div className="font-display text-[28px] font-semibold tabular-nums text-[#111315] mt-2">
-            <CountUp>{formatMoney(stats.pipeline)}</CountUp>
-          </div>
-          <div className="text-[12px] text-[#5B6270] mt-1">
-            100% private to {workspace.companyName}
-          </div>
-        </SurfaceCard>
-      </div>
-
-      {/* Bento Analytics Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <div className="lg:col-span-7">
-          <DotMatrixActivityChart
-            title="Lead capture mix"
-            heroValue={`${formatNumber(stats.total)}`}
-            comparisonText={`${formatNumber(stats.qrOrBookingCount)} captured directly on floor`}
-            peakLabel={`${formatNumber(stats.hotCount)} Hot · ${formatNumber(stats.warmCount)} Warm`}
-            columns={dotColumns}
-            accent="emerald"
-          />
         </div>
-
-        <div className="lg:col-span-5">
-          <HatchedBreakdownCard
-            title="Qualification pipeline"
-            heroAmount={formatMoney(stats.pipeline)}
-            deltaLabel={`${formatNumber(stats.total)} qualified contacts`}
-            rows={[
-              {
-                label: `Hot (${formatNumber(stats.hotCount)})`,
-                amountLabel: formatMoney(stats.hotValue),
-                percent: stats.pipeline ? (stats.hotValue / stats.pipeline) * 100 : 0,
-                hatchClass: 'kapt-hatch-rose',
-              },
-              {
-                label: `Warm (${formatNumber(stats.warmCount)})`,
-                amountLabel: formatMoney(stats.warmValue),
-                percent: stats.pipeline ? (stats.warmValue / stats.pipeline) * 100 : 0,
-                hatchClass: 'kapt-hatch-amber',
-              },
-              {
-                label: `Cold (${formatNumber(stats.coldCount)})`,
-                amountLabel: formatMoney(stats.coldValue),
-                percent: stats.pipeline ? (stats.coldValue / stats.pipeline) * 100 : 0,
-                hatchClass: 'kapt-hatch-cobalt',
-              },
-            ]}
-          />
-        </div>
-      </div>
+      )}
 
       {bannerMsg && (
         <div className="p-4 rounded-[12px] bg-[#DCFCE7] text-[#15803D] text-[13px] font-medium flex items-center justify-between">
@@ -409,14 +367,14 @@ export function ExhibitorLeadsPanel({
       <SurfaceCard padding="p-4" className="space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
+            <div className="relative w-full sm:w-auto">
               <Search className="w-3.5 h-3.5 text-[#5B6270] absolute left-3 top-1/2 -translate-y-1/2" />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search contacts or companies..."
                 aria-label="Search leads"
-                className="h-9 pl-6 pr-4 w-64 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                className="h-9 pl-6 pr-4 w-full sm:w-64 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
               />
             </div>
 
@@ -450,8 +408,8 @@ export function ExhibitorLeadsPanel({
             <Button
               variant="secondary"
               size="sm"
-              disabled={leads.length === 0}
-              onClick={() => exportLeadsToCsv(filteredLeads.length ? filteredLeads : leads, workspace.companyName)}
+              disabled={filteredLeads.length === 0}
+              onClick={() => exportLeadsToCsv(filteredLeads, workspace.companyName)}
             >
               <Download className="w-3.5 h-3.5" />
               Export CSV

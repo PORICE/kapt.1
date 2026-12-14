@@ -427,11 +427,22 @@ export function AdminDataTable<T>({
           {csv && (
             <UiButton variant="outline" size="sm"
               type="button"
+              disabled={sortedRows.length === 0}
               onClick={exportCsv}
               className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-[#E5E7EB] bg-white px-3 text-[13px] font-medium text-[#111315] transition-colors hover:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Export CSV
+            </UiButton>
+          )}
+
+          {savedViewsStorageKey && savedViews.length === 0 && !savingView && (
+            <UiButton variant="outline" size="sm"
+              type="button"
+              onClick={() => setSavingView(true)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-dashed border-[#E5E7EB] bg-white px-3 text-[12px] font-medium text-[#525866] hover:border-[#111315] hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
+            >
+              Save view
             </UiButton>
           )}
 
@@ -446,10 +457,9 @@ export function AdminDataTable<T>({
         </div>
 
         {/* Saved views */}
-        {savedViewsStorageKey && (
+        {savedViewsStorageKey && (savedViews.length > 0 || savingView) && (
           <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#525866]">
             <span className="font-medium text-[#111315]">Saved views:</span>
-            {savedViews.length === 0 && <span>None yet</span>}
             {savedViews.map((view) => (
               <span
                 key={view.id}
@@ -511,7 +521,7 @@ export function AdminDataTable<T>({
                 onClick={() => setSavingView(true)}
                 className="min-h-11 rounded-[8px] border border-dashed border-[#E5E7EB] px-3 text-[12px] font-medium text-[#525866] hover:border-[#111315] hover:text-[#111315] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111315]"
               >
-                Save current view
+                Save view
               </UiButton>
             )}
           </div>

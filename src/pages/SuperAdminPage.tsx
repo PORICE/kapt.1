@@ -1,4 +1,5 @@
 import {useSearchSource} from '@/components/WorkspaceSearch'
+import { WorkspaceSkeleton } from '@/components/Skeletons'
 import { LoadFailure } from '@/components/LoadFailure'
 import { asDate, monthly } from '@/utils/phase9'
 import { MovingRow } from '@/components/motion/MovingRow'
@@ -8,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { notify, useConfirm } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, ShieldCheck, XCircle, Mail, ArrowRight, Download } from 'lucide-react';
+import { Check, ShieldCheck, XCircle, ArrowRight, Download, Plus, X } from 'lucide-react';
 import { useAuth, UserProfile } from '../firebase/authContext';
 import {
   AuditLog,
@@ -65,6 +66,7 @@ import {
 import {
   Button,
   CardHeader,
+  SegmentedTabs,
   SemanticStatus,
   SurfaceCard,
 } from '../design-system/components/Primitives';
@@ -177,7 +179,9 @@ export function SuperAdminPage({
   /** Warn once per session if the legal documents could not be published. */
   const legalPublishWarningShown = React.useRef(false);
 
-  // New Exclusives SKU form state
+  // Exclusives view & SKU creation state
+  const [exclusivesView, setExclusivesView] = useState<'logistics' | 'inventory'>('logistics');
+  const [showAddSkuForm, setShowAddSkuForm] = useState(false);
   const [skuName, setSkuName] = useState('');
   const [skuCat, setSkuCat] = useState<ExclusivesCategory>('Electronics');
   const [skuDim, setSkuDim] = useState('120cm × 60cm');
@@ -274,6 +278,15 @@ export function SuperAdminPage({
   );
   const unpaidCommissions = useMemo(
     () => commissions.filter((c) => c.paymentStatus !== 'Paid'),
+    [commissions]
+  );
+  const sortedCommissions = useMemo(
+    () =>
+      [...commissions].sort((a, b) => {
+        const aPaid = a.paymentStatus === 'Paid' ? 1 : 0;
+        const bPaid = b.paymentStatus === 'Paid' ? 1 : 0;
+        return aPaid - bPaid;
+      }),
     [commissions]
   );
 
@@ -423,6 +436,7 @@ export function SuperAdminPage({
         actorName: user.displayName || 'Super Admin',
       });
       setSkuName('');
+      setShowAddSkuForm(false);
       await loadAll();
     } catch (err) {
       notify.error(getErrorMessage(err));
@@ -459,9 +473,7 @@ export function SuperAdminPage({
       {activeTab === 'marketplace' ? (
         <AdminServiceMarketplace />
       ) : loadError ? <LoadFailure error={loadError} retry={loadAll} /> : loading ? (
-        <SurfaceCard className="py-6 text-center text-[14px] text-[#525866]">
-          Loading platform records...
-        </SurfaceCard>
+        <WorkspaceSkeleton label="Loading platform records…" />
       ) : activeTab === 'overview' ? (
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
@@ -646,11 +658,7 @@ export function SuperAdminPage({
           </SurfaceCard>
         </div>
       ) : activeTab === 'exhibitions' ? (
-        <SurfaceCard>
-          <CardHeader
-            title="Exhibition management"
-            subtitle="Control event lifecycle statuses and official KAPT partnership status."
-          />
+        <SurfaceCard className="space-y-4">
           {exhibitions.length === 0 ? (
             <div className="py-6 text-center text-[14px] text-[#525866]">
               No exhibitions found. Create an exhibition, or enable Demo mode in the account menu to populate sample data.
@@ -899,11 +907,7 @@ export function SuperAdminPage({
           )}
         </SurfaceCard>
       ) : activeTab === 'accounts' ? (
-        <SurfaceCard>
-          <CardHeader
-            title="Account verification"
-            subtitle="Organisers and service partners must be verified before commercial activation."
-          />
+        <SurfaceCard className="space-y-4">
           {users.length === 0 ? (
             <div className="py-6 text-center text-[14px] text-[#525866]">
               No accounts yet. Accounts appear here when users finish onboarding.
@@ -1297,27 +1301,26 @@ export function SuperAdminPage({
           )}
         </SurfaceCard>
       ) : activeTab === 'billing' ? (
-        <SurfaceCard>
-          <CardHeader
-            title="Organiser licence batch invoices"
-            subtitle="Reconcile 50-licence batch payments (deadline 1 day before exhibition opening)."
-            action={
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  downloadCompanyFinancialLedgerCsv({
-                    batches,
-                    rentalOrders,
-                    commissions,
-                  })
-                }
-              >
-                <Download className="w-3.5 h-3.5" />
-                Ledger CSV
-              </Button>
-            }
-          />
+        <SurfaceCard className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <p className="text-[13px] text-[#525866]">
+              {formatPlural(unpaidBatches.length, 'open batch invoice')} · payment due 1 day prior to opening.
+            </p>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                downloadCompanyFinancialLedgerCsv({
+                  batches,
+                  rentalOrders,
+                  commissions,
+                })
+              }
+            >
+              <Download className="w-3.5 h-3.5" />
+              Ledger CSV
+            </Button>
+          </div>
           {batches.length === 0 ? (
             <div className="py-6 text-center text-[14px] text-[#525866]">
               No organiser licence batches issued yet.
@@ -1581,11 +1584,34 @@ export function SuperAdminPage({
         </SurfaceCard>
       ) : activeTab === 'exclusives' ? (
         <div className="space-y-6">
-          <SurfaceCard>
-            <CardHeader
-              title="KAPT Exclusives rental logistics & condition inspection"
-              subtitle="Advance equipment dispatch from Confirmed through Delivered, Returned, and Closed."
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <SegmentedTabs
+              ariaLabel="Exclusives workspace sections"
+              value={exclusivesView}
+              onChange={setExclusivesView}
+              options={[
+                { value: 'logistics', label: `Rental logistics (${formatNumber(rentalOrders.length)})` },
+                { value: 'inventory', label: `Equipment inventory (${formatNumber(products.length)})` },
+              ]}
             />
+            {exclusivesView === 'inventory' && !showAddSkuForm && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setShowAddSkuForm(true)}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add SKU
+              </Button>
+            )}
+          </div>
+
+          {exclusivesView === 'logistics' ? (
+            <SurfaceCard>
+              <CardHeader
+                title="Rental logistics & condition inspection"
+                subtitle="Advance equipment dispatch from Confirmed through Delivered, Returned, and Closed."
+              />
             {rentalOrders.length === 0 ? (
               <div className="py-6 text-center text-[13px] text-[#525866]">
                 No Exclusives rental orders yet.
@@ -1611,7 +1637,7 @@ export function SuperAdminPage({
                               setConditionNotesMap((prev) => ({ ...prev, [ord.id]: e.target.value }))
                             }
                             placeholder="Inspection / delivery notes..."
-                            className="min-h-11 w-64 px-4 rounded-[8px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                            className="min-h-11 w-full sm:w-64 px-4 rounded-[8px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                           />
                           <Button
                             variant="secondary"
@@ -1710,14 +1736,22 @@ export function SuperAdminPage({
               </div>
             )}
           </SurfaceCard>
-
-          <SurfaceCard className="space-y-4">
-            <CardHeader
-              title="Exclusives equipment inventory & SKU creation"
-              subtitle="Control stock quantities, pricing, and maintenance/retirement status across the catalogue."
-            />
-
-            <form onSubmit={handleAddSku} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+          ) : (
+            <SurfaceCard className="space-y-4">
+              {showAddSkuForm && (
+                <form onSubmit={handleAddSku} className="rounded-[12px] border border-[#E5E7EB] bg-[#F6F7F9] p-4 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-[13px] font-semibold text-[#111315]">Add equipment SKU</div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowAddSkuForm(false)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
               <Input
                 required
                 value={skuName}
@@ -1758,10 +1792,12 @@ export function SuperAdminPage({
                 placeholder="Stock"
                 className="sm:col-span-1 h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
               />
-              <Button data-magnetic="" type="submit" variant="primary" size="sm" className="sm:col-span-2" disabled={busyId === 'add-sku'}>
-                Add SKU
-              </Button>
-            </form>
+                    <Button data-magnetic="" type="submit" variant="primary" size="sm" className="sm:col-span-2" disabled={busyId === 'add-sku'}>
+                      Save SKU
+                    </Button>
+                  </div>
+                </form>
+              )}
 
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-[13px]">
@@ -1844,15 +1880,22 @@ export function SuperAdminPage({
                 </tbody>
               </table>
             </div>
-          </SurfaceCard>
+            </SurfaceCard>
+          )}
         </div>
       ) : activeTab === 'commissions' ? (
-        <SurfaceCard>
-          <CardHeader
-            title="Partner 10% commission reconciliation"
-            subtitle="Reconcile platform commissions generated automatically from confirmed stand construction contracts."
-          />
-          {commissions.length === 0 ? (
+        <SurfaceCard className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <p className="text-[13px] text-[#525866]">
+              {formatPlural(unpaidCommissions.length, 'outstanding payment')} ·{' '}
+              {formatMoney(unpaidCommissions.reduce((sum, c) => sum + c.commissionAmount, 0))} awaiting settlement
+            </p>
+            <SemanticStatus
+              tone={unpaidCommissions.length === 0 ? 'success' : 'warning'}
+              label={unpaidCommissions.length === 0 ? 'All settled' : `${formatNumber(unpaidCommissions.length)} outstanding`}
+            />
+          </div>
+          {sortedCommissions.length === 0 ? (
             <div className="py-6 text-center text-[13px] text-[#525866]">
               No stand builder commission invoices generated yet.
             </div>
@@ -1869,7 +1912,7 @@ export function SuperAdminPage({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F2F4F7]">
-                  {commissions.map((c) => (
+                  {sortedCommissions.map((c) => (
                     <MovingRow as="tr" key={c.id}>
                       <tr className="h-[52px]">
                         <td className="py-4 pr-4">
@@ -1950,7 +1993,7 @@ export function SuperAdminPage({
         </SurfaceCard>
       ) : activeTab === 'communications' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <SurfaceCard className="lg:col-span-7">
+          <SurfaceCard className={selectedMail ? 'lg:col-span-7' : 'lg:col-span-12'}>
             <CardHeader
               title="Email history"
               subtitle="Recorded in KAPT. Log entries do not confirm external delivery."
@@ -1966,7 +2009,9 @@ export function SuperAdminPage({
                     <UiButton variant="plain" size="custom"
                       type="button"
                       onClick={() => setSelectedMail(mail)}
-                      className="w-full text-left py-4 px-2 -mx-2 rounded-[10px] hover:bg-[#F6F7F9] flex items-start justify-between gap-4 cursor-pointer"
+                      className={`w-full text-left py-4 px-2 -mx-2 rounded-[10px] flex items-start justify-between gap-4 cursor-pointer ${
+                        selectedMail?.id === mail.id ? 'bg-[#F6F7F9]' : 'hover:bg-[#F6F7F9]'
+                      }`}
                     >
                       <div className="min-w-0">
                         <div className="font-medium text-[#111315] truncate">{mail.subject}</div>
@@ -1982,12 +2027,23 @@ export function SuperAdminPage({
             )}
           </SurfaceCard>
 
-          <SurfaceCard className="lg:col-span-5">
-            <CardHeader
-              title="Transactional email preview"
-              subtitle="Recorded message preview. No delivery confirmation."
-            />
-            {selectedMail ? (
+          {selectedMail && (
+            <SurfaceCard className="lg:col-span-5">
+              <CardHeader
+                title="Transactional email preview"
+                subtitle="Recorded message preview. No delivery confirmation."
+                action={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Close email preview"
+                    onClick={() => setSelectedMail(null)}
+                  >
+                    <X className="w-4 h-4" />
+                  </Button>
+                }
+              />
               <div className="rounded-[16px] border border-[#E5E7EB] bg-[#F6F7F9] p-4 space-y-4">
                 <div className="text-[12px] text-[#525866] space-y-2 border-b border-[#E5E7EB] pb-4">
                   <div>
@@ -2015,13 +2071,8 @@ export function SuperAdminPage({
                   </div>
                 </div>
               </div>
-            ) : (
-              <div className="py-6 text-center text-[13px] text-[#5B6270] space-y-2">
-                <Mail className="w-6 h-6 mx-auto" />
-                <div>Select an email from the log to inspect its rendered template.</div>
-              </div>
-            )}
-          </SurfaceCard>
+            </SurfaceCard>
+          )}
         </div>
       ) : activeTab === 'support' ? (
         <AdminSupportPanel
@@ -2051,11 +2102,7 @@ export function SuperAdminPage({
           onMutated={loadAll}
         />
       ) : (
-        <SurfaceCard>
-          <CardHeader
-            title="Audit history"
-            subtitle="Every verification, invoice reconciliation, and lifecycle action is recorded with actor identity."
-          />
+        <SurfaceCard className="space-y-4">
           {auditLogs.length === 0 ? (
             <div className="py-6 text-center text-[14px] text-[#525866]">
               No entries yet. Verification and lifecycle changes will appear here.

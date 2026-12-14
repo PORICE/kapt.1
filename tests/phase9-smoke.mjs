@@ -95,20 +95,21 @@ try{
  }
  await p.locator('#inv-comp').fill('Sample company')
  await nav('Overview')
- await p.locator('#org-ex-select').click()
- await p.getByText('Trade forum',{exact:true}).first().click()
+ await p.keyboard.press('Control+k')
+ await p.locator('[cmdk-input]').fill('Trade forum')
+ await p.locator('[cmdk-input]').press('Enter')
  await p.waitForTimeout(260)
  await shot(2)
  if(!before) {
    assert.match(await p.locator('main').innerText(),/Active Portals\s+0/)
    await nav('Invitations')
    assert.equal(await p.locator('#inv-comp').inputValue(),'')
-   assert.match(await p.locator('main').innerText(),/0 licences available/)
+   assert.match(await p.locator('main').innerText(),/0 of 0 licences remaining/)
    await nav('Overview')
  }
  await load()
  await shot(10)
- if(!before) assert.match(await p.locator('#org-ex-select').innerText(),/Trade forum/)
+ if(!before) assert.match(await p.locator('main').innerText(),/Active Portals\s+0/)
  if(!before) {
   await p.keyboard.press('Control+k')
   const input=p.locator('[cmdk-input]')

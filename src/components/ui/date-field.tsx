@@ -4,6 +4,7 @@ import { format, parseISO } from 'date-fns'
 import { Input } from './input'
 import { Button } from './button'
 import { Popover, PopoverTrigger, PopoverContent } from './popover'
+import { CalendarPopoverSkeleton } from '@/components/Skeletons'
 
 const Calendar = lazy(() => import('./calendar').then(module => ({default: module.Calendar})))
 
@@ -22,7 +23,7 @@ export function DateField({ value, onValueChange, label, ...props }: Omit<Compon
         <Button variant="outline" size="icon" className="hidden sm:flex" aria-label={'Choose ' + label}><CalendarDays /></Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto max-w-[96vw] p-0">
-        <Suspense fallback={<p role="status" className="p-4">Loading calendar…</p>}>
+        <Suspense fallback={<CalendarPopoverSkeleton />}>
           <Calendar mode="single" selected={selected} defaultMonth={selected} autoFocus
             onSelect={day => { if(day) { onValueChange(format(day,'yyyy-MM-dd')); setOpen(false) } }} />
         </Suspense>

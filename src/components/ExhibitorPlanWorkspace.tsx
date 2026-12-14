@@ -2,6 +2,7 @@ import {MorphIcon} from './motion/MorphIcon'
 import {useSearchSource} from './WorkspaceSearch'
 import {ArrowUpRight} from 'lucide-react'
 import {LoadFailure} from './LoadFailure'
+import {WorkspaceSkeleton} from './Skeletons'
 import { AnimatePresence, Reorder, useDragControls } from 'motion/react'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { CountUp } from '@/components/motion/CountUp'
@@ -40,6 +41,8 @@ import {
   Contact2,
   BarChart3,
   Lock,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import { ExhibitorWorkspace, PUBLIC_EXHIBITION_STATUSES } from '../firebase/kaptService';
 import {
@@ -179,12 +182,14 @@ export function ExhibitorPlanWorkspace({
   const [taskAssignee] = useState(user?.displayName || 'Lead Coordinator');
   const [taskDueDate, setTaskDueDate] = useState('2027-04-01');
   const [taskPriority] = useState<'High' | 'Normal'>('High');
+  const [showCompletedTasks, setShowCompletedTasks] = useState(false);
 
   // Notes & Budget cap state
   const wsTyped = workspace as ExhibitorWorkspace & { plannedBudget?: number; teamNotes?: string };
   const [plannedBudget, setPlannedBudget] = useState(wsTyped.plannedBudget ?? 25000);
   const [teamNotes, setTeamNotes] = useState(wsTyped.teamNotes ?? '');
   const [notesSavedMsg, setNotesSavedMsg] = useState(false);
+  const [showBudgetLimitEditor, setShowBudgetLimitEditor] = useState(false);
 
   // Expense creation state
   const [expTitle, setExpTitle] = useState('');
@@ -194,11 +199,13 @@ export function ExhibitorPlanWorkspace({
   const [expActual, setExpActual] = useState('8000');
 
   // Team invite state
+  const [showInviteForm, setShowInviteForm] = useState(false);
   const [memberName, setMemberName] = useState('');
   const [memberEmail, setMemberEmail] = useState('');
   const [memberRole, setMemberRole] = useState('Stand Manager');
 
   // Document state
+  const [showAddDocForm, setShowAddDocForm] = useState(false);
   const [docTitle, setDocTitle] = useState('');
   const [docCat, setDocCat] = useState<WorkspaceDocument['category']>('Stand Design');
   const [docUrl, setDocUrl] = useState('');
@@ -319,6 +326,7 @@ export function ExhibitorPlanWorkspace({
   const completedTasksCount = useMemo(() => tasks.filter((t) => t.completed).length, [tasks]);
   const readiness = tasks.length ? Math.round(100*completedTasksCount/tasks.length) : 0
   const openTasks = useMemo(() => tasks.filter((t) => !t.completed), [tasks]);
+  const completedTasks = useMemo(() => tasks.filter((t) => t.completed), [tasks]);
 
   const lifecycleWindow = useMemo(
     () =>
@@ -477,6 +485,7 @@ export function ExhibitorPlanWorkspace({
     });
     setMemberName('');
     setMemberEmail('');
+    setShowInviteForm(false);
     await loadAll();
   };
 
@@ -491,6 +500,7 @@ export function ExhibitorPlanWorkspace({
     });
     setDocTitle('');
     setDocUrl('');
+    setShowAddDocForm(false);
     await loadAll();
   };
 
@@ -614,9 +624,7 @@ export function ExhibitorPlanWorkspace({
       )}
 
       {loadError ? <LoadFailure error={loadError} retry={loadAll} /> : loading ? (
-        <SurfaceCard className="py-6 text-center text-[14px] text-[#525866]">
-          Loading exhibition dashboard...
-        </SurfaceCard>
+        <WorkspaceSkeleton label="Loading exhibition dashboard…" />
       ) : activeTab === 'overview' ? (
         <div className="space-y-6">
           {/* Bento Row 1: KPI Strip + Quick Actions (7-col) & Committed Budget Breakdown (5-col) */}
@@ -862,19 +870,19 @@ export function ExhibitorPlanWorkspace({
           </div>
         </div>
       ) : activeTab === 'tasks' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <SurfaceCard className="lg:col-span-8 space-y-4">
-            <CardHeader
-              title="Exhibition preparation checklist"
-              subtitle="Track readiness milestones across stand construction, rentals, and visitor booking."
-              action={
-                tasks.length === 0 ? (
-                  <Button variant="secondary" size="sm" onClick={handleLoadStarterChecklist}>
-                    Load starter checklist
-                  </Button>
-                ) : undefined
-              }
-            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[13px] text-[#525866] tabular-nums">
+                <span className="font-semibold text-[#111315]">{formatPlural(openTasks.length, 'outstanding task')}</span>
+                {completedTasksCount > 0 && ` · ${formatNumber(completedTasksCount)} completed`}
+              </div>
+              {tasks.length === 0 && (
+                <Button variant="secondary" size="sm" onClick={handleLoadStarterChecklist}>
+                  Load starter checklist
+                </Button>
+              )}
+            </div>
 
             <form onSubmit={handleCreateTask} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
               <Input
@@ -884,22 +892,22 @@ export function ExhibitorPlanWorkspace({
                 onChange={(e) => setTaskTitle(e.target.value)}
                 placeholder="Add preparation task..."
                 aria-label="Task title"
-                className="sm:col-span-5 h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                className="sm:col-span-5 h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
               />
               <Input
                 value={taskCategory}
                 onChange={(e) => setTaskCategory(e.target.value)}
                 aria-label="Category"
-                className="sm:col-span-3 h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                className="sm:col-span-3 h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
               />
               <Input
                 type="date"
                 value={taskDueDate}
                 onChange={(e) => setTaskDueDate(e.target.value)}
                 aria-label="Due date"
-                className="sm:col-span-2 h-9 px-2 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
+                className="sm:col-span-2 h-10 px-2 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[12px]"
               />
-              <Button type="submit" variant="primary" size="sm" className="sm:col-span-2">
+              <Button type="submit" variant="primary" size="sm" className="sm:col-span-2 h-10">
                 <Plus className="w-3.5 h-3.5" />
                 Add
               </Button>
@@ -910,42 +918,98 @@ export function ExhibitorPlanWorkspace({
                 No tasks added yet. Add a custom task above or load the 4-item starter checklist.
               </div>
             ) : (
-              <div key="filled" className="divide-y divide-[#F2F4F7]">
-                <AnimatePresence propagate initial={false}>{tasks.map((t) => (
-                  <MovingRow as="div" key={t.id}>
-                    <div className="py-4 flex items-center justify-between gap-2">
-                      <UiButton variant="plain" size="custom"
-                        type="button"
-                        aria-pressed={t.completed} aria-busy={pendingTask === t.id} aria-disabled={!!pendingTask || lifecycleWindow.isReadOnly}
-                        onClick={() => handleToggleTask(t)}
-                        className="flex min-h-11 items-start gap-2 text-left cursor-pointer min-w-0 flex-1"
-                      >
-                        <span className={t.completed ? "text-[#15803D]" : "text-muted-foreground"}><MorphIcon active={t.completed} first={Square} second={CheckSquare} size={16}/></span>
-                        <div className="min-w-0">
-                          <div
-                            className={`text-[14px] font-medium ${
-                              t.completed ? 'line-through text-[#5B6270]' : 'text-[#111315]'
-                            }`}
+              <div key="filled" className="space-y-4">
+                {openTasks.length === 0 ? (
+                  <div className="py-4 text-center text-[13px] text-[#15803D] bg-[#F0FDF4] rounded-[12px] border border-[#BBF7D0]">
+                    All preparation tasks are complete.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#F2F4F7]">
+                    <AnimatePresence propagate initial={false}>{openTasks.map((t) => (
+                      <MovingRow as="div" key={t.id}>
+                        <div className="py-4 flex items-center justify-between gap-2">
+                          <UiButton variant="plain" size="custom"
+                            type="button"
+                            aria-pressed={t.completed} aria-busy={pendingTask === t.id} aria-disabled={!!pendingTask || lifecycleWindow.isReadOnly}
+                            onClick={() => handleToggleTask(t)}
+                            className="flex min-h-11 items-start gap-2 text-left cursor-pointer min-w-0 flex-1"
                           >
-                            {t.title}
-                          </div>
-                          <div className="text-[12px] text-[#525866]">
-                            {t.category} · {t.assignee} · Due {formatDate(t.dueDate)}
-                          </div>
-                        </div>
-                      </UiButton>
+                            <span className="text-muted-foreground"><MorphIcon active={t.completed} first={Square} second={CheckSquare} size={16}/></span>
+                            <div className="min-w-0">
+                              <div className="text-[14px] font-medium text-[#111315]">
+                                {t.title}
+                              </div>
+                              <div className="text-[12px] text-[#525866]">
+                                {t.category} · {t.assignee} · Due {formatDate(t.dueDate)}
+                              </div>
+                            </div>
+                          </UiButton>
 
-                      <UiButton variant="ghost" size="icon"
-                        type="button"
-                        aria-label={`Delete task ${t.title}`}
-                        onClick={() => handleDeleteTask(t.id)}
-                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-[#5B6270] hover:bg-[#FEF2F2] hover:text-[#DC2626] cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </UiButton>
-                    </div>
-                  </MovingRow>
-                ))}</AnimatePresence>
+                          <UiButton variant="ghost" size="icon"
+                            type="button"
+                            aria-label={`Delete task ${t.title}`}
+                            onClick={() => handleDeleteTask(t.id)}
+                            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-[#5B6270] hover:bg-[#FEF2F2] hover:text-[#DC2626] cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </UiButton>
+                        </div>
+                      </MovingRow>
+                    ))}</AnimatePresence>
+                  </div>
+                )}
+
+                {completedTasks.length > 0 && (
+                  <div className="pt-2 border-t border-[#F2F4F7]">
+                    <UiButton
+                      variant="plain"
+                      size="custom"
+                      type="button"
+                      aria-expanded={showCompletedTasks}
+                      onClick={() => setShowCompletedTasks((v) => !v)}
+                      className="flex min-h-11 items-center gap-2 text-[13px] font-medium text-[#525866] hover:text-[#111315] cursor-pointer"
+                    >
+                      {showCompletedTasks ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                      Completed ({formatNumber(completedTasks.length)})
+                    </UiButton>
+
+                    {showCompletedTasks && (
+                      <div className="divide-y divide-[#F2F4F7] mt-2">
+                        {completedTasks.map((t) => (
+                          <MovingRow as="div" key={t.id}>
+                            <div className="py-4 flex items-center justify-between gap-2">
+                              <UiButton variant="plain" size="custom"
+                                type="button"
+                                aria-pressed={t.completed} aria-busy={pendingTask === t.id} aria-disabled={!!pendingTask || lifecycleWindow.isReadOnly}
+                                onClick={() => handleToggleTask(t)}
+                                className="flex min-h-11 items-start gap-2 text-left cursor-pointer min-w-0 flex-1"
+                              >
+                                <span className="text-[#15803D]"><MorphIcon active={t.completed} first={Square} second={CheckSquare} size={16}/></span>
+                                <div className="min-w-0">
+                                  <div className="text-[14px] font-medium line-through text-[#5B6270]">
+                                    {t.title}
+                                  </div>
+                                  <div className="text-[12px] text-[#525866]">
+                                    {t.category} · {t.assignee} · Due {formatDate(t.dueDate)}
+                                  </div>
+                                </div>
+                              </UiButton>
+
+                              <UiButton variant="ghost" size="icon"
+                                type="button"
+                                aria-label={`Delete task ${t.title}`}
+                                onClick={() => handleDeleteTask(t.id)}
+                                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-[#5B6270] hover:bg-[#FEF2F2] hover:text-[#DC2626] cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </UiButton>
+                            </div>
+                          </MovingRow>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}</AnimatePresence>
           </SurfaceCard>
@@ -974,12 +1038,21 @@ export function ExhibitorPlanWorkspace({
           </SurfaceCard>
         </div>
       ) : activeTab === 'budget' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-5">
             <HatchedBreakdownCard
               title="Committed expenditure"
               heroAmount={formatMoney(totalCommitted)}
               deltaLabel={`${formatPercent(committedPct)} of ${formatMoney(plannedBudget)}`}
+              action={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowBudgetLimitEditor((v) => !v)}
+                >
+                  {showBudgetLimitEditor ? 'Close' : 'Edit budget limit'}
+                </Button>
+              }
               rows={[
                 {
                   label: 'Exhibition space',
@@ -1014,34 +1087,44 @@ export function ExhibitorPlanWorkspace({
                   hatchClass: 'kapt-hatch-emerald',
                 },
               ]}
+              footer={
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-[13px]">
+                    <span className="text-[#525866]">Remaining planned budget</span>
+                    <span className="font-mono font-semibold text-[#111315] tabular-nums">
+                      {formatMoney(remainingBudget)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[13px]">
+                    <span className="text-[#525866]">Actual paid to date</span>
+                    <span className="font-mono text-[#111315] tabular-nums">
+                      {formatMoney(totalActual)} (Est. {formatMoney(totalEstimated)})
+                    </span>
+                  </div>
+                  {showBudgetLimitEditor && (
+                    <div className="pt-2 flex items-center gap-2">
+                      <Input
+                        type="number"
+                        value={plannedBudget}
+                        onChange={(e) => setPlannedBudget(Math.max(0, Number(e.target.value) || 0))}
+                        aria-label="Planned total budget"
+                        className="h-9 flex-1 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px] tabular-nums"
+                      />
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={async () => {
+                          await handleSaveNotesAndBudget();
+                          setShowBudgetLimitEditor(false);
+                        }}
+                      >
+                        Save limit
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              }
             />
-
-            <SurfaceCard padding="p-4" className="space-y-2">
-              <div className="flex items-center justify-between text-[13px]">
-                <span className="text-[#525866]">Remaining planned budget</span>
-                <span className="font-mono font-semibold text-[#111315] tabular-nums">
-                  {formatMoney(remainingBudget)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-[13px]">
-                <span className="text-[#525866]">Actual paid to date</span>
-                <span className="font-mono text-[#111315] tabular-nums">
-                  {formatMoney(totalActual)} (Est. {formatMoney(totalEstimated)})
-                </span>
-              </div>
-              <div className="pt-2 flex items-center gap-2">
-                <Input
-                  type="number"
-                  value={plannedBudget}
-                  onChange={(e) => setPlannedBudget(Math.max(0, Number(e.target.value) || 0))}
-                  aria-label="Planned total budget"
-                  className="h-9 flex-1 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] font-mono text-[13px] tabular-nums"
-                />
-                <Button variant="secondary" size="sm" onClick={handleSaveNotesAndBudget}>
-                  Update budget limit
-                </Button>
-              </div>
-            </SurfaceCard>
           </div>
 
           <SurfaceCard className="lg:col-span-7 space-y-4">
@@ -1141,72 +1224,91 @@ export function ExhibitorPlanWorkspace({
           </SurfaceCard>
         </div>
       ) : activeTab === 'team' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <SurfaceCard className="lg:col-span-5">
-            <CardHeader
-              title="Invite team member"
-              subtitle="Included in your company exhibition licence at no extra licence cost."
-            />
-            <form onSubmit={handleInviteTeam} className="space-y-4">
-              <div>
-                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="tm-name">
-                  Full name
-                </label>
-                <Input
-                  id="tm-name"
-                  required
-                  minLength={2}
-                  value={memberName}
-                  onChange={(e) => setMemberName(e.target.value)}
-                  className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
-                />
-              </div>
-              <div>
-                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="tm-email">
-                  Email address
-                </label>
-                <Input
-                  id="tm-email"
-                  type="email"
-                  required
-                  value={memberEmail}
-                  onChange={(e) => setMemberEmail(e.target.value)}
-                  className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
-                />
-              </div>
-              <div>
-                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="tm-role">
-                  Exhibition role
-                </label>
-                <Input
-                  id="tm-role"
-                  required
-                  value={memberRole}
-                  onChange={(e) => setMemberRole(e.target.value)}
-                  className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
-                />
-              </div>
-              <Button type="submit" variant="primary" className="w-full">
-                <Users className="w-4 h-4" />
-                Invite team member
-              </Button>
-            </form>
-          </SurfaceCard>
-
-          <SurfaceCard className="lg:col-span-7">
+        <div className="space-y-6">
+          <SurfaceCard>
             <CardHeader
               title="Assigned company team"
-              subtitle="Team members coordinate preparation tasks and stand appointments."
+              subtitle="Included in your company exhibition licence at no extra cost."
+              action={
+                <Button
+                  variant={showInviteForm ? 'secondary' : 'primary'}
+                  size="sm"
+                  onClick={() => setShowInviteForm((v) => !v)}
+                >
+                  {showInviteForm ? 'Close' : (
+                    <>
+                      <Plus className="w-3.5 h-3.5" />
+                      Invite member
+                    </>
+                  )}
+                </Button>
+              }
             />
+
+            {showInviteForm && (
+              <form
+                data-reveal=""
+                onSubmit={handleInviteTeam}
+                className="mb-6 p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9] grid grid-cols-1 sm:grid-cols-12 gap-4 items-end"
+              >
+                <div className="sm:col-span-4">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="tm-name">
+                    Full name
+                  </label>
+                  <Input
+                    id="tm-name"
+                    required
+                    minLength={2}
+                    value={memberName}
+                    onChange={(e) => setMemberName(e.target.value)}
+                    placeholder="e.g. Jordan Rivera"
+                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                  />
+                </div>
+                <div className="sm:col-span-4">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="tm-email">
+                    Email address
+                  </label>
+                  <Input
+                    id="tm-email"
+                    type="email"
+                    required
+                    value={memberEmail}
+                    onChange={(e) => setMemberEmail(e.target.value)}
+                    placeholder="colleague@company.com"
+                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="tm-role">
+                    Exhibition role
+                  </label>
+                  <Input
+                    id="tm-role"
+                    required
+                    value={memberRole}
+                    onChange={(e) => setMemberRole(e.target.value)}
+                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <Button type="submit" variant="primary" className="w-full h-10">
+                    <Users className="w-4 h-4" />
+                    Send invite
+                  </Button>
+                </div>
+              </form>
+            )}
+
             {team.length === 0 ? (
               <div className="py-6 text-center text-[13px] text-[#525866]">
-                No additional team members yet. Use the invitation form to add a colleague.
+                No additional team members yet. Click Invite member above to add a colleague.
               </div>
             ) : (
               <div className="divide-y divide-[#F2F4F7] text-[13px]">
                 {team.map((m) => (
                   <MovingRow as="div" key={m.id}>
-                    <div className="py-4 flex items-center justify-between">
+                    <div className="py-4 flex items-center justify-between gap-2">
                       <div>
                         <div className="font-medium text-[#111315]">{m.name}</div>
                         <div className="text-[12px] text-[#525866]">
@@ -1268,81 +1370,110 @@ export function ExhibitorPlanWorkspace({
           documents={documents}
         />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <SurfaceCard className="lg:col-span-5">
-            <CardHeader
-              title="Add exhibition document"
-              subtitle="Track floorplans, stand design approval links, and shipping manifests."
-            />
-            <form onSubmit={handleAddDocument} className="space-y-4">
-              <div>
-                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="doc-title">
-                  Document title
-                </label>
-                <Input
-                  id="doc-title"
-                  required
-                  minLength={2}
-                  value={docTitle}
-                  onChange={(e) => setDocTitle(e.target.value)}
-                  placeholder="Stand B12 Structural Drawing v2"
-                  className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
-                />
-              </div>
-              <div>
-                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="doc-cat">
-                  Category
-                </label>
-                <select
-                  id="doc-cat"
-                  value={docCat}
-                  onChange={(e) => setDocCat(e.target.value as WorkspaceDocument['category'])}
-                  className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
-                >
-                  <option value="Stand Design">Stand Design</option>
-                  <option value="Floorplan">Floorplan</option>
-                  <option value="Invoice">Invoice</option>
-                  <option value="Logistics">Logistics</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="doc-url">
-                  Document URL / Reference
-                </label>
-                <Input
-                  id="doc-url"
-                  required
-                  value={docUrl}
-                  onChange={(e) => setDocUrl(e.target.value)}
-                  placeholder="https://files.company.com/stand-b12.pdf"
-                  className="w-full h-9 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
-                />
-              </div>
-              <Button type="submit" variant="primary" className="w-full">
-                <FileText className="w-4 h-4" />
-                Save document record
-              </Button>
-            </form>
-          </SurfaceCard>
-
-          <SurfaceCard className="lg:col-span-7">
+        <div className="space-y-6">
+          <SurfaceCard>
             <CardHeader
               title="Documents & stand design approvals"
-              subtitle="Update approval status as organiser and technical sign-offs complete."
+              subtitle="Track floorplans, structural drawings, and shipping manifests with organiser sign-offs."
+              action={
+                <Button
+                  variant={showAddDocForm ? 'secondary' : 'primary'}
+                  size="sm"
+                  onClick={() => setShowAddDocForm((v) => !v)}
+                >
+                  {showAddDocForm ? 'Close' : (
+                    <>
+                      <Plus className="w-3.5 h-3.5" />
+                      Add document
+                    </>
+                  )}
+                </Button>
+              }
             />
+
+            {showAddDocForm && (
+              <form
+                data-reveal=""
+                onSubmit={handleAddDocument}
+                className="mb-6 p-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F7F9] grid grid-cols-1 sm:grid-cols-12 gap-4 items-end"
+              >
+                <div className="sm:col-span-4">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="doc-title">
+                    Document title
+                  </label>
+                  <Input
+                    id="doc-title"
+                    required
+                    minLength={2}
+                    value={docTitle}
+                    onChange={(e) => setDocTitle(e.target.value)}
+                    placeholder="Stand B12 Structural Drawing v2"
+                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="doc-cat">
+                    Category
+                  </label>
+                  <select
+                    id="doc-cat"
+                    value={docCat}
+                    onChange={(e) => setDocCat(e.target.value as WorkspaceDocument['category'])}
+                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                  >
+                    <option value="Stand Design">Stand Design</option>
+                    <option value="Floorplan">Floorplan</option>
+                    <option value="Invoice">Invoice</option>
+                    <option value="Logistics">Logistics</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="doc-url">
+                    Document URL / Reference
+                  </label>
+                  <Input
+                    id="doc-url"
+                    required
+                    value={docUrl}
+                    onChange={(e) => setDocUrl(e.target.value)}
+                    placeholder="https://files.company.com/stand-b12.pdf"
+                    className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-white text-[13px]"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <Button type="submit" variant="primary" className="w-full h-10">
+                    <FileText className="w-4 h-4" />
+                    Save
+                  </Button>
+                </div>
+              </form>
+            )}
+
             {documents.length === 0 ? (
               <div className="py-6 text-center text-[13px] text-[#525866]">
-                No documents yet. Add a document link to track its approval.
+                No documents yet. Click Add document above to link a drawing or manifest.
               </div>
             ) : (
               <div className="divide-y divide-[#F2F4F7] text-[13px]">
                 {documents.map((d) => (
                   <MovingRow as="div" key={d.id}>
                     <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div>
-                        <div className="font-medium text-[#111315]">{d.title}</div>
-                        <div className="text-[12px] text-[#525866]">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-[#111315]">{d.title}</span>
+                          <SemanticStatus
+                            tone={
+                              d.approvalStatus === 'Approved'
+                                ? 'success'
+                                : d.approvalStatus === 'Submitted'
+                                ? 'warning'
+                                : 'neutral'
+                            }
+                            label={d.approvalStatus}
+                          />
+                        </div>
+                        <div className="text-[12px] text-[#525866] truncate mt-1">
                           {d.category} · {d.referenceUrl}
                         </div>
                       </div>
@@ -1357,7 +1488,7 @@ export function ExhibitorPlanWorkspace({
                           );
                           await loadAll();
                         }}
-                        className="min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium"
+                        className="min-h-11 px-4 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-medium shrink-0"
                       >
                         <option value="Draft">Draft</option>
                         <option value="Submitted">Submitted</option>

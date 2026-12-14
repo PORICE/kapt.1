@@ -4,6 +4,7 @@ import {useDraft} from './useDraft'
 import {useSearchSource} from '@/components/WorkspaceSearch'
 import {RecordList} from '@/components/RecordList'
 import { LoadFailure } from '@/components/LoadFailure'
+import { WorkspaceSkeleton } from '@/components/Skeletons'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { CountUp } from '@/components/motion/CountUp'
 import { Textarea } from '@/components/ui/textarea';
@@ -14,7 +15,7 @@ import { LockKeyhole } from 'lucide-react';
 import { EmptyState } from '../design-system/components/Primitives';
 import { formatMoney, formatNumber, formatPercent, formatPlural } from '../utils/format';
 import React, { useEffect, useState } from 'react';
-import { Hammer, Send, Save, Receipt, Briefcase, ArrowRight } from 'lucide-react';
+import { Hammer, Send, Save, Receipt, ArrowRight } from 'lucide-react';
 import { useAuth } from '../firebase/authContext';
 import {
   Commission,
@@ -138,12 +139,34 @@ export function PartnerDashboardPanel({
   }})))
   if (!user) return null;
   if (isServiceQuotesTab) {
-    return <section className="space-y-6"><h1>Service quote requests</h1>
-      {user.emailVerified && profile?.role === 'partner' && profile.verificationStatus === 'verified' ? (
-      <ProviderServiceQuotes key={user.uid} userId={user.uid} />
-    ) : (
-      <EmptyState icon={<LockKeyhole size={36} aria-hidden />} title="Verified partner access" description="Service quote requests are available to verified partner accounts." />
-    )}</section>;
+    const providerLabel = myPartners[0]?.companyName || profile?.organisationName || 'Service provider';
+    const isVerifiedProvider = Boolean(user.emailVerified && profile?.role === 'partner' && profile.verificationStatus === 'verified');
+    return (
+      <section className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p className="text-[13px] text-[#525866]">
+              {providerLabel}
+              {myPartners[0]?.serviceLocations && ` · ${myPartners[0].serviceLocations}`}
+            </p>
+            <h1 className="font-display text-[30px] font-semibold tracking-[-0.025em] text-[#111315] mt-1">
+              Service quote requests
+            </h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <SemanticStatus
+              tone={isVerifiedProvider ? 'success' : 'warning'}
+              label={isVerifiedProvider ? 'Verified Provider' : 'Pending verification'}
+            />
+          </div>
+        </div>
+        {isVerifiedProvider ? (
+          <ProviderServiceQuotes key={user.uid} userId={user.uid} />
+        ) : (
+          <EmptyState icon={<LockKeyhole size={36} aria-hidden />} title="Verified partner access" description="Service quote requests are available to verified partner accounts." />
+        )}
+      </section>
+    );
   }
 
   const activePartner = myPartners[0];
@@ -237,13 +260,9 @@ export function PartnerDashboardPanel({
             tone={isVerifiedPartner ? 'success' : 'warning'}
             label={isVerifiedPartner ? 'Verified Stand Builder' : 'Pending verification'}
           />
-          {activeTab === 'overview' ? (
+          {activeTab === 'overview' && (
             <Button variant="primary" size="sm" onClick={()=>onTabChange('quotations')}>
               View quotations
-            </Button>
-          ) : activeTab !== 'enquiries' && (
-            <Button variant="primary" size="sm" onClick={() => onTabChange('enquiries')}>
-              View stand briefs ({formatNumber(briefs.length)})
             </Button>
           )}
         </div>
@@ -266,9 +285,7 @@ export function PartnerDashboardPanel({
       )}
 
       {loadError ? <LoadFailure error={loadError} retry={loadData} /> : loading ? (
-        <SurfaceCard className="py-6 text-center text-[13px] text-[#525866]">
-          Loading Stand Builder Partner dashboard...
-        </SurfaceCard>
+        <WorkspaceSkeleton label="Loading Stand Builder Partner dashboard…" />
       ) : activeTab === 'overview' ? (
         <div className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
@@ -381,62 +398,21 @@ export function PartnerDashboardPanel({
           </div>
         </div>
       ) : activeTab === 'enquiries' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <SurfaceCard className="lg:col-span-7">
-            <CardHeader
-              title="Open & quoted stand construction briefs"
-              subtitle="Select an exhibitor stand brief to submit or revise a binding quotation."
-            />
-            {briefs.length === 0 ? (
-              <div className="py-6 text-center text-[13px] text-[#525866]">
-                No open briefs yet. Keep your service locations and portfolio current while you wait.
-                <Button size="sm" variant="link" onClick={()=>onTabChange('profile')}>Review profile</Button>
-              </div>
-            ) : (
-              <div className="divide-y divide-[#F2F4F7] text-[13px]">
-                {briefs.map((b) => (
-                  <MovingRow as="div" key={b.id}>
-                    <div
-                      className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                    >
-                      <div className="space-y-2">
-                        <div className="font-semibold text-[#111315]">
-                          {b.companyName} · {b.exhibitionName}
-                        </div>
-                        <div className="text-[12px] text-[#525866]">
-                          {b.standDimensions} · Target {b.budgetRange}
-                        </div>
-                        <div className="text-[12px] text-[#5B6270]">{b.designPreferences}</div>
-                      </div>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        disabled={!activePartner || !isVerifiedPartner}
-                        onClick={() => setSelectedBrief(b)}
-                      >
-                        <Hammer className="w-3.5 h-3.5" />
-                        Quote brief
-                      </Button>
-                    </div>
-                  </MovingRow>
-                ))}
-              </div>
-            )}
-          </SurfaceCard>
-
-          <SurfaceCard className="lg:col-span-5">
-            <CardHeader
-              title={selectedBrief ? `Quote for ${selectedBrief.companyName}` : 'Submit quotation'}
-              subtitle={
-                selectedBrief
-                  ? `${selectedBrief.exhibitionName} · ${selectedBrief.standDimensions}`
-                  : briefs.length ? 'Choose a brief to prepare a quotation.' : 'The editor opens when you choose an available brief.'
-              }
-            />
-            {selectedBrief ? (
+        <div className="space-y-6">
+          {selectedBrief && (
+            <SurfaceCard>
+              <CardHeader
+                title={`Quote for ${selectedBrief.companyName}`}
+                subtitle={`${selectedBrief.exhibitionName} · ${selectedBrief.standDimensions} · Target ${selectedBrief.budgetRange}`}
+                action={
+                  <Button variant="ghost" size="sm" onClick={() => setSelectedBrief(null)}>
+                    Close
+                  </Button>
+                }
+              />
               <form data-reveal="" onSubmit={handleSubmitQuote} className="space-y-4">
                 {standDraft.notice()}
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="q-amt">
                       Contract amount (USD)
@@ -474,93 +450,170 @@ export function PartnerDashboardPanel({
                   </label>
                   <Textarea
                     id="q-scope"
-                    rows={4}
+                    rows={3}
                     required
                     value={quoteScope}
                     onChange={(e) => setQuoteScope(e.target.value)}
                     className="w-full p-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
                   />
                 </div>
-                <div className="rounded-[10px] bg-[#F6F7F9] p-4 text-[12px] text-[#525866] flex justify-between">
-                  <span>Estimated builder net (90%)</span>
-                  <span className="font-mono font-semibold text-[#111315] tabular-nums">
-                    {formatMoney(Math.round((Number(quoteAmount) || 0) * 0.9))}
-                  </span>
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="secondary" onClick={() => setSelectedBrief(null)}>
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    className="flex-1"
-                    disabled={busyId === selectedBrief.id}
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    {busyId === selectedBrief.id ? 'Submitting...' : 'Submit quotation'}
-                  </Button>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-[10px] bg-[#F6F7F9] p-4 text-[12px] text-[#525866]">
+                  <div>
+                    Estimated builder net (90%):{' '}
+                    <span className="font-mono font-semibold text-[#111315] tabular-nums">
+                      {formatMoney(Math.round((Number(quoteAmount) || 0) * 0.9))}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button variant="secondary" size="sm" onClick={() => setSelectedBrief(null)}>
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="sm"
+                      disabled={busyId === selectedBrief.id}
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      {busyId === selectedBrief.id ? 'Submitting...' : 'Submit quotation'}
+                    </Button>
+                  </div>
                 </div>
               </form>
+            </SurfaceCard>
+          )}
+
+          <SurfaceCard>
+            <CardHeader
+              title="Open & quoted stand construction briefs"
+              subtitle="Review exhibitor dimensions and budget targets to submit or revise a binding quotation."
+            />
+            {briefs.length === 0 ? (
+              <div className="py-6 text-center text-[13px] text-[#525866]">
+                No open briefs yet. Keep your service locations and portfolio current while you wait.{' '}
+                <Button size="sm" variant="link" onClick={()=>onTabChange('profile')}>Review profile</Button>
+              </div>
             ) : (
-              <div className="py-6 text-center text-[13px] text-[#5B6270] space-y-2">
-                <Briefcase className="w-6 h-6 mx-auto" />
-                {briefs.length > 0 && <p>Select an enquiry to submit or revise a quotation.</p>}
+              <div className="divide-y divide-[#F2F4F7] text-[13px]">
+                {briefs.map((b) => {
+                  const existingQuote = activePartner
+                    ? quotations.find((q) => q.briefId === b.id && q.partnerId === activePartner.id)
+                    : undefined;
+                  const isSelected = selectedBrief?.id === b.id;
+                  return (
+                    <MovingRow as="div" key={b.id}>
+                      <div
+                        className={`py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                          isSelected ? 'bg-[#F6F7F9] -mx-4 px-4 rounded-[12px]' : ''
+                        }`}
+                      >
+                        <div className="space-y-2 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-[#111315]">
+                              {b.companyName} · {b.exhibitionName}
+                            </span>
+                            {existingQuote && (
+                              <SemanticStatus
+                                tone={existingQuote.status === 'Accepted' ? 'success' : existingQuote.status === 'Declined' ? 'neutral' : 'info'}
+                                label={`Quoted ${formatMoney(existingQuote.amount)}`}
+                              />
+                            )}
+                          </div>
+                          <div className="text-[12px] text-[#525866]">
+                            {b.standDimensions} · Target {b.budgetRange}
+                          </div>
+                          <div className="text-[12px] text-[#5B6270]">{b.designPreferences}</div>
+                        </div>
+                        <Button
+                          variant={existingQuote ? 'secondary' : 'primary'}
+                          size="sm"
+                          disabled={!activePartner || !isVerifiedPartner}
+                          onClick={() => setSelectedBrief(isSelected ? null : b)}
+                          className="shrink-0"
+                        >
+                          <Hammer className="w-3.5 h-3.5" />
+                          {isSelected ? 'Editing' : existingQuote ? 'Revise quote' : 'Quote brief'}
+                        </Button>
+                      </div>
+                    </MovingRow>
+                  );
+                })}
               </div>
             )}
           </SurfaceCard>
         </div>
       ) : activeTab === 'quotations' ? (
         <SurfaceCard>
-          <CardHeader
-            title="Submitted & revised quotations"
-            subtitle="Track quote status across active exhibitor tenders."
-          />
           {quotations.length === 0 ? (
             <div className="py-6 text-center text-[13px] text-[#525866]">
-              No quotations yet. Open a stand brief to prepare your first offer. <Button variant="link" onClick={()=>onTabChange('enquiries')}>View briefs</Button>
+              No quotations yet. Open a stand brief to prepare your first offer.{' '}
+              <Button variant="link" onClick={()=>onTabChange('enquiries')}>View stand briefs</Button>
             </div>
           ) : (
-            <RecordList label="quotations" rows={quotations} name={r=>r.partnerName+' '+r.scopeSummary} status={r=>r.status}>
+            <RecordList label="quotations" rows={quotations} name={r => {
+              const brief = briefs.find((b) => b.id === r.briefId);
+              return [brief?.companyName, brief?.exhibitionName, r.partnerName, r.scopeSummary].filter(Boolean).join(' ');
+            }} status={r=>r.status}>
               {visible=><div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-[13px]">
                 <thead>
                   <tr className="border-b border-[#E5E7EB] text-[12px] font-medium text-[#525866]">
-                    <th className="py-2 pr-4">Builder & Scope</th>
+                    <th className="py-2 pr-4">Exhibitor & Scope</th>
                     <th className="py-2 px-4">Turnaround</th>
                     <th className="py-2 px-4 text-right">Amount</th>
-                    <th className="py-2 pl-4 text-right">Status</th>
+                    <th className="py-2 px-4 text-right">Status</th>
+                    <th className="py-2 pl-4 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F2F4F7]">
-                  {visible.map((q) => (
-                    <MovingRow as="tr" key={q.id}>
-                      <tr className="h-[52px]">
-                        <td className="py-4 pr-4">
-                          <div className="font-medium text-[#111315]">{q.partnerName}</div>
-                          <div className="text-[12px] text-[#525866]">{q.scopeSummary}</div>
-                        </td>
-                        <td className="py-4 px-4 font-mono text-[13px] tabular-nums text-[#525866]">
-                          {formatPlural(q.deliveryDays, 'day')}
-                        </td>
-                        <td className="py-4 px-4 text-right font-mono font-semibold text-[#111315] tabular-nums">
-                          {formatMoney(q.amount)}
-                        </td>
-                        <td className="py-4 pl-4 text-right">
-                          <SemanticStatus
-                            tone={
-                              q.status === 'Accepted'
-                                ? 'success'
-                                : q.status === 'Declined'
-                                ? 'danger'
-                                : 'warning'
-                            }
-                            label={q.status}
-                          />
-                        </td>
-                      </tr>
-                    </MovingRow>
-                  ))}
+                  {visible.map((q) => {
+                    const matchedBrief = briefs.find((b) => b.id === q.briefId);
+                    const canRevise = Boolean(matchedBrief && activePartner && isVerifiedPartner && (q.status === 'Submitted' || q.status === 'Revised'));
+                    return (
+                      <MovingRow as="tr" key={q.id}>
+                        <tr className="h-[52px]">
+                          <td className="py-4 pr-4">
+                            <div className="font-medium text-[#111315]">
+                              {matchedBrief ? `${matchedBrief.companyName} · ${matchedBrief.exhibitionName}` : q.partnerName}
+                            </div>
+                            <div className="text-[12px] text-[#525866]">{q.scopeSummary}</div>
+                          </td>
+                          <td className="py-4 px-4 font-mono text-[13px] tabular-nums text-[#525866]">
+                            {formatPlural(q.deliveryDays, 'day')}
+                          </td>
+                          <td className="py-4 px-4 text-right font-mono font-semibold text-[#111315] tabular-nums">
+                            {formatMoney(q.amount)}
+                          </td>
+                          <td className="py-4 px-4 text-right">
+                            <SemanticStatus
+                              tone={
+                                q.status === 'Accepted'
+                                  ? 'success'
+                                  : q.status === 'Declined'
+                                  ? 'danger'
+                                  : 'warning'
+                              }
+                              label={q.status}
+                            />
+                          </td>
+                          <td className="py-4 pl-4 text-right">
+                            {canRevise && matchedBrief && (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedBrief(matchedBrief);
+                                  onTabChange('enquiries');
+                                }}
+                              >
+                                Revise
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      </MovingRow>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>}
@@ -569,24 +622,32 @@ export function PartnerDashboardPanel({
         </SurfaceCard>
       ) : activeTab === 'projects' ? (
         <SurfaceCard>
-          <CardHeader
-            title="Active stand build projects"
-            subtitle="Advance build milestones from contract confirmation through on-site installation."
-          />
+          {projects.length > 0 && (
+            <p className="text-[13px] text-[#525866] mb-4 tabular-nums">
+              {formatNumber(activeBuilds)} active · {formatNumber(projects.length - activeBuilds)} completed
+            </p>
+          )}
           {projects.length === 0 ? (
             <div className="py-6 text-center text-[13px] text-[#525866]">
-              Projects appear when an exhibitor awards a quotation. <Button variant="link" onClick={()=>onTabChange('quotations')}>Review quotations</Button>
+              Projects appear when an exhibitor awards a quotation.{' '}
+              <Button variant="link" onClick={()=>onTabChange('quotations')}>Review quotations</Button>
             </div>
           ) : (
             <div className="divide-y divide-[#F2F4F7] text-[13px]">
-              {projects.map((p) => (
+              {[...projects].sort((a, b) => Number(a.stage === 'Completed') - Number(b.stage === 'Completed')).map((p) => (
                 <MovingRow as="div" key={p.id}>
                   <div
                     className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
                   >
                     <div>
-                      <div className="font-semibold text-[#111315]">
-                        {p.exhibitorCompany} · {p.exhibitionName}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-[#111315]">
+                          {p.exhibitorCompany} · {p.exhibitionName}
+                        </span>
+                        <SemanticStatus
+                          tone={p.stage === 'Completed' ? 'success' : 'info'}
+                          label={p.stage}
+                        />
                       </div>
                       <div className="text-[12px] text-[#525866] mt-1 tabular-nums">
                         Contract {formatMoney(p.contractValue)} · Net proceeds{' '}
@@ -631,10 +692,11 @@ export function PartnerDashboardPanel({
         </SurfaceCard>
       ) : activeTab === 'commissions' ? (
         <SurfaceCard>
-          <CardHeader
-            title="10% KAPT commission statements"
-            subtitle="Commission invoices are generated automatically when an exhibitor awards your quotation."
-          />
+          {commissions.length > 0 && (
+            <p className="text-[13px] text-[#525866] mb-4 tabular-nums">
+              {formatMoney(totalCommissionDue)} total KAPT commission · {formatNumber(openCommissions)} awaiting settlement
+            </p>
+          )}
           {commissions.length === 0 ? (
             <div className="py-6 text-center text-[13px] text-[#525866]">
               No commission statements yet. Statements appear after a contract is awarded.
@@ -693,7 +755,11 @@ export function PartnerDashboardPanel({
         <SurfaceCard>
           <CardHeader
             title="Company profile & portfolio"
-            subtitle="Keep your capabilities and geographic coverage current for discovering exhibitors."
+            subtitle={
+              isVerifiedPartner
+                ? 'Verified directory listing · Exhibitors can view your locations, capabilities, and completed builds.'
+                : 'Profile updates save immediately; stand quoting and directory visibility activate once verified.'
+            }
           />
           <form onSubmit={handleSaveProfile} className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>

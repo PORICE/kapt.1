@@ -1,5 +1,6 @@
 import { Button as UiButton } from '@/components/ui/button'
 import { lazy, Suspense } from 'react'
+import { ChartSkeleton } from '@/components/Skeletons'
 const FunnelComparison = lazy(() => import('../components/FunnelComparison'))
 import { Input } from '@/components/ui/input';
 import React, { useState } from 'react';
@@ -404,7 +405,7 @@ export function SignatureDataVizSection() {
         />
       </div>
 
-      <Suspense fallback={<div className="h-[320px]" role="status">Loading chart…</div>}><FunnelComparison stages={funnelStages} /></Suspense>
+      <Suspense fallback={<ChartSkeleton label="Loading chart…" />}><FunnelComparison stages={funnelStages} /></Suspense>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         <div className="lg:col-span-8">
           <HatchedFunnelChart

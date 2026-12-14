@@ -12,7 +12,8 @@ import { HelpCircle, PanelLeftClose, PanelLeftOpen, Menu, X, LayoutDashboard, St
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider, DemoRole, useAuth } from './firebase/authContext';
 import { seedFullDemoSuite } from './firebase/phase3Service';
-import { KaptLogo, Button, SemanticStatus, SurfaceCard } from './design-system/components/Primitives';
+import { KaptLogo, Button, SemanticStatus, Skeleton, SurfaceCard } from './design-system/components/Primitives';
+import { WorkspaceSkeleton, ListSkeleton } from './components/Skeletons';
 import { ToolkitProvider, notify } from './design-system/components/Feedback';
 import { AccountMenu } from './components/AccountMenu';
 import { PublicCalendarPage } from './pages/PublicCalendarPage';
@@ -597,7 +598,10 @@ function KaptAppShell() {
           <div className="flex items-center gap-2 shrink-0">
             {workspaceSearch}
             {!authReady ? (
-              <span className="text-[13px] text-[#525866]">Loading...</span>
+              <div role="status" aria-label="Checking session…">
+                <span className="sr-only">Checking session…</span>
+                <Skeleton className="h-9 w-28" />
+              </div>
             ) : !user ? (
               <Button variant="primary" size="sm" onClick={handlePrimaryAuthAction}>
                 Sign in<span className="hidden sm:inline">with Google</span>
@@ -650,7 +654,7 @@ function KaptAppShell() {
         tabIndex={-1}
         className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-8 py-8 outline-none focus:outline-none"
       >
-        <React.Suspense fallback={<p role="status" className="py-6 text-muted-foreground">Loading workspace…</p>}>
+        <React.Suspense fallback={<WorkspaceSkeleton withHeader label="Loading workspace…" />}>
         {activePage === 'calendar' && (
           <PublicCalendarPage
             onNavigateWorkspace={() => {
@@ -764,7 +768,7 @@ function KaptAppShell() {
                 </div>
               </div>
             </SurfaceCard>
-            <React.Suspense fallback={<p role="status">Loading preview…</p>}><ComponentLab /></React.Suspense>
+            <React.Suspense fallback={<ListSkeleton rows={3} label="Loading preview…" />}><ComponentLab /></React.Suspense>
             <FoundationsSection />
             <TypographyAndSpatialSection />
             <SignatureDataVizSection />

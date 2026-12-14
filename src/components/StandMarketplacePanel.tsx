@@ -1,4 +1,5 @@
 import {useDraft} from './useDraft'
+import { ListSkeleton } from './Skeletons'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
@@ -6,7 +7,7 @@ import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import { formatMoney, formatMoneyCode, formatPlural } from '../utils/format';
 import React, { useEffect, useState } from 'react';
-import { Hammer, Send, CheckCircle2, Star, MapPin, ShieldCheck } from 'lucide-react';
+import { Hammer, Send, CheckCircle2, Star, MapPin, ShieldCheck, Plus } from 'lucide-react';
 import { ExhibitorWorkspace } from '../firebase/kaptService';
 import {
   acceptQuotationAndCreateProject,
@@ -52,6 +53,8 @@ export function StandMarketplacePanel({
   const [budgetRange, setBudgetRange] = draft.field('budgetRange');
   const [preferences, setPreferences] = draft.field('preferences');
   const [submitting, setSubmitting] = useState(false);
+  const [briefFormOverride, setBriefFormOverride] = useState<boolean | null>(null);
+  const showBriefForm = briefFormOverride ?? (!loading && briefs.length === 0);
 
   const loadData = async () => {
     if (!user) return;
@@ -91,6 +94,7 @@ export function StandMarketplacePanel({
         designPreferences: preferences.trim(),
       });
       draft.clear()
+      setBriefFormOverride(false);
       await loadData();
     } catch (err) {
       notify.error(getErrorMessage(err));
@@ -144,40 +148,85 @@ export function StandMarketplacePanel({
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Submit RFQ Stand Brief */}
-        <SurfaceCard className="lg:col-span-5">
+      {/* Active Projects */}
+      {projects.length > 0 && (
+        <SurfaceCard>
+          <CardHeader
+            title="Confirmed stand construction projects"
+            subtitle="10% KAPT commercial protection · Automatic budget sync active."
+          />
+          <div className="divide-y divide-[#F2F4F7] text-[13px]">
+            {projects.map((proj) => (
+              <MovingRow as="div" key={proj.id}>
+                <div
+                  className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                >
+                  <div>
+                    <div className="font-semibold text-[#111315]">
+                      {proj.partnerName} · {proj.exhibitionName}
+                    </div>
+                    <div className="text-[12px] text-[#525866] mt-1 tabular-nums">
+                      Contract {formatMoney(proj.contractValue)} · Builder net{' '}
+                      {formatMoney(proj.builderNetProceeds)} · KAPT commission (10%){' '}
+                      {formatMoney(proj.commissionAmount)}
+                    </div>
+                  </div>
+                  <SemanticStatus tone="success" label={proj.stage} />
+                </div>
+              </MovingRow>
+            ))}
+          </div>
+        </SurfaceCard>
+      )}
+
+      {/* Brief Submission Form (auto-open only when no brief exists yet) */}
+      {showBriefForm && (
+        <SurfaceCard>
           <CardHeader
             title="Submit stand design brief (RFQ)"
             subtitle="Verified KAPT stand builders review your dimensions and respond with binding quotations."
+            action={
+              briefs.length > 0 ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setBriefFormOverride(false)}
+                >
+                  Close
+                </Button>
+              ) : undefined
+            }
           />
           <form data-reveal="" onSubmit={handleSubmitBrief} className="space-y-4">
             {draft.notice()}
-            <div>
-              <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="rfq-dim">
-                Stand dimensions & configuration
-              </label>
-              <Input
-                id="rfq-dim"
-                required
-                value={dimensions}
-                onChange={(e) => setDimensions(e.target.value)}
-                placeholder="e.g. 6m × 4m (Corner)"
-                className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
-              />
-            </div>
-            <div>
-              <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="rfq-budget">
-                Target budget range
-              </label>
-              <Input
-                id="rfq-budget"
-                required
-                value={budgetRange}
-                onChange={(e) => setBudgetRange(e.target.value)}
-                placeholder="$5,000 – $8,000"
-                className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
-              />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="rfq-dim">
+                  Stand dimensions & configuration
+                </label>
+                <Input
+                  id="rfq-dim"
+                  required
+                  value={dimensions}
+                  onChange={(e) => setDimensions(e.target.value)}
+                  placeholder="e.g. 6m × 4m (Corner)"
+                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                />
+              </div>
+              <div>
+                <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="rfq-budget">
+                  Target budget range
+                </label>
+                <Input
+                  id="rfq-budget"
+                  required
+                  value={budgetRange}
+                  onChange={(e) => setBudgetRange(e.target.value)}
+                  placeholder="$5,000 – $8,000"
+                  className="w-full h-10 px-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
+                />
+              </div>
             </div>
             <div>
               <label className="block text-[13px] font-medium text-[#525866] mb-1" htmlFor="rfq-pref">
@@ -194,58 +243,43 @@ export function StandMarketplacePanel({
                 className="w-full p-4 rounded-[10px] border border-[#E5E7EB] bg-[#F6F7F9] text-[13px]"
               />
             </div>
-            <Button type="submit" variant="primary" className="w-full" loading={submitting}>
-              <Send className="w-4 h-4" />
-              {submitting ? 'Broadcasting brief...' : 'Publish stand brief to builders'}
-            </Button>
+            <div className="flex justify-end">
+              <Button type="submit" variant="primary" loading={submitting}>
+                <Send className="w-4 h-4" />
+                {submitting ? 'Broadcasting brief...' : 'Publish stand brief to builders'}
+              </Button>
+            </div>
           </form>
         </SurfaceCard>
+      )}
 
-        {/* Active Projects & Quotation Comparison */}
-        <div className="lg:col-span-7 space-y-6">
-          {projects.length > 0 && (
-            <SurfaceCard>
-              <CardHeader
-                title="Confirmed stand construction projects"
-                subtitle="10% KAPT commercial protection · Automatic budget sync active."
-              />
-              <div className="divide-y divide-[#F2F4F7] text-[13px]">
-                {projects.map((proj) => (
-                  <MovingRow as="div" key={proj.id}>
-                    <div
-                      className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                    >
-                      <div>
-                        <div className="font-semibold text-[#111315]">
-                          {proj.partnerName} · {proj.exhibitionName}
-                        </div>
-                        <div className="text-[12px] text-[#525866] mt-1 tabular-nums">
-                          Contract {formatMoney(proj.contractValue)} · Builder net{' '}
-                          {formatMoney(proj.builderNetProceeds)} · KAPT commission (10%){' '}
-                          {formatMoney(proj.commissionAmount)}
-                        </div>
-                      </div>
-                      <SemanticStatus tone="success" label={proj.stage} />
-                    </div>
-                  </MovingRow>
-                ))}
-              </div>
-            </SurfaceCard>
-          )}
-
-          <SurfaceCard>
-            <CardHeader
-              title="Your stand briefs & quotation comparisons"
-              subtitle="Compare verified stand builder quotations side-by-side and confirm your contractor."
-            />
-            {loading ? (
-              <div className="py-6 text-[13px] text-[#525866]">Loading briefs and quotations...</div>
-            ) : briefs.length === 0 ? (
-              <div className="py-6 text-center text-[13px] text-[#525866]">
-                No stand briefs submitted yet. Publish a brief on the left to request quotes.
-              </div>
-            ) : (
-              <div className="space-y-6">
+      {/* Briefs & Quotation Comparison */}
+      <SurfaceCard>
+        <CardHeader
+          title="Your stand briefs & quotation comparisons"
+          subtitle="Compare verified stand builder quotations side-by-side and confirm your contractor."
+          action={
+            briefs.length > 0 ? (
+              <Button
+                type="button"
+                variant={showBriefForm ? 'secondary' : 'primary'}
+                size="sm"
+                onClick={() => setBriefFormOverride(!showBriefForm)}
+              >
+                <Plus data-open={showBriefForm} className="kapt-plus w-3.5 h-3.5" />
+                {showBriefForm ? 'Close form' : 'New stand brief'}
+              </Button>
+            ) : undefined
+          }
+        />
+        {loading ? (
+          <ListSkeleton rows={3} label="Loading briefs and quotations…" />
+        ) : briefs.length === 0 ? (
+          <div className="py-6 text-center text-[13px] text-[#525866]">
+            No stand briefs submitted yet. Publish a stand brief above to request quotes.
+          </div>
+        ) : (
+          <div className="space-y-6">
                 {briefs.map((brief) => {
                   const briefQuotes = quotations.filter((q) => q.briefId === brief.id);
                   return (
@@ -340,9 +374,7 @@ export function StandMarketplacePanel({
                 })}
               </div>
             )}
-          </SurfaceCard>
-        </div>
-      </div>
+      </SurfaceCard>
 
       {/* Verified Stand Builders Directory */}
       <SurfaceCard>

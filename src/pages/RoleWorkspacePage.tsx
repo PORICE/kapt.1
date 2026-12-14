@@ -1,4 +1,5 @@
 import {useSelection} from '@/components/useSelection'
+import { WorkspaceSkeleton } from '@/components/Skeletons'
 import { LoadFailure } from '@/components/LoadFailure'
 import { venueZone, zones } from '@/utils/venueTime'
 import { DateField } from '@/components/ui/date-field'
@@ -647,6 +648,9 @@ export function RoleWorkspacePage({
 
       {/* Organiser Dashboard */}
       {(effectiveRole === 'organiser' || effectiveRole === 'super_admin') && (
+        loading && exhibitions.length === 0 ? (
+          <WorkspaceSkeleton label="Loading organiser dashboard…" />
+        ) : (
         <OrganiserOperationsPanel
           exhibitions={exhibitions}
           orgWorkspaces={orgWorkspaces}
@@ -655,6 +659,7 @@ export function RoleWorkspacePage({
           onTabChange={handleOrganiserTabChange}
           onNewExhibition={() => { if (showCreateForm) { void requestCloseCreate(); } else setShowCreateForm(true); }}
         />
+        )
       )}
 
       {/* Exhibitor Inline Join Exhibition Panel */}
@@ -722,9 +727,7 @@ export function RoleWorkspacePage({
       {/* Exhibitor Dashboard (Opens directly into active exhibition workspace) */}
       {effectiveRole === 'exhibitor' && (
         loading && !activeExhibitorWorkspace ? (
-          <SurfaceCard className="py-6 text-center text-[14px] text-[#525866]">
-            Loading exhibitor dashboard...
-          </SurfaceCard>
+          <WorkspaceSkeleton label="Loading exhibitor dashboard…" />
         ) : activeExhibitorWorkspace ? (
           <ExhibitorPlanWorkspace key={activeExhibitorWorkspace.id}
             workspace={activeExhibitorWorkspace}
