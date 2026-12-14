@@ -348,7 +348,7 @@ export function ExhibitorLeadsPanel({
       {bannerMsg && (
         <div className="p-4 rounded-lg bg-success-soft text-success text-sm font-medium flex items-center justify-between">
           <span>{bannerMsg}</span>
-          <UiButton variant="plain" size="custom" type="button" onClick={() => setBannerMsg('')} className="text-xs underline cursor-pointer">
+          <UiButton variant="plain" size="custom" type="button" onClick={() => setBannerMsg('')} className="text-sm underline cursor-pointer">
             Dismiss
           </UiButton>
         </div>
@@ -357,7 +357,7 @@ export function ExhibitorLeadsPanel({
       {errorMsg && (
         <div className="p-4 rounded-lg bg-danger-soft text-danger text-sm font-medium flex items-center justify-between">
           <span>{errorMsg}</span>
-          <UiButton variant="plain" size="custom" type="button" onClick={() => setErrorMsg('')} className="text-xs underline cursor-pointer">
+          <UiButton variant="plain" size="custom" type="button" onClick={() => setErrorMsg('')} className="text-sm underline cursor-pointer">
             Dismiss
           </UiButton>
         </div>
@@ -511,7 +511,7 @@ export function ExhibitorLeadsPanel({
         {showCsvForm && (
           <form data-reveal="" onSubmit={handleImportCsv} className="pt-4 border-t border-secondary space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs text-muted-foreground">
+              <div className="text-sm text-muted-foreground">
                 Paste CSV rows (<span className="font-mono">Name, Email, Company, Job Title, Rating, Value</span>). Duplicate emails are automatically skipped.
               </div>
               <UiButton variant="plain" size="custom"
@@ -521,7 +521,7 @@ export function ExhibitorLeadsPanel({
                     'Claire Njoroge,claire@riftvalleylogistics.example.com,Rift Valley Logistics,Procurement Director,Hot,68000\nTariq Hassan,thassan@gulfhangars.example.com,Gulf Hangar Systems,Operations VP,Warm,42000'
                   )
                 }
-                className="text-xs font-medium text-brand hover:underline cursor-pointer"
+                className="text-sm font-medium text-brand hover:underline cursor-pointer"
               >
                 Load sample CSV
               </UiButton>
@@ -531,7 +531,7 @@ export function ExhibitorLeadsPanel({
               value={csvText}
               onChange={(e) => setCsvText(e.target.value)}
               placeholder="Jane Doe,jane@company.com,Acme Aviation,VP Procurement,Hot,85000"
-              className="w-full p-4 rounded-lg border border-border bg-background font-mono text-xs"
+              className="w-full p-4 rounded-lg border border-border bg-background font-mono text-sm"
             />
             <div className="flex justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={() => setShowCsvForm(false)}>
@@ -586,7 +586,7 @@ export function ExhibitorLeadsPanel({
                             label={lead.rating}
                           />
                         </div>
-                        <div className="text-xs text-muted-foreground truncate mt-1">
+                        <div className="text-sm text-muted-foreground truncate mt-1">
                           {lead.company}
                           {lead.jobTitle ? ` · ${lead.jobTitle}` : ''} · {lead.source}
                         </div>
@@ -596,7 +596,7 @@ export function ExhibitorLeadsPanel({
                         <div className="font-mono text-sm font-semibold text-foreground tabular-nums">
                           {formatMoney(lead.estimatedValue || 0)}
                         </div>
-                        <div className="font-mono text-xs text-subtle tabular-nums">
+                        <div className="font-mono text-sm text-subtle tabular-nums">
                           {formatDate(lead.captureDay)}
                         </div>
                       </div>
@@ -631,7 +631,7 @@ export function ExhibitorLeadsPanel({
                 />
               </div>
 
-              <div className="p-4 rounded-lg bg-background space-y-2 text-xs">
+              <div className="p-4 rounded-lg bg-background space-y-2 text-sm">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Email</span>
                   <span className="font-mono text-foreground">{selectedLead.email}</span>
@@ -716,7 +716,7 @@ export function ExhibitorLeadsPanel({
                   type="date"
                   value={editFollowUp}
                   onChange={(e) => setEditFollowUp(e.target.value)}
-                  className="w-full h-9 px-4 rounded-lg border border-border bg-background font-mono text-xs"
+                  className="w-full h-9 px-4 rounded-lg border border-border bg-background font-mono text-sm"
                 />
               </div>
 

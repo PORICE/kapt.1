@@ -1,3 +1,4 @@
+@import "@fontsource-variable/geist";
 @import "tailwindcss";
 @import "tw-animate-css";
 
@@ -14,12 +15,9 @@
   --spacing-8: 32px;
 }
 
-@font-face{font-family:Inter;src:url('@fontsource/inter/files/inter-latin-400-normal.woff2') format('woff2');font-weight:400;font-display:swap}
-@font-face{font-family:Inter;src:url('@fontsource/inter/files/inter-latin-500-normal.woff2') format('woff2');font-weight:500;font-display:swap}
-@font-face{font-family:Inter;src:url('@fontsource/inter/files/inter-latin-600-normal.woff2') format('woff2');font-weight:600;font-display:swap}
 :root {
   color-scheme:light;
-  --font-body:"Inter",sans-serif;
+  --font-body:"Geist Variable",system-ui,sans-serif;
   --font-display:var(--font-body);
   --font-mono:var(--font-body);
   --ui-fast:150ms ease-out;
@@ -103,11 +101,6 @@
 input::placeholder, textarea::placeholder { color: var(--ds-subtle); opacity: 1; }
 ::selection { background: var(--ds-sunrise); color: var(--ds-black); }
 
-main[data-dashboard] h1 {
-  font-size: clamp(var(--ds-sizeHeading), 3vw, var(--ds-sizeGreeting));
-  font-weight: 500; line-height: 1.2; letter-spacing: -.025em;
-  text-wrap: balance; overflow-wrap: anywhere;
-}
 main[data-dashboard] :has(> div > h1):where(.flex) { flex-wrap: wrap; }
 
 body { font-size: 1rem; line-height: 1.5; }
@@ -131,7 +124,7 @@ body { font-size: 1rem; line-height: 1.5; }
 }
 
 main table thead { background: var(--ds-panel); color: var(--ds-muted); }
-main table th { font: var(--ds-Label); }
+main table th { font: var(--ds-Header); }
 main table tbody tr:hover { background-color: var(--ds-panel); }
 .kapt-table thead { position: sticky; top: 0; z-index: 1; }
 .kapt-table td, .kapt-table th { padding-inline: var(--spacing-4); }
@@ -224,12 +217,17 @@ main[data-dashboard] .grid > * { min-width: 0; }
   --color-inverse:var(--ds-contrast);
   --color-orange:var(--ds-accent);
   --color-sunrise:var(--ds-sunrise);
+  --text-xs--line-height:1.4;
+  --text-sm--line-height:1.45;
+  --text-xl--line-height:1.3;
+  --text-3xl--line-height:1.18;
+  --text-4xl--line-height:1.2;
   --text-xs:var(--ds-sizeCaption);
   --text-sm:var(--ds-sizeLabel);
   --text-base:var(--ds-sizeBody);
-  --text-lg:var(--ds-sizeHeading);
+  --text-lg:18px;
   --text-xl:var(--ds-sizeHeading);
-  --text-2xl:var(--ds-sizeStat);
+  --text-2xl:24px;
   --text-3xl:var(--ds-sizeStat);
   --text-4xl:var(--ds-sizeGreeting);
 
@@ -502,9 +500,40 @@ body,.kapt-shell,.kapt-topbar,.kapt-dock,.kapt-topbar > div > :is(nav,div),.kapt
 .kapt-pad {padding:clamp(16px,1.5vw,24px)}
 .kapt-track {background:repeating-linear-gradient(120deg,var(--secondary) 0 3px,var(--border) 3px 5px)}
 .kapt-track > div {border-radius:var(--ds-rpill)}
-.kapt-shell main h1 {font:var(--ds-Greeting);letter-spacing:-.035em;overflow-wrap:anywhere}
+.kapt-shell main h1 {
+  font:var(--ds-Greeting);
+  font-size:clamp(28px, 3.5vw, var(--ds-sizeGreeting));
+  letter-spacing:-.05em;
+  text-wrap:balance;
+  overflow-wrap:anywhere;
+}
+.kapt-shell main h1 + p {line-height:1.5}
+.kapt-shell main :is(h2,h3).font-display {letter-spacing:-.035em}
+.kapt-shell main h2.font-display, .kapt-card h3.font-display {
+  font:var(--ds-Heading);
+  letter-spacing:-.035em;
+}
+.kapt-shell main :where(p,div,span):is(.text-sm,.text-xs) {line-height:1.45}
+.kapt-shell :is(button,a).text-sm {line-height:1.35}
+.kapt-shell main .font-display.tabular-nums.text-3xl {
+  font:var(--ds-Stat);
+  font-size:clamp(24px,2.55vw,var(--ds-sizeStat));
+  letter-spacing:-.045em;
+}
+.kapt-shell main .font-display.tabular-nums.text-xl {
+  font:var(--ds-Heading);
+  letter-spacing:-.025em;
+}
+.kapt-shell main .kapt-card :is(p,dd,dt) {overflow-wrap:anywhere}
+.kapt-shell main :is(td,th) {overflow-wrap:anywhere}
+.kapt-shell .kapt-card .grid > * {min-width:0}
+@media(max-width:480px){
+  .kapt-shell main {padding-block-start:var(--ds-s16)}
+  .kapt-shell main .space-y-6 > :not(:last-child) {margin-block-end:var(--ds-s16)}
+  .kapt-shell main .kapt-card h3.font-display {font-size:18px}
+}
 .kapt-shell thead {background:var(--secondary);color:var(--ds-muted)}
-.kapt-shell th {font-weight:400}
+.kapt-shell th {font:var(--ds-Header);padding-block:var(--ds-s12)}
 .kapt-shell th:first-child {border-radius:12px 0 0 12px}
 .kapt-shell th:last-child {border-radius:0 12px 12px 0}
 .kapt-shell tbody tr:is(:hover,[data-state=selected]) {background:var(--secondary)}
@@ -512,8 +541,6 @@ body,.kapt-shell,.kapt-topbar,.kapt-dock,.kapt-topbar > div > :is(nav,div),.kapt
 .kapt-tiles > .kapt-card {border-radius:var(--ds-rpanel);box-shadow:none}
 .kapt-tiles > .kapt-card:not(.kapt-featured) {background:var(--secondary)}
 @media(max-width:767px){
-  .kapt-shell main h1 {font-size:28px}
-  .kapt-card .font-display.tabular-nums {font-size:24px}
   .kapt-shell .kapt-tiles {padding:8px}
 }
 .kapt-card .kapt-card {border-radius:var(--ds-rpanel)}
@@ -542,8 +569,6 @@ body,.kapt-shell,.kapt-topbar,.kapt-dock,.kapt-topbar > div > :is(nav,div),.kapt
 .kapt-featured :is(.text-foreground,.text-subtle,.text-muted-foreground){color:inherit}
 
 .kapt-featured button:hover {color:var(--ds-ink)}
-.kapt-card .font-display.tabular-nums {font:var(--ds-Stat)}
-.kapt-card h3.font-display {font:var(--ds-Heading)}
 .kapt-card .grid:has(> .kapt-card) {gap:var(--spacing-4)}
 .kapt-topbar nav button {border-radius:var(--ds-rpill)}
 
@@ -570,4 +595,20 @@ aside.kapt-dock nav {flex:0 1 auto}
   .kapt-topbar .workspace-shortcuts {position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);box-shadow:0 4px 24px #0002}
   .workspace-shortcuts button {width:44px;min-height:44px;padding:0}
   main[data-dashboard] {padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+}
+
+/* Keep the five stage values aligned when labels wrap. */
+.stage-short {display:none}
+.kapt-stages button {display:flex;flex-direction:column;justify-content:end;min-width:0}
+.kapt-stages button > span:first-child {overflow-wrap:anywhere;text-wrap:balance}
+@container workspace (max-width:560px) {
+  .stage-full {display:none}
+  .stage-short {display:inline}
+  .kapt-stages button > span:first-child {font-size:clamp(12px,3.5cqi,14px)}
+  .kapt-shell main .kapt-stages .font-display.tabular-nums {font-size:clamp(18px,6cqi,28px)}
+}
+
+.kapt-shell main .font-display.tabular-nums.roi-pending {font:var(--ds-Body);letter-spacing:normal}
+@container workspace (max-width:400px) {
+  .kapt-metrics {grid-template-columns:minmax(0,1fr)}
 }

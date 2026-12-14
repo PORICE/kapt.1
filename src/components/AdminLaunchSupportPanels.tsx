@@ -164,7 +164,7 @@ export function AdminSupportPanel({
                 aria-label="Filter tickets by status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as 'All' | SupportTicketStatus)}
-                className="min-h-11 px-4 rounded-md border border-border bg-card text-xs"
+                className="min-h-11 px-4 rounded-md border border-border bg-card text-sm"
               >
                 <option value="All">All statuses</option>
                 <option value="Open">Open</option>
@@ -177,7 +177,7 @@ export function AdminSupportPanel({
                 onChange={(e) =>
                   setPriorityFilter(e.target.value as 'All' | SupportTicketPriority)
                 }
-                className="min-h-11 px-4 rounded-md border border-border bg-card text-xs"
+                className="min-h-11 px-4 rounded-md border border-border bg-card text-sm"
               >
                 <option value="All">All priorities</option>
                 <option value="Urgent">Urgent</option>
@@ -220,13 +220,13 @@ export function AdminSupportPanel({
                       />
                     </div>
                   </div>
-                  <div className="text-xs text-muted-foreground mt-1">
+                  <div className="text-sm text-muted-foreground mt-1">
                     {t.requesterName} ({t.requesterRole}) · {t.category} ·{' '}
                     {t.exhibitionName || 'Platform'}
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     <SupportSlaBadge ticket={t} />
-                    <span className="text-xs text-subtle">
+                    <span className="text-sm text-subtle">
                       {supportThreadMessages(t).length} message
                       {supportThreadMessages(t).length === 1 ? '' : 's'}
                     </span>
@@ -258,18 +258,18 @@ export function AdminSupportPanel({
           <div className="space-y-4">
             <div className="p-4 rounded-lg bg-background space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="font-mono text-xs text-subtle">{selected.id}</div>
+                <div className="font-mono text-sm text-subtle">{selected.id}</div>
                 <SupportSlaBadge ticket={selected} />
               </div>
               <div className="text-sm font-semibold text-foreground">{selected.subject}</div>
-              <div className="text-xs text-muted-foreground">
+              <div className="text-sm text-muted-foreground">
                 From {selected.requesterName} ({selected.requesterRole}) · {selected.requesterEmail}
               </div>
-              <div className="text-xs text-muted-foreground">
+              <div className="text-sm text-muted-foreground">
                 {selected.category} · {selected.assignedTeam || 'Support Desk'} ·{' '}
                 {selected.exhibitionName || 'Platform'}
               </div>
-              <div className="text-xs text-subtle">
+              <div className="text-sm text-subtle">
                 Opened {formatRelative(supportTimeMillis(selected.createdAt) ?? Date.now())}
               </div>
             </div>
@@ -537,7 +537,7 @@ export function AdminLaunchReadinessPanel({
                       <div className="font-medium text-foreground">
                         {b.invoiceNumber} · {b.organiserName}
                       </div>
-                      <div className="text-xs text-muted-foreground">
+                      <div className="text-sm text-muted-foreground">
                         {b.exhibitionName} · Due {formatDate(b.paymentDeadline)} ·{' '}
                         {formatMoney(b.kaptShareAmount)} KAPT share
                       </div>
@@ -592,7 +592,7 @@ export function AdminLaunchReadinessPanel({
                   >
                     <div>
                       <div className="font-medium text-foreground">{ex.name}</div>
-                      <div className="text-xs text-muted-foreground tabular-nums">
+                      <div className="text-sm text-muted-foreground tabular-nums">
                         Ends {formatDate(ex.endDate)} · {formatNumber(activeCount)} active /{' '}
                         {formatPlural(expiredCount, 'expired workspace')}
                       </div>
@@ -753,7 +753,7 @@ export function AdminLaunchReadinessPanel({
                     <span className="text-sm font-semibold text-foreground truncate">{sec}</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono text-xs font-medium text-muted-foreground tabular-nums">
+                    <span className="font-mono text-sm font-medium text-muted-foreground tabular-nums">
                       {formatNumber(passed)}/{formatNumber(items.length)}
                     </span>
                     {open ? (
@@ -767,7 +767,7 @@ export function AdminLaunchReadinessPanel({
                   <div className="px-4 pb-4 pt-2 border-t border-border/70 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 bg-card">
                     {items.map((item) => (
                       <MovingRow as="div" key={item.id}>
-                        <div className="flex items-start gap-2 text-xs">
+                        <div className="flex items-start gap-2 text-sm">
                           {item.passed ? (
                             <CheckCircle2 className="w-3.5 h-3.5 text-success mt-1 shrink-0" />
                           ) : (
@@ -775,7 +775,7 @@ export function AdminLaunchReadinessPanel({
                           )}
                           <div>
                             <div className="font-medium text-foreground">{item.title}</div>
-                            <div className="text-xs text-subtle">{item.evidence}</div>
+                            <div className="text-sm text-subtle">{item.evidence}</div>
                           </div>
                         </div>
                       </MovingRow>

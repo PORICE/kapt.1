@@ -21,20 +21,20 @@ export function LegalDocumentView({
     `legal-${document.id}-${heading.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase()}`;
 
   return (
-    <article className="mx-auto max-w-[70ch] space-y-4 text-base leading-[1.65] text-muted-foreground">
+    <article className="mx-auto max-w-[70ch] space-y-4 text-base leading-[1.65] text-foreground">
       <header className="border-b border-border pb-4">
-        <h2 className="font-display text-xl font-semibold text-foreground">{document.title}</h2>
+        <h2 className="font-display text-xl font-medium text-foreground">{document.title}</h2>
         <p className="mt-1 text-sm text-subtle">
           Version <span className="font-medium text-muted-foreground">{document.version}</span> · effective{' '}
           <span className="font-medium text-muted-foreground">{formatDate(document.effectiveDate)}</span>
         </p>
-        <p className="mt-2 text-sm text-muted-foreground">{document.summary}</p>
+        <p className="mt-2 text-base text-muted-foreground">{document.summary}</p>
       </header>
 
       {showContents && document.sections.length > 4 && (
         <nav aria-label={`${document.title} contents`} className="rounded-lg border border-border bg-secondary p-4">
           <p className="text-sm font-semibold text-foreground">Contents</p>
-          <ol className="mt-2 grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
+          <ol className="mt-2 grid grid-cols-1 gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
             {document.sections.map((section) => (
               <li key={section.heading}>
                 <a
@@ -51,7 +51,7 @@ export function LegalDocumentView({
 
       {document.sections.map((section) => (
         <section key={section.heading} id={anchorId(section.heading)} className="scroll-mt-4">
-          <h3 className="font-display text-sm font-semibold text-foreground">{section.heading}</h3>
+          <h3 className="font-display text-lg font-semibold text-foreground">{section.heading}</h3>
           {section.paragraphs?.map((paragraph) => (
             <p key={paragraph.slice(0, 48)} className="mt-2">
               {paragraph}

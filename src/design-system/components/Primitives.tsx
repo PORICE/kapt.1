@@ -151,7 +151,7 @@ export function CardHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
       <div>
-        <h3 className="font-display text-base font-semibold tracking-[-0.015em] text-foreground">
+        <h3 className="font-display text-xl font-medium tracking-[-0.015em] text-foreground">
           {title}
         </h3>
         {subtitle && (
@@ -400,7 +400,7 @@ export function EmptyState({
       className={`flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-secondary px-6 py-8 text-center ${className}`}
     >
       {icon && <div className="text-muted-foreground">{icon}</div>}
-      <h3 className="font-display text-base font-semibold text-foreground">{title}</h3>
+      <h3 className="font-display text-xl font-medium text-foreground">{title}</h3>
       {description && (
         <p className="max-w-md text-sm leading-relaxed text-muted-foreground">{description}</p>
       )}
@@ -426,7 +426,7 @@ export function ErrorState({
       className={`flex flex-col items-center justify-center gap-2 rounded-xl border border-danger-soft bg-danger-soft px-6 py-8 text-center ${className}`}
     >
       <AlertTriangle className="h-5 w-5 text-danger" aria-hidden="true" />
-      <h3 className="font-display text-base font-semibold text-foreground">{title}</h3>
+      <h3 className="font-display text-xl font-medium text-foreground">{title}</h3>
       <p className="max-w-md text-sm leading-relaxed text-muted-foreground">{description}</p>
       {onRetry && (
         <Button variant="secondary" size="sm" onClick={onRetry} className="mt-2">

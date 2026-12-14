@@ -166,54 +166,54 @@ export function ExhibitorReportsPanel({
         </div>
 
         {exportNotice && (
-          <div className="mt-4 text-xs font-medium text-success">{exportNotice}</div>
+          <div className="mt-4 text-sm font-medium text-success">{exportNotice}</div>
         )}
       </SurfaceCard>
 
       {/* Primary Performance KPI Strip (§16.2) */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         <SurfaceCard padding="p-4">
-          <div className="text-xs text-muted-foreground">Total leads</div>
+          <div className="text-sm text-muted-foreground">Total leads</div>
           <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
             <CountUp>{metrics.totalLeads}</CountUp>
           </div>
-          <div className="text-xs text-subtle mt-1 tabular-nums">
+          <div className="text-sm text-subtle mt-1 tabular-nums">
             {metrics.hotLeads} Hot · {metrics.warmLeads} Warm
           </div>
         </SurfaceCard>
 
         <SurfaceCard padding="p-4">
-          <div className="text-xs text-muted-foreground">Qualified leads</div>
+          <div className="text-sm text-muted-foreground">Qualified leads</div>
           <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
             <CountUp>{formatNumber(metrics.qualifiedLeads)}</CountUp>
           </div>
-          <div className="text-xs text-success font-medium mt-1 tabular-nums">
+          <div className="text-sm text-success font-medium mt-1 tabular-nums">
             {formatPercent(metrics.qualificationRate, 1)} qualification rate
           </div>
         </SurfaceCard>
 
         <SurfaceCard padding="p-4">
-          <div className="text-xs text-muted-foreground">Appointments</div>
+          <div className="text-sm text-muted-foreground">Appointments</div>
           <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
             <CountUp>{formatNumber(metrics.totalAppointments)}</CountUp>
           </div>
-          <div className="text-xs text-subtle mt-1 tabular-nums">
+          <div className="text-sm text-subtle mt-1 tabular-nums">
             {formatNumber(metrics.completedMeetings)} checked in / done
           </div>
         </SurfaceCard>
 
         <SurfaceCard padding="p-4">
-          <div className="text-xs text-muted-foreground">Expenditure</div>
+          <div className="text-sm text-muted-foreground">Expenditure</div>
           <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
             <CountUp>{formatMoney(metrics.exhibitionExpenditure)}</CountUp>
           </div>
-          <div className="text-xs text-subtle mt-1 tabular-nums">
+          <div className="text-sm text-subtle mt-1 tabular-nums">
             Actual paid {formatMoney(metrics.actualExpenditure)}
           </div>
         </SurfaceCard>
 
         <SurfaceCard padding="p-4">
-          <div className="text-xs text-muted-foreground">Estimated pipeline</div>
+          <div className="text-sm text-muted-foreground">Estimated pipeline</div>
           <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
             <CountUp>{formatMoney(metrics.pipelineValue)}</CountUp>
           </div>
@@ -223,11 +223,11 @@ export function ExhibitorReportsPanel({
         </SurfaceCard>
 
         <SurfaceCard padding="p-4">
-          <div className="text-xs text-muted-foreground">Cost per lead</div>
+          <div className="text-sm text-muted-foreground">Cost per lead</div>
           <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
             <CountUp>{formatMoney(metrics.costPerLead)}</CountUp>
           </div>
-          <div className="text-xs text-subtle mt-1 tabular-nums">
+          <div className="text-sm text-subtle mt-1 tabular-nums">
             Spend ÷ {formatPlural(metrics.totalLeads, 'lead')}
           </div>
         </SurfaceCard>
@@ -306,7 +306,7 @@ export function ExhibitorReportsPanel({
               <div className="font-display text-xl font-semibold text-foreground tabular-nums mt-1">
                 <CountUp>{formatMoney(metrics.costPerQualifiedLead)}</CountUp>
               </div>
-              <div className="text-xs text-subtle mt-1">
+              <div className="text-sm text-subtle mt-1">
                 Expenditure ÷ {formatPlural(metrics.qualifiedLeads, 'qualified lead')}
               </div>
             </div>
@@ -316,7 +316,7 @@ export function ExhibitorReportsPanel({
               <div className="font-display text-xl font-semibold text-foreground tabular-nums mt-1">
                 <CountUp>{formatMoney(metrics.costPerMeeting)}</CountUp>
               </div>
-              <div className="text-xs text-subtle mt-1">
+              <div className="text-sm text-subtle mt-1">
                 Expenditure ÷ {formatPlural(metrics.completedMeetings, 'completed meeting')}
               </div>
             </div>
@@ -326,7 +326,7 @@ export function ExhibitorReportsPanel({
               <div className="font-display text-xl font-semibold text-foreground tabular-nums mt-1">
                 <CountUp>{formatPercent(metrics.budgetUtilisation, 1)}</CountUp>
               </div>
-              <div className="text-xs text-subtle mt-1">
+              <div className="text-sm text-subtle mt-1">
                 Actual {formatMoney(metrics.actualExpenditure)} ÷ {formatMoney(metrics.plannedBudget)} cap
               </div>
             </div>
@@ -336,7 +336,7 @@ export function ExhibitorReportsPanel({
               <div
                 className={`font-display text-xl font-semibold tabular-nums mt-1 ${
                   metrics.realisedRoiPct === null
-                    ? 'text-subtle'
+                    ? 'text-subtle roi-pending'
                     : metrics.realisedRoiPct >= 0
                     ? 'text-success'
                     : 'text-danger'
@@ -346,7 +346,7 @@ export function ExhibitorReportsPanel({
                   ? 'Awaiting sales profit'
                   : `${metrics.realisedRoiPct >= 0 ? '+' : ''}${formatPercent(metrics.realisedRoiPct, 1)}`}
               </div>
-              <div className="text-xs text-subtle mt-1">
+              <div className="text-sm text-subtle mt-1">
                 (Gross profit − spend) ÷ spend × 100
               </div>
             </div>
@@ -378,7 +378,7 @@ export function ExhibitorReportsPanel({
             )}
           </div>
 
-          <div className="p-4 rounded-lg bg-background flex items-start gap-2 text-xs text-muted-foreground">
+          <div className="p-4 rounded-lg bg-background flex items-start gap-2 text-sm text-muted-foreground">
             <Info className="w-4 h-4 text-foreground mt-1 shrink-0" />
             <span>
               <strong className="text-foreground">ROI disclosure:</strong> Estimated sales pipeline (
@@ -415,7 +415,7 @@ export function ExhibitorReportsPanel({
                 <FileText className="w-4 h-4 text-foreground" />
                 <div>
                   <div className="text-sm font-medium text-foreground">Branded performance report (HTML)</div>
-                  <div className="text-xs text-subtle">
+                  <div className="text-sm text-subtle">
                     Formatted ROI summary & expenditure overview
                   </div>
                 </div>
@@ -434,7 +434,7 @@ export function ExhibitorReportsPanel({
                 <FileSpreadsheet className="w-4 h-4 text-success" />
                 <div>
                   <div className="text-sm font-medium text-foreground">Leads register (CSV)</div>
-                  <div className="text-xs text-subtle">
+                  <div className="text-sm text-subtle">
                     {formatPlural(leads.length, 'record')} with qualification & consent status
                   </div>
                 </div>
@@ -459,7 +459,7 @@ export function ExhibitorReportsPanel({
                   <div className="text-sm font-medium text-foreground">
                     Appointment history (CSV)
                   </div>
-                  <div className="text-xs text-subtle">
+                  <div className="text-sm text-subtle">
                     {formatPlural(appointments.length, 'scheduled, checked-in & completed meeting')}
                   </div>
                 </div>
@@ -481,7 +481,7 @@ export function ExhibitorReportsPanel({
                   <div className="text-sm font-medium text-foreground">
                     Expense ledger (CSV)
                   </div>
-                  <div className="text-xs text-subtle">
+                  <div className="text-sm text-subtle">
                     {formatPlural(expenses.length, 'line item')} across Exclusives, build & manual costs
                   </div>
                 </div>
@@ -510,7 +510,7 @@ export function ExhibitorReportsPanel({
                 <Archive className="w-4 h-4 text-inverse" />
                 <div>
                   <div className="text-sm font-medium">Full consolidated ZIP bundle</div>
-                  <div className="text-xs text-inverse/75">
+                  <div className="text-sm text-inverse/75">
                     HTML report + Leads CSV + Appointments CSV + Expenses CSV + Manifest
                   </div>
                 </div>

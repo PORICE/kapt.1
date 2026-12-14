@@ -274,7 +274,7 @@ export function PartnerDashboardPanel({
             <div className="text-sm font-semibold text-foreground">
               Offer stand construction services
             </div>
-            <div className="text-xs text-muted-foreground mt-1">
+            <div className="text-sm text-muted-foreground mt-1">
               Add your construction capabilities to respond to stand building enquiries.
             </div>
           </div>
@@ -361,7 +361,7 @@ export function PartnerDashboardPanel({
                           <div className="font-semibold text-foreground truncate">
                             {b.companyName} · {b.exhibitionName}
                           </div>
-                          <div className="text-xs text-muted-foreground">
+                          <div className="text-sm text-muted-foreground">
                             {b.standDimensions} · {b.budgetRange}
                           </div>
                         </div>
@@ -457,7 +457,7 @@ export function PartnerDashboardPanel({
                     className="w-full p-4 rounded-lg border border-border bg-background text-sm"
                   />
                 </div>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg bg-background p-4 text-xs text-muted-foreground">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg bg-background p-4 text-sm text-muted-foreground">
                   <div>
                     Estimated builder net (90%):{' '}
                     <span className="font-mono font-semibold text-foreground tabular-nums">
@@ -519,10 +519,10 @@ export function PartnerDashboardPanel({
                               />
                             )}
                           </div>
-                          <div className="text-xs text-muted-foreground">
+                          <div className="text-sm text-muted-foreground">
                             {b.standDimensions} · Target {b.budgetRange}
                           </div>
-                          <div className="text-xs text-subtle">{b.designPreferences}</div>
+                          <div className="text-sm text-subtle">{b.designPreferences}</div>
                         </div>
                         <Button
                           variant={existingQuote ? 'secondary' : 'primary'}
@@ -557,7 +557,7 @@ export function PartnerDashboardPanel({
               {visible=><div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-border text-xs font-medium text-muted-foreground">
+                  <tr className="border-b border-border text-sm font-medium text-muted-foreground">
                     <th className="py-2 pr-4">Exhibitor & Scope</th>
                     <th className="py-2 px-4">Turnaround</th>
                     <th className="py-2 px-4 text-right">Amount</th>
@@ -576,7 +576,7 @@ export function PartnerDashboardPanel({
                             <div className="font-medium text-foreground">
                               {matchedBrief ? `${matchedBrief.companyName} · ${matchedBrief.exhibitionName}` : q.partnerName}
                             </div>
-                            <div className="text-xs text-muted-foreground">{q.scopeSummary}</div>
+                            <div className="text-sm text-muted-foreground">{q.scopeSummary}</div>
                           </td>
                           <td className="py-4 px-4 font-mono text-sm tabular-nums text-muted-foreground">
                             {formatPlural(q.deliveryDays, 'day')}
@@ -649,7 +649,7 @@ export function PartnerDashboardPanel({
                           label={p.stage}
                         />
                       </div>
-                      <div className="text-xs text-muted-foreground mt-1 tabular-nums">
+                      <div className="text-sm text-muted-foreground mt-1 tabular-nums">
                         Contract {formatMoney(p.contractValue)} · Net proceeds{' '}
                         {formatMoney(p.builderNetProceeds)} · KAPT commission{' '}
                         {formatMoney(p.commissionAmount)}
@@ -706,7 +706,7 @@ export function PartnerDashboardPanel({
               {visible=><div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-border text-xs font-medium text-muted-foreground">
+                  <tr className="border-b border-border text-sm font-medium text-muted-foreground">
                     <th className="py-2 pr-4">Invoice & Exhibition</th>
                     <th className="py-2 px-4 text-right">Contract Value</th>
                     <th className="py-2 px-4 text-right">10% Commission</th>
@@ -722,7 +722,7 @@ export function PartnerDashboardPanel({
                             <Receipt className="w-3.5 h-3.5 text-muted-foreground" />
                             {c.invoiceNumber}
                           </div>
-                          <div className="text-xs text-subtle">{c.exhibitionName}</div>
+                          <div className="text-sm text-subtle">{c.exhibitionName}</div>
                         </td>
                         <td className="py-4 px-4 text-right font-mono tabular-nums text-muted-foreground">
                           {formatMoney(c.contractValue)}
@@ -812,7 +812,7 @@ export function PartnerDashboardPanel({
               />
             </div>
             <div className="md:col-span-2 flex items-center justify-between">
-              <span className="text-xs text-success">
+              <span className="text-sm text-success">
                 {savedProfileMsg ? 'Partner profile updated' : ''}
               </span>
               <Button type="submit" variant="primary" disabled={busyId === 'save-profile'}>

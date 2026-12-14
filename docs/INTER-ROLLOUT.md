@@ -1,5 +1,7 @@
 # KAPT · Orange and charcoal rollout
 
+Typography continued in the [Geist Sans tracker](GEIST-ROLLOUT.md).
+
 [Application](http://localhost:3000/) · [Approved reference](http://localhost:3000/design-system)
 
 | Stage | Status | Review |

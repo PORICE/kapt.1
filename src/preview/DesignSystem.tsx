@@ -119,7 +119,7 @@ function Library({night,open,compare}:{night:boolean,open:(s:string)=>void,compa
       <p>{night?'Dark palette · proposed':'Light palette · sampled estimates'} · The detail view has a lighter orange highlight and a softer charcoal than the written estimates.</p>
       <div className="swatches">{Object.entries(night?dark:palette).map(([name,value])=><div key={name}><div style={{background:value}}/>{name}<small>{value}</small></div>)}</div>
       <div className="pair specimens"><div>
-        <h2>Inter</h2>
+        <h2>Geist Sans</h2>
         {['Good morning, Amina','$28,400.00','Exhibition revenue','Wallet balance','Table header','Monthly limit'].map((line,i)=><div key={line}>
           <span className={['greeting','figure','title','label','column','caption'][i]}>{line}</span>
           <small>{['Greeting · 40 / 600','Stat · 36 / 500','Card title · 20 / 500','Label · 14 / 400','Header · 13 / 500','Caption · 12 / 400'][i]}</small>

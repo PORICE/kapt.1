@@ -94,6 +94,7 @@ export function ChartDataTable({
 }
 
 export interface FunnelStage {
+  compactLabel: string;
   id: string;
   label: string;
   valueLabel: string;
@@ -142,7 +143,7 @@ export function HatchedFunnelChart({
 
         <div role="group" aria-labelledby={headingId}>
           {/* Top stage metrics */}
-          <div className="grid grid-cols-5 gap-2 mb-4">
+          <div className="kapt-stages grid grid-cols-5 gap-2 mb-4">
             {stages.map((stage) => {
               const isActive = stage.id === activeStage.id;
               return (
@@ -159,14 +160,15 @@ export function HatchedFunnelChart({
                   className="group text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md pb-2"
                 >
                   <span
-                    className={`block text-xs sm:text-sm leading-snug transition-colors duration-150 ${
+                    className={`block text-sm leading-snug transition-colors duration-150 ${
                       isActive ? 'text-brand font-medium' : 'text-subtle group-hover:text-foreground'
                     }`}
                   >
-                    {stage.label}
+                    <span className="stage-full">{stage.label}</span>
+                    <span className="stage-short">{stage.compactLabel}</span>
                   </span>
                   <span
-                    className={`mt-1 block font-display text-xl sm:text-3xl font-semibold tracking-[-0.03em] tabular-nums leading-none transition-colors duration-150 ${
+                    className={`mt-1 block font-display text-3xl font-semibold tracking-[-0.03em] tabular-nums leading-none transition-colors duration-150 ${
                       isActive ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'
                     }`}
                   >

@@ -174,7 +174,7 @@ export function StandMarketplacePanel({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {activeProject && (
-            <span className="hidden text-xs text-subtle sm:inline">
+            <span className="hidden text-sm text-subtle sm:inline">
               {activeProject.stage}
             </span>
           )}
@@ -201,12 +201,12 @@ export function StandMarketplacePanel({
         <SurfaceCard padding="p-4" className="space-y-2">
           <div className="flex items-center gap-2 text-muted-foreground">
             <Hammer className="h-4 w-4" aria-hidden="true" />
-            <span className="text-xs font-medium">Active project</span>
+            <span className="text-sm font-medium">Active project</span>
           </div>
           <div className="text-sm font-semibold text-foreground">
             {activeProject ? activeProject.stage : 'No contract awarded'}
           </div>
-          <div className="text-xs text-subtle truncate">
+          <div className="text-sm text-subtle truncate">
             {activeProject ? activeProject.partnerName : 'Award a quote to start delivery'}
           </div>
         </SurfaceCard>
@@ -214,12 +214,12 @@ export function StandMarketplacePanel({
         <SurfaceCard padding="p-4" className="space-y-2">
           <div className="flex items-center gap-2 text-muted-foreground">
             <FileText className="h-4 w-4" aria-hidden="true" />
-            <span className="text-xs font-medium">Open briefs</span>
+            <span className="text-sm font-medium">Open briefs</span>
           </div>
           <div className="font-mono text-3xl font-semibold tabular-nums text-foreground">
             {formatNumber(openBriefs.length)}
           </div>
-          <div className="text-xs text-subtle">
+          <div className="text-sm text-subtle">
             {formatPlural(briefs.length, 'brief')} total
           </div>
         </SurfaceCard>
@@ -227,12 +227,12 @@ export function StandMarketplacePanel({
         <SurfaceCard padding="p-4" className="space-y-2">
           <div className="flex items-center gap-2 text-muted-foreground">
             <Gavel className="h-4 w-4" aria-hidden="true" />
-            <span className="text-xs font-medium">Quotes to review</span>
+            <span className="text-sm font-medium">Quotes to review</span>
           </div>
           <div className="font-mono text-3xl font-semibold tabular-nums text-foreground">
             {formatNumber(quotesToReview.length)}
           </div>
-          <div className="text-xs text-subtle">
+          <div className="text-sm text-subtle">
             {quotesToReview.length > 0 ? 'Compare and award a contract' : 'Waiting for builder responses'}
           </div>
         </SurfaceCard>
@@ -240,12 +240,12 @@ export function StandMarketplacePanel({
         <SurfaceCard padding="p-4" className="space-y-2">
           <div className="flex items-center gap-2 text-muted-foreground">
             <CircleDollarSign className="h-4 w-4" aria-hidden="true" />
-            <span className="text-xs font-medium">Awarded value</span>
+            <span className="text-sm font-medium">Awarded value</span>
           </div>
           <div className="font-mono text-3xl font-semibold tabular-nums text-foreground">
             {formatMoney(awardedValue)}
           </div>
-          <div className="text-xs text-subtle">
+          <div className="text-sm text-subtle">
             {projects.length > 0 ? `${formatPlural(projects.length, 'confirmed project')}` : 'No contract awarded yet'}
           </div>
         </SurfaceCard>
@@ -335,14 +335,14 @@ export function StandMarketplacePanel({
               <div className="mb-4 flex flex-col gap-2 rounded-lg border border-danger-soft bg-danger-soft p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="text-sm font-medium text-danger">Could not load stand builder data</div>
-                  <p className="mt-1 text-xs text-danger">{loadError}</p>
+                  <p className="mt-1 text-sm text-danger">{loadError}</p>
                 </div>
                 <Button type="button" variant="secondary" size="sm" onClick={() => { void loadData(); }}>Try again</Button>
               </div>
             )}
             {loading ? (
               <div className="space-y-2">
-                <div className="text-xs text-subtle">Loading your briefs and quotations…</div>
+                <div className="text-sm text-subtle">Loading your briefs and quotations…</div>
                 <ListSkeleton rows={3} label="Loading briefs and quotations..." />
               </div>
             ) : briefs.length === 0 ? (
@@ -351,7 +351,7 @@ export function StandMarketplacePanel({
                 <p className="mt-2 max-w-[560px] text-sm leading-6 text-muted-foreground">
                   Create a brief with your stand size, budget range, and requirements. Verified stand builders can then respond with quotations.
                 </p>
-                <div className="mt-4 flex flex-wrap gap-2 text-xs text-subtle">
+                <div className="mt-4 flex flex-wrap gap-2 text-sm text-subtle">
                   <span className="rounded-full bg-card px-3 py-2 border border-border">Verified builders only</span>
                   <span className="rounded-full bg-card px-3 py-2 border border-border">Compare quotes side by side</span>
                   <span className="rounded-full bg-card px-3 py-2 border border-border">Awarding syncs to Budget</span>
@@ -377,11 +377,11 @@ export function StandMarketplacePanel({
                             <div className="font-display text-base font-semibold text-foreground">
                               {brief.exhibitionName}
                             </div>
-                            <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                            <div className="flex flex-wrap gap-x-2 gap-y-1 text-sm text-muted-foreground">
                               <span><span className="text-subtle">Stand:</span> {brief.standDimensions}</span>
                               <span><span className="text-subtle">Budget:</span> {brief.budgetRange}</span>
                             </div>
-                            <p className="text-xs leading-5 text-subtle">{brief.designPreferences}</p>
+                            <p className="text-sm leading-5 text-subtle">{brief.designPreferences}</p>
                           </div>
                           <SemanticStatus
                             tone={
@@ -395,7 +395,7 @@ export function StandMarketplacePanel({
                           />
                         </div>
                         {brief.status === 'Awarded' && (
-                          <div className="rounded-lg border border-success-soft bg-success-soft px-3 py-2 text-xs text-success">
+                          <div className="rounded-lg border border-success-soft bg-success-soft px-3 py-2 text-sm text-success">
                             Contract awarded for this brief. Quotations are shown for reference.
                           </div>
                         )}
@@ -403,14 +403,14 @@ export function StandMarketplacePanel({
                         {briefQuotes.length === 0 ? (
                           <div className="rounded-lg border border-dashed border-border bg-card p-4">
                             <div className="text-sm font-medium text-foreground">Awaiting quotations</div>
-                            <p className="mt-1 text-xs leading-5 text-muted-foreground">Your brief is visible to verified KAPT stand builders. Quotations will appear here when a builder responds.</p>
-                            <p className="mt-2 text-xs text-subtle">No action needed right now.</p>
+                            <p className="mt-1 text-sm leading-5 text-muted-foreground">Your brief is visible to verified KAPT stand builders. Quotations will appear here when a builder responds.</p>
+                            <p className="mt-2 text-sm text-subtle">No action needed right now.</p>
                           </div>
                         ) : (
                           <div className="space-y-2">
                             <div className="flex flex-col gap-1 px-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
-                              <div className="text-xs text-muted-foreground">{formatPlural(briefQuotes.length, 'quotation')} received</div>
-                              {brief.status !== 'Awarded' && <div className="text-xs text-subtle">Select a quote to review the award summary.</div>}
+                              <div className="text-sm text-muted-foreground">{formatPlural(briefQuotes.length, 'quotation')} received</div>
+                              {brief.status !== 'Awarded' && <div className="text-sm text-subtle">Select a quote to review the award summary.</div>}
                             </div>
                             <div className="hidden grid-cols-12 gap-4 px-4 text-xs font-medium uppercase tracking-[0.04em] text-subtle md:grid">
                               <div className="col-span-3">Builder</div>
@@ -463,12 +463,12 @@ export function StandMarketplacePanel({
                                             {isSelected ? 'Selected' : 'Review'}
                                           </Button>
                                         ) : isAccepted ? (
-                                          <span className="inline-flex items-center gap-2 text-xs font-medium text-success">
+                                          <span className="inline-flex items-center gap-2 text-sm font-medium text-success">
                                             <CheckCircle2 className="h-4 w-4" />
                                             Awarded
                                           </span>
                                         ) : (
-                                          <span className="text-xs text-subtle">Declined</span>
+                                          <span className="text-sm text-subtle">Declined</span>
                                         )}
                                       </div>
                                     </div>
@@ -500,11 +500,11 @@ export function StandMarketplacePanel({
               <div className="space-y-4">
                 <div className="rounded-xl border border-border bg-background p-4 space-y-2">
                   <div>
-                    <div className="text-xs text-muted-foreground">{selectedBrief.exhibitionName} · {selectedBrief.standDimensions}</div>
+                    <div className="text-sm text-muted-foreground">{selectedBrief.exhibitionName} · {selectedBrief.standDimensions}</div>
                     <div className="mt-1 text-base font-semibold text-foreground">{selectedQuotation.partnerName}</div>
                   </div>
                   <p className="text-sm leading-relaxed text-muted-foreground">{selectedQuotation.scopeSummary}</p>
-                  <div className="space-y-2 text-xs">
+                  <div className="space-y-2 text-sm">
                     <div className="flex items-center justify-between gap-4">
                       <span className="text-muted-foreground">Quote amount</span>
                       <span className="font-mono tabular-nums text-foreground">{formatMoney(selectedQuotation.amount)}</span>
@@ -526,7 +526,7 @@ export function StandMarketplacePanel({
                       <span className="text-foreground">Stand construction</span>
                     </div>
                   </div>
-                  <p className="text-xs leading-5 text-subtle">Confirming creates the stand contract and records the contract value in Budget. This action can’t be undone from this screen.</p>
+                  <p className="text-sm leading-5 text-subtle">Confirming creates the stand contract and records the contract value in Budget. This action can’t be undone from this screen.</p>
                 </div>
                 {canAwardSelected ? (
                   <div className="flex gap-2">
@@ -543,13 +543,13 @@ export function StandMarketplacePanel({
                     <Button variant="secondary" size="sm" onClick={() => setSelectedQuote(null)}>Cancel</Button>
                   </div>
                 ) : (
-                  <div className="text-xs text-muted-foreground">This quotation cannot be awarded in its current state.</div>
+                  <div className="text-sm text-muted-foreground">This quotation cannot be awarded in its current state.</div>
                 )}
               </div>
             ) : projects.length === 0 ? (
               <div className="rounded-lg border border-border bg-background p-4">
                 <div className="text-sm font-medium text-foreground">No contract awarded yet</div>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">Select <span className="font-medium text-foreground">Review</span> on a quotation to see the cost breakdown and confirm the award.</p>
+                <p className="mt-1 text-sm leading-5 text-muted-foreground">Select <span className="font-medium text-foreground">Review</span> on a quotation to see the cost breakdown and confirm the award.</p>
               </div>
             ) : (
               <div className="space-y-4">
@@ -561,11 +561,11 @@ export function StandMarketplacePanel({
                           <div className="text-sm font-semibold text-foreground">
                             {proj.partnerName}
                           </div>
-                          <div className="mt-1 text-xs text-muted-foreground">{proj.exhibitionName}</div>
+                          <div className="mt-1 text-sm text-muted-foreground">{proj.exhibitionName}</div>
                         </div>
                         <SemanticStatus tone="success" label={proj.stage} />
                       </div>
-                      <div className="space-y-2 text-xs">
+                      <div className="space-y-2 text-sm">
                         <div className="flex items-center justify-between gap-4">
                           <span className="text-muted-foreground">Contract value</span>
                           <span className="font-mono tabular-nums text-foreground">{formatMoney(proj.contractValue)}</span>
@@ -628,18 +628,18 @@ export function StandMarketplacePanel({
                     <div className="font-display text-base font-semibold text-foreground">
                       {p.companyName}
                     </div>
-                    <span className="inline-flex items-center gap-2 font-mono text-xs tabular-nums text-foreground">
+                    <span className="inline-flex items-center gap-2 font-mono text-sm tabular-nums text-foreground">
                       <Star className="h-3.5 w-3.5 fill-warning text-warning" />
                       {p.rating.toFixed(1)}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <MapPin className="h-3.5 w-3.5 shrink-0" />
                     <span>{p.serviceLocations}</span>
                   </div>
-                  <div className="text-xs font-medium text-foreground">{p.capabilities}</div>
+                  <div className="text-sm font-medium text-foreground">{p.capabilities}</div>
                   <p className="text-sm leading-relaxed text-muted-foreground">{p.portfolioHighlight}</p>
-                  <div className="flex items-center justify-between border-t border-secondary pt-3 text-xs text-subtle tabular-nums">
+                  <div className="flex items-center justify-between border-t border-secondary pt-3 text-sm text-subtle tabular-nums">
                     <span className="inline-flex items-center gap-2 font-medium text-success">
                       <ShieldCheck className="h-3.5 w-3.5" />
                       Verified partner

@@ -79,27 +79,23 @@ export function LegalAcceptancePanel({
       ariaLabel="Review and accept the legal documents"
       widthClass="w-[min(94vw,620px)]"
     >
-      <div className="h-full overflow-y-auto p-6">
-        <div role="group" aria-label="Legal document" className="mb-4 flex gap-2">
+      <div className="h-full overflow-y-auto p-4 sm:p-6">
+        <div role="group" aria-label="Legal document" className="mb-4 grid grid-cols-2 gap-2">
           {(['terms', 'privacy'] as LegalDocumentId[]).map((id) => {
             const active = tab === id;
-            const version = id === 'terms' ? termsVersion : privacyVersion;
             return (
               <UiButton variant="plain" size="custom"
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
                 aria-pressed={active}
-                className={`inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${
+                className={`inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg border px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${
                   active
                     ? 'border-foreground bg-foreground text-inverse'
                     : 'border-border bg-card text-foreground hover:bg-secondary'
                 }`}
               >
                 {id === 'terms' ? 'Terms of Service' : 'Privacy Policy'}
-                <span className={`ml-2 text-xs ${active ? 'text-inverse/80' : 'text-subtle'}`}>
-                  {version}
-                </span>
               </UiButton>
             );
           })}
@@ -108,7 +104,7 @@ export function LegalAcceptancePanel({
         <LegalDocumentView document={document} />
 
         <div className="mt-6 rounded-lg border border-border bg-secondary p-4">
-          <label className="flex items-start gap-2 text-sm text-muted-foreground">
+          <label className="flex items-start gap-3 text-base text-foreground">
             <input
               type="checkbox"
               checked={accepted}

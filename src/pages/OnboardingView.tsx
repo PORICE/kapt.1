@@ -302,7 +302,11 @@ export function OnboardingView({
             : 'Review your details'}
         </h1>
         <p className="text-base text-muted-foreground mt-2">
-          Select your primary role to configure your multi-tenant workspace. Visitors can browse without an account.
+          {step === 'role'
+            ? 'Choose your role. Visitors can browse without an account.'
+            : step === 'details'
+              ? 'Enter your contact and organisation details.'
+              : 'Check your information before you submit.'}
         </p>
       </div>
 
@@ -352,11 +356,11 @@ export function OnboardingView({
                       : 'bg-card border-border/85 hover:border-foreground/30'
                   }`}
                 >
-                  <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center justify-between gap-2 mb-4">
                     <span className="p-2 rounded-lg bg-background border border-border/70">{r.icon}</span>
-                    <span className="text-xs text-muted-foreground">{r.commercial}</span>
+                    <span className="text-sm text-muted-foreground">{r.commercial}</span>
                   </div>
-                  <div className="font-display text-xl font-semibold text-foreground">{r.title}{active && <span className="ml-2 text-sm font-medium">✓ Selected</span>}</div>
+                  <div className="font-display text-xl font-medium text-foreground">{r.title}{active && <span className="block mt-2 text-sm font-medium">✓ Selected</span>}</div>
                   <p className="text-base text-muted-foreground mt-2 leading-relaxed">{r.subtitle}</p>
                 </Radio.Item>
               );
@@ -488,37 +492,31 @@ export function OnboardingView({
             </div>
 
             <div className="pt-1">
-              <div className="flex items-start gap-2 text-sm text-muted-foreground">
+              <div className="mb-4 divide-y divide-border text-sm">
+                {(['terms', 'privacy'] as const).map(id => (
+                  <UiButton key={id} variant="plain" size="custom" type="button"
+                    onClick={() => setLegalView(id)}
+                    className="flex w-full min-h-11 flex-wrap items-center justify-between gap-2 py-2 text-left cursor-pointer">
+                    <span className="font-medium underline underline-offset-2">
+                      {id === 'terms' ? 'Terms of Service' : 'Privacy Policy'}
+                    </span>
+                    <span className="text-muted-foreground whitespace-nowrap">Version {legalDocs[id].version}</span>
+                  </UiButton>
+                ))}
+              </div>
+              <label className="flex items-start gap-2 text-sm leading-relaxed cursor-pointer">
                 <input
                   id="onb-consent"
                   type="checkbox"
                   checked={consentAccepted}
                   onChange={(e) => setConsentAccepted(e.target.checked)}
-                  className="mt-1 h-4 w-4 rounded border-border accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="mt-1 h-4 w-4 shrink-0 rounded border-border accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 <span>
-                  <label htmlFor="onb-consent" className="cursor-pointer">
-                    I have read and accept the
-                  </label>{' '}
-                  <UiButton variant="plain" size="custom"
-                    type="button"
-                    onClick={() => setLegalView('terms')}
-                    className="font-medium text-foreground underline underline-offset-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-                  >
-                    Terms of Service (version {legalDocs.terms.version})
-                  </UiButton>{' '}
-                  and{' '}
-                  <UiButton variant="plain" size="custom"
-                    type="button"
-                    onClick={() => setLegalView('privacy')}
-                    className="font-medium text-foreground underline underline-offset-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-                  >
-                    Privacy Policy (version {legalDocs.privacy.version})
-                  </UiButton>
-                  , and consent to KAPT storing my contact and organisation details. The acceptance is recorded on
-                  your account with a server timestamp.
+                  I have read and accept the Terms of Service and Privacy Policy above, and consent to KAPT storing my contact and organisation details.
+                  <span className="mt-2 block text-muted-foreground">The acceptance is recorded on your account with a server timestamp.</span>
                 </span>
-              </div>
+              </label>
               {fieldErrors.consent && (
                 <p role="alert" className="mt-2 text-sm font-medium text-danger">
                   {fieldErrors.consent}
@@ -526,7 +524,7 @@ export function OnboardingView({
               )}
             </div>
 
-            <div className="flex items-center justify-between pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
               <Button type="button" variant="secondary" onClick={() => setStep('role')}>
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 Back
@@ -543,7 +541,6 @@ export function OnboardingView({
       {step === 'review' && (
         <SurfaceCard>
           <form onSubmit={handleSubmit} className="space-y-4">
-            <h2 className="font-display text-xl font-semibold text-foreground">Review your details</h2>
             {errorMsg && (
               <div role="alert" className="p-4 rounded-lg bg-danger-soft border border-danger-soft text-sm text-danger">
                 {errorMsg}
@@ -568,20 +565,20 @@ export function OnboardingView({
                   )})`,
                 },
               ].map((row) => (
-                <div key={row.label} className="flex items-start justify-between gap-4 px-4 py-4 text-sm">
+                <div key={row.label} className="flex flex-col sm:flex-row items-start justify-between gap-2 px-4 py-3 text-sm">
                   <dt className="text-muted-foreground">{row.label}</dt>
-                  <dd className="max-w-[60%] break-words text-right font-medium text-foreground">{row.value}</dd>
+                  <dd className="min-w-0 max-w-full sm:max-w-[60%] [overflow-wrap:anywhere] sm:text-right font-medium text-foreground">{row.value}</dd>
                 </div>
               ))}
             </dl>
 
-            <p className="text-sm text-muted-foreground">
+            <p className="text-base text-muted-foreground">
               What happens next: KAPT provisions your {selectedRole} workspace. Organisers and service providers are
               submitted for verification; exhibitors are ready to activate per exhibition. You&rsquo;ll receive a
               confirmation email to {user?.email || 'your account'}.
             </p>
 
-            <div className="flex items-center justify-between pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
               <Button type="button" variant="secondary" onClick={() => setStep('details')}>
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 Back

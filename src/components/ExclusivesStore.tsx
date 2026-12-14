@@ -134,10 +134,10 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
           <span className="flex w-full flex-1 flex-col gap-2 p-4">
             <span className="text-xs font-medium text-muted-foreground">{labels[i.category] || i.category}</span>
             <span className="font-display text-base font-semibold leading-snug [overflow-wrap:anywhere]">{i.title}</span>
-            <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{i.subtitle}</span>
+            <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{i.subtitle}</span>
             <span className="mt-auto flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold">{price(i)}</span>
-              <span className="inline-flex items-center gap-2 rounded-full bg-secondary px-2 py-2 text-xs font-medium group-hover:bg-primary group-hover:text-primary-foreground">
+              <span className="text-sm font-semibold">{price(i)}</span>
+              <span className="inline-flex items-center gap-2 rounded-full bg-secondary px-2 py-2 text-sm font-medium group-hover:bg-primary group-hover:text-primary-foreground">
                 {i.product && !remaining(i) ? 'Unavailable' : action(i)} <ArrowUpRight size={16}/>
               </span>
             </span>

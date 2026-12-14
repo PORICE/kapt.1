@@ -207,7 +207,7 @@ function RequestEditor({ listing, initial, onDraft, onSend, busy, onCancel }: {
     }}>
       <fieldset disabled={pending} aria-describedby={id}>
         <legend className="text-sm font-semibold">What do you need?</legend>
-        <p id={id} className="text-xs text-muted-foreground">Select one or more services.</p>
+        <p id={id} className="text-sm text-muted-foreground">Select one or more services.</p>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           {options.map(option=><label key={option} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm has-[:checked]:border-primary">
             <Checkbox checked={selected.includes(option)} onCheckedChange={checked=>

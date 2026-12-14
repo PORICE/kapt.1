@@ -561,7 +561,7 @@ export function ExhibitorPlanWorkspace({
       {/* Compact Workspace Switcher & Context Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <div className="text-xs text-muted-foreground">
+          <div className="text-sm text-muted-foreground">
             {activeTab === 'exclusives' ? workspace.exhibitionName : workspace.companyName} · Stand {workspace.standNumber || 'TBD'} ·{' '}
             {workspace.accessSource === 'organiser_invited' ? 'Organiser invited' : 'Direct access'}
           </div>
@@ -633,26 +633,26 @@ export function ExhibitorPlanWorkspace({
               <div className="kapt-tiles kapt-metrics grid gap-4">
                 <SurfaceCard className="kapt-featured" padding="p-4">
                   <div className="flex items-center justify-between -my-2 -mr-2">
-                    <span className="text-xs text-muted-foreground">Exclusives</span>
+                    <span className="text-sm text-muted-foreground">Exclusives</span>
                     {follow('exclusives', 'Exclusives')}
                   </div>
                   <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
                     <CountUp>{formatNumber(workspaceRentals.length)}</CountUp>
                   </div>
-                  <div className="text-xs text-subtle mt-1 tabular-nums">
+                  <div className="text-sm text-subtle mt-1 tabular-nums">
                     {formatMoney(exclusivesTotal)} rented
                   </div>
                 </SurfaceCard>
 
                 <SurfaceCard padding="p-4">
                   <div className="flex items-center justify-between -my-2 -mr-2">
-                    <span className="text-xs text-muted-foreground">Stand Build</span>
+                    <span className="text-sm text-muted-foreground">Stand Build</span>
                     {follow('builders', 'stand builders')}
                   </div>
-                  <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2 truncate">
+                  <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2 [overflow-wrap:anywhere]">
                     {activeProject ? activeProject.stage : formatPlural(workspaceQuotes.length, 'quote')}
                   </div>
-                  <div className="text-xs text-subtle mt-1 truncate">
+                  <div className="text-sm text-subtle mt-1 break-words">
                     {activeProject ? activeProject.partnerName : `${formatPlural(workspaceBriefs.length, 'brief')} active`}
                   </div>
                 </SurfaceCard>
@@ -674,7 +674,7 @@ export function ExhibitorPlanWorkspace({
                       <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground" />
                     </span>
                     <div className="text-sm font-semibold text-foreground">Order furniture</div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-sm text-muted-foreground">
                       Reserve KAPT Exclusives
                     </div>
                   </UiButton>
@@ -691,7 +691,7 @@ export function ExhibitorPlanWorkspace({
                     <div className="text-sm font-semibold text-foreground">
                       {workspaceQuotes.length > 0 ? 'Compare quotes' : 'Find builder'}
                     </div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-sm text-muted-foreground">
                       {workspaceQuotes.length > 0
                         ? `${formatPlural(workspaceQuotes.length, 'proposal')} ready`
                         : 'Submit stand brief'}
@@ -708,7 +708,7 @@ export function ExhibitorPlanWorkspace({
                       <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground" />
                     </span>
                     <div className="text-sm font-semibold text-foreground">Connect & QR</div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-sm text-muted-foreground">
                       {formatPlural(scheduledMeetingsCount, 'meeting')} scheduled
                     </div>
                   </UiButton>
@@ -723,7 +723,7 @@ export function ExhibitorPlanWorkspace({
                       <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground" />
                     </span>
                     <div className="text-sm font-semibold text-foreground">Leads CRM</div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-sm text-muted-foreground">
                       {formatNumber(leads.length)} captured · {formatNumber(hotLeadsCount)} Hot
                     </div>
                   </UiButton>
@@ -828,7 +828,7 @@ export function ExhibitorPlanWorkspace({
                             >
                               {t.title}
                             </div>
-                            <div className="text-xs text-muted-foreground">
+                            <div className="text-sm text-muted-foreground">
                               {t.category} · Due {formatDate(t.dueDate)}
                             </div>
                           </div>
@@ -855,11 +855,11 @@ export function ExhibitorPlanWorkspace({
                 </div>
                 <div className="flex flex-wrap items-end justify-between gap-4">
                   <div className="min-w-0">
-                    <div className="text-xs text-muted-foreground">Estimated pipeline</div>
+                    <div className="text-sm text-muted-foreground">Estimated pipeline</div>
                     <div className="font-display text-2xl font-semibold tabular-nums break-words">
                       <CountUp>{formatMoney(leadPipelineTotal)}</CountUp>
                     </div>
-                    <div className="text-xs text-muted-foreground">{formatPlural(leads.length, 'lead')} captured</div>
+                    <div className="text-sm text-muted-foreground">{formatPlural(leads.length, 'lead')} captured</div>
                   </div>
                   <Button variant="secondary" size="sm" onClick={() => onTabChange('reports')}>
                     Open ROI report <ArrowUpRight size={16} aria-hidden="true" />
@@ -905,7 +905,7 @@ export function ExhibitorPlanWorkspace({
                 value={taskDueDate}
                 onChange={(e) => setTaskDueDate(e.target.value)}
                 aria-label="Due date"
-                className="sm:col-span-2 h-10 px-2 rounded-lg border border-border bg-background font-mono text-xs"
+                className="sm:col-span-2 h-10 px-2 rounded-lg border border-border bg-background font-mono text-sm"
               />
               <Button type="submit" variant="primary" size="sm" className="sm:col-span-2 h-10">
                 <Plus className="w-3.5 h-3.5" />
@@ -939,7 +939,7 @@ export function ExhibitorPlanWorkspace({
                               <div className="text-sm font-medium text-foreground">
                                 {t.title}
                               </div>
-                              <div className="text-xs text-muted-foreground">
+                              <div className="text-sm text-muted-foreground">
                                 {t.category} · {t.assignee} · Due {formatDate(t.dueDate)}
                               </div>
                             </div>
@@ -989,7 +989,7 @@ export function ExhibitorPlanWorkspace({
                                   <div className="text-sm font-medium line-through text-subtle">
                                     {t.title}
                                   </div>
-                                  <div className="text-xs text-muted-foreground">
+                                  <div className="text-sm text-muted-foreground">
                                     {t.category} · {t.assignee} · Due {formatDate(t.dueDate)}
                                   </div>
                                 </div>
@@ -1027,7 +1027,7 @@ export function ExhibitorPlanWorkspace({
               className="w-full p-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
             />
             <div className="flex items-center justify-between">
-              <span className="text-xs text-success">
+              <span className="text-sm text-success">
                 {notesSavedMsg ? 'Notes saved' : ''}
               </span>
               <Button variant="primary" size="sm" onClick={handleSaveNotesAndBudget}>
@@ -1145,7 +1145,7 @@ export function ExhibitorPlanWorkspace({
               <select
                 value={expCat}
                 onChange={(e) => setExpCat(e.target.value as ExpenseCategory)}
-                className="sm:col-span-3 h-9 px-2 rounded-lg border border-border bg-card text-xs"
+                className="sm:col-span-3 h-9 px-2 rounded-lg border border-border bg-card text-sm"
               >
                 {EXPENSE_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -1179,7 +1179,7 @@ export function ExhibitorPlanWorkspace({
               <div key="filled" className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-border text-xs font-medium text-muted-foreground">
+                    <tr className="border-b border-border text-sm font-medium text-muted-foreground">
                       <th className="py-2 pr-4">Item</th>
                       <th className="py-2 px-4">Category</th>
                       <th className="py-2 px-4 text-right">Committed</th>
@@ -1311,7 +1311,7 @@ export function ExhibitorPlanWorkspace({
                     <div className="py-4 flex items-center justify-between gap-2">
                       <div>
                         <div className="font-medium text-foreground">{m.name}</div>
-                        <div className="text-xs text-muted-foreground">
+                        <div className="text-sm text-muted-foreground">
                           {m.roleTitle} · {m.email}
                         </div>
                       </div>
@@ -1473,7 +1473,7 @@ export function ExhibitorPlanWorkspace({
                             label={d.approvalStatus}
                           />
                         </div>
-                        <div className="text-xs text-muted-foreground truncate mt-1">
+                        <div className="text-sm text-muted-foreground truncate mt-1">
                           {d.category} · {d.referenceUrl}
                         </div>
                       </div>

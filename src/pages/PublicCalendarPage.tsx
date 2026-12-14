@@ -898,13 +898,13 @@ export function PublicCalendarPage({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-secondary">
               <div>
-                <div className="text-xs text-subtle">Exhibition dates</div>
+                <div className="text-sm text-subtle">Exhibition dates</div>
                 <div className="text-sm font-medium text-foreground mt-1 tabular-nums">
                   {startFmt.full} – {endFmt.full}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-subtle">Venue &amp; city</div>
+                <div className="text-sm text-subtle">Venue &amp; city</div>
                 <div className="text-sm font-medium text-foreground mt-1">
                   <a
                     href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${selectedExhibition.venue}, ${selectedExhibition.city}, ${selectedExhibition.country}`)}`}
@@ -918,7 +918,7 @@ export function PublicCalendarPage({
                 </div>
               </div>
               <div>
-                <div className="text-xs text-subtle">Expected exhibitors</div>
+                <div className="text-sm text-subtle">Expected exhibitors</div>
                 <div className="text-sm font-medium text-foreground mt-1 tabular-nums">
                   {formatNumber(selectedExhibition.expectedExhibitors)} companies
                 </div>
@@ -1013,7 +1013,7 @@ export function PublicCalendarPage({
               <p className="text-sm font-medium text-muted-foreground">
                 Exhibitor Directory & Visitor Access · No visitor account required
               </p>
-              <h2 className="font-display text-3xl font-semibold tracking-[-0.02em] text-foreground mt-1">
+              <h2 className="font-display text-xl font-medium tracking-[-0.02em] text-foreground mt-1">
                 Book a stand meeting or scan Stand QR
               </h2>
             </div>
@@ -1049,11 +1049,11 @@ export function PublicCalendarPage({
               {bookingProfiles.length > 1 && (
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-xs font-medium text-muted-foreground">
+                    <span className="text-sm font-medium text-muted-foreground">
                       Participating stands ({formatNumber(bookingProfiles.length)})
                     </span>
                     {visitorSession && (
-                      <span className="text-xs text-success font-medium">
+                      <span className="text-sm text-success font-medium">
                         Active exhibition pass: {visitorSession.firstName} ({visitorSession.company})
                       </span>
                     )}
@@ -1077,11 +1077,11 @@ export function PublicCalendarPage({
                             <span className="text-sm font-semibold text-foreground truncate">
                               {bp.companyName}
                             </span>
-                            <span className="font-mono text-xs font-semibold text-muted-foreground shrink-0">
+                            <span className="font-mono text-sm font-semibold text-muted-foreground shrink-0">
                               Stand {bp.standNumber}
                             </span>
                           </div>
-                          <div className="mt-2 flex items-center justify-between text-xs text-subtle">
+                          <div className="mt-2 flex items-center justify-between text-sm text-subtle">
                             <span className="tabular-nums">{bp.durationMinutes} min slots</span>
                             {alreadyCheckedIn && (
                               <span className="text-success font-medium">Details shared</span>
@@ -1213,10 +1213,10 @@ export function PublicCalendarPage({
                               {/* Date & Slot Picker */}
                               <div className="space-y-2">
                                 <div className="flex items-center justify-between">
-                                  <span className="text-xs font-medium text-muted-foreground">
+                                  <span className="text-sm font-medium text-muted-foreground">
                                     Select exhibition date
                                   </span>
-                                  <span className="text-xs text-subtle tabular-nums">
+                                  <span className="text-sm text-subtle tabular-nums">
                                     {activeBookingProfile.durationMinutes} min · {activeBookingProfile.bufferMinutes} min buffer
                                   </span>
                                 </div>
@@ -1230,7 +1230,7 @@ export function PublicCalendarPage({
                                         setSelectedTime('');
                                         setBookingError(null);
                                       }}
-                                      className={`min-h-11 px-4 rounded-lg border font-mono text-xs font-medium transition-colors cursor-pointer ${
+                                      className={`min-h-11 px-4 rounded-lg border font-mono text-sm font-medium transition-colors cursor-pointer ${
                                         selectedDate === d
                                           ? 'bg-foreground text-inverse border-foreground'
                                           : 'bg-card text-foreground border-border hover:border-foreground/40'
@@ -1244,10 +1244,10 @@ export function PublicCalendarPage({
 
                               <div className="space-y-2">
                                 <div className="flex items-center justify-between">
-                                  <span className="text-xs font-medium text-muted-foreground">
+                                  <span className="text-sm font-medium text-muted-foreground">
                                     Select open meeting time
                                   </span>
-                                  <span className="text-xs text-subtle tabular-nums">
+                                  <span className="text-sm text-subtle tabular-nums">
                                     {bookedTimesForSelectedDate.size}/{activeBookingProfile.maxDailyBookings} booked on{' '}
                                     {formatDate(selectedDate)}
                                   </span>
@@ -1276,7 +1276,7 @@ export function PublicCalendarPage({
                                             setSelectedTime(slot);
                                             setBookingError(null);
                                           }}
-                                          className={`min-h-11 rounded-lg border font-mono text-xs font-medium flex flex-col items-center justify-center gap-2 transition-colors ${
+                                          className={`min-h-11 rounded-lg border font-mono text-sm font-medium flex flex-col items-center justify-center gap-2 transition-colors ${
                                             isBooked
                                               ? 'bg-secondary text-subtle border-border line-through cursor-not-allowed'
                                               : isSelected
@@ -1289,7 +1289,7 @@ export function PublicCalendarPage({
                                             <span>{isBooked ? `${slot} Taken` : slot}</span>
                                           </span>
                                           {!isBooked && timeZoneName && (
-                                            <span className="text-xs font-normal leading-none">{timeZoneName}</span>
+                                            <span className="text-sm font-normal leading-none">{timeZoneName}</span>
                                           )}
                                         </UiButton>
                                       );
@@ -1507,7 +1507,7 @@ export function PublicCalendarPage({
                                 )}
                               </dl>
 
-                              <div className="rounded-lg border border-border bg-secondary p-4 text-xs leading-relaxed text-muted-foreground">
+                              <div className="rounded-lg border border-border bg-secondary p-4 text-sm leading-relaxed text-muted-foreground">
                                 <strong className="font-semibold text-foreground">Consent confirmed.</strong>{' '}
                                 {activeBookingProfile.companyName} will receive your details listed above to run this
                                 meeting; a confirmation is emailed to {cleanEmail(visitorEmail) || 'your email'}.{' '}
@@ -1579,19 +1579,19 @@ export function PublicCalendarPage({
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-4 rounded-lg bg-card border border-border text-sm">
                           <div>
-                            <span className="text-xs text-subtle block">Visitor</span>
+                            <span className="text-sm text-subtle block">Visitor</span>
                             <span className="font-medium text-foreground">{visitorSession.fullName}</span>
                           </div>
                           <div>
-                            <span className="text-xs text-subtle block">Company</span>
+                            <span className="text-sm text-subtle block">Company</span>
                             <span className="font-medium text-foreground">
                               {visitorSession.company}
                               {visitorSession.jobTitle ? ` · ${visitorSession.jobTitle}` : ''}
                             </span>
                           </div>
                           <div>
-                            <span className="text-xs text-subtle block">Email</span>
-                            <span className="font-mono text-xs text-foreground">{visitorSession.email}</span>
+                            <span className="text-sm text-subtle block">Email</span>
+                            <span className="font-mono text-sm text-foreground">{visitorSession.email}</span>
                           </div>
                           <div>
                             <label className="text-sm text-subtle block mb-1" htmlFor="qr-topic-return">
@@ -1762,13 +1762,13 @@ export function PublicCalendarPage({
                       <div className="rounded-xl border border-success-soft bg-success-soft/60 p-4 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <SemanticStatus tone="success" label="Appointment confirmed" />
-                          <span className="font-mono text-xs font-medium tabular-nums text-foreground">
+                          <span className="font-mono text-sm font-medium tabular-nums text-foreground">
                             {formatDate(confirmedAppointment.slotDate)} · {confirmedAppointment.slotTime} {timeZoneName}{localSlot(confirmedAppointment.slotDate,confirmedAppointment.slotTime)}
                           </span>
                         </div>
 
                         {/* Booking reference + confirmation */}
-                        <div className="flex items-center justify-between gap-2 rounded-lg border border-success-soft bg-card p-4 text-xs">
+                        <div className="flex items-center justify-between gap-2 rounded-lg border border-success-soft bg-card p-4 text-sm">
                           <div className="min-w-0">
                             <div className="font-medium text-muted-foreground">Booking reference</div>
                             <div className="font-mono text-sm font-semibold text-foreground break-all">
@@ -1804,7 +1804,7 @@ export function PublicCalendarPage({
                             size={88}
                             label={`Appointment pass ${confirmedAppointment.passCode}`}
                           />
-                          <div className="min-w-0 space-y-2 text-xs text-muted-foreground">
+                          <div className="min-w-0 space-y-2 text-sm text-muted-foreground">
                             <div className="text-sm font-semibold text-foreground truncate">
                               {confirmedAppointment.companyName}
                             </div>
@@ -1826,12 +1826,12 @@ export function PublicCalendarPage({
                           Download calendar invite (.ics)
                         </Button>
 
-                        <div className="p-4 rounded-lg bg-card border border-border space-y-2 text-xs">
+                        <div className="p-4 rounded-lg bg-card border border-border space-y-2 text-sm">
                           <div className="flex items-center gap-2 font-medium text-foreground">
                             <Mail className="w-3.5 h-3.5 text-brand" />
                             <span>Confirmation email (preview)</span>
                           </div>
-                          <div className="text-subtle font-mono text-xs">
+                          <div className="text-subtle font-mono text-sm">
                             From: notifications@kapt.com · To: {confirmedAppointment.visitorEmail}
                           </div>
                           <p className="text-muted-foreground leading-relaxed">
@@ -1858,7 +1858,7 @@ export function PublicCalendarPage({
                       </div>
                     ) : (
                       <div className="rounded-xl border border-border bg-background p-4 space-y-4">
-                        <div className="text-xs font-semibold text-foreground text-center">
+                        <div className="text-sm font-semibold text-foreground text-center">
                           Stand QR &amp; Visitor Pass
                         </div>
                         <div className="flex justify-center">
@@ -1981,7 +1981,7 @@ export function PublicCalendarPage({
               </section>
 
               <details className="rounded-lg border border-border bg-secondary p-4">
-                <summary className="cursor-pointer text-xs font-semibold text-foreground">
+                <summary className="cursor-pointer text-sm font-semibold text-foreground">
                   Key terms summary
                 </summary>
                 <ul className="mt-2 list-disc space-y-2 pl-4 text-sm text-muted-foreground">
@@ -2186,7 +2186,7 @@ export function PublicCalendarPage({
                   >
                     <div className="flex items-start justify-between gap-4 mb-4">
                       <div className="px-4 py-2 rounded-lg bg-background border border-border/80 text-center min-w-[56px]">
-                        <div className="text-xs font-semibold text-muted-foreground tracking-wide">
+                        <div className="text-sm font-semibold text-muted-foreground tracking-wide">
                           {fmt.month}
                         </div>
                         <div className="font-display text-xl font-semibold text-foreground leading-tight tabular-nums">
@@ -2194,7 +2194,7 @@ export function PublicCalendarPage({
                         </div>
                       </div>
 
-                      <div className="text-right text-xs text-muted-foreground">
+                      <div className="text-right text-sm text-muted-foreground">
                         <div>{ex.industry}</div>
                         <div className="text-subtle mt-1 tabular-nums">
                           {formatNumber(ex.expectedExhibitors)} exhibitors

@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
-    "@fontsource/inter": "^5.3.2",
+    "@fontsource-variable/geist": "^5.3.1",
     "@google/genai": "^2.4.0",
     "@hookform/resolvers": "^7.0.16",
     "@tailwindcss/vite": "^4.3.3",

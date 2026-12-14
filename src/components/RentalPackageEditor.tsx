@@ -45,7 +45,7 @@ export function RentalPackageEditor({pkg, products, stock, initial, preview, rep
       <div className="w-full sm:w-40"><ExclusivesArt product={product} title={product.name} category={product.category}/></div>
       <div className="min-w-0 flex-1 basis-40">
         <div className="text-sm font-medium">{product.name}</div>
-        <div className="text-xs text-muted-foreground">{formatMoney(product.rentalPrice)} each · {available ? available+' available':'Unavailable'}</div>
+        <div className="text-sm text-muted-foreground">{formatMoney(product.rentalPrice)} each · {available ? available+' available':'Unavailable'}</div>
       </div>
       <div className="flex items-center gap-2">
         <Button variant="secondary" size="icon" aria-label={'Decrease '+product.name} disabled={!value} onClick={()=>change(-1)}><Minus size={16}/></Button>
@@ -60,7 +60,7 @@ export function RentalPackageEditor({pkg, products, stock, initial, preview, rep
       <h2 className="font-display text-2xl font-semibold">Customize {pkg.name}</h2>
       <figure className="space-y-2">
         <PackagePhoto pkg={pkg}/>
-        <figcaption className="text-xs text-muted-foreground">AI-generated example of the standard setup · {pkg.subtitle}</figcaption>
+        <figcaption className="text-sm text-muted-foreground">AI-generated example of the standard setup · {pkg.subtitle}</figcaption>
       </figure>
       {preview && <p className="rounded-xl bg-secondary p-4 text-sm">Demo inventory · Preview only. No order will be placed.</p>}
       <div className="flex items-center justify-between gap-2">

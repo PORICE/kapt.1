@@ -2,11 +2,11 @@
  --space:16px;--pad:clamp(16px,1.5vw,24px);--radius:24px;--nested:16px;--round:999px;
  --soft:0 3px 16px rgb(0 0 0/.03);--gradient:linear-gradient(170deg,var(--sunrise),var(--sunset) 92%);
  --solid:linear-gradient(175deg,#363531 0%,#1c1b17 70%);
- --font-body:Inter,sans-serif;--font-display:Inter,sans-serif;--ring:var(--accent);
+ --ring:var(--accent);
  --foreground:var(--ink);--background:var(--canvas);--border:var(--line);
 }
 html[data-warm=dark]{color-scheme:dark}
-body{background:var(--canvas);color:var(--ink);font:400 14px/1.45 Inter,sans-serif}
+body{background:var(--canvas);color:var(--ink);font:400 14px/1.45 var(--font-body)}
 *{box-sizing:border-box;min-width:0}
 ::selection{background:var(--sunrise);color:#141410}
 button,a,input,select{font:inherit;color:inherit}
@@ -129,7 +129,7 @@ aside .capsule{flex-direction:column}
 .search:focus-within{outline:2px solid var(--accent)}
 .scroll{overflow:auto}
 table{width:100%;white-space:nowrap;text-align:left;border-collapse:separate;border-spacing:0;font-size:14px}
-main table th{background:var(--panel);font:500 13px Inter,sans-serif;color:var(--muted)}
+main table th{background:var(--panel);font:500 13px var(--font-body);color:var(--muted)}
 th button{display:flex;align-items:center;gap:4px;min-height:44px}
 th svg.lucide{opacity:0;width:12px;height:12px}
 th:is(:hover,[aria-sort],:focus-within) svg{opacity:1}

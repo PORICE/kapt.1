@@ -522,6 +522,7 @@ export function OrganiserOperationsPanel({
                   {
                     id: 'expected',
                     label: 'Target Booths',
+                    compactLabel: 'Target',
                     valueLabel: String(target),
                     percentHeight: bar(target),
                     metricDetail: `${formatNumber(target)} expected`,
@@ -531,6 +532,7 @@ export function OrganiserOperationsPanel({
                   {
                     id: 'licences',
                     label: 'Licences Held',
+                    compactLabel: 'Held',
                     valueLabel: formatNumber(totalPurchased),
                     percentHeight: bar(totalPurchased),
                     metricDetail: formatPlural(totalPurchased, 'licence'),
@@ -540,6 +542,7 @@ export function OrganiserOperationsPanel({
                   {
                     id: 'invited',
                     label: 'Invited',
+                    compactLabel: 'Invited',
                     valueLabel: formatNumber(invitations.length),
                     percentHeight: bar(invitations.length),
                     metricDetail: `${formatNumber(invitations.length)} invited`,
@@ -549,6 +552,7 @@ export function OrganiserOperationsPanel({
                   {
                     id: 'workspaces',
                     label: 'Active Portals',
+                    compactLabel: 'Active',
                     valueLabel: formatNumber(orgWorkspaces.length),
                     percentHeight: bar(orgWorkspaces.length),
                     metricDetail: `${formatNumber(orgWorkspaces.length)} live`,
@@ -558,6 +562,7 @@ export function OrganiserOperationsPanel({
                   {
                     id: 'ready',
                     label: 'Checklist complete',
+                    compactLabel: 'Ready',
                     valueLabel: formatNumber(orgWorkspaces.filter((w) => w.readinessPercent >= 100).length),
                     percentHeight: bar(orgWorkspaces.filter((w) => w.readinessPercent >= 100).length),
                     metricDetail: `${formatNumber(orgWorkspaces.filter((w) => w.readinessPercent >= 100).length)} complete`,
@@ -668,7 +673,7 @@ export function OrganiserOperationsPanel({
                     <div className="py-4 flex items-center justify-between gap-2">
                       <div>
                         <div className="font-medium text-foreground">{inv.companyName}</div>
-                        <div className="text-xs text-muted-foreground">
+                        <div className="text-sm text-muted-foreground">
                           {inv.contactEmail} · Stand {inv.standNumber || 'TBD'}
                         </div>
                       </div>
@@ -695,7 +700,7 @@ export function OrganiserOperationsPanel({
 
           <div className="flex flex-wrap items-center gap-4 mb-6 p-4 rounded-xl bg-secondary border border-border">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Status:</span>
+              <span className="text-sm font-medium text-muted-foreground">Status:</span>
               <select
                 value={exhibitionStatusFilter}
                 onChange={(e) => setExhibitionStatusFilter(e.target.value)}
@@ -711,7 +716,7 @@ export function OrganiserOperationsPanel({
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Location:</span>
+              <span className="text-sm font-medium text-muted-foreground">Location:</span>
               <select
                 value={exhibitionLocationFilter}
                 onChange={(e) => setExhibitionLocationFilter(e.target.value)}
@@ -727,7 +732,7 @@ export function OrganiserOperationsPanel({
             {(exhibitionStatusFilter !== 'All' || exhibitionLocationFilter !== 'All') && (
               <button
                 onClick={() => { setExhibitionStatusFilter('All'); setExhibitionLocationFilter('All'); }}
-                className="text-xs font-medium text-foreground hover:underline ml-auto"
+                className="text-sm font-medium text-foreground hover:underline ml-auto"
               >
                 Clear filters
               </button>
@@ -747,7 +752,7 @@ export function OrganiserOperationsPanel({
                 >
                   <div>
                     <div className="text-sm font-semibold text-foreground">{ex.name}</div>
-                    <div className="text-xs text-muted-foreground mt-1 tabular-nums">
+                    <div className="text-sm text-muted-foreground mt-1 tabular-nums">
                       {formatDateRange(ex.startDate, ex.endDate)} · {ex.venue}, {ex.city}, {ex.country} ·{' '}
                       {formatNumber(ex.expectedExhibitors)} expected
                     </div>
@@ -838,7 +843,7 @@ export function OrganiserOperationsPanel({
 
                 {showCsvBox ? (
                   <div className="space-y-4">
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-sm text-muted-foreground">
                       Format: <code className="font-mono text-foreground">companyName,contactName,contactEmail,standNumber</code>
                     </div>
                     <input
@@ -846,17 +851,17 @@ export function OrganiserOperationsPanel({
                       accept=".csv,text/csv"
                       onChange={handleCsvFileUpload}
                       aria-label="Upload exhibitor CSV"
-                      className="block w-full text-xs text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-md file:border file:border-border file:bg-card file:text-xs file:font-medium file:text-foreground"
+                      className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-md file:border file:border-border file:bg-card file:text-sm file:font-medium file:text-foreground"
                     />
                     <Textarea
                       rows={4}
                       value={csvText}
                       onChange={(e) => setCsvText(e.target.value)}
                       placeholder={'Company Name,Contact Name,contact@example.com,Stand\nExample Company,Example Person,example@example.com,C01'}
-                      className="w-full p-4 rounded-lg border border-border bg-background font-mono text-xs focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+                      className="w-full p-4 rounded-lg border border-border bg-background font-mono text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                     />
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs text-muted-foreground tabular-nums">
+                      <span className="text-sm text-muted-foreground tabular-nums">
                         {formatPlural(parsedCsvRows.length, 'valid row')} detected {parsedCsvRows.length > 25 && '· Split into groups of 25 or fewer.'}
                       </span>
                       <Button
@@ -968,7 +973,7 @@ export function OrganiserOperationsPanel({
                 {visible=><div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-border text-xs font-medium text-muted-foreground">
+                      <tr className="border-b border-border text-sm font-medium text-muted-foreground">
                         <th className="py-2 pr-4">Company</th>
                         <th className="py-2 px-4">Stand</th>
                         <th className="py-2 px-4">Status</th>
@@ -981,7 +986,7 @@ export function OrganiserOperationsPanel({
                           <tr className="h-[46px]">
                             <td className="py-2 pr-4">
                               <div className="font-medium text-foreground">{inv.companyName}</div>
-                              <div className="text-xs text-subtle">{inv.contactEmail}</div>
+                              <div className="text-sm text-subtle">{inv.contactEmail}</div>
                             </td>
                             <td className="py-2 px-4 text-muted-foreground">{inv.standNumber || 'TBD'}</td>
                             <td className="py-2 px-4">
@@ -1113,7 +1118,7 @@ export function OrganiserOperationsPanel({
               {visible=><div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-border text-xs font-medium text-muted-foreground">
+                    <tr className="border-b border-border text-sm font-medium text-muted-foreground">
                       <th className="py-2 pr-4">Invoice</th>
                       <th className="py-2 px-4">Licences</th>
                       <th className="py-2 px-4">Deadline</th>
@@ -1127,7 +1132,7 @@ export function OrganiserOperationsPanel({
                         <tr className="h-[46px]">
                           <td className="py-2 pr-4">
                             <div className="font-mono font-medium text-foreground">{b.invoiceNumber}</div>
-                            <div className="text-xs text-subtle">{b.exhibitionName}</div>
+                            <div className="text-sm text-subtle">{b.exhibitionName}</div>
                           </td>
                           <td className="py-2 px-4 tabular-nums text-muted-foreground">
                             {formatNumber(b.assignedCount)} / {formatNumber(b.licenceQuantity)}
@@ -1235,13 +1240,13 @@ export function OrganiserOperationsPanel({
                   className="w-5 h-5 rounded-full border border-white/20"
                   aria-hidden="true"
                 />
-                <span className="text-xs font-mono text-white/60">KAPT</span>
+                <span className="text-sm font-mono text-white/60">KAPT</span>
               </div>
 
               <div className="min-w-0 flex-1 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-xs text-muted-foreground truncate">
+                    <div className="text-sm text-muted-foreground truncate">
                       Example Exhibitor Ltd · Stand B12 · Organiser invited
                     </div>
                     <h4 className="font-display text-xl font-semibold text-foreground mt-1 truncate">
@@ -1258,7 +1263,7 @@ export function OrganiserOperationsPanel({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div className="rounded-lg border border-border bg-card p-3 space-y-2">
-                    <div className="flex items-center justify-between text-xs font-semibold text-foreground">
+                    <div className="flex items-center justify-between text-sm font-semibold text-foreground">
                       <span>Preparation milestones</span>
                       <span className="font-mono tabular-nums">63%</span>
                     </div>
@@ -1270,14 +1275,14 @@ export function OrganiserOperationsPanel({
                     </div>
                   </div>
                   <div className="rounded-lg border border-border bg-card p-3 space-y-2">
-                    <div className="text-xs font-semibold text-foreground">Committed expenditure</div>
+                    <div className="text-sm font-semibold text-foreground">Committed expenditure</div>
                     <div className="font-mono text-sm font-semibold text-foreground tabular-nums">
                       $16,000 / $25,000
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-muted-foreground pt-2 border-t border-border">
+                <div className="flex items-center justify-between text-sm text-muted-foreground pt-2 border-t border-border">
                   <span className="truncate">{selectedEx.venue}, {selectedEx.city}</span>
                   <span className="font-mono tabular-nums shrink-0">
                     {formatDate(selectedEx.startDate)} · Powered by KAPT
@@ -1497,7 +1502,7 @@ export function OrganiserOperationsPanel({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-border text-xs font-medium text-muted-foreground">
+                      <tr className="border-b border-border text-sm font-medium text-muted-foreground">
                         <th className="py-2 pr-4">Stand</th>
                         <th className="py-2 px-4">Exhibitor</th>
                         <th className="py-2 px-4 text-right">Unique visitors</th>

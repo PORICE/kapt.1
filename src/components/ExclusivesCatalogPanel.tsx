@@ -264,7 +264,7 @@ export function ExclusivesCatalogPanel({
           {preview && <p className="text-sm">Demo inventory · No orders or payments will be made.</p>}
           {cartPackage && cart.length>0 && <Button variant="secondary" disabled={submitting} onClick={()=>window.location.hash='exhibitor/exclusives/package/'+cartPackage.id}>Edit package</Button>}
           {confirmMessage && (
-            <div className="rounded-lg bg-success-soft border border-success-soft p-4 text-xs text-success flex items-start gap-2">
+            <div className="rounded-lg bg-success-soft border border-success-soft p-4 text-sm text-success flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-1" />
               <span>{confirmMessage}</span>
             </div>
@@ -278,7 +278,7 @@ export function ExclusivesCatalogPanel({
           ) : (
             <React.Fragment key="filled">
               {selectedPackageName && (
-                <div className="text-xs font-medium text-success bg-success-soft px-4 py-2 rounded-md">
+                <div className="text-sm font-medium text-success bg-success-soft px-4 py-2 rounded-md">
                   {selectedPackageName} applied (-{formatPercent(activePkgSpec?.bundleDiscountPct ?? 0)})
                 </div>
               )}
@@ -289,7 +289,7 @@ export function ExclusivesCatalogPanel({
                     <div className="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="min-w-0">
                         <div className="font-medium text-foreground truncate">{entry.product.name}</div>
-                        <div className="font-mono text-xs text-muted-foreground tabular-nums">
+                        <div className="font-mono text-sm text-muted-foreground tabular-nums">
                           {formatMoney(entry.product.rentalPrice)} × {entry.quantity}
                         </div>
                       </div>
@@ -302,7 +302,7 @@ export function ExclusivesCatalogPanel({
                         >
                           <Minus className="w-3 h-3" />
                         </UiButton>
-                        <span className="w-6 text-center font-mono text-xs tabular-nums">
+                        <span className="w-6 text-center font-mono text-sm tabular-nums">
                           {entry.quantity}
                         </span>
                         <UiButton variant="ghost" size="icon"
@@ -383,15 +383,15 @@ export function ExclusivesCatalogPanel({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono font-semibold text-foreground">{ord.orderNumber}</span>
                       {ord.packageName && (
-                        <span className="text-xs text-muted-foreground">· {ord.packageName}</span>
+                        <span className="text-sm text-muted-foreground">· {ord.packageName}</span>
                       )}
-                      <span className="text-xs text-subtle tabular-nums">
+                      <span className="text-sm text-subtle tabular-nums">
                         · Stand {ord.standNumber} · {formatDateRange(ord.startDate, ord.endDate)}
                       </span>
                     </div>
                     <div className="text-sm text-muted-foreground">{ord.itemSummary}</div>
                     {ord.conditionNotes && (
-                      <div className="text-xs text-subtle">Condition: {ord.conditionNotes}</div>
+                      <div className="text-sm text-subtle">Condition: {ord.conditionNotes}</div>
                     )}
                   </div>
 
@@ -400,7 +400,7 @@ export function ExclusivesCatalogPanel({
                       <div className="font-mono font-semibold text-foreground tabular-nums">
                         {formatMoney(ord.totalAmount)}
                       </div>
-                      <div className="text-xs text-subtle tabular-nums">
+                      <div className="text-sm text-subtle tabular-nums">
                         incl. {formatMoney(ord.depositAmount)} deposit
                       </div>
                     </div>

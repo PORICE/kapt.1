@@ -14,7 +14,11 @@ function surface(p:typeof palette, night=false) {
 }
 export const light=surface(palette)
 export const dark=surface(nightPalette,true)
-export const scale = {Greeting:[40,600], Heading:[20,500], Stat:[36,500], Body:[16,400], Label:[14,400], Caption:[12,400]}
+// Size, weight and line height. All screens inherit the same font family.
+export const scale = {
+  Greeting: [40,600,1.2], Heading: [20,500,1.3], Stat: [36,500,1.18],
+  Body: [16,400,1.5], Label: [14,400,1.45], Header: [13,500,1.4], Caption: [12,400,1.4],
+}
 export const radii = {card:24,panel:16,input:12,pill:999}
 export const spaces = [4,8,12,16,24,32]
 export const gradients = {
@@ -25,9 +29,9 @@ export function variables(mode:typeof light) {
   const values: Record<string,string> = {...brand,...mode,...gradients}
   for(const step of spaces) values['s'+step]=step+'px'
   for(const [key,val] of Object.entries(radii)) values['r'+key]=val+'px'
-  for(const [key,[size,weight]] of Object.entries(scale)) {
+  for(const [key,[size,weight,leading]] of Object.entries(scale)) {
     values["size"+key]=size+"px"
-    values[key]=weight+' '+size+'px/1.28 "Inter", sans-serif'
+    values[key]=weight+' '+size+'px/'+leading+' var(--font-body)'
   }
   return Object.fromEntries(Object.entries(values).map(([k,v])=>['--ds-'+k,v])) as React.CSSProperties
 }

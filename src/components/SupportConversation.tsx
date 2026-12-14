@@ -242,7 +242,7 @@ export function SupportAttachmentPicker({
           }}
           className="sr-only"
         />
-        <span className="text-xs text-subtle">
+        <span className="text-sm text-subtle">
           Up to {SUPPORT_ATTACHMENT_MAX_COUNT} files · {Math.round(SUPPORT_ATTACHMENT_MAX_BYTES / 1024)} KB each
         </span>
       </div>
@@ -287,7 +287,7 @@ function SupportAttachmentList({ attachments }: { attachments?: SupportAttachmen
           <a
             href={file.dataUrl}
             download={file.name}
-            className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-2 py-1 text-xs font-medium text-brand hover:underline"
+            className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-2 py-1 text-sm font-medium text-brand hover:underline"
           >
             <Paperclip className="w-3 h-3" aria-hidden="true" />
             {file.name}
@@ -320,7 +320,7 @@ export function SupportThread({ ticket }: { ticket: SupportTicket }) {
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
-              <div className="text-xs font-semibold text-foreground">
+              <div className="text-sm font-semibold text-foreground">
                 {message.authorName}
                 <span className="ml-2 font-normal text-subtle">
                   {isKapt ? 'KAPT Support' : 'Customer'}
@@ -458,7 +458,7 @@ export function SupportComposer({
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-subtle">
+        <span className="text-sm text-subtle">
           {isKapt
             ? 'Replies are logged in-app; no external email is sent.'
             : 'Replies are stored on the ticket and visible to KAPT Support.'}

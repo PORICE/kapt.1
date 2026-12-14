@@ -480,21 +480,21 @@ export function SuperAdminPage({
             <div className="lg:col-span-7 flex flex-col gap-4">
               <div className="kapt-tiles grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <SurfaceCard className="kapt-featured" padding="p-4">
-                  <div className="text-xs text-muted-foreground">Total exhibitions</div>
+                  <div className="text-sm text-muted-foreground">Total exhibitions</div>
                   <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
                     <CountUp>{formatNumber(exhibitions.length)}</CountUp>
                   </div>
-                  <div className="text-xs text-subtle mt-2 tabular-nums">
+                  <div className="text-sm text-subtle mt-2 tabular-nums">
                     {formatNumber(verifiedPartnerships)} official partners · {formatNumber(orgs.length)} orgs
                   </div>
                 </SurfaceCard>
 
                 <SurfaceCard padding="p-4">
-                  <div className="text-xs text-muted-foreground">Exclusives & Builds</div>
+                  <div className="text-sm text-muted-foreground">Exclusives & Builds</div>
                   <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
                     <CountUp>{formatNumber(rentalOrders.length + projects.length)}</CountUp>
                   </div>
-                  <div className="text-xs text-subtle mt-2 tabular-nums">
+                  <div className="text-sm text-subtle mt-2 tabular-nums">
                     {formatNumber(rentalOrders.length)} rentals · {formatNumber(projects.length)} stand builds
                   </div>
                 </SurfaceCard>
@@ -512,7 +512,7 @@ export function SuperAdminPage({
                   points={steppedTrendPoints}
                   formatValue={formatMoney}
                 /> : <p className="py-4 text-sm">No dated commercial activity in this period.</p>}
-                <p className="mt-2 text-xs text-muted-foreground">All-time KAPT invoice shares · Paid {invoiceTotal('Paid')} · Open {invoiceTotal('Issued','Overdue')} · Partially paid or disputed (face value) {invoiceTotal('Partially paid','Disputed')}. Rental orders are included in volume, not payment totals.
+                <p className="mt-2 text-sm text-muted-foreground">All-time KAPT invoice shares · Paid {invoiceTotal('Paid')} · Open {invoiceTotal('Issued','Overdue')} · Partially paid or disputed (face value) {invoiceTotal('Partially paid','Disputed')}. Rental orders are included in volume, not payment totals.
                   {undated > 0 && ` Excluded ${undated} undated records from the chart.`}
                 </p>
               </div>
@@ -565,7 +565,7 @@ export function SuperAdminPage({
                   <div className="font-medium text-foreground">
                     Pending account verifications ({formatNumber(pendingAccounts.length)})
                   </div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-sm text-muted-foreground">
                     Organisers and service partners awaiting commercial activation
                   </div>
                 </div>
@@ -580,7 +580,7 @@ export function SuperAdminPage({
                   <div className="font-medium text-foreground">
                     Exhibitions & partnership verification ({formatNumber(pendingExhibitions.length)} pending)
                   </div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-sm text-muted-foreground">
                     Review exhibition details and partnership requests
                   </div>
                 </div>
@@ -595,7 +595,7 @@ export function SuperAdminPage({
                   <div className="font-medium text-foreground">
                     Open licence batch invoices ({formatNumber(unpaidBatches.length)})
                   </div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-sm text-muted-foreground">
                     Reconcile 50-licence batches before exhibition opening deadlines
                   </div>
                 </div>
@@ -610,7 +610,7 @@ export function SuperAdminPage({
                   <div className="font-medium text-foreground">
                     Exclusives dispatch & partner commissions ({formatNumber(unpaidCommissions.length)} unpaid)
                   </div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-sm text-muted-foreground">
                     Track equipment dispatch and reconcile builder fees
                   </div>
                 </div>
@@ -629,7 +629,7 @@ export function SuperAdminPage({
                   <div className="font-medium text-foreground">
                     Support queue ({tickets.filter((t) => t.status !== 'Resolved').length} open) & Launch audit
                   </div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-sm text-muted-foreground">
                     Triage customer tickets, manage 5-day reporting expirations & export ledger CSVs
                   </div>
                 </div>
@@ -645,7 +645,7 @@ export function SuperAdminPage({
               <div className="flex flex-wrap items-center justify-between gap-4 py-4">
                 <div>
                   <div className="font-medium">Activity logs</div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-sm text-muted-foreground">
                     {formatPlural(notifications.length,'recorded notification')} · {formatPlural(auditLogs.length,'audit event')}. Delivery is unconfirmed.
                   </div>
                 </div>
@@ -714,7 +714,7 @@ export function SuperAdminPage({
                   render: (ex) => (
                     <div>
                       <div className="font-medium text-foreground">{ex.name}</div>
-                      <div className="text-xs text-subtle">
+                      <div className="text-sm text-subtle">
                         {ex.city}, {ex.country}
                       </div>
                     </div>
@@ -731,7 +731,7 @@ export function SuperAdminPage({
                   header: 'Dates',
                   sortValue: (ex) => ex.startDate,
                   render: (ex) => (
-                    <span className="font-mono text-xs text-muted-foreground tabular-nums whitespace-nowrap">
+                    <span className="font-mono text-sm text-muted-foreground tabular-nums whitespace-nowrap">
                       {formatDateRange(ex.startDate, ex.endDate)}
                     </span>
                   ),
@@ -1123,7 +1123,7 @@ export function SuperAdminPage({
                   render: (u) => (
                     <div>
                       <div className="font-medium text-foreground">{u.displayName}</div>
-                      <div className="text-xs text-subtle">{u.organisationName}</div>
+                      <div className="text-sm text-subtle">{u.organisationName}</div>
                     </div>
                   ),
                 },
@@ -1232,7 +1232,7 @@ export function SuperAdminPage({
                         <dd className="mt-1 font-medium text-foreground">
                           {u.termsVersion ?? 'Not accepted'}
                           {u.termsVersion ? (
-                            <span className="block text-xs font-normal text-muted-foreground">
+                            <span className="block text-sm font-normal text-muted-foreground">
                               {formatTimestamp(u.termsAcceptedAt, 'No timestamp recorded')}
                             </span>
                           ) : null}
@@ -1243,7 +1243,7 @@ export function SuperAdminPage({
                         <dd className="mt-1 font-medium text-foreground">
                           {u.privacyVersion ?? 'Not accepted'}
                           {u.privacyVersion ? (
-                            <span className="block text-xs font-normal text-muted-foreground">
+                            <span className="block text-sm font-normal text-muted-foreground">
                               {formatTimestamp(u.privacyAcceptedAt, 'No timestamp recorded')}
                             </span>
                           ) : null}
@@ -1417,7 +1417,7 @@ export function SuperAdminPage({
                   render: (b) => (
                     <div>
                       <div className="font-mono font-medium text-foreground">{b.invoiceNumber}</div>
-                      <div className="text-xs text-subtle">{b.exhibitionName}</div>
+                      <div className="text-sm text-subtle">{b.exhibitionName}</div>
                     </div>
                   ),
                 },
@@ -1442,7 +1442,7 @@ export function SuperAdminPage({
                   header: 'Deadline',
                   sortValue: (b) => b.paymentDeadline,
                   render: (b) => (
-                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                    <span className="font-mono text-sm text-muted-foreground tabular-nums">
                       {formatDate(b.paymentDeadline)}
                     </span>
                   ),
@@ -1627,7 +1627,7 @@ export function SuperAdminPage({
                         <div className="font-semibold text-foreground">
                           {ord.orderNumber} · {ord.companyName} (Stand {ord.standNumber})
                         </div>
-                        <div className="text-xs text-muted-foreground">
+                        <div className="text-sm text-muted-foreground">
                           {ord.exhibitionName} ({formatDateRange(ord.startDate, ord.endDate)}) · {ord.itemSummary}
                         </div>
                         <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -1757,12 +1757,12 @@ export function SuperAdminPage({
                 value={skuName}
                 onChange={(e) => setSkuName(e.target.value)}
                 placeholder="New SKU name..."
-                className="sm:col-span-3 h-9 px-4 rounded-lg border border-border bg-background text-xs"
+                className="sm:col-span-3 h-9 px-4 rounded-lg border border-border bg-background text-sm"
               />
               <select
                 value={skuCat}
                 onChange={(e) => setSkuCat(e.target.value as ExclusivesCategory)}
-                className="sm:col-span-3 h-9 px-2 rounded-lg border border-border bg-card text-xs"
+                className="sm:col-span-3 h-9 px-2 rounded-lg border border-border bg-card text-sm"
               >
                 {EXCLUSIVES_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -1774,7 +1774,7 @@ export function SuperAdminPage({
                 value={skuDim}
                 onChange={(e) => setSkuDim(e.target.value)}
                 placeholder="Dimensions"
-                className="sm:col-span-2 h-9 px-4 rounded-lg border border-border bg-background text-xs"
+                className="sm:col-span-2 h-9 px-4 rounded-lg border border-border bg-background text-sm"
               />
               <Input
                 type="number"
@@ -1782,7 +1782,7 @@ export function SuperAdminPage({
                 value={skuPrice}
                 onChange={(e) => setSkuPrice(e.target.value)}
                 placeholder="$ Price"
-                className="sm:col-span-1 h-9 px-2 rounded-lg border border-border bg-background font-mono text-xs"
+                className="sm:col-span-1 h-9 px-2 rounded-lg border border-border bg-background font-mono text-sm"
               />
               <Input
                 type="number"
@@ -1790,7 +1790,7 @@ export function SuperAdminPage({
                 value={skuStock}
                 onChange={(e) => setSkuStock(e.target.value)}
                 placeholder="Stock"
-                className="sm:col-span-1 h-9 px-2 rounded-lg border border-border bg-background font-mono text-xs"
+                className="sm:col-span-1 h-9 px-2 rounded-lg border border-border bg-background font-mono text-sm"
               />
                     <Button data-magnetic="" type="submit" variant="primary" size="sm" className="sm:col-span-2" disabled={busyId === 'add-sku'}>
                       Save SKU
@@ -1802,7 +1802,7 @@ export function SuperAdminPage({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-border text-xs font-medium text-muted-foreground">
+                  <tr className="border-b border-border text-sm font-medium text-muted-foreground">
                     <th className="py-2 pr-4">Product & Category</th>
                     <th className="py-2 px-4">Price</th>
                     <th className="py-2 px-4">Stock</th>
@@ -1815,7 +1815,7 @@ export function SuperAdminPage({
                       <tr className="h-[46px]">
                         <td className="py-2 pr-4">
                           <div className="font-medium text-foreground">{prod.name}</div>
-                          <div className="text-xs text-subtle">
+                          <div className="text-sm text-subtle">
                             {prod.category} · {prod.dimensions}
                           </div>
                         </td>
@@ -1903,7 +1903,7 @@ export function SuperAdminPage({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-border text-xs font-medium text-muted-foreground">
+                  <tr className="border-b border-border text-sm font-medium text-muted-foreground">
                     <th className="py-2 pr-4">Invoice & Exhibition</th>
                     <th className="py-2 px-4">Stand Builder</th>
                     <th className="py-2 px-4 text-right">Contract Value</th>
@@ -1917,7 +1917,7 @@ export function SuperAdminPage({
                       <tr className="h-[52px]">
                         <td className="py-4 pr-4">
                           <div className="font-mono font-medium text-foreground">{c.invoiceNumber}</div>
-                          <div className="text-xs text-subtle">{c.exhibitionName}</div>
+                          <div className="text-sm text-subtle">{c.exhibitionName}</div>
                         </td>
                         <td className="py-4 px-4 text-muted-foreground">{c.partnerName}</td>
                         <td className="py-4 px-4 text-right font-mono tabular-nums text-muted-foreground">
@@ -2015,7 +2015,7 @@ export function SuperAdminPage({
                     >
                       <div className="min-w-0">
                         <div className="font-medium text-foreground truncate">{mail.subject}</div>
-                        <div className="text-xs text-muted-foreground truncate mt-1">
+                        <div className="text-sm text-muted-foreground truncate mt-1">
                           From {mail.senderIdentity} → {mail.recipientEmail} · {mail.triggerEvent}
                         </div>
                       </div>
@@ -2045,7 +2045,7 @@ export function SuperAdminPage({
                 }
               />
               <div className="rounded-xl border border-border bg-background p-4 space-y-4">
-                <div className="text-xs text-muted-foreground space-y-2 border-b border-border pb-4">
+                <div className="text-sm text-muted-foreground space-y-2 border-b border-border pb-4">
                   <div>
                     <span className="text-subtle">From:</span>{' '}
                     <span className="font-mono text-foreground">{selectedMail.senderIdentity}</span>
@@ -2066,7 +2066,7 @@ export function SuperAdminPage({
                   <p className="text-sm text-muted-foreground leading-relaxed">
                     {selectedMail.bodyPreview}
                   </p>
-                  <div className="pt-4 border-t border-secondary text-xs text-subtle">
+                  <div className="pt-4 border-t border-secondary text-sm text-subtle">
                     Powered by KAPT · {selectedMail.exhibitionName || 'KAPT Platform'}
                   </div>
                 </div>
@@ -2145,7 +2145,7 @@ export function SuperAdminPage({
                   header: 'Recorded',
                   sortValue: (log) => toTimestampMillis(log.createdAt) ?? 0,
                   render: (log) => (
-                    <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">
+                    <span className="text-sm text-muted-foreground tabular-nums whitespace-nowrap">
                       {formatTimestamp(log.createdAt)}
                     </span>
                   ),
@@ -2157,7 +2157,7 @@ export function SuperAdminPage({
                   render: (log) => (
                     <div>
                       <div className="font-medium text-foreground">{log.action}</div>
-                      <div className="text-xs text-muted-foreground">{log.details}</div>
+                      <div className="text-sm text-muted-foreground">{log.details}</div>
                     </div>
                   ),
                 },
@@ -2174,7 +2174,7 @@ export function SuperAdminPage({
                   header: 'Target',
                   sortValue: (log) => `${log.targetType}/${log.targetId}`,
                   render: (log) => (
-                    <span className="font-mono text-xs text-muted-foreground">
+                    <span className="font-mono text-sm text-muted-foreground">
                       {log.targetType}/{log.targetId}
                     </span>
                   ),

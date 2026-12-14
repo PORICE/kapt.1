@@ -217,8 +217,8 @@ export function SupportCenterPanel({
                   <div
                     className="p-4 rounded-lg bg-background border border-border/70 space-y-2"
                   >
-                    <div className="text-xs font-medium text-brand">{faq.category}</div>
-                    <div className="text-xs font-semibold text-foreground">{faq.question}</div>
+                    <div className="text-sm font-medium text-brand">{faq.category}</div>
+                    <div className="text-sm font-semibold text-foreground">{faq.question}</div>
                     <p className="text-sm text-muted-foreground leading-relaxed">{faq.answer}</p>
                   </div>
                 </MovingRow>
@@ -231,11 +231,11 @@ export function SupportCenterPanel({
       {view === 'new' && (
         <form onSubmit={handleSubmit} noValidate className="space-y-2">
           {ticketDraft.notice()}
-          {attachments.length>0 && <p className="text-xs">Reattach files after a reload. Only text is saved.</p>}
+          {attachments.length>0 && <p className="text-sm">Reattach files after a reload. Only text is saved.</p>}
           {submittedNotice && (
             <div
               role="status"
-              className="rounded-lg border border-success-soft bg-success-soft px-4 py-2 text-xs text-success"
+              className="rounded-lg border border-success-soft bg-success-soft px-4 py-2 text-sm text-success"
             >
               {submittedNotice}
             </div>
@@ -320,7 +320,7 @@ export function SupportCenterPanel({
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <span className="text-xs text-subtle">
+            <span className="text-sm text-subtle">
               Routed automatically to the specialist team · receipts are logged in-app.
             </span>
             <Button type="submit" variant="primary" size="sm" loading={submitting}>
@@ -369,14 +369,14 @@ export function SupportCenterPanel({
               <UiButton variant="plain" size="custom"
                 type="button"
                 onClick={() => setSelectedTicketId('')}
-                className="text-xs font-medium text-brand hover:underline cursor-pointer"
+                className="text-sm font-medium text-brand hover:underline cursor-pointer"
               >
                 ← All tickets
               </UiButton>
 
               <div className="rounded-lg border border-border bg-background p-4 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-mono text-xs text-subtle">{selectedTicket.id}</div>
+                  <div className="font-mono text-sm text-subtle">{selectedTicket.id}</div>
                   <div className="flex flex-wrap items-center gap-2">
                     {selectedTicket.priority === 'Urgent' && (
                       <SemanticStatus tone="danger" label="Urgent" />
@@ -394,11 +394,11 @@ export function SupportCenterPanel({
                   </div>
                 </div>
                 <div className="text-sm font-semibold text-foreground">{selectedTicket.subject}</div>
-                <div className="text-xs text-muted-foreground">
+                <div className="text-sm text-muted-foreground">
                   {selectedTicket.category} · {selectedTicket.assignedTeam || 'Support Desk'} ·{' '}
                   {selectedTicket.exhibitionName || 'Platform'}
                 </div>
-                <div className="text-xs text-subtle">
+                <div className="text-sm text-subtle">
                   Opened {formatRelative(supportTimeMillis(selectedTicket.createdAt) ?? Date.now())}
                 </div>
                 <SupportSlaBadge ticket={selectedTicket} />
@@ -434,7 +434,7 @@ export function SupportCenterPanel({
                         <div className="font-medium text-sm text-foreground truncate">
                           {ticket.subject}
                         </div>
-                        <div className="text-xs text-muted-foreground mt-1">
+                        <div className="text-sm text-muted-foreground mt-1">
                           {ticket.category} · {ticket.assignedTeam || 'Support Desk'}
                         </div>
                         <div className="mt-1">

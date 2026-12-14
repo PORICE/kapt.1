@@ -573,7 +573,7 @@ function KaptAppShell() {
       )}
       {/* Single 3-zone Top Bar: swaps seamlessly between Role Dashboard Navigation and Public Visitor Calendar */}
       <header className="kapt-topbar w-full sticky top-0 z-30">
-        <div className="max-w-[1380px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-8 min-h-16 flex items-center justify-between gap-2 sm:gap-4">
           {inRoleDashboard && desktopView && <KaptLogo />}
           {inRoleDashboard && <nav aria-label="Workspace shortcuts" className="workspace-shortcuts">
             {roleNavItems.filter((item,index)=>index<4 || item.active).map(item=>{
@@ -588,7 +588,7 @@ function KaptAppShell() {
             <UiButton variant="ghost" size="icon" className="md:hidden" aria-label="More modules" onClick={()=>drawer.current?.showModal()}><Menu size={20}/></UiButton>
           </nav>}
           {inRoleDashboard && <UiButton variant="ghost" size="icon" aria-label="Open navigation" aria-haspopup="dialog" className="inline-flex h-11 w-11 items-center justify-center rounded-lg border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden" onClick={() => drawer.current?.showModal()}><Menu size={20} aria-hidden="true" /></UiButton>}
-          {inRoleDashboard && <span className="min-w-0 flex-1 truncate text-sm font-semibold md:hidden">{roleNavItems.find(item => item.active)?.label}</span>}
+          {inRoleDashboard && <span className="min-w-0 flex-1 text-sm font-medium leading-tight [overflow-wrap:anywhere] md:hidden">{roleNavItems.find(item => item.active)?.label}</span>}
           {!inRoleDashboard && <a
             href="#top"
             onClick={handleLogoClick}
