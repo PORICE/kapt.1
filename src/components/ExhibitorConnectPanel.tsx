@@ -471,7 +471,7 @@ export function ExhibitorConnectPanel({
               </div>
             )}
 
-            <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-xl bg-background border border-border">
+            <div className="flex flex-col sm:flex-row items-center gap-4 p-4 kapt-panel">
               <QrCodeSvg value={publicUrl} size={132} label={`QR code for ${profile.companyName} Stand ${profile.standNumber}`} />
               <div className="space-y-2 flex-1 min-w-0 w-full">
                 <div className="text-sm font-semibold text-foreground">

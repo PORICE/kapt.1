@@ -127,7 +127,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
         </div>
       ) : null
   const card = (i:Item) => <button type="button" key={i.key} data-offer={i.key} onClick={()=>go(i.key)}
-          className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left transition-shadow hover:shadow-md focus-visible:ring-2">
+          className="group flex min-w-0 flex-col overflow-hidden kapt-card bg-card text-left transition-shadow focus-visible:ring-2">
           <span className="flex aspect-[2/1] w-full items-center overflow-hidden">
             {i.listing ? <ServiceCover listing={i.listing}/> : <ExclusivesArt category={i.category} title={i.title} product={i.product}/>}
           </span>
@@ -147,7 +147,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
   return <div ref={anchor} tabIndex={-1} className="space-y-4 outline-none">
     <div className="flex flex-wrap items-center justify-between gap-2">
       {page ? <Button variant="outline" disabled={busy} onClick={()=>go(back)}><ArrowLeft size={16}/>Back to {back ? collections.find(section=>back.endsWith('/'+section.slug))?.title : "Exclusives"}</Button> :
-        <label className="flex min-w-0 flex-1 basis-72 items-center gap-2 rounded-xl border border-border bg-card px-4 focus-within:ring-2">
+        <label className="flex min-w-0 flex-1 basis-72 items-center gap-2 kapt-search border border-border">
           <Search size={20} className="shrink-0 text-muted-foreground"/>
           <Input type="search" aria-label="Search Exclusives" placeholder="Search services, experiences and rentals" className="border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" value={search} onChange={e=>setSearch(e.target.value)}/>
         </label>}
@@ -174,7 +174,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
          {matches.map(card)}
        </div>
      </section> :
-     page ? item ? <article className="grid overflow-hidden rounded-3xl border border-border bg-card lg:grid-cols-2">
+     page ? item ? <article className="grid overflow-hidden kapt-card bg-card lg:grid-cols-2">
        {item.listing ? <ServiceGallery key={item.key} listing={item.listing}/> :
          <div className="flex items-center bg-secondary"><ExclusivesArt category={item.category} title={item.title} product={item.product}/></div>}
        <div className="min-w-0 space-y-4 p-4 sm:p-6 [overflow-wrap:anywhere]">
@@ -220,7 +220,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
       </div>
       {filter!=='Rentals' && serviceStatus}
       {['All','Rentals'].includes(filter) && rentalStatus}
-      {!matches.length && !loading && !serviceStatus && <section className="space-y-2 rounded-2xl border border-border bg-card p-6 text-center">
+      {!matches.length && !loading && !serviceStatus && <section className="space-y-2 kapt-card bg-card kapt-pad text-center">
         <h2 className="font-semibold">No matching listings</h2>
         <p className="text-sm text-muted-foreground">Try another category or search term.</p>
         <Button variant="outline" onClick={clear}>Clear filters</Button>

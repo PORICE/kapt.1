@@ -149,7 +149,7 @@ export function CardHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
+    <div className="kapt-heading flex flex-wrap items-center justify-between">
       <div>
         <h3 className="font-display text-xl font-medium tracking-[-0.015em] text-foreground">
           {title}
@@ -170,7 +170,7 @@ type ButtonProps = Omit<React.ComponentProps<typeof ActionButton>, 'variant'> & 
   variant?: React.ComponentProps<typeof ActionButton>['variant'] | 'primary'
 }
 export function Button({ variant, ...props }: ButtonProps) {
-  return <ActionButton variant={variant === 'primary' ? 'default' : variant === 'secondary' ? 'outline' : variant} {...props} />
+  return <ActionButton variant={variant === 'primary' ? 'default' : variant} {...props} />
 }
 
 export function SegmentedTabs<T extends string>({
@@ -311,7 +311,7 @@ export function Field({
     <div className={className}>
       <FieldLabel
         htmlFor={id}
-        className="mb-2 block text-sm font-medium text-muted-foreground"
+        className="mb-2 block text-sm font-medium text-foreground"
       >
         {label}
         {required && (

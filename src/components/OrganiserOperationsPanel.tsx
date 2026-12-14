@@ -1064,7 +1064,7 @@ export function OrganiserOperationsPanel({
                   </Button>
                 </div>
 
-                <div className="p-4 rounded-xl bg-background border border-border/80 space-y-2 text-sm">
+                <div className="p-4 kapt-panel space-y-2 text-sm">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Total licences</span>
                     <span className="font-mono font-semibold text-foreground tabular-nums">
@@ -1233,7 +1233,7 @@ export function OrganiserOperationsPanel({
               title="Live exhibitor workspace preview"
               subtitle="Reflects the active light exhibitor layout and accent colour."
             />
-            <div className="rounded-xl overflow-hidden border border-border bg-background p-4 flex gap-4">
+            <div className="kapt-panel overflow-hidden p-4 flex gap-4">
               <div className="w-10 shrink-0 rounded-lg bg-foreground p-2 flex flex-col items-center justify-between">
                 <span
                   style={{ backgroundColor: brandColor }}

@@ -240,7 +240,7 @@ export function ExclusivesCatalogPanel({
               pkgItems.every(p=>(availabilityMap.get(p.id)??0)>0)
             return <button type="button" key={pkg.id} disabled={loading || submitting}
               onClick={()=>window.location.hash='exhibitor/exclusives/package/'+pkg.id}
-              className="group flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-4 text-left hover:border-foreground/40 focus-visible:ring-2">
+              className="group flex min-w-0 flex-col gap-4 kapt-card bg-card p-4 text-left transition-shadow focus-visible:ring-2">
               <PackagePhoto pkg={pkg}/>
               <span className="flex w-full flex-wrap items-center justify-between gap-2">
                 <span className="font-display font-semibold">{pkg.name}</span>

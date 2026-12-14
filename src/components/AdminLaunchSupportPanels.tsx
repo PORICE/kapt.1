@@ -256,7 +256,7 @@ export function AdminSupportPanel({
           />
 
           <div className="space-y-4">
-            <div className="p-4 rounded-lg bg-background space-y-2">
+            <div className="p-4 kapt-panel space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-mono text-sm text-subtle">{selected.id}</div>
                 <SupportSlaBadge ticket={selected} />

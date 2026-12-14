@@ -457,7 +457,7 @@ export function PartnerDashboardPanel({
                     className="w-full p-4 rounded-lg border border-border bg-background text-sm"
                   />
                 </div>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg bg-background p-4 text-sm text-muted-foreground">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 kapt-panel p-4 text-sm text-muted-foreground">
                   <div>
                     Estimated builder net (90%):{' '}
                     <span className="font-mono font-semibold text-foreground tabular-nums">

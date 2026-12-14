@@ -631,7 +631,7 @@ export function ExhibitorLeadsPanel({
                 />
               </div>
 
-              <div className="p-4 rounded-lg bg-background space-y-2 text-sm">
+              <div className="p-4 kapt-panel space-y-2 text-sm">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Email</span>
                   <span className="font-mono text-foreground">{selectedLead.email}</span>

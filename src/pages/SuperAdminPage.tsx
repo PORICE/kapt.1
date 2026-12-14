@@ -500,8 +500,8 @@ export function SuperAdminPage({
                 </SurfaceCard>
               </div>
 
-              <div className="flex-1">
-                <label className="flex flex-wrap gap-2 items-center mb-2 text-sm">Commercial volume · UTC
+              <div className="grid flex-1 grid-rows-[auto_1fr_auto] gap-2">
+                <label className="flex flex-wrap gap-2 items-center text-sm">Commercial volume · UTC
                   <select className="rounded-lg border p-2" value={months} onChange={e=>setMonths(Number(e.target.value))}>
                     {[3,6,12].map(n=><option key={n} value={n}>Last {n} months</option>)}
                   </select>
@@ -512,7 +512,7 @@ export function SuperAdminPage({
                   points={steppedTrendPoints}
                   formatValue={formatMoney}
                 /> : <p className="py-4 text-sm">No dated commercial activity in this period.</p>}
-                <p className="mt-2 text-sm text-muted-foreground">All-time KAPT invoice shares · Paid {invoiceTotal('Paid')} · Open {invoiceTotal('Issued','Overdue')} · Partially paid or disputed (face value) {invoiceTotal('Partially paid','Disputed')}. Rental orders are included in volume, not payment totals.
+                <p className="text-sm text-muted-foreground">All-time KAPT invoice shares · Paid {invoiceTotal('Paid')} · Open {invoiceTotal('Issued','Overdue')} · Partially paid or disputed (face value) {invoiceTotal('Partially paid','Disputed')}. Rental orders are included in volume, not payment totals.
                   {undated > 0 && ` Excluded ${undated} undated records from the chart.`}
                 </p>
               </div>
@@ -849,7 +849,7 @@ export function SuperAdminPage({
                       ['Expected exhibitors', formatNumber(ex.expectedExhibitors)],
                       ['Official website', ex.officialWebsite ?? '—'],
                     ].map(([label, value]) => (
-                      <div key={label} className="rounded-lg border border-border bg-background p-4">
+                      <div key={label} className="kapt-panel p-4">
                         <dt className="text-sm text-muted-foreground">{label}</dt>
                         <dd className="mt-1 font-medium text-foreground break-words">{value}</dd>
                       </div>
@@ -1218,7 +1218,7 @@ export function SuperAdminPage({
                         formatTimestamp(u.createdAt, 'Not recorded'),
                       ],
                     ].map(([label, value]) => (
-                      <div key={label} className="rounded-lg border border-border bg-background p-4">
+                      <div key={label} className="kapt-panel p-4">
                         <dt className="text-sm text-muted-foreground">{label}</dt>
                         <dd className="mt-1 font-medium text-foreground break-words">{value}</dd>
                       </div>
@@ -1227,7 +1227,7 @@ export function SuperAdminPage({
                   <div>
                     <h3 className="text-sm font-semibold text-foreground">Legal acceptance</h3>
                     <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
-                      <div className="rounded-lg border border-border bg-background p-4">
+                      <div className="kapt-panel p-4">
                         <dt className="text-sm text-muted-foreground">Terms of Service</dt>
                         <dd className="mt-1 font-medium text-foreground">
                           {u.termsVersion ?? 'Not accepted'}
@@ -1238,7 +1238,7 @@ export function SuperAdminPage({
                           ) : null}
                         </dd>
                       </div>
-                      <div className="rounded-lg border border-border bg-background p-4">
+                      <div className="kapt-panel p-4">
                         <dt className="text-sm text-muted-foreground">Privacy Policy</dt>
                         <dd className="mt-1 font-medium text-foreground">
                           {u.privacyVersion ?? 'Not accepted'}
@@ -1554,7 +1554,7 @@ export function SuperAdminPage({
                       ['Payment status', b.paymentStatus],
                       ['Issued', formatTimestamp(b.createdAt, 'Not recorded')],
                     ].map(([label, value]) => (
-                      <div key={label} className="rounded-lg border border-border bg-background p-4">
+                      <div key={label} className="kapt-panel p-4">
                         <dt className="text-sm text-muted-foreground">{label}</dt>
                         <dd className="mt-1 font-medium text-foreground break-words">{value}</dd>
                       </div>
@@ -2044,7 +2044,7 @@ export function SuperAdminPage({
                   </Button>
                 }
               />
-              <div className="rounded-xl border border-border bg-background p-4 space-y-4">
+              <div className="kapt-panel p-4 space-y-4">
                 <div className="text-sm text-muted-foreground space-y-2 border-b border-border pb-4">
                   <div>
                     <span className="text-subtle">From:</span>{' '}

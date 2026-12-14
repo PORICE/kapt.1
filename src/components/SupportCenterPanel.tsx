@@ -374,7 +374,7 @@ export function SupportCenterPanel({
                 ← All tickets
               </UiButton>
 
-              <div className="rounded-lg border border-border bg-background p-4 space-y-2">
+              <div className="kapt-panel p-4 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="font-mono text-sm text-subtle">{selectedTicket.id}</div>
                   <div className="flex flex-wrap items-center gap-2">

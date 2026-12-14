@@ -346,7 +346,7 @@ export function StandMarketplacePanel({
                 <ListSkeleton rows={3} label="Loading briefs and quotations..." />
               </div>
             ) : briefs.length === 0 ? (
-              <div className="rounded-xl border border-border bg-background p-6">
+              <div className="kapt-panel p-6">
                 <div className="text-sm font-medium text-foreground">No stand brief yet</div>
                 <p className="mt-2 max-w-[560px] text-sm leading-6 text-muted-foreground">
                   Create a brief with your stand size, budget range, and requirements. Verified stand builders can then respond with quotations.
@@ -498,7 +498,7 @@ export function StandMarketplacePanel({
             />
             {selectedBrief && selectedQuotation ? (
               <div className="space-y-4">
-                <div className="rounded-xl border border-border bg-background p-4 space-y-2">
+                <div className="kapt-panel p-4 space-y-2">
                   <div>
                     <div className="text-sm text-muted-foreground">{selectedBrief.exhibitionName} · {selectedBrief.standDimensions}</div>
                     <div className="mt-1 text-base font-semibold text-foreground">{selectedQuotation.partnerName}</div>
@@ -547,7 +547,7 @@ export function StandMarketplacePanel({
                 )}
               </div>
             ) : projects.length === 0 ? (
-              <div className="rounded-lg border border-border bg-background p-4">
+              <div className="kapt-panel p-4">
                 <div className="text-sm font-medium text-foreground">No contract awarded yet</div>
                 <p className="mt-1 text-sm leading-5 text-muted-foreground">Select <span className="font-medium text-foreground">Review</span> on a quotation to see the cost breakdown and confirm the award.</p>
               </div>
@@ -615,7 +615,7 @@ export function StandMarketplacePanel({
           subtitle="Builders available for KAPT exhibition stand projects."
         />
         {partners.length === 0 ? (
-          <div className="rounded-xl border border-border bg-background p-6 text-center">
+          <div className="kapt-panel p-6 text-center">
             <div className="text-sm font-medium text-foreground">No verified stand builders listed yet</div>
             <p className="mt-2 text-sm text-muted-foreground">Builders appear here once they are verified by KAPT. You can still publish a brief now.</p>
           </div>

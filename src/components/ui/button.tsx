@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { Spinner } from './spinner'
 
 export const buttonVariants = cva(
-  'inline-flex shrink-0 max-w-full items-center justify-center gap-2 rounded-lg text-sm font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 transition-colors duration-150 disabled:cursor-not-allowed disabled:shadow-none [&_svg]:shrink-0',
+  'inline-flex shrink-0 max-w-full items-center justify-center gap-2 rounded-full whitespace-normal [overflow-wrap:anywhere] text-center text-sm font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 transition-colors duration-150 disabled:cursor-not-allowed disabled:shadow-none [&_svg]:shrink-0',
   { variants: {
     variant: {
       default: 'bg-primary text-primary-foreground hover:bg-primary',
@@ -22,12 +22,12 @@ export const buttonVariants = cva(
     size: {
       default: 'min-h-11 min-w-11 px-4 py-2',
       sm: 'min-h-11 min-w-11 px-3 py-2 text-sm',
-      lg: 'min-h-12 px-4 py-2 text-base',
+      lg: 'min-h-12 px-6 py-2 text-base',
       icon: 'size-11',
       'icon-sm': 'size-11',
       'icon-xs': 'size-11',
       'icon-lg': 'size-12',
-      xs: 'min-h-11 px-2',
+      xs: 'min-h-11 min-w-11 px-3',
       custom: '',
     }
   }, defaultVariants: { variant: 'default', size: 'default' } }
@@ -43,8 +43,8 @@ export function Button({ asChild, className, variant, size, loading, children, d
   const control = (
     <Comp data-slot="button" data-variant={variant ?? "default"} type={asChild ? undefined : type ?? 'button'}
       disabled={disabled || loading} aria-busy={loading || undefined}
-      className={variant === 'plain' ? className : cn(buttonVariants({ variant, size }), className)} {...props}>
-      {loading && !asChild ? <><span className="opacity-0 inline-flex items-center gap-2">{children}</span><Spinner className="absolute size-4" aria-hidden /></> : children}
+      className={variant === 'plain' ? className : cn(buttonVariants({ variant, size }), loading && "relative cursor-wait", className)} {...props}>
+      {loading && !asChild ? <><span className="opacity-0 min-w-0 inline-flex items-center gap-2">{children}</span><Spinner className="absolute size-4" aria-hidden /></> : children}
     </Comp>
   )
   if (size !== 'icon' || !props['aria-label'] || asChild) return control

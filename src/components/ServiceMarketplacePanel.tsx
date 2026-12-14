@@ -148,7 +148,7 @@ function QuoteRequestList({
                 </div>
                 <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{request.details}</p>
                 {request.quote && (
-                  <div className="rounded-xl bg-background p-4 text-sm">
+                  <div className="kapt-panel p-4 text-sm">
                     <p className={mutedClass}>Quoted amount</p>
                     <p className="text-2xl font-semibold tabular-nums tracking-tight">{formatMoneyCode(request.quote.amount, request.quote.currency)}</p>
                     <p className="mt-4 border-t border-border pt-4 whitespace-pre-wrap break-words text-muted-foreground">{request.quote.terms}</p>

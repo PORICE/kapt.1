@@ -41,7 +41,7 @@ export function RentalPackageEditor({pkg, products, stock, initial, preview, rep
     function change(delta:number) {
       setQty(prev=>({...prev,[product.id]:Math.max(0,Math.min(available,value+delta))}))
     }
-    return <div key={product.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4">
+    return <div key={product.id} className="flex flex-wrap items-center justify-between gap-4 kapt-card bg-card p-4">
       <div className="w-full sm:w-40"><ExclusivesArt product={product} title={product.name} category={product.category}/></div>
       <div className="min-w-0 flex-1 basis-40">
         <div className="text-sm font-medium">{product.name}</div>
@@ -72,7 +72,7 @@ export function RentalPackageEditor({pkg, products, stock, initial, preview, rep
       <div className="space-y-2">{included.map(row)}</div>
       {!!extras.length && <div className="space-y-2"><h3 className="font-semibold">Recommended equipment</h3>{extras.map(row)}</div>}
     </div>
-    <aside className="space-y-4 rounded-2xl border border-border bg-card p-6 lg:sticky lg:top-6">
+    <aside className="space-y-4 kapt-card bg-card kapt-pad lg:sticky lg:top-6">
         <h3 className="font-semibold">Package summary</h3>
         <div aria-live="polite" className="space-y-2 text-sm">
           <div className="flex justify-between"><span>{formatPlural(count,'item')} · Rental subtotal</span><strong>{formatMoney(subtotal)}</strong></div>

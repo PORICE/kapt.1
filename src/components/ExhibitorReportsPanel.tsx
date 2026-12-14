@@ -301,7 +301,7 @@ export function ExhibitorReportsPanel({
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-            <div className="p-4 rounded-lg bg-background border border-border/70">
+            <div className="p-4 kapt-panel">
               <div className="text-muted-foreground">Cost per qualified lead</div>
               <div className="font-display text-xl font-semibold text-foreground tabular-nums mt-1">
                 <CountUp>{formatMoney(metrics.costPerQualifiedLead)}</CountUp>
@@ -311,7 +311,7 @@ export function ExhibitorReportsPanel({
               </div>
             </div>
 
-            <div className="p-4 rounded-lg bg-background border border-border/70">
+            <div className="p-4 kapt-panel">
               <div className="text-muted-foreground">Cost per completed meeting</div>
               <div className="font-display text-xl font-semibold text-foreground tabular-nums mt-1">
                 <CountUp>{formatMoney(metrics.costPerMeeting)}</CountUp>
@@ -321,7 +321,7 @@ export function ExhibitorReportsPanel({
               </div>
             </div>
 
-            <div className="p-4 rounded-lg bg-background border border-border/70">
+            <div className="p-4 kapt-panel">
               <div className="text-muted-foreground">Budget utilisation</div>
               <div className="font-display text-xl font-semibold text-foreground tabular-nums mt-1">
                 <CountUp>{formatPercent(metrics.budgetUtilisation, 1)}</CountUp>
@@ -331,7 +331,7 @@ export function ExhibitorReportsPanel({
               </div>
             </div>
 
-            <div className="p-4 rounded-lg bg-background border border-border/70">
+            <div className="p-4 kapt-panel">
               <div className="text-muted-foreground">Realised ROI</div>
               <div
                 className={`font-display text-xl font-semibold tabular-nums mt-1 ${
@@ -378,7 +378,7 @@ export function ExhibitorReportsPanel({
             )}
           </div>
 
-          <div className="p-4 rounded-lg bg-background flex items-start gap-2 text-sm text-muted-foreground">
+          <div className="p-4 kapt-panel flex items-start gap-2 text-sm text-muted-foreground">
             <Info className="w-4 h-4 text-foreground mt-1 shrink-0" />
             <span>
               <strong className="text-foreground">ROI disclosure:</strong> Estimated sales pipeline (

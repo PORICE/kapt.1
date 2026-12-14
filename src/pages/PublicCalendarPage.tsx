@@ -1098,7 +1098,7 @@ export function PublicCalendarPage({
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                   {/* Main Interactive Engagement Form */}
                   <div className="lg:col-span-8 space-y-4">
-                    <div className="p-4 rounded-xl bg-background border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="p-4 kapt-panel flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
                         <div className="text-base font-semibold text-foreground">
                           {activeBookingProfile.companyName} · Stand {activeBookingProfile.standNumber}
@@ -1557,12 +1557,12 @@ export function PublicCalendarPage({
                           </div>
                         </form>
                     ) : !activeBookingProfile.qrEnabled ? (
-                      <div className="p-6 rounded-xl border border-border bg-background text-sm text-muted-foreground">
+                      <div className="p-6 kapt-panel text-sm text-muted-foreground">
                         Stand QR check-in is currently paused by this exhibitor. Use the Book appointment tab to schedule a meeting.
                       </div>
                     ) : visitorSession && !editingSession ? (
                       /* Returning Exhibition Visitor 1-Tap QR Session (§14) */
-                      <div className="p-4 rounded-xl border border-border bg-background space-y-4">
+                      <div className="p-4 kapt-panel space-y-4">
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <SemanticStatus tone="info" label="Reusable exhibition pass active" />
@@ -1857,7 +1857,7 @@ export function PublicCalendarPage({
                         </p>
                       </div>
                     ) : (
-                      <div className="rounded-xl border border-border bg-background p-4 space-y-4">
+                      <div className="kapt-panel p-4 space-y-4">
                         <div className="text-sm font-semibold text-foreground text-center">
                           Stand QR &amp; Visitor Pass
                         </div>

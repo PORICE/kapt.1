@@ -111,12 +111,27 @@ body { font-size: 1rem; line-height: 1.5; }
 .kapt-card .kapt-card { border-radius: var(--ds-rpanel); box-shadow: none; padding: var(--spacing-4); }
 
 /* Exclude compact switches and choice controls from text field geometry. */
-:where(main,dialog) :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=range],[type=color],[type=file]), select, textarea) {
+:where(main,dialog,[role=dialog]) :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=range],[type=color],[type=file],[type=submit],[type=button]), select, textarea, [data-slot=select-trigger]) {
   min-height: 44px; max-width: 100%; min-width: 0; border-radius: var(--ds-rinput);
   font:var(--ds-Body);
+  &:where(.border,[data-slot=select-trigger]):not(.border-0) {
+    padding-block:var(--ds-s8);
+    &:not([class*="pl-"]) {padding-inline-start:var(--ds-s12)}
+    &:not([class*="pr-"]) {padding-inline-end:var(--ds-s12)}
+    background-color:var(--card);
+    &:enabled:hover:not(:user-invalid,[aria-invalid=true]) {border-color:color-mix(in srgb,var(--ds-muted) 45%,var(--ds-line))}
+    &:disabled {background-color:var(--ds-panel);opacity:.65;cursor:not-allowed}
+  }
 }
-:is(main,dialog,[role="dialog"]) textarea[data-slot="textarea"] { min-height: 112px; }
-:where(main,dialog) :is(input,textarea,select):is(:user-invalid,[aria-invalid="true"]) {
+:where(main,dialog,[role=dialog]) textarea:is(.border,[data-slot=textarea]) {min-height:112px;resize:vertical}
+.kapt-search {
+  border-radius:var(--ds-rinput);
+  padding-inline:var(--ds-s12);
+  background:var(--card);
+}
+.kapt-search:focus-within {outline:2px solid var(--ring);outline-offset:2px}
+.kapt-search input[data-slot=input]:focus-visible {outline:none;box-shadow:none}
+:is(main,dialog,[role=dialog]) :is(input,textarea,select,[data-slot=select-trigger]):is(:user-invalid,[aria-invalid="true"]) {
   border-color: var(--ds-danger); box-shadow: 0 0 0 1px var(--ds-danger);
 }
 @media (max-width: 767px) {
@@ -496,8 +511,22 @@ body,.kapt-shell,.kapt-topbar,.kapt-dock,.kapt-topbar > div > :is(nav,div),.kapt
 }
 .kapt-shell {transition-property:color,background-color,padding-left;transition-duration:200ms}
 .kapt-shell > aside {transition-property:color,background-color,width;transition-duration:200ms}
-.kapt-card {border-radius:var(--ds-rcard);box-shadow:0 3px 16px rgb(0 0 0/.03)}
-.kapt-pad {padding:clamp(16px,1.5vw,24px)}
+.kapt-card, .kapt-tiles {
+  border-radius:var(--ds-rcard);
+  box-shadow:0 2px 12px rgb(0 0 0 / .035);
+}
+.kapt-panel {
+  border-radius:var(--ds-rpanel);
+  background-color:var(--ds-panel);
+}
+button.kapt-card:enabled:hover {box-shadow:0 4px 16px rgb(0 0 0 / .08)}
+.kapt-pad {padding:var(--ds-s16)}
+@media (min-width:1024px) {
+  .kapt-pad {padding:var(--ds-s24)}
+}
+.kapt-heading {gap:var(--ds-s8) var(--ds-s16);margin-bottom:var(--ds-s16)}
+.kapt-heading > :first-child {flex:1 1 14rem;min-width:0}
+.kapt-heading > :last-child:not(:first-child) {display:flex;flex-wrap:wrap;gap:var(--ds-s8)}
 .kapt-track {background:repeating-linear-gradient(120deg,var(--secondary) 0 3px,var(--border) 3px 5px)}
 .kapt-track > div {border-radius:var(--ds-rpill)}
 .kapt-shell main h1 {
@@ -543,13 +572,14 @@ body,.kapt-shell,.kapt-topbar,.kapt-dock,.kapt-topbar > div > :is(nav,div),.kapt
 @media(max-width:767px){
   .kapt-shell .kapt-tiles {padding:8px}
 }
-.kapt-card .kapt-card {border-radius:var(--ds-rpanel)}
 :is(button,a,input,textarea,select,summary,[tabindex]):focus-visible:not([tabindex="-1"]) {
   outline:2px solid var(--ring);outline-offset:2px;box-shadow:none;
 }
 [data-slot=button]:disabled:not([aria-busy=true]) {opacity:.4;pointer-events:none}
 [data-slot=button]:not([data-variant=plain]) {border-radius:var(--ds-rpill)}
-[data-variant=secondary]:enabled:hover{background:var(--ds-hover)}
+[data-slot=button][data-variant=secondary]:enabled:hover {background:var(--ds-hover)}
+[data-slot=button][aria-busy=true] {cursor:wait}
+[data-slot=button]:disabled {translate:none;filter:none}
 [data-slot=button],button {transition:background-color var(--ui-fast),color var(--ui-fast),filter var(--ui-fast),translate var(--ui-fast),scale var(--ui-press)}
 :is(nav button,[role=tab],[aria-pressed]) {transition-duration:200ms}
 @media(hover:hover) {
@@ -569,7 +599,7 @@ body,.kapt-shell,.kapt-topbar,.kapt-dock,.kapt-topbar > div > :is(nav,div),.kapt
 .kapt-featured :is(.text-foreground,.text-subtle,.text-muted-foreground){color:inherit}
 
 .kapt-featured button:hover {color:var(--ds-ink)}
-.kapt-card .grid:has(> .kapt-card) {gap:var(--spacing-4)}
+.kapt-shell main .grid:has(> .kapt-card) {gap:var(--ds-s16)}
 .kapt-topbar nav button {border-radius:var(--ds-rpill)}
 
 .kapt-mark {background:var(--ds-featured)}
