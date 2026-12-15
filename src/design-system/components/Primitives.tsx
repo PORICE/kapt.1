@@ -264,7 +264,7 @@ export function SemanticStatus({
 }) {
   const color = {
     success: 'text-success', warning: 'text-warning', danger: 'text-danger',
-    info: 'text-brand', neutral: 'text-muted-foreground',
+    info: 'text-[var(--ds-info)]', neutral: 'text-muted-foreground',
   }[tone];
 
   return (

@@ -161,7 +161,7 @@ export function HatchedFunnelChart({
                 >
                   <span
                     className={`block text-sm leading-snug transition-colors duration-150 ${
-                      isActive ? 'text-brand font-medium' : 'text-subtle group-hover:text-foreground'
+                      isActive ? 'text-[var(--ds-accent)] font-medium' : 'text-subtle group-hover:text-foreground'
                     }`}
                   >
                     <span className="stage-full">{stage.label}</span>
@@ -176,7 +176,7 @@ export function HatchedFunnelChart({
                   </span>
                   <span
                     className={`mt-2 block h-[2px] w-6 rounded-full transition-all duration-150 ${
-                      isActive ? 'bg-brand' : 'bg-transparent group-hover:bg-border'
+                      isActive ? 'bg-[var(--ds-accent)]' : 'bg-transparent group-hover:bg-border'
                     }`}
                     aria-hidden="true"
                   />
@@ -222,7 +222,7 @@ export function HatchedFunnelChart({
                     {isZero ? (
                       <div
                         className={`relative h-[3px] w-full rounded-t-sm transition-colors duration-150 ${
-                          isActive ? 'bg-brand' : 'bg-border group-hover:bg-subtle'
+                          isActive ? 'bg-[var(--ds-accent)]' : 'bg-border group-hover:bg-subtle'
                         }`}
                         aria-hidden="true"
                       />
@@ -246,7 +246,7 @@ export function HatchedFunnelChart({
 
         {/* Clean borderless readout line */}
         <p id={detailId} aria-live="polite" className="mt-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <span className="inline-block w-2 h-2 rounded-full bg-brand shrink-0" aria-hidden="true" />
+          <span className="inline-block w-2 h-2 rounded-full bg-[var(--ds-accent)] shrink-0" aria-hidden="true" />
           <span className="font-semibold text-foreground">{activeStage.label}</span>
           <span className="text-border" aria-hidden="true">·</span>
           <span className="tabular-nums">{activeStage.metricDetail}</span>
@@ -405,7 +405,7 @@ export function DotMatrixActivityChart({
 }) {
   const [activeLabel, setActiveLabel] = useState<string | null>(null);
   const maxDots = 6;
-  const activeColor = accent === 'emerald' ? 'bg-success' : 'bg-brand';
+  const activeColor = accent === 'emerald' ? 'bg-success' : 'bg-[var(--ds-accent)]';
   const softColor = 'bg-muted-foreground/55';
   const midColor = 'bg-muted-foreground/80';
 
