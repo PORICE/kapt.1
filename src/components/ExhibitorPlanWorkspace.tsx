@@ -684,6 +684,19 @@ export function ExhibitorPlanWorkspace({
                     {activeProject ? activeProject.partnerName : `${formatPlural(workspaceBriefs.length, 'brief')} active`}
                   </div>
                 </SurfaceCard>
+
+                <SurfaceCard padding="p-4">
+                  <div className="flex items-center justify-between -my-2 -mr-2">
+                    <span className="text-sm text-muted-foreground">Leads</span>
+                    {follow('leads', 'leads')}
+                  </div>
+                  <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
+                    {formatNumber(leads.length)}
+                  </div>
+                  <div className="text-sm text-subtle mt-1 tabular-nums">
+                    {formatNumber(hotLeadsCount)} hot
+                  </div>
+                </SurfaceCard>
               </div>
 
               <SurfaceCard className="flex-1 flex flex-col justify-between space-y-4">
