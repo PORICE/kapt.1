@@ -1,3 +1,5 @@
+import { ValidatedForm, FormField } from './ValidatedForm'
+import { DashboardHeader, pagePurpose } from '@/design-system/components/DashboardHeader'
 import {defaultExhibitionColor} from '../design-system/tokens'
 import {useDraft} from './useDraft'
 import {useSearchSource} from '@/components/WorkspaceSearch'
@@ -311,7 +313,7 @@ export function OrganiserOperationsPanel({
   if (!user) return null;
   const orgName = profile?.organisationName || exhibitions[0]?.organiserName || 'Organiser workspace';
 
-  if (loadError) return <LoadFailure error={loadError} retry={loadOperations} />
+  if (loadError) return <LoadFailure operation="organiser records" error={loadError} retry={loadOperations} />
   if (exhibitions.length === 0) {
     return (
       <SurfaceCard className="py-6 text-center space-y-2">
@@ -322,7 +324,7 @@ export function OrganiserOperationsPanel({
           Create your first exhibition to see the invitations, licences and announcements workspace.
         </p>
         <div className="flex justify-center">
-          <Button variant="primary" size="sm" data-magnetic="" onClick={onNewExhibition}>
+          <Button variant="primary" size="sm" data-magnetic="" data-create="" onClick={onNewExhibition}>
             <Plus className="w-4 h-4" />
             New exhibition
           </Button>
@@ -467,6 +469,7 @@ export function OrganiserOperationsPanel({
   const totalQrScans = engagementStats.reduce((s, st) => s + st.qrScansCount, 0);
   const topStands = engagementStats.slice(0, 4);
 
+  const showInvitePanel = invitePanelOverride ?? (!loading && invitations.length === 0);
   const tabHeading =
     activeTab === 'overview'
       ? 'Overview'
@@ -484,15 +487,31 @@ export function OrganiserOperationsPanel({
 
   return (
     <div className="space-y-6">
-      {/* Dashboard Page Title */}
-      <div>
-        <p className="text-sm text-muted-foreground">
-          {orgName} · Organiser Portal
-        </p>
-        <h1 className="font-display text-3xl font-semibold tracking-[-0.025em] text-foreground mt-1">
-          {tabHeading}
-        </h1>
-      </div>
+      <DashboardHeader title={tabHeading} purpose={pagePurpose.organiser[activeTab]} context={orgName} selection={selectedEx?.name}>
+        {activeTab === 'exhibitions' && (
+          <Button variant="primary" size="sm" onClick={onNewExhibition}><Plus />New exhibition</Button>
+        )}
+        {activeTab === 'invitations' && invitations.length > 0 && (
+          <Button variant={showInvitePanel ? 'secondary' : 'primary'} data-create="" size="sm" aria-expanded={showInvitePanel}
+            onClick={() => setInvitePanelOverride(!showInvitePanel)}>
+            <Plus data-open={showInvitePanel} className="kapt-plus" />
+            {showInvitePanel ? 'Close invite form' : 'Invite exhibitor'}
+          </Button>
+        )}
+        {activeTab === 'licences' && (
+          <Button variant={showBatchForm ? 'secondary' : 'primary'} data-create="" size="sm" aria-expanded={showBatchForm}
+            onClick={() => setShowBatchForm(v => !v)}>
+            <CreditCard />{showBatchForm ? 'Close order' : 'Order licence batch'}
+          </Button>
+        )}
+        {activeTab === 'announcements' && (
+          <Button variant={showAnnouncementForm ? 'secondary' : 'primary'} data-create="" size="sm" aria-expanded={showAnnouncementForm}
+            onClick={() => setShowAnnouncementForm(v => !v)}>
+            <Plus data-open={showAnnouncementForm} className="kapt-plus" />
+            {showAnnouncementForm ? 'Close' : 'New announcement'}
+          </Button>
+        )}
+      </DashboardHeader>
 
       {feedback && (
         <div className="p-4 rounded-lg bg-success-soft border border-success-soft text-sm text-success flex items-center gap-2">
@@ -886,7 +905,6 @@ export function OrganiserOperationsPanel({
 
       {/* TAB 1: Invitations & CSV Import */}
       {activeTab === 'invitations' && (() => {
-        const showInvitePanel = invitePanelOverride ?? (!loading && invitations.length === 0);
         return (
           <div className="space-y-6">
             {showInvitePanel && (
@@ -904,11 +922,6 @@ export function OrganiserOperationsPanel({
                           { value: 'csv', label: 'CSV import' },
                         ]}
                       />
-                      {invitations.length > 0 && (
-                        <Button variant="ghost" size="sm" onClick={() => setInvitePanelOverride(false)}>
-                          Close
-                        </Button>
-                      )}
                     </div>
                   }
                 />
@@ -955,13 +968,10 @@ export function OrganiserOperationsPanel({
                     </div>
                   </div>
                 ) : (
-                  <form onSubmit={handleSendSingleInvite} className="space-y-4">
+                  <ValidatedForm onSubmit={handleSendSingleInvite} className="max-w-2xl space-y-4">
                     {inviteDraft.notice()}
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                      <div>
-                        <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="inv-comp">
-                          Exhibiting company
-                        </label>
+                    <div className="grid grid-cols-1 gap-4">
+                      <FormField label="Exhibiting company">
                         <Input
                           id="inv-comp"
                           required
@@ -971,11 +981,8 @@ export function OrganiserOperationsPanel({
                           placeholder="Global Aviation Ltd"
                           className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="inv-cname">
-                          Contact person
-                        </label>
+                      </FormField>
+                      <FormField label="Contact person">
                         <Input
                           id="inv-cname"
                           required
@@ -984,11 +991,8 @@ export function OrganiserOperationsPanel({
                           placeholder="James Morgan"
                           className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="inv-email">
-                          Business email
-                        </label>
+                      </FormField>
+                      <FormField label="Business email" hint="Use the address the exhibitor signs in with.">
                         <Input
                           id="inv-email"
                           type="email"
@@ -998,11 +1002,8 @@ export function OrganiserOperationsPanel({
                           placeholder="exhibitor@company.com"
                           className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="inv-stand">
-                          Stand number
-                        </label>
+                      </FormField>
+                      <FormField label="Stand number" hint="Optional. Leave blank if the stand has not been assigned.">
                         <Input
                           id="inv-stand"
                           value={standNumber}
@@ -1010,7 +1011,7 @@ export function OrganiserOperationsPanel({
                           placeholder="Stand B12"
                           className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
-                      </div>
+                      </FormField>
                     </div>
                     <div className="flex justify-end">
                       <Button type="submit" disabled={loading} loading={sending} variant="primary" size="sm">
@@ -1018,7 +1019,7 @@ export function OrganiserOperationsPanel({
                         Record invitation
                       </Button>
                     </div>
-                  </form>
+                  </ValidatedForm>
                 )}
               </SurfaceCard>
             )}
@@ -1027,18 +1028,6 @@ export function OrganiserOperationsPanel({
               <CardHeader
                 title="Recorded invitations & activation tracking"
                 subtitle={`${formatNumber(availableLicences)} of ${formatNumber(totalPurchased)} licences remaining · Log reminders for pending workspaces.`}
-                action={
-                  invitations.length > 0 ? (
-                    <Button
-                      variant={showInvitePanel ? 'secondary' : 'primary'}
-                      size="sm"
-                      onClick={() => setInvitePanelOverride(!showInvitePanel)}
-                    >
-                      <Plus data-open={showInvitePanel} className="kapt-plus w-3.5 h-3.5" />
-                      {showInvitePanel ? 'Close invite form' : 'Invite exhibitor'}
-                    </Button>
-                  ) : undefined
-                }
               />
               {loading ? (
                 <ListSkeleton rows={4} label="Loading invitations…" />
@@ -1049,27 +1038,27 @@ export function OrganiserOperationsPanel({
                   description="Add an individual exhibitor or CSV batch above to start tracking activations."
                 />
               ) : (
-                <RecordList label="invitations" rows={invitations} name={r=>[r.companyName,r.contactEmail,r.standNumber].join(' ')} status={r=>r.status}>
-                {visible=><div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
+                <RecordList preset={{label:"Awaiting acceptance",status:"sent"}} label="invitations" rows={invitations} name={r=>[r.companyName,r.contactEmail,r.standNumber].join(' ')} status={r=>r.status}>
+                {visible=><div className="kapt-table max-h-[70dvh] overflow-auto" tabIndex={0} role="region" aria-label="Table results">
+                  <table role="table" className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-border text-sm font-medium text-muted-foreground">
-                        <th className="py-2 pr-4">Company</th>
-                        <th className="py-2 px-4">Stand</th>
-                        <th className="py-2 px-4">Status</th>
-                        <th className="py-2 pl-4 text-right">Action</th>
+                      <tr role="row" className="border-b border-border text-sm font-medium text-muted-foreground">
+                        <th role="columnheader" scope="col" className="py-2 pr-4">Company</th>
+                        <th role="columnheader" scope="col" className="py-2 px-4">Stand</th>
+                        <th role="columnheader" scope="col" className="py-2 px-4">Status</th>
+                        <th role="columnheader" scope="col" className="py-2 pl-4 text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-secondary text-sm">
                       {visible.map((inv) => (
                         <MovingRow as="tr" key={inv.id}>
-                          <tr className="h-[46px]">
-                            <td className="py-2 pr-4">
+                          <tr role="row" className="h-[46px]">
+                            <td role="cell" data-field="Company" className="py-2 pr-4">
                               <div className="font-medium text-foreground">{inv.companyName}</div>
                               <div className="text-sm text-subtle">{inv.contactEmail}</div>
                             </td>
-                            <td className="py-2 px-4 text-muted-foreground">{inv.standNumber || 'TBD'}</td>
-                            <td className="py-2 px-4">
+                            <td role="cell" data-field="Stand" className="py-2 px-4 text-muted-foreground">{inv.standNumber || 'TBD'}</td>
+                            <td role="cell" data-field="Status" className="py-2 px-4">
                               <SemanticStatus
                                 tone={inv.status === 'accepted' ? 'success' : 'warning'}
                                 label={
@@ -1079,7 +1068,7 @@ export function OrganiserOperationsPanel({
                                 }
                               />
                             </td>
-                            <td className="py-2 pl-4 text-right">
+                            <td role="cell" data-field="Action" className="py-2 pl-4 text-right">
                               {inv.status === 'sent' && (
                                 <Button
                                   variant="secondary"
@@ -1178,59 +1167,41 @@ export function OrganiserOperationsPanel({
             <CardHeader
               title="Licence batches & invoices"
               subtitle="All outstanding invoices must be settled 1 day before the exhibition opens."
-              action={
-                <Button
-                  variant={showBatchForm ? 'secondary' : 'primary'}
-                  size="sm"
-                  onClick={() => setShowBatchForm((v) => !v)}
-                >
-                  <CreditCard className="w-3.5 h-3.5" />
-                  {showBatchForm ? 'Close order' : 'Order licence batch'}
-                </Button>
-              }
             />
             {batchHistory.length === 0 ? (
               <EmptyState
                 icon={<CreditCard className="w-6 h-6" aria-hidden="true" />}
                 title="No licence batches yet"
                 description="No licence batches purchased yet. Select Order licence batch to issue an invoice."
-                action={
-                  !showBatchForm ? (
-                    <Button type="button" variant="secondary" size="sm" onClick={() => setShowBatchForm(true)}>
-                      <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
-                      Order licence batch
-                    </Button>
-                  ) : undefined
-                }
               />
             ) : (
-              <RecordList label="licence batches" rows={batchHistory} name={r=>r.invoiceNumber} status={r=>r.paymentStatus}>
-              {visible=><div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+              <RecordList preset={{label:"Overdue invoices",status:"Overdue"}} label="licence batches" rows={batchHistory} name={r=>r.invoiceNumber} status={r=>r.paymentStatus}>
+              {visible=><div className="kapt-table max-h-[70dvh] overflow-auto" tabIndex={0} role="region" aria-label="Table results">
+                <table role="table" className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-border text-sm font-medium text-muted-foreground">
-                      <th className="py-2 pr-4">Invoice</th>
-                      <th className="py-2 px-4">Licences</th>
-                      <th className="py-2 px-4">Deadline</th>
-                      <th className="py-2 px-4">Status</th>
-                      <th className="py-2 pl-4 text-right">KAPT Payable</th>
+                    <tr role="row" className="border-b border-border text-sm font-medium text-muted-foreground">
+                      <th role="columnheader" scope="col" className="py-2 pr-4">Invoice</th>
+                      <th role="columnheader" scope="col" className="py-2 px-4">Licences</th>
+                      <th role="columnheader" scope="col" className="py-2 px-4">Deadline</th>
+                      <th role="columnheader" scope="col" className="py-2 px-4">Status</th>
+                      <th role="columnheader" scope="col" className="py-2 pl-4 text-right">KAPT Payable</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-secondary text-sm">
                     {visible.map((b) => (
                       <MovingRow as="tr" key={b.id}>
-                        <tr className="h-[46px]">
-                          <td className="py-2 pr-4">
+                        <tr role="row" className="h-[46px]">
+                          <td role="cell" data-field="Invoice" className="py-2 pr-4">
                             <div className="font-mono font-medium text-foreground">{b.invoiceNumber}</div>
                             <div className="text-sm text-subtle">{b.exhibitionName}</div>
                           </td>
-                          <td className="py-2 px-4 tabular-nums text-muted-foreground">
+                          <td role="cell" data-field="Licences" className="py-2 px-4 tabular-nums text-muted-foreground">
                             {formatNumber(b.assignedCount)} / {formatNumber(b.licenceQuantity)}
                           </td>
-                          <td className="py-2 px-4 font-mono text-sm text-muted-foreground tabular-nums">
+                          <td role="cell" data-field="Deadline" className="py-2 px-4 font-mono text-sm text-muted-foreground tabular-nums">
                             {formatDate(b.paymentDeadline)}
                           </td>
-                          <td className="py-2 px-4">
+                          <td role="cell" data-field="Status" className="py-2 px-4">
                             <SemanticStatus
                               tone={
                                 b.paymentStatus === 'Paid'
@@ -1242,7 +1213,7 @@ export function OrganiserOperationsPanel({
                               label={b.paymentStatus}
                             />
                           </td>
-                          <td className="py-2 pl-4 text-right font-mono font-semibold text-foreground tabular-nums">
+                          <td role="cell" data-field="KAPT Payable" className="py-2 pl-4 text-right font-mono font-semibold text-foreground tabular-nums">
                             {formatMoney(b.kaptShareAmount)}
                           </td>
                         </tr>
@@ -1407,12 +1378,9 @@ export function OrganiserOperationsPanel({
                   </Button>
                 }
               />
-              <form data-reveal="" onSubmit={handlePublishAnnouncement} className="space-y-4">
+              <ValidatedForm data-reveal="" onSubmit={handlePublishAnnouncement} className="max-w-2xl space-y-4">
                 {announcementDraft.notice()}
-                <div>
-                  <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="ann-title">
-                    Headline
-                  </label>
+                <FormField label="Headline">
                   <Input
                     id="ann-title"
                     required
@@ -1422,11 +1390,8 @@ export function OrganiserOperationsPanel({
                     placeholder="Build-up pass collection schedule"
                     className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="ann-body">
-                    Message
-                  </label>
+                </FormField>
+                <FormField label="Message" hint="Include the date, location and any action exhibitors should take.">
                   <Textarea
                     id="ann-body"
                     rows={3}
@@ -1437,14 +1402,14 @@ export function OrganiserOperationsPanel({
                     placeholder="Loading bay slots open 48 hours prior to opening..."
                     className="w-full p-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
-                </div>
+                </FormField>
                 <div className="flex justify-end">
                   <Button type="submit" variant="primary" size="sm">
                     <Megaphone className="w-3.5 h-3.5" />
                     Publish announcement
                   </Button>
                 </div>
-              </form>
+              </ValidatedForm>
             </SurfaceCard>
           )}
 
@@ -1452,30 +1417,12 @@ export function OrganiserOperationsPanel({
             <CardHeader
               title="Published announcements"
               subtitle="Displayed inside every linked exhibitor workspace."
-              action={
-                <Button
-                  variant={showAnnouncementForm ? 'secondary' : 'primary'}
-                  size="sm"
-                  onClick={() => setShowAnnouncementForm((v) => !v)}
-                >
-                  <Plus data-open={showAnnouncementForm} className="kapt-plus w-3.5 h-3.5" />
-                  {showAnnouncementForm ? 'Close' : 'New announcement'}
-                </Button>
-              }
             />
             {announcements.length === 0 ? (
               <EmptyState
                 icon={<Megaphone className="w-6 h-6" aria-hidden="true" />}
                 title="No announcements published"
                 description="No announcements published for this exhibition yet. Post logistics or deadline updates for exhibitors."
-                action={
-                  !showAnnouncementForm ? (
-                    <Button type="button" variant="secondary" size="sm" onClick={() => setShowAnnouncementForm(true)}>
-                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                      New announcement
-                    </Button>
-                  ) : undefined
-                }
               />
             ) : (
               <div className="divide-y divide-secondary">
@@ -1608,36 +1555,36 @@ export function OrganiserOperationsPanel({
                   title="Stand performance"
                   subtitle="Non-PII interaction counts across participating exhibitors in this exhibition."
                 />
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
+                <div className="kapt-table overflow-auto max-h-[70dvh]" tabIndex={0} role="region" aria-label="Table results">
+                  <table role="table" className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-border text-sm font-medium text-muted-foreground">
-                        <th className="py-2 pr-4">Stand</th>
-                        <th className="py-2 px-4">Exhibitor</th>
-                        <th className="py-2 px-4 text-right">Unique visitors</th>
-                        <th className="py-2 px-4 text-right">QR scans</th>
-                        <th className="py-2 px-4 text-right">Appointments</th>
-                        <th className="py-2 pl-4 text-right">Total interactions</th>
+                      <tr role="row" className="border-b border-border text-sm font-medium text-muted-foreground">
+                        <th role="columnheader" scope="col" className="py-2 pr-4">Stand</th>
+                        <th role="columnheader" scope="col" className="py-2 px-4">Exhibitor</th>
+                        <th role="columnheader" scope="col" className="py-2 px-4 text-right">Unique visitors</th>
+                        <th role="columnheader" scope="col" className="py-2 px-4 text-right">QR scans</th>
+                        <th role="columnheader" scope="col" className="py-2 px-4 text-right">Appointments</th>
+                        <th role="columnheader" scope="col" className="py-2 pl-4 text-right">Total interactions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-secondary text-sm">
                       {engagementStats.map((st) => (
                         <MovingRow as="tr" key={st.id}>
-                          <tr className="h-[46px]">
-                            <td className="py-2 pr-4 font-mono font-semibold text-foreground">
+                          <tr role="row" className="h-[46px]">
+                            <td role="cell" data-field="Stand" className="py-2 pr-4 font-mono font-semibold text-foreground">
                               {st.standNumber}
                             </td>
-                            <td className="py-2 px-4 font-medium text-foreground">{st.companyName}</td>
-                            <td className="py-2 px-4 text-right font-mono tabular-nums text-muted-foreground">
+                            <td role="cell" data-field="Exhibitor" className="py-2 px-4 font-medium text-foreground">{st.companyName}</td>
+                            <td role="cell" data-field="Unique visitors" className="py-2 px-4 text-right font-mono tabular-nums text-muted-foreground">
                               {formatNumber(st.uniqueVisitorsCount)}
                             </td>
-                            <td className="py-2 px-4 text-right font-mono tabular-nums text-muted-foreground">
+                            <td role="cell" data-field="QR scans" className="py-2 px-4 text-right font-mono tabular-nums text-muted-foreground">
                               {formatNumber(st.qrScansCount)}
                             </td>
-                            <td className="py-2 px-4 text-right font-mono tabular-nums text-muted-foreground">
+                            <td role="cell" data-field="Appointments" className="py-2 px-4 text-right font-mono tabular-nums text-muted-foreground">
                               {formatNumber(st.appointmentsCount)}
                             </td>
-                            <td className="py-2 pl-4 text-right font-mono font-semibold tabular-nums text-foreground">
+                            <td role="cell" data-field="Total interactions" className="py-2 pl-4 text-right font-mono font-semibold tabular-nums text-foreground">
                               {formatNumber(st.interactionsCount)}
                             </td>
                           </tr>

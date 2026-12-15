@@ -1,3 +1,5 @@
+import {trackSync} from './pendingSync'
+import { DashboardHeader, pagePurpose } from '@/design-system/components/DashboardHeader'
 import {MorphIcon} from './motion/MorphIcon'
 import {useSearchSource} from './WorkspaceSearch'
 import {ArrowUpRight} from 'lucide-react'
@@ -175,6 +177,7 @@ export function ExhibitorPlanWorkspace({
   useSearchSource(()=>[
     {label:'Join exhibition',run:onOpenJoinExhibition},
     ...allWorkspaces.map(w=>({label:'Switch workspace · '+w.exhibitionName+' · '+w.standNumber,run:()=>onSelectWorkspace(w.id)})),
+    ...workspaceQuotes.map(q=>({label:'Quotes · '+q.partnerName+' · '+q.status,run:()=>onTabChange('builders')})),
     ...tasks.map(t=>({label:'Checklist · '+t.title,run:()=>onTabChange('tasks')})),
     ...leads.map(l=>({label:'Leads · '+l.fullName+' · '+l.company,run:()=>onTabChange('leads')})),
     ...appointments.map(apt=>({label:'Connect · '+apt.visitorName+' · '+apt.slotDate,run:()=>onTabChange('connect')}))
@@ -445,7 +448,8 @@ export function ExhibitorPlanWorkspace({
     );
     show(!t.completed);
     try {
-      setReadiness(await toggleWorkspaceTask(workspace.id, t, tasks));
+      setReadiness(await trackSync(toggleWorkspaceTask(workspace.id, t, tasks)));
+      notify.success(t.completed ? 'Task reopened' : 'Task completed', t.title)
     } catch (err) {
       show(t.completed);
       notify.error(getErrorMessage(err));
@@ -586,37 +590,20 @@ export function ExhibitorPlanWorkspace({
 
   return (
     <div className="space-y-6">
-      {/* Compact Workspace Switcher & Context Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <div className="text-sm text-muted-foreground">
-            {activeTab === 'exclusives' ? workspace.exhibitionName : workspace.companyName} · Stand {workspace.standNumber || 'TBD'} ·{' '}
-            {workspace.accessSource === 'organiser_invited' ? 'Organiser invited' : 'Direct access'}
-          </div>
-          <h1 className="font-display text-3xl sm:text-3xl font-semibold tracking-[-0.025em] text-foreground mt-1">
-            {activeTab === 'exclusives' ? 'Exclusives' : activeTab === 'overview'
-              ? workspace.exhibitionName
-              : `${workspace.exhibitionName} — ${
-                  activeTab === 'tasks'
-                    ? 'Checklist'
-                    : activeTab === 'budget'
-                    ? 'Budget'
-                    : activeTab === 'builders'
-                    ? 'Stand Builders'
-                    : activeTab === 'connect'
-                    ? 'Connect & QR'
-                    : activeTab === 'leads'
-                    ? 'Leads'
-                    : activeTab === 'reports'
-                    ? 'Reports & ROI'
-                    : activeTab === 'team'
-                    ? 'Team'
-                    : 'Documents'
-                }`}
-          </h1>
-        </div>
-
-      </div>
+      <DashboardHeader
+        title={{overview: 'Overview', tasks: 'Checklist', budget: 'Budget', exclusives: 'Exclusives',
+          builders: 'Stand builders', connect: 'Connect & QR', leads: 'Leads', reports: 'Reports & ROI',
+          team: 'Team', documents: 'Documents'}[activeTab]}
+        purpose={pagePurpose.exhibitor[activeTab]}
+        selection={[workspace.exhibitionName, 'Stand ' + (workspace.standNumber || 'TBD')].join(' · ')}
+        context={[workspace.companyName, workspace.accessSource === 'organiser_invited' ? 'Organiser invited' : 'Direct access'].join(' · ')}
+      >
+        {activeTab === 'overview' && !lifecycleWindow.isReadOnly && (
+          <Button variant="primary" size="sm" onClick={() => onTabChange('tasks')}>
+            Open checklist <ArrowRight />
+          </Button>
+        )}
+      </DashboardHeader>
 
       {/* Read-Only Expiration Archive Banner (§16.5) */}
       {lifecycleWindow.isReadOnly && (
@@ -651,7 +638,7 @@ export function ExhibitorPlanWorkspace({
         </SurfaceCard>
       )}
 
-      {loadError ? <LoadFailure error={loadError} retry={loadAll} /> : loading ? (
+      {loadError ? <LoadFailure operation="exhibitor records" error={loadError} retry={loadAll} /> : loading ? (
         <WorkspaceSkeleton label="Loading exhibition dashboard…" />
       ) : activeTab === 'overview' ? (
         <div className="space-y-6">
@@ -820,15 +807,7 @@ export function ExhibitorPlanWorkspace({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             <div className="lg:col-span-7 space-y-4">
             <SurfaceCard className="space-y-4">
-              <CardHeader
-                title="Preparation milestones"
-                action={
-                  <Button variant="secondary" size="sm" onClick={() => onTabChange('tasks')}>
-                    Open checklist
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Button>
-                }
-              />
+              <CardHeader title="Preparation milestones" />
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2 text-sm">
@@ -932,7 +911,7 @@ export function ExhibitorPlanWorkspace({
                 value={taskTitle}
                 onChange={(e) => setTaskTitle(e.target.value)}
                 placeholder="Add preparation task..."
-                aria-label="Task title"
+                data-create="" aria-label="Task title"
                 className="sm:col-span-5 h-10 px-4 rounded-lg border border-border bg-background text-sm"
               />
               <Input
@@ -1222,26 +1201,26 @@ export function ExhibitorPlanWorkspace({
                 description="Log exhibition space fees, travel, or contractor commitments above."
               />
             ) : (
-              <div key="filled" className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+              <div key="filled" className="kapt-table overflow-auto max-h-[70dvh]" tabIndex={0} role="region" aria-label="Table results">
+                <table role="table" className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-border text-sm font-medium text-muted-foreground">
-                      <th className="py-2 pr-4">Item</th>
-                      <th className="py-2 px-4">Category</th>
-                      <th className="py-2 px-4 text-right">Committed</th>
-                      <th className="py-2 pl-4 text-right">Remove</th>
+                    <tr role="row" className="border-b border-border text-sm font-medium text-muted-foreground">
+                      <th role="columnheader" scope="col" className="py-2 pr-4">Item</th>
+                      <th role="columnheader" scope="col" className="py-2 px-4">Category</th>
+                      <th role="columnheader" scope="col" className="py-2 px-4 text-right">Committed</th>
+                      <th role="columnheader" scope="col" className="py-2 pl-4 text-right">Remove</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-secondary text-sm">
                     <AnimatePresence propagate initial={false}>{expenses.map((ex) => (
                       <MovingRow as="tr" key={ex.id}>
-                        <tr className="h-[44px]">
-                          <td className="py-2 pr-4 font-medium text-foreground">{ex.title}</td>
-                          <td className="py-2 px-4 text-muted-foreground">{ex.category}</td>
-                          <td className="py-2 px-4 text-right font-mono text-foreground tabular-nums">
+                        <tr role="row" className="h-[44px]">
+                          <td role="cell" data-field="Item" className="py-2 pr-4 font-medium text-foreground">{ex.title}</td>
+                          <td role="cell" data-field="Category" className="py-2 px-4 text-muted-foreground">{ex.category}</td>
+                          <td role="cell" data-field="Committed" className="py-2 px-4 text-right font-mono text-foreground tabular-nums">
                             {formatMoney(ex.committedAmount)}
                           </td>
-                          <td className="py-2 pl-4 text-right">
+                          <td role="cell" data-field="Remove" className="py-2 pl-4 text-right">
                             <UiButton variant="ghost" size="icon" aria-label={`Remove expense ${ex.title}`}
                               type="button"
                               onClick={async () => {
@@ -1277,7 +1256,7 @@ export function ExhibitorPlanWorkspace({
               subtitle="Included in your company exhibition licence at no extra cost."
               action={
                 <Button
-                  variant={showInviteForm ? 'secondary' : 'primary'}
+                  data-create={showInviteForm ? undefined : ""} variant={showInviteForm ? 'secondary' : 'primary'}
                   size="sm"
                   onClick={() => setShowInviteForm((v) => !v)}
                 >
@@ -1433,7 +1412,7 @@ export function ExhibitorPlanWorkspace({
               subtitle="Track floorplans, structural drawings, and shipping manifests with organiser sign-offs."
               action={
                 <Button
-                  variant={showAddDocForm ? 'secondary' : 'primary'}
+                  data-create={showAddDocForm ? undefined : ""} variant={showAddDocForm ? 'secondary' : 'primary'}
                   size="sm"
                   onClick={() => setShowAddDocForm((v) => !v)}
                 >

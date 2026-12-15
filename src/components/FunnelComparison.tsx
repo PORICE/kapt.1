@@ -19,9 +19,9 @@ export default function FunnelComparison({ stages }: {stages: {label:string, val
       </ChartContainer>
       <details className="mt-4 text-sm">
         <summary className="cursor-pointer py-4 font-medium">View exact counts</summary>
-        <table className="w-full text-left"><thead><tr><th>Stage</th><th>Exhibitors</th></tr></thead>
-          <tbody>{data.map(row => <tr key={row.stage}><th scope="row">{row.stage}</th><td>{row.count.toLocaleString('en-GB')}</td></tr>)}</tbody>
-        </table>
+        <div className="kapt-table"><table role="table" className="w-full text-left"><thead><tr><th>Stage</th><th>Exhibitors</th></tr></thead>
+          <tbody>{data.map(row => <tr key={row.stage}><th scope="row">{row.stage}</th><td data-field="Exhibitors">{row.count.toLocaleString('en-GB')}</td></tr>)}</tbody>
+        </table></div>
       </details>
     </figure>
   )

@@ -715,3 +715,60 @@ aside.kapt-dock nav {flex:0 1 auto}
 @container workspace (max-width:400px) {
   .kapt-metrics {grid-template-columns:minmax(0,1fr)}
 }
+
+/* Keep sortable headings visible above stacked mobile records. */
+@media (max-width: 767px) {
+  .kapt-shell main .kapt-table {
+    max-height:none;
+    overflow:visible;
+  }
+  .kapt-shell main .kapt-table :is(table,thead,tbody,tbody tr,td) {
+    display:block;
+    width:100%;
+  }
+  .kapt-shell main .kapt-table thead {
+    position:static;
+    background:var(--ds-panel);
+    border-radius:var(--ds-rpanel);
+  }
+  .kapt-shell main .kapt-table thead tr {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    border:0;
+  }
+  .kapt-shell main .kapt-table th:not(:has(button,input)) {
+    position:absolute;
+    clip-path:inset(50%);
+    width:1px;
+    height:1px;
+    overflow:hidden;
+  }
+  .kapt-shell main .kapt-table tbody tr {
+    margin-top:var(--ds-s12);
+    border:1px solid var(--ds-line);
+    border-radius:var(--ds-rpanel);
+    padding:var(--ds-s8);
+  }
+  .kapt-shell main .kapt-table tbody td {
+    height:auto;
+    padding:var(--ds-s8);
+    border:0;
+    text-align:left;
+    white-space:normal;
+  }
+  .kapt-shell main .kapt-table td[data-field]::before {
+    display:block;
+    content:attr(data-field);
+    font:var(--ds-Header);
+    color:var(--ds-muted);
+    margin-bottom:var(--ds-s4);
+  }
+  .kapt-table input[type=checkbox] {outline-offset:var(--ds-s4)}
+  .kapt-table :is(th,td):has(> input[type=checkbox]) {min-height:44px}
+}
+
+.kapt-shell main .kapt-table[data-density="compact"] tbody td {
+  height:auto;
+  padding-block:var(--ds-s4);
+}

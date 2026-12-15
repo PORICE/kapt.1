@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KAPT · Improvement tracker</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f6f6;color:#201f1b;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1220px;margin:auto;padding:32px 4%}
+header,form,nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header,nav{justify-content:space-between}
+strong{font-size:22px;letter-spacing:-1px}
+strong::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;border-radius:50%;background:#ed592b}
+a{color:inherit;text-underline-offset:4px}
+h1{font-size:clamp(28px,4vw,44px);letter-spacing:-.04em;margin:32px 0 4px}
+p{margin:0;color:#605f5b}
+form{margin:24px 0 12px}
+input,select,button{font:inherit;min-height:44px;border-radius:12px;padding:8px 12px;background:white;border:1px solid #dededc;max-width:100%}
+input{flex:1 1 230px;min-width:0}
+select{flex:1 1 130px;min-width:0}
+button{cursor:pointer;border-radius:30px;background:#201f1b;color:white;padding-inline:18px}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #ed592b;outline-offset:2px}
+section{background:white;border-radius:20px;margin:16px 0;padding:0 20px}
+article{display:grid;grid-template-columns:100px minmax(0,1fr) 110px;gap:16px;padding:16px 0;align-items:center}
+article+article{border-top:1px solid #eee}
+article a{font:600 13px monospace}
+small{display:block;color:#605f5b;margin-bottom:4px}
+span{background:#f6f6f6;border-radius:24px;padding:5px 10px;justify-self:end;font-size:13px}
+[data-status="Verified"]{background:#eaf9ef;color:#197b4b}
+[data-status="Blocked"]{background:#fdeeef;color:#a13a40}
+[data-status="Implemented"],[data-status="In progress"]{background:#fff4d8;color:#76450b}
+@media(max-width:700px){article{grid-template-columns:1fr auto;gap:8px}article div{grid-row:2;grid-column:1/-1}select{flex-basis:45%}}
+</style>
+</head>
+<body>
+<main>
+<header><strong>kapt.</strong><a href="./IMPROVEMENTS.md">Tracker source ↗</a></header>
+<h1>Improvement tracker</h1>
+<p id="progress">Loading the inventory…</p>
+<form id="filters" role="search">
+<input type="search" aria-label="Find an improvement" placeholder="Search by ID, page or change">
+<select aria-label="Area"><option value="">All areas</option></select>
+<select aria-label="Page"><option value="">All pages</option></select>
+<select aria-label="Priority"><option value="">All priorities</option><option>P1</option><option>P2</option><option>P3</option></select>
+<select aria-label="Status"><option value="">All statuses</option></select>
+<button type="reset">Reset</button>
+</form>
+<p role="status" id="count"></p>
+<section id="list"></section>
+<nav aria-label="Results"><button id="prev">← Previous</button><output></output><button id="next">Next →</button></nav>
+</main>
+<script type="module">
+const $ = selector => document.querySelector(selector)
+const form = $('#filters')
+const [query,area,page,priority,status] = form.elements
+const items = []
+let start = 0
+const size = 30
+function options(select,values){
+  select.length = 1
+  for(const value of new Set(values)) select.add(new Option(value,value))
+}
+function pages(){
+  options(page,items.filter(r=>!area.value||r.area===area.value).map(r=>r.page))
+}
+function node(tag,label){
+  const el=document.createElement(tag)
+  el.textContent=label
+  return el
+}
+function show(){
+  const term=query.value.trim().toLowerCase()
+  const matches=items.filter(r=>[area,page,priority,status].every((s,i)=>!s.value||s.value===[r.area,r.page,r.priority,r.status][i]) &&
+    Object.values(r).join(' ').toLowerCase().includes(term))
+  $('#count').textContent=matches.length+' matches'
+  $('#list').replaceChildren()
+  for(const r of matches.slice(start,start+size)){
+    const article=node('article','')
+    const link=node('a',r.id)
+    link.href='#'+r.id
+    const detail=node('div','')
+    detail.append(node('small',[r.area,r.page,r.priority].filter(Boolean).join(' · ')),r.task)
+    if(r.evidence!=='—'||r.date!=='—')detail.append(node('p',r.date+' · '+r.evidence))
+    const badge=node('span',r.status)
+    badge.dataset.status=r.status
+    article.append(link,detail,badge)
+    $('#list').append(article)
+  }
+  $('#prev').disabled=!start
+  $('#next').disabled=start+size>=matches.length
+  $('output').textContent=matches.length?(start+1)+'–'+Math.min(start+size,matches.length)+' of '+matches.length:'No results'
+}
+function reset(){form.reset();pages();query.value=location.hash.slice(1);start=0;show()}
+try{
+  const response=await fetch('./IMPROVEMENTS.md',{cache:'no-store'})
+  if(!response.ok)throw Error()
+  let group,screen,rank
+  for(const line of (await response.text()).split(/\r?\n/)){
+    if(line.startsWith('## '))group=line.slice(3)
+    if(line.startsWith('### ')){
+      const [id,name,p]=line.slice(4).split(' · ')
+      screen=id+' · '+name
+      rank=p||''
+    }
+    if(!/^\| [A-Z]+\d+-\d+ \|/.test(line))continue
+    const [,id,task,state,date,evidence]=line.split('|').map(x=>x.trim())
+    items.push({id,area:group,page:screen,priority:rank,task,status:state,date,evidence})
+  }
+  if(!items.length)throw Error()
+  options(area,items.map(r=>r.area))
+  options(status,items.map(r=>r.status))
+  $('#progress').textContent=items.length.toLocaleString()+' items · '+items.filter(r=>r.status==='Verified').length+' verified · Read-only view of IMPROVEMENTS.md'
+  form.onsubmit=e=>e.preventDefault()
+  form.oninput=e=>{if(e.target===area)pages();start=0;show()}
+  form.querySelector('button').onclick=e=>{e.preventDefault();history.replaceState(null,'',location.pathname);reset()}
+  for(const [selector,delta] of [['#prev',-size],['#next',size]]){
+    $(selector).onclick=()=>{start+=delta;show();form.scrollIntoView()}
+  }
+  window.onhashchange=reset
+  reset()
+}catch{$('#progress').textContent='Could not load IMPROVEMENTS.md. Open this page through the local development server.'}
+</script>
+</body>
+</html>

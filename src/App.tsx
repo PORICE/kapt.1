@@ -1,3 +1,4 @@
+import { ConnectionNotice } from './components/LoadFailure'
 import { Sun, Moon } from 'lucide-react'
 import { light, dark, variables } from './design-system/tokens'
 
@@ -671,6 +672,7 @@ function KaptAppShell() {
         tabIndex={-1}
         className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-8 py-8 outline-none focus:outline-none"
       >
+        <ConnectionNotice />
         <React.Suspense fallback={<WorkspaceSkeleton withHeader label="Loading workspace…" />}>
         {activePage === 'calendar' && (
           <PublicCalendarPage

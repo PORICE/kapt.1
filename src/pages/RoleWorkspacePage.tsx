@@ -256,7 +256,7 @@ export function RoleWorkspacePage({
     }
   }, [user?.uid, effectiveRole, refreshNonce]);
 
-  if (loadError) return <LoadFailure error={loadError} retry={loadWorkspaceData} />
+  if (loadError) return <LoadFailure operation="your workspace" error={loadError} retry={loadWorkspaceData} />
   if (!user) {
     return (
       <SurfaceCard className="max-w-xl mx-auto py-6 text-center space-y-4">
@@ -781,7 +781,9 @@ export function RoleWorkspacePage({
         <SupportCenterPanel
           role={supportRole}
           organisationName={activeOrgName}
-          exhibitionName={supportRole === 'exhibitor' ? activeExhibitorWorkspace?.exhibitionName : exhibitions[0]?.name}
+          page={supportRole==='organiser' ? organiserTab : supportRole==='exhibitor' ? exhibitorTab : partnerTab}
+          exhibitionName={supportRole === 'exhibitor' ? activeExhibitorWorkspace?.exhibitionName :
+            supportRole==='organiser' ? (exhibitions.find(event=>event.id===new URLSearchParams(location.search).get('organiserEvent')) ?? exhibitions[0])?.name : undefined}
           workspaceId={supportRole === 'exhibitor' ? activeExhibitorWorkspace?.id : undefined}
           onClose={onCloseSupport}
         />

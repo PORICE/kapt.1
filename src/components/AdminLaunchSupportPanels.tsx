@@ -96,6 +96,18 @@ export function AdminSupportPanel({
     [filtered, selectedId]
   );
 
+  useEffect(()=>{
+    const select=(event:Event)=>{
+      const id=(event as CustomEvent<string>).detail
+      if(!tickets.some(ticket=>ticket.id===id))return
+      setStatusFilter('All')
+      setPriorityFilter('All')
+      setSelectedId(id)
+    }
+    window.addEventListener('kapt:ticket',select)
+    return ()=>window.removeEventListener('kapt:ticket',select)
+  },[tickets])
+
   // Keep `?ticket=` in the URL in sync; support ticket deep links restore
   // on load; browser back/forward restores which ticket is selected.
   useEffect(() => {

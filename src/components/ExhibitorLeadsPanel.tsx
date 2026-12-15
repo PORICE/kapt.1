@@ -1,3 +1,5 @@
+import {trackSync} from './pendingSync'
+import { ValidatedForm, FormField } from './ValidatedForm'
 import {cleanName, cleanEmail, cleanPhone} from '@/utils/contact'
 import {useDraft} from './useDraft'
 import { MovingRow } from '@/components/motion/MovingRow'
@@ -27,6 +29,7 @@ import {
   LeadRating,
   LeadSource,
   updateWorkspaceLead,
+  saveLeadNotes,
   WorkspaceLead,
 } from '../firebase/phase4Service';
 import {
@@ -311,10 +314,19 @@ export function ExhibitorLeadsPanel({
   const handleUpdateDetail = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedLead) return;
+    const otherChanges=editRating!==selectedLead.rating || editCategory!==(selectedLead.interestCategory ?? '') ||
+      Number(editValue)!==(selectedLead.estimatedValue ?? 0) || editAssignee!==(selectedLead.assignedTo ?? '') ||
+      editFollowUp!==(selectedLead.followUpDate ?? '')
+    if(!navigator.onLine && otherChanges){
+      notify.error('Only notes can sync offline. Reconnect before saving other qualification changes.')
+      return
+    }
     setUpdatingDetail(true);
     setBannerMsg('');
     try {
-      await updateWorkspaceLead({
+      if(!otherChanges){
+        await trackSync(saveLeadNotes(workspace.id,selectedLead.id,editNotes))
+      }else await updateWorkspaceLead({
         workspaceId: workspace.id,
         leadId: selectedLead.id,
         rating: editRating,
@@ -416,7 +428,7 @@ export function ExhibitorLeadsPanel({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search contacts or companies..."
                 aria-label="Search leads"
-                className="h-9 pl-6 pr-4 w-full sm:w-64 rounded-lg border border-border bg-background text-sm"
+                className="h-9 pl-8 pr-4 w-full sm:w-64 rounded-lg border border-border bg-background text-sm"
               />
             </div>
 
@@ -481,6 +493,7 @@ export function ExhibitorLeadsPanel({
             <Button
               variant="primary"
               size="sm"
+              data-create={showAddForm ? undefined : ""}
               onClick={() => {
                 setShowAddForm((v) => !v);
                 setShowCsvForm(false);
@@ -493,73 +506,89 @@ export function ExhibitorLeadsPanel({
         </div>
 
         {showAddForm && (
-          <form data-reveal="" onSubmit={handleCreateManualLead} className="pt-4 border-t border-secondary grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <ValidatedForm data-reveal="" onSubmit={handleCreateManualLead} className="pt-4 border-t border-secondary max-w-2xl grid grid-cols-1 gap-4">
             {leadDraft.notice()}
-            <Input
+            <FormField label="Full name">
+              <Input id="manual-lead-1"
               required
               minLength={2}
               value={manName}
               onChange={(e) => setManName(e.target.value)}
               placeholder="Full name"
-              className="sm:col-span-3 min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
+              className="min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
             />
-            <Input
+            </FormField>
+            <FormField label="Work email">
+              <Input id="manual-lead-2"
               required
               type="email"
               value={manEmail}
               onChange={(e) => setManEmail(e.target.value)}
               placeholder="Work email"
-              className="sm:col-span-3 min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
+              className="min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
             />
-            <Input
+            </FormField>
+            <FormField label="Company">
+              <Input id="manual-lead-3"
               required
               value={manCompany}
               onChange={(e) => setManCompany(e.target.value)}
               placeholder="Company"
-              className="sm:col-span-3 min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
+              className="min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
             />
-            <select
+            </FormField>
+            <FormField label="Lead priority rating">
+              <select id="manual-lead-4"
               aria-label="Lead priority rating"
               value={manRating}
               onChange={(e) => setManRating(e.target.value as LeadRating)}
-              className="sm:col-span-3 min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+              className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
             >
               <option value="Hot">Hot priority</option>
               <option value="Warm">Warm priority</option>
               <option value="Cold">Cold priority</option>
             </select>
+            </FormField>
 
-            <Input
+            <FormField label="Job title">
+              <Input id="manual-lead-5"
               value={manJobTitle}
               onChange={(e) => setManJobTitle(e.target.value)}
               placeholder="Job title"
-              className="sm:col-span-3 min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
+              className="min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
             />
-            <Input
+            </FormField>
+            <FormField label="Interest area">
+              <Input id="manual-lead-6"
               value={manCategory}
               onChange={(e) => setManCategory(e.target.value)}
               placeholder="Interest area"
-              className="sm:col-span-3 min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
+              className="min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
             />
-            <Input
+            </FormField>
+            <FormField label="Estimated value (USD)">
+              <Input id="manual-lead-7"
               type="number"
               min={0}
               value={manValue}
               onChange={(e) => setManValue(e.target.value)}
               placeholder="Est. value ($)"
-              className="sm:col-span-2 min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm"
+              className="min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm"
             />
-            <Input
+            </FormField>
+            <FormField label="Conversation notes">
+              <Input id="manual-lead-8"
               value={manNotes}
               onChange={(e) => setManNotes(e.target.value)}
               placeholder="Conversation notes..."
-              className="sm:col-span-2 min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
+              className="min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
             />
-            <Button type="submit" variant="primary" size="sm" loading={savingLead} className="sm:col-span-2 min-h-11">
+            </FormField>
+            <Button type="submit" variant="primary" size="sm" loading={savingLead} className="justify-self-end min-h-11">
               <UserPlus className="w-3.5 h-3.5" />
               {savingLead ? 'Saving...' : 'Save lead'}
             </Button>
-          </form>
+          </ValidatedForm>
         )}
 
         {showCsvForm && (
@@ -730,12 +759,12 @@ export function ExhibitorLeadsPanel({
                 <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Qualification
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-muted-foreground mb-1">
+                    <label htmlFor="editRating" className="block text-sm font-medium text-foreground mb-1">
                       Rating
                     </label>
-                    <select
+                    <select id="editRating"
                       aria-label="Edit lead rating"
                       value={editRating}
                       onChange={(e) => setEditRating(e.target.value as LeadRating)}
@@ -748,10 +777,10 @@ export function ExhibitorLeadsPanel({
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-muted-foreground mb-1">
+                    <label htmlFor="editValue" className="block text-sm font-medium text-foreground mb-1">
                       Est. deal value ($)
                     </label>
-                    <Input
+                    <Input id="editValue"
                       type="number"
                       min={0}
                       value={editValue}
@@ -762,10 +791,10 @@ export function ExhibitorLeadsPanel({
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-muted-foreground mb-1">
+                  <label htmlFor="editCategory" className="block text-sm font-medium text-foreground mb-1">
                     Interest category
                   </label>
-                  <Input
+                  <Input id="editCategory"
                     value={editCategory}
                     onChange={(e) => setEditCategory(e.target.value)}
                     className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
@@ -777,12 +806,12 @@ export function ExhibitorLeadsPanel({
                 <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Follow-up
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-muted-foreground mb-1">
+                    <label htmlFor="editAssignee" className="block text-sm font-medium text-foreground mb-1">
                       Assigned owner
                     </label>
-                    <Input
+                    <Input id="editAssignee"
                       value={editAssignee}
                       onChange={(e) => setEditAssignee(e.target.value)}
                       className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
@@ -790,10 +819,10 @@ export function ExhibitorLeadsPanel({
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-muted-foreground mb-1">
+                    <label htmlFor="editFollowUp" className="block text-sm font-medium text-foreground mb-1">
                       Follow-up date
                     </label>
-                    <Input
+                    <Input id="editFollowUp"
                       type="date"
                       value={editFollowUp}
                       onChange={(e) => setEditFollowUp(e.target.value)}
@@ -809,6 +838,7 @@ export function ExhibitorLeadsPanel({
                 </div>
                 <Textarea
                   rows={3}
+                  aria-label="Lead notes" maxLength={600} readOnly={updatingDetail}
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
                   className="w-full p-2 rounded-lg border border-border bg-background text-sm"

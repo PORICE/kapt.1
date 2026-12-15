@@ -1,3 +1,4 @@
+import { ValidatedForm, FormField } from './ValidatedForm'
 import {useDraft} from './useDraft'
 import { ListSkeleton } from './Skeletons'
 import { MovingRow } from '@/components/motion/MovingRow'
@@ -271,13 +272,10 @@ export function StandMarketplacePanel({
                   ) : undefined
                 }
               />
-              <form data-reveal="" onSubmit={handleSubmitBrief} className="space-y-4">
+              <ValidatedForm data-reveal="" onSubmit={handleSubmitBrief} className="max-w-2xl space-y-4">
                 {draft.notice()}
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <div>
-                    <label className="mb-2 block text-sm font-medium text-muted-foreground" htmlFor="rfq-dim">
-                      Stand dimensions and configuration
-                    </label>
+                  <FormField label="Stand dimensions and configuration">
                     <Input
                       id="rfq-dim"
                       required
@@ -286,11 +284,8 @@ export function StandMarketplacePanel({
                       placeholder="e.g. 6m x 4m (Corner)"
                       className="h-10 w-full rounded-lg border border-border bg-background px-4 text-sm"
                     />
-                  </div>
-                  <div>
-                    <label className="mb-2 block text-sm font-medium text-muted-foreground" htmlFor="rfq-budget">
-                      Target budget range
-                    </label>
+                  </FormField>
+                  <FormField label="Target budget range" hint="Include the currency and both ends of your budget range.">
                     <Input
                       id="rfq-budget"
                       required
@@ -299,12 +294,9 @@ export function StandMarketplacePanel({
                       placeholder="$5,000 - $8,000"
                       className="h-10 w-full rounded-lg border border-border bg-background px-4 text-sm"
                     />
-                  </div>
+                  </FormField>
                 </div>
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-muted-foreground" htmlFor="rfq-pref">
-                    Design, structural and AV requirements
-                  </label>
+                <FormField label="Design, structural and AV requirements">
                   <Textarea
                     id="rfq-pref"
                     required
@@ -315,14 +307,14 @@ export function StandMarketplacePanel({
                     placeholder="Describe fascia branding, private meeting alcove, storage closet, and lighting..."
                     className="w-full rounded-lg border border-border bg-background p-4 text-sm"
                   />
-                </div>
+                </FormField>
                 <div className="flex justify-end">
                   <Button type="submit" variant="primary" loading={submitting}>
                     <Send className="h-4 w-4" />
                     {submitting ? 'Broadcasting brief...' : 'Publish stand brief'}
                   </Button>
                 </div>
-              </form>
+              </ValidatedForm>
             </SurfaceCard>
           )}
 

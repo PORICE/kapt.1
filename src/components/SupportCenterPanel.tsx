@@ -41,11 +41,13 @@ type SupportView = 'faq' | 'new' | 'tickets';
 
 export function SupportCenterPanel({
   role,
+  page,
   organisationName,
   exhibitionName,
   workspaceId,
   onClose,
 }: {
+  page:string;
   role: 'organiser' | 'exhibitor' | 'partner';
   organisationName: string;
   exhibitionName?: string;
@@ -55,6 +57,11 @@ export function SupportCenterPanel({
   const { user } = useAuth();
   const [view, setView] = useState<SupportView>('faq');
   const [faqQuery, setFaqQuery] = useState('');
+  const browser = navigator.userAgent.match(/Edg|Firefox|Chrome|Safari/g)?.at(-1)
+  const browserName = navigator.userAgent.includes('Edg/') ? 'Edge' : navigator.userAgent.includes('Chrome/') ? 'Chrome' : browser || 'Browser'
+  const context = [role, page, exhibitionName, browserName].filter(Boolean).join(' · ')
+  const [includeContext,setIncludeContext]=useState(true)
+  const contextLine=includeContext ? '\n\n'+context : ''
   const ticketDraft = useDraft('ticket.'+user?.uid+'.'+workspaceId, {category:'Technical' as SupportTicketCategory,priority:'Normal' as SupportTicketPriority,subject:'',description:''})
   const [category, setCategory] = ticketDraft.field('category');
   const [priority, setPriority] = ticketDraft.field('priority');
@@ -128,6 +135,10 @@ export function SupportCenterPanel({
       return;
     }
 
+    if(description.trim().length+contextLine.length>1000){
+      setFormError('Shorten the details or uncheck the page information to fit 1,000 characters.')
+      return
+    }
     setSubmitting(true);
     setFormError(null);
     setSubmittedNotice(null);
@@ -140,7 +151,7 @@ export function SupportCenterPanel({
         category,
         priority,
         subject: subject.trim(),
-        description: description.trim(),
+        description: description.trim()+contextLine,
         exhibitionName,
         workspaceId,
         attachments,
@@ -241,7 +252,7 @@ export function SupportCenterPanel({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <div>
               <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="sup-cat">
                 Category
@@ -305,6 +316,11 @@ export function SupportCenterPanel({
               className="w-full p-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
+
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" checked={includeContext} onChange={event=>setIncludeContext(event.target.checked)} />
+            <span>Include page information<span className="block break-words text-muted-foreground">{context}</span></span>
+          </label>
 
           <SupportAttachmentPicker
             id="sup-attachments"

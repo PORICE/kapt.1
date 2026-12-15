@@ -381,7 +381,7 @@ export function ExhibitorConnectPanel({
     }
   };
 
-  if (loadError) return <LoadFailure error={loadError} retry={loadConnect} />
+  if (loadError) return <LoadFailure operation="Connect meetings and availability" error={loadError} retry={loadConnect} />
   if (loading || !profile) {
     return (
       <SurfaceCard className="py-6 text-center text-sm text-muted-foreground">

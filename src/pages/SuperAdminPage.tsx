@@ -1,3 +1,7 @@
+import { Ellipsis } from 'lucide-react'
+import { Button as TableButton } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DashboardHeader, pagePurpose } from '@/design-system/components/DashboardHeader'
 import {useSearchSource} from '@/components/WorkspaceSearch'
 import { WorkspaceSkeleton } from '@/components/Skeletons'
 import { LoadFailure } from '@/components/LoadFailure'
@@ -95,6 +99,35 @@ import { ensureLegalDocumentsPublished } from '../firebase/legalService';
 import { formatDate, formatDateRange, formatMoney, formatNumber, formatPlural, formatTimestamp, toTimestampMillis } from '../utils/format';
 import { useExportSource } from '../utils/viewExport';
 
+function RecordHistory({logs, type, id}: {logs: AuditLog[]; type: AuditLog['targetType']; id: string}) {
+  const [history, setHistory] = useState<AuditLog[] | null>(null)
+  const [retry, setRetry] = useState(0)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    setFailed(false)
+    listAuditLogsForAdmin({targetId:id, targetType:type}).then(result => {
+      if (!cancelled) setHistory(result)
+    }).catch(() => { if (!cancelled) setFailed(true) })
+    return () => { cancelled = true }
+  }, [id, type, retry, logs])
+  const entries = (history ?? logs).filter(log => log.targetType === type && log.targetId === id)
+    .sort((a,b) => (toTimestampMillis(b.createdAt) ?? 0) - (toTimestampMillis(a.createdAt) ?? 0))
+  return (
+    <section aria-label="Record history">
+      <h3 className="text-sm font-semibold text-foreground">History</h3>
+      {failed ? <div role="alert">Could not load full history. <Button size="sm" variant="secondary" onClick={() => setRetry(n => n+1)}>Retry</Button></div>
+        : !history && <p role="status">Loading history…</p>}
+      <ul className="mt-2 space-y-2 text-sm text-muted-foreground">
+        {entries.map(log => (
+          <li key={log.id}>{formatTimestamp(log.createdAt)} — {log.action} · {log.actorName}</li>
+        ))}
+        {history && !entries.length && <li>No recorded changes yet.</li>}
+      </ul>
+    </section>
+  )
+}
+
 const AUDIT_TARGET_TYPES: AuditLog['targetType'][] = [
   'exhibition',
   'user',
@@ -123,6 +156,12 @@ export type AdminTab =
   | 'support'
   | 'launch'
   | 'audit';
+
+function MailState({status}:{status:NotificationLog['status']}) {
+  // Legacy Delivered entries came from sample logs, without provider receipts.
+  const label=status==='Queued'||status==='Failed'||status==='Sent'||status==='Bounced' ? status : 'Logged'
+  return <SemanticStatus tone={label==='Failed'||label==='Bounced'?'danger':label==='Queued'?'warning':'neutral'} label={label} />
+}
 
 const ALL_EVENT_STATUSES: ExhibitionStatus[] = [
   'Draft',
@@ -337,6 +376,13 @@ export function SuperAdminPage({
 
   useSearchSource(()=>!isSuperAdmin?[]:[
     ...exhibitions.map(e=>({label:'Exhibitions · '+e.name,run:()=>onTabChange('exhibitions')})),
+    ...tickets.map(t=>({label:'Tickets · '+t.subject+' · '+t.status,run:()=>{
+      const url=new URL(location.href)
+      url.searchParams.set('ticket',t.id)
+      history.replaceState(history.state,'',url)
+      if(activeTab==='support') window.dispatchEvent(new CustomEvent('kapt:ticket',{detail:t.id}))
+      else onTabChange('support')
+    }})),
     ...users.map(u=>({label:'Accounts · '+u.displayName+' · '+u.organisationName,run:()=>onTabChange('accounts')})),
     ...batches.map(b=>({label:'Licences · '+b.invoiceNumber,run:()=>onTabChange('billing')})),
     ...commissions.map(b=>({label:'Commissions · '+b.invoiceNumber,run:()=>onTabChange('commissions')}))
@@ -572,18 +618,11 @@ export function SuperAdminPage({
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-sm font-medium text-muted-foreground">
-          KAPT Central Operations · Commercial Billing, Verification & Logistics
-        </p>
-        <h1 className="font-display text-3xl sm:text-3xl font-semibold tracking-[-0.025em] text-foreground mt-1">
-          {tabTitles[activeTab]}
-        </h1>
-      </div>
+      <DashboardHeader title={tabTitles[activeTab]} purpose={pagePurpose.admin[activeTab]} />
 
       {activeTab === 'marketplace' ? (
         <AdminServiceMarketplace />
-      ) : loadError ? <LoadFailure error={loadError} retry={loadAll} /> : loading ? (
+      ) : loadError ? <LoadFailure operation="platform records" error={loadError} retry={loadAll} /> : loading ? (
         <WorkspaceSkeleton label="Loading platform records…" />
       ) : activeTab === 'overview' ? (
         <div className="space-y-6">
@@ -777,15 +816,12 @@ export function SuperAdminPage({
           ) : (
             <AdminDataTable
               id="admin-exhibitions"
+              preset={{ name: 'Unverified partners', facets: {partnership:'unverified'}, sortKey:'dates' }}
               caption="Manage exhibitions & partnership verification"
               rows={exhibitions}
               rowKey={(ex) => ex.id}
               searchPlaceholder="Search exhibitions, organiser, city…"
-              searchText={(ex) =>
-                `${ex.name} ${ex.organiserName} ${ex.city} ${ex.country} ${ex.status}`.toLowerCase()
-              }
               defaultSortKey="name"
-              defaultPageSize={10}
               savedViewsStorageKey="kapt.admin.exhibitions.views"
               facets={[
                 {
@@ -808,25 +844,26 @@ export function SuperAdminPage({
               csv={{
                 filename: 'kapt-admin-exhibitions.csv',
                 columns: [
-                  { header: 'Exhibition', value: (ex) => ex.name },
-                  { header: 'Organiser', value: (ex) => ex.organiserName },
-                  { header: 'City', value: (ex) => ex.city },
-                  { header: 'Country', value: (ex) => ex.country },
-                  { header: 'Start date', value: (ex) => ex.startDate },
-                  { header: 'Status', value: (ex) => ex.status },
-                  { header: 'Verified partner', value: (ex) => (ex.partnershipVerified ? 'Yes' : 'No') },
+                  { columnKey: 'name', header: 'Exhibition', value: (ex) => ex.name },
+                  { columnKey: 'organiser', header: 'Organiser', value: (ex) => ex.organiserName },
+                  { columnKey: 'name', header: 'City', value: (ex) => ex.city },
+                  { columnKey: 'name', header: 'Country', value: (ex) => ex.country },
+                  { columnKey: 'dates', header: 'Start date', value: (ex) => ex.startDate },
+                  { columnKey: 'status', header: 'Status', value: (ex) => ex.status },
+                  { columnKey: 'partnership', header: 'Verified partner', value: (ex) => (ex.partnershipVerified ? 'Yes' : 'No') },
                 ],
               }}
               columns={[
                 {
                   key: 'name',
                   header: 'Exhibition',
+                  searchValue: (ex) => [ex.name, ex.city, ex.country].join(" "),
                   sortValue: (ex) => ex.name,
-                  render: (ex) => (
+                  render: (ex, highlight) => (
                     <div>
-                      <div className="font-medium text-foreground">{ex.name}</div>
+                      <div className="font-medium text-foreground">{highlight(ex.name)}</div>
                       <div className="text-sm text-subtle">
-                        {ex.city}, {ex.country}
+                        {highlight(ex.city)}, {highlight(ex.country)}
                       </div>
                     </div>
                   ),
@@ -835,21 +872,23 @@ export function SuperAdminPage({
                   key: 'organiser',
                   header: 'Organiser',
                   sortValue: (ex) => ex.organiserName,
-                  render: (ex) => <span className="text-muted-foreground">{ex.organiserName}</span>,
+                  render: (ex, highlight) => <span className="text-muted-foreground">{highlight(ex.organiserName)}</span>,
                 },
                 {
                   key: 'dates',
                   header: 'Dates',
+                  searchValue: (ex) => [formatDateRange(ex.startDate, ex.endDate)].join(" "),
                   sortValue: (ex) => ex.startDate,
-                  render: (ex) => (
+                  render: (ex, highlight) => (
                     <span className="font-mono text-sm text-muted-foreground tabular-nums whitespace-nowrap">
-                      {formatDateRange(ex.startDate, ex.endDate)}
+                      {highlight(formatDateRange(ex.startDate, ex.endDate))}
                     </span>
                   ),
                 },
                 {
                   key: 'status',
                   header: 'Lifecycle Status',
+                  detailAction: true,
                   sortValue: (ex) => ex.status,
                   render: (ex) => (
                     <select
@@ -905,6 +944,8 @@ export function SuperAdminPage({
                 {
                   key: 'partnership',
                   header: 'Partnership',
+                  searchValue: (ex) => [ex.partnershipVerified ? 'Verified partner' : 'Verify partner'].join(" "),
+                  detailAction: true,
                   align: 'right',
                   sortValue: (ex) => (ex.partnershipVerified ? 'Verified' : 'Unverified'),
                   render: (ex) => (
@@ -995,23 +1036,7 @@ export function SuperAdminPage({
                       </li>
                     </ul>
                   </div>
-                  <div>
-                    <h3 className="text-sm font-semibold text-foreground">History</h3>
-                    <ul className="mt-2 space-y-2 text-sm text-muted-foreground">
-                      {auditLogs
-                        .filter((log) => log.targetType === 'exhibition' && log.targetId === ex.id)
-                        .slice(0, 8)
-                        .map((log) => (
-                          <MovingRow as="li" key={log.id}>
-                            <li>
-                              {formatTimestamp(log.createdAt)} — {log.action} · {log.actorName}
-                            </li>
-                          </MovingRow>
-                        ))}
-                      {auditLogs.filter((log) => log.targetType === 'exhibition' && log.targetId === ex.id)
-                        .length === 0 && <li>No recorded changes yet.</li>}
-                    </ul>
-                  </div>
+                  <RecordHistory logs={auditLogs} type="exhibition" id={ex.id} />
                 </div>
               )}
             />
@@ -1028,15 +1053,12 @@ export function SuperAdminPage({
           ) : (
             <AdminDataTable
               id="admin-accounts"
+              preset={{ name: 'Needs verification', facets: {status:'pending'}, sortKey:'name' }}
               caption="Organiser, exhibitor & partner verification"
               rows={users}
               rowKey={(u) => u.uid}
-              searchPlaceholder="Search name, organisation or email…"
-              searchText={(u) =>
-                `${u.displayName ?? ''} ${u.organisationName ?? ''} ${u.role} ${u.verificationStatus}`.toLowerCase()
-              }
+              searchPlaceholder="Search visible fields…"
               defaultSortKey="name"
-              defaultPageSize={10}
               savedViewsStorageKey="kapt.admin.accounts.views"
               selectable
               facets={[
@@ -1065,10 +1087,10 @@ export function SuperAdminPage({
               csv={{
                 filename: 'kapt-admin-accounts.csv',
                 columns: [
-                  { header: 'Name', value: (u) => u.displayName ?? '' },
-                  { header: 'Organisation', value: (u) => u.organisationName ?? '' },
-                  { header: 'Role', value: (u) => u.role },
-                  { header: 'Verification status', value: (u) => u.verificationStatus },
+                  { columnKey: 'name', header: 'Name', value: (u) => u.displayName ?? '' },
+                  { columnKey: 'name', header: 'Organisation', value: (u) => u.organisationName ?? '' },
+                  { columnKey: 'role', header: 'Role', value: (u) => u.role },
+                  { columnKey: 'status', header: 'Verification status', value: (u) => u.verificationStatus },
                 ],
               }}
               bulkActions={[
@@ -1232,11 +1254,12 @@ export function SuperAdminPage({
                 {
                   key: 'name',
                   header: 'User & Organisation',
+                  searchValue: (u) => [u.displayName, u.organisationName].join(" "),
                   sortValue: (u) => u.displayName ?? '',
-                  render: (u) => (
+                  render: (u, highlight) => (
                     <div>
-                      <div className="font-medium text-foreground">{u.displayName}</div>
-                      <div className="text-sm text-subtle">{u.organisationName}</div>
+                      <div className="font-medium text-foreground">{highlight(u.displayName)}</div>
+                      <div className="text-sm text-subtle">{highlight(u.organisationName)}</div>
                     </div>
                   ),
                 },
@@ -1244,13 +1267,13 @@ export function SuperAdminPage({
                   key: 'role',
                   header: 'Role',
                   sortValue: (u) => u.role,
-                  render: (u) => <span className="text-muted-foreground capitalize">{u.role}</span>,
+                  render: (u, highlight) => <span className="text-muted-foreground capitalize">{highlight(u.role)}</span>,
                 },
                 {
                   key: 'status',
                   header: 'Status',
                   sortValue: (u) => u.verificationStatus,
-                  render: (u) => (
+                  render: (u, highlight) => (
                     <SemanticStatus
                       tone={
                         u.verificationStatus === 'verified'
@@ -1259,16 +1282,17 @@ export function SuperAdminPage({
                           ? 'danger'
                           : 'warning'
                       }
-                      label={u.verificationStatus}
+                      label={highlight(u.verificationStatus)}
                     />
                   ),
                 },
                 {
                   key: 'actions',
                   header: 'Actions',
+                  detailAction: true,
                   align: 'right',
                   render: (u) => (
-                    <div className="inline-flex items-center justify-end gap-2">
+                    <div className="inline-flex flex-wrap items-center justify-end gap-2">
                       <Button
                         variant="secondary"
                         size="sm"
@@ -1285,29 +1309,37 @@ export function SuperAdminPage({
                         <Check className="w-3.5 h-3.5 text-success" />
                         Verify
                       </Button>
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        disabled={busyId === u.uid || u.verificationStatus === 'rejected'}
-                        onClick={async () => {
-                          const result = await confirm({
-                            title: `Reject ${u.displayName}?`,
-                            description: `${u.organisationName} (${u.role}) will be marked rejected and cannot activate commercial features until re-verified. The reason is recorded in the audit log.`,
-                            confirmLabel: 'Reject account',
-                            tone: 'danger',
-                            requireReason: true,
-                            reasonLabel: 'Reason for rejection (required)',
-                            reasonPlaceholder:
-                              'e.g. Organisation documents could not be verified',
-                          });
-                          if (result.confirmed) {
-                            await handleVerifyUser(u.uid, 'rejected', result.reason);
-                          }
-                        }}
-                      >
-                        <XCircle className="w-3.5 h-3.5 text-danger" />
-                        Reject
-                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <TableButton variant="ghost" size="icon" aria-label={`More actions for ${u.displayName}`}>
+                            <Ellipsis aria-hidden="true" />
+                          </TableButton>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            variant="destructive"
+                            disabled={busyId === u.uid || u.verificationStatus === 'rejected'}
+                            onSelect={async () => {
+                              const result = await confirm({
+                                title: `Reject ${u.displayName}?`,
+                                description: `${u.organisationName} (${u.role}) will be marked rejected and cannot activate commercial features until re-verified. The reason is recorded in the audit log.`,
+                                confirmLabel: 'Reject account',
+                                tone: 'danger',
+                                requireReason: true,
+                                reasonLabel: 'Reason for rejection (required)',
+                                reasonPlaceholder:
+                                  'e.g. Organisation documents could not be verified',
+                              });
+                              if (result.confirmed) {
+                                await handleVerifyUser(u.uid, 'rejected', result.reason);
+                              }
+                            }}
+                          >
+                            <XCircle className="w-3.5 h-3.5 text-danger" />
+                            Reject
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
                   ),
                 },
@@ -1391,23 +1423,7 @@ export function SuperAdminPage({
                       </li>
                     </ul>
                   </div>
-                  <div>
-                    <h3 className="text-sm font-semibold text-foreground">History</h3>
-                    <ul className="mt-2 space-y-2 text-sm text-muted-foreground">
-                      {auditLogs
-                        .filter((log) => log.targetType === 'user' && log.targetId === u.uid)
-                        .slice(0, 8)
-                        .map((log) => (
-                          <MovingRow as="li" key={log.id}>
-                            <li>
-                              {formatTimestamp(log.createdAt)} — {log.action} · {log.actorName}
-                            </li>
-                          </MovingRow>
-                        ))}
-                      {auditLogs.filter((log) => log.targetType === 'user' && log.targetId === u.uid)
-                        .length === 0 && <li>No recorded changes yet.</li>}
-                    </ul>
-                  </div>
+                  <RecordHistory logs={auditLogs} type="user" id={u.uid} />
                 </div>
               )}
             />
@@ -1443,15 +1459,12 @@ export function SuperAdminPage({
           ) : (
             <AdminDataTable
               id="admin-billing"
+              preset={{ name: 'Overdue invoices', facets: {payment:'Overdue'}, sortKey:'deadline' }}
               caption="Organiser licence batch invoices"
               rows={batches}
               rowKey={(b) => b.id}
               searchPlaceholder="Search invoice, exhibition or organiser…"
-              searchText={(b) =>
-                `${b.invoiceNumber} ${b.exhibitionName} ${b.organiserName} ${b.paymentStatus}`.toLowerCase()
-              }
               defaultSortKey="deadline"
-              defaultPageSize={10}
               savedViewsStorageKey="kapt.admin.billing.views"
               selectable
               facets={[
@@ -1465,14 +1478,14 @@ export function SuperAdminPage({
               csv={{
                 filename: 'kapt-admin-invoices.csv',
                 columns: [
-                  { header: 'Invoice', value: (b) => b.invoiceNumber },
-                  { header: 'Exhibition', value: (b) => b.exhibitionName },
-                  { header: 'Organiser', value: (b) => b.organiserName },
-                  { header: 'Licences assigned', value: (b) => b.assignedCount },
-                  { header: 'Licences total', value: (b) => b.licenceQuantity },
-                  { header: 'Payment deadline', value: (b) => b.paymentDeadline },
-                  { header: 'KAPT 80% share', value: (b) => b.kaptShareAmount },
-                  { header: 'Payment status', value: (b) => b.paymentStatus },
+                  { columnKey: 'invoice', header: 'Invoice', value: (b) => b.invoiceNumber },
+                  { columnKey: 'invoice', header: 'Exhibition', value: (b) => b.exhibitionName },
+                  { columnKey: 'organiser', header: 'Organiser', value: (b) => b.organiserName },
+                  { columnKey: 'licences', header: 'Licences assigned', value: (b) => b.assignedCount },
+                  { columnKey: 'licences', header: 'Licences total', value: (b) => b.licenceQuantity },
+                  { columnKey: 'deadline', header: 'Payment deadline', value: (b) => b.paymentDeadline },
+                  { columnKey: 'share', header: 'KAPT 80% share', value: (b) => b.kaptShareAmount },
+                  { columnKey: 'payment', header: 'Payment status', value: (b) => b.paymentStatus },
                 ],
               }}
               bulkActions={[
@@ -1528,11 +1541,12 @@ export function SuperAdminPage({
                 {
                   key: 'invoice',
                   header: 'Invoice & Exhibition',
+                  searchValue: (b) => [b.invoiceNumber, b.exhibitionName].join(" "),
                   sortValue: (b) => b.invoiceNumber,
-                  render: (b) => (
+                  render: (b, highlight) => (
                     <div>
-                      <div className="font-mono font-medium text-foreground">{b.invoiceNumber}</div>
-                      <div className="text-sm text-subtle">{b.exhibitionName}</div>
+                      <div className="font-mono font-medium text-foreground">{highlight(b.invoiceNumber)}</div>
+                      <div className="text-sm text-subtle">{highlight(b.exhibitionName)}</div>
                     </div>
                   ),
                 },
@@ -1540,46 +1554,50 @@ export function SuperAdminPage({
                   key: 'organiser',
                   header: 'Organiser',
                   sortValue: (b) => b.organiserName,
-                  render: (b) => <span className="text-muted-foreground">{b.organiserName}</span>,
+                  render: (b, highlight) => <span className="text-muted-foreground">{highlight(b.organiserName)}</span>,
                 },
                 {
                   key: 'licences',
                   header: 'Licences',
+                  searchValue: (b) => [formatNumber(b.assignedCount), formatNumber(b.licenceQuantity)].join(" / "),
                   sortValue: (b) => b.assignedCount,
-                  render: (b) => (
+                  render: (b, highlight) => (
                     <span className="tabular-nums text-muted-foreground">
-                      {formatNumber(b.assignedCount)} / {formatNumber(b.licenceQuantity)}
+                      {highlight(formatNumber(b.assignedCount))} / {highlight(formatNumber(b.licenceQuantity))}
                     </span>
                   ),
                 },
                 {
                   key: 'deadline',
                   header: 'Deadline',
+                  searchValue: (b) => [formatDate(b.paymentDeadline)].join(" "),
                   sortValue: (b) => b.paymentDeadline,
-                  render: (b) => (
+                  render: (b, highlight) => (
                     <span className="font-mono text-sm text-muted-foreground tabular-nums">
-                      {formatDate(b.paymentDeadline)}
+                      {highlight(formatDate(b.paymentDeadline))}
                     </span>
                   ),
                 },
                 {
                   key: 'share',
                   header: 'KAPT 80%',
+                  searchValue: (b) => [formatMoney(b.kaptShareAmount)].join(" "),
                   align: 'right',
                   sortValue: (b) => b.kaptShareAmount,
-                  render: (b) => (
+                  render: (b, highlight) => (
                     <span className="font-mono font-semibold text-foreground tabular-nums">
-                      {formatMoney(b.kaptShareAmount)}
+                      {highlight(formatMoney(b.kaptShareAmount))}
                     </span>
                   ),
                 },
                 {
                   key: 'payment',
                   header: 'Payment Status',
+                  detailAction: true,
                   align: 'right',
                   sortValue: (b) => b.paymentStatus,
                   render: (b) => (
-                    <div className="inline-flex items-center gap-2 justify-end">
+                    <div className="inline-flex flex-wrap items-center gap-2 justify-end">
                       {b.paymentStatus !== 'Paid' && b.paymentStatus !== 'Cancelled' && (
                         <Button
                           variant="ghost"
@@ -1675,23 +1693,7 @@ export function SuperAdminPage({
                       </div>
                     ))}
                   </dl>
-                  <div>
-                    <h3 className="text-sm font-semibold text-foreground">History</h3>
-                    <ul className="mt-2 space-y-2 text-sm text-muted-foreground">
-                      {auditLogs
-                        .filter((log) => log.targetType === 'licenceBatch' && log.targetId === b.id)
-                        .slice(0, 8)
-                        .map((log) => (
-                          <MovingRow as="li" key={log.id}>
-                            <li>
-                              {formatTimestamp(log.createdAt)} — {log.action} · {log.actorName}
-                            </li>
-                          </MovingRow>
-                        ))}
-                      {auditLogs.filter((log) => log.targetType === 'licenceBatch' && log.targetId === b.id)
-                        .length === 0 && <li>No recorded changes yet.</li>}
-                    </ul>
-                  </div>
+                  <RecordHistory logs={auditLogs} type="licenceBatch" id={b.id} />
                 </div>
               )}
             />
@@ -1917,29 +1919,29 @@ export function SuperAdminPage({
                 </form>
               )}
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
+            <div className="kapt-table overflow-auto max-h-[70dvh]" tabIndex={0} role="region" aria-label="Table results">
+              <table role="table" className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-border text-sm font-medium text-muted-foreground">
-                    <th className="py-2 pr-4">Product & Category</th>
-                    <th className="py-2 px-4">Price</th>
-                    <th className="py-2 px-4">Stock</th>
-                    <th className="py-2 pl-4 text-right">Status</th>
+                  <tr role="row" className="border-b border-border text-sm font-medium text-muted-foreground">
+                    <th role="columnheader" scope="col" className="py-2 pr-4">Product & Category</th>
+                    <th role="columnheader" scope="col" className="py-2 px-4">Price</th>
+                    <th role="columnheader" scope="col" className="py-2 px-4">Stock</th>
+                    <th role="columnheader" scope="col" className="py-2 pl-4 text-right">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-secondary">
                   {products.map((prod) => (
                     <MovingRow as="tr" key={prod.id}>
-                      <tr className="h-[46px]">
-                        <td className="py-2 pr-4">
+                      <tr role="row" className="h-[46px]">
+                        <td role="cell" data-field="Product & Category" className="py-2 pr-4">
                           <div className="font-medium text-foreground">{prod.name}</div>
                           <div className="text-sm text-subtle">
                             {prod.category} · {prod.dimensions}
                           </div>
                         </td>
-                        <td className="py-2 px-4 font-mono tabular-nums">${prod.rentalPrice}</td>
-                        <td className="py-2 px-4 font-mono tabular-nums">{prod.totalStock} units</td>
-                        <td className="py-2 pl-4 text-right">
+                        <td role="cell" data-field="Price" className="py-2 px-4 font-mono tabular-nums">${prod.rentalPrice}</td>
+                        <td role="cell" data-field="Stock" className="py-2 px-4 font-mono tabular-nums">{prod.totalStock} units</td>
+                        <td role="cell" data-field="Status" className="py-2 pl-4 text-right">
                           <select
                             aria-label={`Inventory status for ${prod.name}`}
                             value={prod.inventoryStatus}
@@ -2020,33 +2022,33 @@ export function SuperAdminPage({
               description="Stand builder 10% commission statements appear here once a contract is awarded."
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
+            <div className="kapt-table overflow-auto max-h-[70dvh]" tabIndex={0} role="region" aria-label="Table results">
+              <table role="table" className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-border text-sm font-medium text-muted-foreground">
-                    <th className="py-2 pr-4">Invoice & Exhibition</th>
-                    <th className="py-2 px-4">Stand Builder</th>
-                    <th className="py-2 px-4 text-right">Contract Value</th>
-                    <th className="py-2 px-4 text-right">KAPT 10% Fee</th>
-                    <th className="py-2 pl-4 text-right">Payment Status</th>
+                  <tr role="row" className="border-b border-border text-sm font-medium text-muted-foreground">
+                    <th role="columnheader" scope="col" className="py-2 pr-4">Invoice & Exhibition</th>
+                    <th role="columnheader" scope="col" className="py-2 px-4">Stand Builder</th>
+                    <th role="columnheader" scope="col" className="py-2 px-4 text-right">Contract Value</th>
+                    <th role="columnheader" scope="col" className="py-2 px-4 text-right">KAPT 10% Fee</th>
+                    <th role="columnheader" scope="col" className="py-2 pl-4 text-right">Payment Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-secondary">
                   {sortedCommissions.map((c) => (
                     <MovingRow as="tr" key={c.id}>
-                      <tr className="h-[52px]">
-                        <td className="py-4 pr-4">
+                      <tr role="row" className="h-[52px]">
+                        <td role="cell" data-field="Invoice & Exhibition" className="py-4 pr-4">
                           <div className="font-mono font-medium text-foreground">{c.invoiceNumber}</div>
                           <div className="text-sm text-subtle">{c.exhibitionName}</div>
                         </td>
-                        <td className="py-4 px-4 text-muted-foreground">{c.partnerName}</td>
-                        <td className="py-4 px-4 text-right font-mono tabular-nums text-muted-foreground">
+                        <td role="cell" data-field="Stand Builder" className="py-4 px-4 text-muted-foreground">{c.partnerName}</td>
+                        <td role="cell" data-field="Contract Value" className="py-4 px-4 text-right font-mono tabular-nums text-muted-foreground">
                           {formatMoney(c.contractValue)}
                         </td>
-                        <td className="py-4 px-4 text-right font-mono font-semibold text-foreground tabular-nums">
+                        <td role="cell" data-field="KAPT 10% Fee" className="py-4 px-4 text-right font-mono font-semibold text-foreground tabular-nums">
                           {formatMoney(c.commissionAmount)}
                         </td>
-                        <td className="py-4 pl-4 text-right">
+                        <td role="cell" data-field="Payment Status" className="py-4 pl-4 text-right">
                           <select
                             aria-label={`Commission status for ${c.invoiceNumber}`}
                             disabled={busyId === c.id}
@@ -2142,7 +2144,7 @@ export function SuperAdminPage({
                           From {mail.senderIdentity} → {mail.recipientEmail} · {mail.triggerEvent}
                         </div>
                       </div>
-                      <SemanticStatus tone="neutral" label="Logged" />
+                      <MailState status={mail.status} />
                     </UiButton>
                   </MovingRow>
                 ))}
@@ -2168,6 +2170,7 @@ export function SuperAdminPage({
                 }
               />
               <div className="kapt-panel p-4 space-y-4">
+                <MailState status={selectedMail.status} />
                 <div className="text-sm text-muted-foreground space-y-2 border-b border-border pb-4">
                   <div>
                     <span className="text-subtle">From:</span>{' '}
@@ -2235,15 +2238,12 @@ export function SuperAdminPage({
           ) : (
             <AdminDataTable
               id="admin-audit"
+              preset={{ name: 'Latest activity', facets: {}, sortKey:'when', direction:'desc' }}
               caption="Immutable administrative audit logs"
               rows={auditLogs}
               rowKey={(log) => log.id}
               searchPlaceholder="Search action, actor, target or details…"
-              searchText={(log) =>
-                `${log.action} ${log.actorName} ${log.targetType} ${log.targetId} ${log.details}`.toLowerCase()
-              }
               defaultSortKey="when"
-              defaultPageSize={10}
               savedViewsStorageKey="kapt.admin.audit.views"
               facets={[
                 {
@@ -2256,33 +2256,35 @@ export function SuperAdminPage({
               csv={{
                 filename: 'kapt-admin-audit-log.csv',
                 columns: [
-                  { header: 'Recorded at', value: (log) => formatTimestamp(log.createdAt) },
-                  { header: 'Action', value: (log) => log.action },
-                  { header: 'Actor', value: (log) => log.actorName },
-                  { header: 'Target type', value: (log) => log.targetType },
-                  { header: 'Target id', value: (log) => log.targetId },
-                  { header: 'Details', value: (log) => log.details },
+                  { columnKey: 'when', header: 'Recorded at', value: (log) => formatTimestamp(log.createdAt) },
+                  { columnKey: 'action', header: 'Action', value: (log) => log.action },
+                  { columnKey: 'actor', header: 'Actor', value: (log) => log.actorName },
+                  { columnKey: 'target', header: 'Target type', value: (log) => log.targetType },
+                  { columnKey: 'target', header: 'Target id', value: (log) => log.targetId },
+                  { columnKey: 'action', header: 'Details', value: (log) => log.details },
                 ],
               }}
               columns={[
                 {
                   key: 'when',
                   header: 'Recorded',
+                  searchValue: (log) => [formatTimestamp(log.createdAt)].join(" "),
                   sortValue: (log) => toTimestampMillis(log.createdAt) ?? 0,
-                  render: (log) => (
+                  render: (log, highlight) => (
                     <span className="text-sm text-muted-foreground tabular-nums whitespace-nowrap">
-                      {formatTimestamp(log.createdAt)}
+                      {highlight(formatTimestamp(log.createdAt))}
                     </span>
                   ),
                 },
                 {
                   key: 'action',
                   header: 'Action',
+                  searchValue: (log) => [log.action, log.details].join(" "),
                   sortValue: (log) => log.action,
-                  render: (log) => (
+                  render: (log, highlight) => (
                     <div>
-                      <div className="font-medium text-foreground">{log.action}</div>
-                      <div className="text-sm text-muted-foreground">{log.details}</div>
+                      <div className="font-medium text-foreground">{highlight(log.action)}</div>
+                      <div className="text-sm text-muted-foreground">{highlight(log.details)}</div>
                     </div>
                   ),
                 },
@@ -2290,17 +2292,17 @@ export function SuperAdminPage({
                   key: 'actor',
                   header: 'Actor',
                   sortValue: (log) => log.actorName,
-                  render: (log) => (
-                    <span className="text-muted-foreground">{log.actorName}</span>
+                  render: (log, highlight) => (
+                    <span className="text-muted-foreground">{highlight(log.actorName)}</span>
                   ),
                 },
                 {
                   key: 'target',
                   header: 'Target',
                   sortValue: (log) => `${log.targetType}/${log.targetId}`,
-                  render: (log) => (
+                  render: (log, highlight) => (
                     <span className="font-mono text-sm text-muted-foreground">
-                      {log.targetType}/{log.targetId}
+                      {highlight(log.targetType)}/{highlight(log.targetId)}
                     </span>
                   ),
                 },

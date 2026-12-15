@@ -928,6 +928,16 @@ export async function bulkImportLeadsCsv(params: {
   }
 }
 
+// A notes-only edit must never overwrite another team member's qualification changes.
+export async function saveLeadNotes(workspaceId:string,leadId:string,notes:string) {
+  const path = ['workspaces',sanitizeId(workspaceId),'leads',sanitizeId(leadId)].join('/')
+  try {
+    await updateDoc(doc(db,path),{notes:clamp(notes,600),updatedAt:serverTimestamp()})
+  } catch(error) {
+    handleFirestoreError(error, OperationType.UPDATE, path)
+  }
+}
+
 export async function updateWorkspaceLead(params: {
   workspaceId: string;
   leadId: string;

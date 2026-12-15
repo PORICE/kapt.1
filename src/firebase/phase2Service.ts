@@ -95,7 +95,7 @@ export interface NotificationLog {
   bodyPreview: string;
   triggerEvent: string;
   exhibitionName?: string;
-  status: 'Logged' | 'Delivered' | 'Queued';
+  status: 'Logged' | 'Delivered' | 'Queued' | 'Sent' | 'Failed' | 'Bounced';
   actorUid: string;
   createdAt?: unknown;
 }

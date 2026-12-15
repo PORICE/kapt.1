@@ -502,10 +502,12 @@ export async function verifyUserAccount(params: {
   }
 }
 
-export async function listAuditLogsForAdmin(): Promise<AuditLog[]> {
+export async function listAuditLogsForAdmin(target?: Pick<AuditLog, 'targetId' | 'targetType'>): Promise<AuditLog[]> {
   const path = 'auditLogs';
   try {
-    const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(25));
+    const q = target
+      ? query(collection(db, path), where('targetId', '==', target.targetId), where('targetType', '==', target.targetType))
+      : query(collection(db, path), orderBy('createdAt', 'desc'), limit(25));
     const snap = await getDocs(q);
     return snap.docs.map((d) => ({
       id: d.id,

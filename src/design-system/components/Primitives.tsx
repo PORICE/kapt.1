@@ -258,7 +258,7 @@ export function SemanticStatus({
   label,
 }: {
   tone: SemanticTone;
-  label: string;
+  label: React.ReactNode;
 }) {
   const color = {
     success: 'text-success', warning: 'text-warning', danger: 'text-danger',

@@ -1,3 +1,6 @@
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu'
+import { Columns3, Rows3 } from 'lucide-react'
+import { StatusSummary } from './StatusSummary'
 import { AnimatePresence } from 'motion/react'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { Button as UiButton } from '@/components/ui/button'
@@ -35,7 +38,9 @@ export interface AdminTableColumn<T> {
   align?: 'left' | 'right';
   /** Value used for sorting. Omit to make the column unsortable. */
   sortValue?: (row: T) => string | number;
-  render: (row: T) => React.ReactNode;
+  searchValue?: (row: T) => string;
+  render: (row: T, highlight: (text: string | undefined) => React.ReactNode) => React.ReactNode;
+  detailAction?: boolean;
   cellClassName?: string;
   headerClassName?: string;
 }
@@ -62,6 +67,7 @@ export interface AdminTableBulkAction<T> {
 }
 
 export interface AdminTableCsvColumn<T> {
+  columnKey: string;
   header: string;
   value: (row: T) => string | number;
 }
@@ -74,6 +80,8 @@ export interface AdminSavedView {
   sortDirection: 'asc' | 'desc';
   facets: Record<string, string>;
   pageSize: number;
+  hidden?: string[];
+  compact?: boolean;
 }
 
 const ALL_FACET_VALUE = '__all__';
@@ -94,6 +102,33 @@ function readSavedViews(storageKey: string): AdminSavedView[] {
   }
 }
 
+// Keep the native table structure. Measure each mounted group so scrolling
+// past wrapped text does not change the height of previously visited rows.
+function RowGroup({children, columns, count, first, windowed}:{
+  children:()=>React.ReactNode; columns:number; count:number; first:boolean; windowed:boolean
+}) {
+  const ref=React.useRef<HTMLTableSectionElement>(null)
+  const height=React.useRef(count*56)
+  const [visible,setVisible]=useState(first)
+  useEffect(()=>{
+    const element=ref.current
+    if(!element || !windowed) return
+    const observer=new IntersectionObserver(([entry])=>{
+      if(entry.isIntersecting) setVisible(true)
+      else if(!element.contains(document.activeElement)){
+        if(element.querySelector('[data-row-key]')) height.current=element.offsetHeight
+        setVisible(false)
+      }
+    },{root:element.closest('.kapt-table'),rootMargin:'640px 0px'})
+    observer.observe(element)
+    return ()=>observer.disconnect()
+  },[windowed])
+  const mounted=!windowed || visible
+  return <TableBody ref={ref} role="rowgroup" className="divide-y divide-secondary text-sm">
+    {mounted ? children() : <tr aria-hidden="true"><td colSpan={columns} style={{height:height.current}} /></tr>}
+  </TableBody>
+}
+
 export function AdminDataTable<T>({
   id,
   caption,
@@ -101,14 +136,14 @@ export function AdminDataTable<T>({
   rowKey,
   columns,
   searchPlaceholder = 'Search records…',
-  searchText,
   facets = [],
   selectable = false,
   bulkActions = [],
   csv,
   savedViewsStorageKey,
-  defaultPageSize = 10,
-  pageSizeOptions = [10, 25, 50],
+  preset,
+  defaultPageSize = 25,
+  pageSizeOptions = [25, 50, 100],
   defaultSortKey,
   defaultSortDirection = 'asc',
   emptyMessage = 'No records match the current filters.',
@@ -123,12 +158,12 @@ export function AdminDataTable<T>({
   rowKey: (row: T) => string;
   columns: AdminTableColumn<T>[];
   searchPlaceholder?: string;
-  searchText: (row: T) => string;
   facets?: AdminTableFacet<T>[];
   selectable?: boolean;
   bulkActions?: AdminTableBulkAction<T>[];
   csv?: { filename: string; columns: AdminTableCsvColumn<T>[] };
   savedViewsStorageKey?: string;
+  preset?: { name: string; facets: Record<string, string>; sortKey: string; direction?: 'asc' | 'desc' };
   defaultPageSize?: number;
   pageSizeOptions?: number[];
   defaultSortKey?: string;
@@ -140,6 +175,10 @@ export function AdminDataTable<T>({
   /** Optional detail drawer content for a row (full context + history). */
   renderDetail?: (row: T) => React.ReactNode;
 }) {
+  const [compact, setCompact] = useState(false)
+  const [hidden, setHidden] = useState<string[]>([])
+  const optional = columns.slice(1).filter(column => column.key !== 'actions')
+  const visible = useMemo(() => columns.filter(column => !hidden.includes(column.key)), [columns, hidden])
   const [query, setQuery] = useState('');
   const [sortKey, setSortKey] = useState<string | null>(defaultSortKey ?? null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>(defaultSortDirection);
@@ -152,7 +191,11 @@ export function AdminDataTable<T>({
   const [savingView, setSavingView] = useState(false);
   const [viewName, setViewName] = useState('');
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
-  const [detailRow, setDetailRow] = useState<T | null>(null);
+  const [detailKey, setDetailKey] = useState<string | null>(null);
+  const detailRow = detailKey === null ? null : rows.find(row => rowKey(row) === detailKey) ?? null;
+  useEffect(() => {
+    if (!detailRow) setDetailKey(null)
+  }, [detailRow])
   const confirm = useConfirm();
 
   useEffect(() => {
@@ -160,17 +203,28 @@ export function AdminDataTable<T>({
     setSavedViews(readSavedViews(savedViewsStorageKey));
   }, [savedViewsStorageKey]);
 
+  function highlight(text: string | undefined) {
+    const term = query.trim()
+    if (!term || !text) return text
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return text.split(new RegExp('(' + escaped + ')', 'gi')).map((part, i) =>
+      i % 2 ? <mark key={i} className="bg-warning/25 text-inherit">{part}</mark> : part)
+  }
+
   const filteredRows = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return rows.filter((row) => {
-      if (needle && !searchText(row).toLowerCase().includes(needle)) return false;
+      if (needle && !visible.some(column => {
+        const value = column.searchValue ? column.searchValue(row) : column.sortValue?.(row)
+        return String(value ?? '').toLowerCase().includes(needle)
+      })) return false;
       for (const facet of facets) {
         const value = facetValues[facet.key];
         if (value && value !== ALL_FACET_VALUE && !facet.match(row, value)) return false;
       }
       return true;
     });
-  }, [rows, query, searchText, facets, facetValues]);
+  }, [rows, query, visible, facets, facetValues]);
 
   const sortedRows = useMemo(() => {
     if (!sortKey) return filteredRows;
@@ -187,6 +241,15 @@ export function AdminDataTable<T>({
 
   const totalPages = Math.max(1, Math.ceil(sortedRows.length / pageSize));
   const currentPage = Math.min(page, totalPages);
+  const [fullPage,setFullPage]=useState(false)
+  const [wide,setWide]=useState(false)
+  useEffect(()=>{
+    const media=window.matchMedia('(min-width: 768px)')
+    const refresh=()=>setWide(media.matches)
+    refresh()
+    media.addEventListener('change',refresh)
+    return ()=>media.removeEventListener('change',refresh)
+  },[])
   const pageRows = sortedRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   // Drop selections for rows that are no longer visible so the bulk bar can
@@ -282,7 +345,9 @@ export function AdminDataTable<T>({
     setSortKey(view.sortKey);
     setSortDirection(view.sortDirection);
     setFacetValues(view.facets ?? {});
-    setPageSize(view.pageSize);
+    setPageSize(pageSizeOptions.includes(view.pageSize) ? view.pageSize : defaultPageSize);
+    setHidden(optional.filter(col => view.hidden?.includes(col.key)).map(col => col.key))
+    setCompact(view.compact === true)
     setPage(1);
     setActiveViewId(view.id);
   };
@@ -298,7 +363,7 @@ export function AdminDataTable<T>({
       sortKey,
       sortDirection,
       facets: facetValues,
-      pageSize,
+      pageSize, hidden, compact,
     };
     const next = [...savedViews.filter((candidate) => candidate.name !== name), view];
     setSavedViews(next);
@@ -326,7 +391,7 @@ export function AdminDataTable<T>({
         activeFilters.push(`${facet.label}: ${optionLabel}`);
       }
     }
-    const exportCols = csv?.columns ?? columns
+    const exportCols = csv?.columns.filter(field => visible.some(col => col.key === field.columnKey)) ?? visible
       .filter((col) => col.key !== '__actions' && col.key !== '__detail')
       .map((col) => ({
         header: col.header,
@@ -362,7 +427,7 @@ export function AdminDataTable<T>({
 
   const allColumns: AdminTableColumn<T>[] = renderActions
     ? [
-        ...columns,
+        ...visible,
         {
           key: '__actions',
           header: actionsHeader,
@@ -370,11 +435,11 @@ export function AdminDataTable<T>({
           render: (row) => <div className="flex justify-end">{renderActions(row)}</div>,
         },
       ]
-    : columns;
+    : visible;
 
   const detailColumns: AdminTableColumn<T>[] = renderDetail
     ? [
-        ...columns,
+        ...allColumns,
         {
           key: '__detail',
           header: 'Details',
@@ -382,7 +447,7 @@ export function AdminDataTable<T>({
           render: (row) => (
             <UiButton variant="outline" size="sm"
               type="button"
-              onClick={() => setDetailRow(row)}
+              data-open-detail="" onClick={() => setDetailKey(rowKey(row))}
             >
               View details
             </UiButton>
@@ -391,12 +456,28 @@ export function AdminDataTable<T>({
       ]
     : allColumns;
 
+  const statusFacet = facets.find(facet => facet.key === 'payment' || facet.key === 'status')
+  const large=wide && pageRows.length>60 && typeof IntersectionObserver!=='undefined'
+  const windowed=large && !fullPage
+  const groupSize=windowed ? 10 : Math.max(1,pageRows.length)
+  const tableRef=React.useRef<HTMLDivElement>(null)
+  useEffect(()=>{ tableRef.current?.scrollTo(0,0) },[currentPage,pageSize,query,sortKey,sortDirection,facetValues])
   const tableContent = (
     <div className="space-y-4">
+      {statusFacet && rows.length > 0 && (
+        <StatusSummary total={rows.length} label={caption} selected={query || activeFacetCount > 1 ? ALL_FACET_VALUE :
+          activeFacetCount === 0 ? '' : facetValues[statusFacet.key] ?? ALL_FACET_VALUE}
+          onSelect={value => {
+            clearAll()
+            if (value) setFacetValues({[statusFacet.key]: value})
+          }} counts={statusFacet.options.map(option => ({
+          ...option, count: rows.filter(row => statusFacet.match(row, option.value)).length,
+        }))} />
+      )}
       {/* Toolbar */}
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[220px] flex-1">
+          <div className="relative min-w-0 flex-1 basis-56">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle"
               aria-hidden="true"
@@ -416,7 +497,7 @@ export function AdminDataTable<T>({
           </div>
 
           {facets.map((facet) => (
-            <div key={facet.key} className="relative inline-flex items-center">
+            <div key={facet.key} className="relative inline-flex min-w-0 max-w-full items-center">
               <Filter
                 className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-muted-foreground"
                 aria-hidden="true"
@@ -429,7 +510,7 @@ export function AdminDataTable<T>({
                   setPage(1);
                   setActiveViewId(null);
                 }}
-                className="min-h-11 appearance-none rounded-lg border border-border bg-card pl-8 pr-8 text-sm font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-h-11 max-w-full appearance-none rounded-lg border border-border bg-card pl-8 pr-8 text-sm font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value={ALL_FACET_VALUE}>{facet.label}: All</option>
                 {facet.options.map((option) => (
@@ -442,6 +523,49 @@ export function AdminDataTable<T>({
             </div>
           ))}
 
+          {preset && (
+            <select aria-label={caption + ': default views'} value={activeViewId === 'preset' || activeViewId === 'default' ? activeViewId : ''}
+              className="min-h-11 max-w-full rounded-lg border border-border bg-card px-3 text-sm"
+              onChange={event => {
+                const custom = event.target.value === 'preset'
+                applySavedView({
+                  id: custom ? 'preset' : 'default', name: preset.name, query: '',
+                  facets: custom ? preset.facets : {}, pageSize: defaultPageSize,
+                  sortKey: custom ? preset.sortKey : defaultSortKey ?? null,
+                  sortDirection: custom ? preset.direction ?? 'asc' : defaultSortDirection,
+                })
+              }}>
+              <option value="" disabled>Default views</option>
+              <option value="default">All records</option>
+              <option value="preset">{preset.name}</option>
+            </select>
+          )}
+          {optional.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <UiButton variant="outline" size="sm"><Columns3 aria-hidden="true" /> Columns</UiButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" aria-label="Visible columns">
+                {optional.map(column => (
+                  <DropdownMenuCheckboxItem key={column.key} checked={!hidden.includes(column.key)}
+                    onSelect={event => event.preventDefault()}
+                    onCheckedChange={checked => {
+                      setHidden(keys => checked ? keys.filter(key => key !== column.key) : [...keys, column.key])
+                      if (!checked && sortKey === column.key) setSortKey(null)
+                      setActiveViewId(null)
+                      setPage(1)
+                    }}>
+                    {column.header}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+
+          <UiButton variant="outline" size="sm" aria-pressed={compact}
+            onClick={() => { setCompact(value => !value); setActiveViewId(null) }}>
+            <Rows3 aria-hidden="true" /> Compact
+          </UiButton>
           {csv && (
             <>
               <UiButton variant="outline" size="sm"
@@ -596,13 +720,19 @@ export function AdminDataTable<T>({
       </p>
 
       {/* Table */}
-      <div className="kapt-table max-h-[70dvh] overflow-auto rounded-xl focus-visible:ring-2" tabIndex={0} role="region" aria-label="Table results">
-        <Table className="w-full border-collapse text-left">
+      {large && <label className="inline-flex min-h-11 items-center gap-2 text-sm">
+        <input type="checkbox" checked={fullPage} onChange={event=>setFullPage(event.target.checked)} />
+        Render all rows on this page
+      </label>}
+      <div ref={tableRef} onKeyDownCapture={event=>{
+        if(windowed && event.key==='Tab') setFullPage(true)
+      }} data-density={compact ? "compact" : "comfortable"} className="kapt-table max-h-[70dvh] overflow-auto rounded-xl focus-visible:ring-2" tabIndex={0} role="region" aria-label="Table results">
+        <Table aria-rowcount={pageRows.length+1} role="table" className="w-full border-collapse text-left">
           <caption className="sr-only">{caption}</caption>
-          <TableHeader>
-            <TableRow className="border-b border-border text-sm font-medium text-muted-foreground">
+          <TableHeader role="rowgroup">
+            <TableRow role="row" className="border-b border-border text-sm font-medium text-muted-foreground">
               {selectable && (
-                <TableHead scope="col" className="w-10 py-2 pr-2">
+                <TableHead role="columnheader" scope="col" className="w-10 py-2 pr-2">
                   <input
                     type="checkbox"
                     checked={allFilteredSelected}
@@ -616,7 +746,7 @@ export function AdminDataTable<T>({
                 const isSorted = sortKey === column.key;
                 const alignRight = column.align === 'right';
                 return (
-                  <TableHead
+                  <TableHead role="columnheader"
                     key={column.key}
                     scope="col"
                     aria-sort={isSorted ? (sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
@@ -647,10 +777,14 @@ export function AdminDataTable<T>({
               })}
             </TableRow>
           </TableHeader>
-          <TableBody className="divide-y divide-secondary text-sm">
+          {Array.from({length:Math.max(1,Math.ceil(pageRows.length/groupSize))},(_,index)=>{
+            const start=index*groupSize
+            const group=pageRows.slice(start,start+groupSize)
+            return <RowGroup key={index} first={!index} columns={detailColumns.length+Number(selectable)}
+              count={group.length} windowed={windowed}>{()=> (
             <AnimatePresence initial={false}>{pageRows.length === 0 ? (
-              <TableRow key="empty">
-                <TableCell
+              <TableRow role="row" key="empty">
+                <TableCell role="cell"
                   colSpan={detailColumns.length + (selectable ? 1 : 0)}
                   className="py-8 text-center text-sm text-muted-foreground"
                 >
@@ -658,13 +792,22 @@ export function AdminDataTable<T>({
                 </TableCell>
               </TableRow>
             ) : (
-              pageRows.map((row) => {
+              group.map((row,offset) => {
                 const key = rowKey(row);
                 return (
                   <MovingRow as="TableRow" key={key}>
-                    <TableRow data-state={selected.has(key) ? "selected" : undefined}>
+                    <TableRow role="row" data-row-key={key} aria-rowindex={start+offset+2} data-state={selected.has(key) ? "selected" : undefined}
+                      className={renderDetail ? 'cursor-pointer' : undefined}
+                      onClick={renderDetail ? event => {
+                        const target = event.target as HTMLElement
+                        // Portalled menu events bubble through React but are outside the row.
+                        if (!event.currentTarget.contains(target) || target.closest('a,button,input,select,textarea,label,[role="button"],[contenteditable]') ||
+                            window.getSelection()?.toString()) return
+                        event.currentTarget.querySelector<HTMLElement>('[data-open-detail]')?.focus({preventScroll:true})
+                        setDetailKey(key)
+                      } : undefined}>
                       {selectable && (
-                        <TableCell className="py-3 pr-2">
+                        <TableCell role="cell" className="py-3 pr-2">
                           <input
                             type="checkbox"
                             checked={selected.has(key)}
@@ -675,13 +818,14 @@ export function AdminDataTable<T>({
                         </TableCell>
                       )}
                       {detailColumns.map((column) => (
-                        <TableCell
+                        <TableCell role="cell"
                           key={column.key}
+                          data-field={column.key === "__detail" ? undefined : column.header}
                           className={`py-3 ${column.align === 'right' ? 'px-3 text-right' : 'px-3 first:pl-0'} ${
                             column.cellClassName ?? ''
                           }`}
                         >
-                          {column.render(row)}
+                          {column.render(row, highlight)}
                         </TableCell>
                       ))}
                     </TableRow>
@@ -689,7 +833,8 @@ export function AdminDataTable<T>({
                 );
               })
             )}</AnimatePresence>
-          </TableBody>
+            )}</RowGroup>
+          })}
         </Table>
       </div>
 
@@ -700,6 +845,7 @@ export function AdminDataTable<T>({
           <select
             value={pageSize}
             onChange={(event) => {
+              setActiveViewId(null);
               setPageSize(Number(event.target.value));
               setPage(1);
             }}
@@ -743,13 +889,25 @@ export function AdminDataTable<T>({
         {tableContent}
         <Drawer
           open={detailRow !== null}
-          onClose={() => setDetailRow(null)}
+          onClose={() => setDetailKey(null)}
           title={detailRow ? `${caption}: record details` : 'Record details'}
           ariaLabel={`${caption}: record details`}
           widthClass="w-[min(94vw,520px)]"
         >
           {detailRow ? (
-            <div className="h-full overflow-y-auto p-6">{renderDetail(detailRow)}</div>
+            <div key={detailKey} className="space-y-4 p-4 sm:p-6">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm text-muted-foreground">{caption}</p>
+                <UiButton size="sm" variant="secondary" onClick={() => setDetailKey(null)}>Close</UiButton>
+              </div>
+              {columns.filter(column => column.detailAction).map(column => (
+                <section key={column.key} aria-label={column.header} className="space-y-2 border-t border-border pt-4">
+                  <h3 className="text-sm font-medium">{column.header}</h3>
+                  {column.render(detailRow, text => text)}
+                </section>
+              ))}
+              {renderDetail(detailRow)}
+            </div>
           ) : null}
         </Drawer>
       </>

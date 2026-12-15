@@ -1033,7 +1033,7 @@ export function PublicCalendarPage({
 
           {loadingDirectory ? (
             <ListSkeleton rows={3} label="Loading participating exhibitor stands…" />
-          ) : directoryError ? <LoadFailure error={directoryError} retry={()=>retryDirectory(n=>n+1)} /> : bookingProfiles.length === 0 ? (
+          ) : directoryError ? <LoadFailure operation="the exhibitor directory" error={directoryError} retry={()=>retryDirectory(n=>n+1)} /> : bookingProfiles.length === 0 ? (
             <div className="py-6 text-center space-y-2">
               <QrCode className="w-7 h-7 text-subtle mx-auto" />
               <div className="text-base font-medium text-foreground">
@@ -2132,7 +2132,7 @@ export function PublicCalendarPage({
       )}
 
       {/* Loading State */}
-      {loadError ? <LoadFailure error={loadError} retry={loadExhibitions} /> : loading ? (
+      {loadError ? <LoadFailure operation="the exhibition calendar" error={loadError} retry={loadExhibitions} /> : loading ? (
         <CardGridSkeleton count={getSkeletonCount()} label="Loading exhibitions…" />
       ) : filteredExhibitions.length === 0 ? (
         <SurfaceCard className="py-6 text-center space-y-4">

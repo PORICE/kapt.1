@@ -16,7 +16,7 @@ module.exports.serverTimestamp=()=>new Date()
 module.exports.setDoc=async path=>{if(path==='bookingProfiles') throw Error('Connection interrupted. Check your network and retry.')}
 records.exhibitions.push({...exhibition,id:'second',name:'Trade forum', expectedExhibitors:150})
 if(location.pathname==='/organiser') {
-  records.invitations = Array.from({length:12},(_,i)=>({id:'invite'+i,exhibitionId:'e',organiserUid:'sample',
+  records.invitations = Array.from({length:27},(_,i)=>({id:'invite'+i,exhibitionId:'e',organiserUid:'sample',
     companyName:'Company '+(i+1),contactEmail:'team'+i+'@example.invalid',standNumber:'A'+i,status:i<5?'accepted':'sent',sentCount:1}))
   records.licenceBatches = [{id:'one',organiserUid:'sample',exhibitionId:'e',licenceQuantity:50,assignedCount:12,
     batchCount:1,invoiceNumber:'INV-101',grossAmount:5000,organiserShareAmount:1000,kaptShareAmount:4000,paymentStatus:'Issued'}]

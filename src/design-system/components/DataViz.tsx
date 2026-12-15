@@ -55,8 +55,8 @@ export function ChartDataTable({
         <span className="sr-only"> for {caption}</span>
       </UiButton>
 
-      <div id={tableId} className={expanded ? 'mt-2 overflow-x-auto' : 'sr-only'}>
-        <table className="w-full border-collapse text-left text-sm">
+      <div id={tableId} className={expanded ? 'kapt-table mt-2 overflow-x-auto' : 'sr-only'}>
+        <table role="table" className="w-full border-collapse text-left text-sm">
           <caption className="pb-2 text-left text-sm font-medium text-muted-foreground">{caption}</caption>
           <thead>
             <tr className="border-b border-border text-muted-foreground">
@@ -75,7 +75,7 @@ export function ChartDataTable({
             {rows.map((row, index) => (
               <tr key={index} className="border-b border-secondary last:border-0">
                 {columns.map((column) => (
-                  <td
+                  <td role="cell" data-field={column.label}
                     key={column.key}
                     className={`py-2 pr-3 text-foreground tabular-nums ${
                       column.align === 'right' ? 'text-right' : 'text-left'

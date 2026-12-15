@@ -69,7 +69,7 @@ try {
   await page.locator('main select').first().selectOption('12')
   const trend = page.locator('.kapt-trend')
   const operations = page.getByRole('heading',{name:'Operations requiring attention'})
-  const summary = page.getByText(/All-time KAPT invoice shares/)
+  const chartCard = page.locator('.kapt-card').filter({has:trend}).last()
   for (const width of [1533,1024,768,320]) {
     await page.setViewportSize({width,height:947})
     const labels = await trend.locator('div:last-child span:visible').evaluateAll(nodes =>
@@ -79,7 +79,7 @@ try {
     for (const action of ['Show','Hide']) {
       const button = page.getByRole('button',{name:new RegExp(action+' data table for Volume by month created')})
       await button.waitFor()
-      const box = await summary.boundingBox()
+      const box = await chartCard.boundingBox()
       assert.ok((await operations.boundingBox()).y > box.y + box.height)
       await button.click()
     }

@@ -130,7 +130,7 @@ function QuoteRequestList({
   return (
     <FeedContents feed={feed} label="quote requests" empty={empty}>
       {(requests) => (
-        <RecordList label="quote requests" rows={[...requests].sort((a,b)=>(b.createdAt?.toMillis()??0)-(a.createdAt?.toMillis()??0))}
+        <RecordList preset={providerView ? {label:'Needs a quote',status:'Requested'} : {label:'Quotes received',status:'Quoted'}} label="quote requests" rows={[...requests].sort((a,b)=>(b.createdAt?.toMillis()??0)-(a.createdAt?.toMillis()??0))}
           name={r=>[r.serviceTitle,r.providerName,r.companyName,r.exhibitionName].join(' ')} status={r=>r.status}>
           {visible=><ul className="grid gap-4">
           {visible.map((request) => (
@@ -221,9 +221,9 @@ function RequestEditor({ listing, initial, onDraft, onSend, busy, onCancel }: {
           value={notes} maxLength={2000} onChange={event=>save(selected,event.target.value)}/>
       </label>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" type="submit" loading={pending}>{pending ? 'Sending…' : 'Send quote request'}</Button>
+      <div className="flex flex-wrap justify-end gap-2">
         <Button size="sm" variant="secondary" type="button" disabled={pending} onClick={onCancel}>Cancel</Button>
+        <Button size="sm" type="submit" loading={pending}>{pending ? 'Sending…' : 'Send quote request'}</Button>
       </div>
     </form>
   )
@@ -386,7 +386,7 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
         selected === request.id ? (
           <form data-reveal="" className="max-w-xl space-y-4 rounded-xl bg-background p-4" onSubmit={(event) => void sendQuote(event, request)}>
             {draft.notice(request.id,()=>setSelected(undefined))}
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-2">
               <label className={labelClass}><span>Quote amount <span aria-hidden="true" className="text-danger">*</span></span>
                 <Input value={draft.field(request.id)[0]?.amount ?? ''} onChange={event => editDraft(request.id, 'amount', event.target.value)} name="amount" type="number" className={fieldClass} required min="0.01" max="1000000000" step="0.01" />
               </label>
@@ -397,9 +397,9 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
             <label className={labelClass}><span>Scope and terms <span aria-hidden="true" className="text-danger">*</span></span>
               <Textarea value={draft.field(request.id)[0]?.terms ?? ''} onChange={event => editDraft(request.id, 'terms', event.target.value)} name="terms" className={fieldClass} required minLength={10} maxLength={2000} rows={4} />
             </label>
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" size="sm" loading={busy}>{busy ? 'Sending…' : 'Send quote'}</Button>
+            <div className="flex flex-wrap justify-end gap-2">
               <Button size="sm" variant="secondary" disabled={busy} onClick={() => setSelected(undefined)}>Cancel</Button>
+              <Button type="submit" size="sm" loading={busy}>{busy ? 'Sending…' : 'Send quote'}</Button>
             </div>
           </form>
         ) : <Button size="sm" disabled={busy} data-magnetic="" onClick={() => setSelected(request.id)}>Respond with quote</Button>
