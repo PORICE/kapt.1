@@ -93,6 +93,15 @@ const api: ToastApi = {
 }
 
 export function ToastProvider({ children }: ToolkitProviderProps) {
+  const [phone, setPhone] = React.useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
+  )
+  React.useEffect(() => {
+    const query = window.matchMedia('(max-width: 767px)')
+    const update = () => setPhone(query.matches)
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
   React.useEffect(() => {
     globalToastApi = api
     registerReportExportHandler(api.reportExport)
@@ -103,7 +112,7 @@ export function ToastProvider({ children }: ToolkitProviderProps) {
   }, [])
   return <ToastContext.Provider value={api}>
     {children}
-    <Toaster closeButton position="bottom-right" mobileOffset={16} toastOptions={{
+    <Toaster closeButton position={phone ? 'top-center' : 'bottom-right'} mobileOffset={16} toastOptions={{
       classNames: {toast: 'rounded-xl border-border bg-card text-foreground', description:'text-muted-foreground'}
     }} />
   </ToastContext.Provider>

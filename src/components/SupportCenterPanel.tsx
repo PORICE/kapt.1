@@ -41,12 +41,14 @@ type SupportView = 'faq' | 'new' | 'tickets';
 
 export function SupportCenterPanel({
   role,
+  initialTicketId,
   page,
   organisationName,
   exhibitionName,
   workspaceId,
   onClose,
 }: {
+  initialTicketId?: string;
   page:string;
   role: 'organiser' | 'exhibitor' | 'partner';
   organisationName: string;
@@ -55,7 +57,7 @@ export function SupportCenterPanel({
   onClose: () => void;
 }) {
   const { user } = useAuth();
-  const [view, setView] = useState<SupportView>('faq');
+  const [view, setView] = useState<SupportView>(initialTicketId ? 'tickets' : 'faq');
   const [faqQuery, setFaqQuery] = useState('');
   const browser = navigator.userAgent.match(/Edg|Firefox|Chrome|Safari/g)?.at(-1)
   const browserName = navigator.userAgent.includes('Edg/') ? 'Edge' : navigator.userAgent.includes('Chrome/') ? 'Chrome' : browser || 'Browser'
@@ -72,7 +74,7 @@ export function SupportCenterPanel({
   const [formError, setFormError] = useState<string | null>(null);
   const [submittedNotice, setSubmittedNotice] = useState<string | null>(null);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
-  const [selectedTicketId, setSelectedTicketId] = useState<string>('');
+  const [selectedTicketId, setSelectedTicketId] = useState<string>(initialTicketId ?? '');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -82,7 +84,7 @@ export function SupportCenterPanel({
     setLoadError(null);
     try {
       const list = await listMySupportTickets(user.uid);
-      setTickets(list);
+      setTickets(list.filter(ticket => ticket.requesterUid === user.uid));
     } catch (err) {
       const message = getErrorMessage(err);
       setLoadError(message);

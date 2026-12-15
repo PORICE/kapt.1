@@ -1,3 +1,5 @@
+import {ValidatedForm,FormField} from '@/components/ValidatedForm'
+import {AmountInput} from '@/components/AmountInput'
 import {trackSync} from './pendingSync'
 import { DashboardHeader, pagePurpose } from '@/design-system/components/DashboardHeader'
 import {MorphIcon} from './motion/MorphIcon'
@@ -52,7 +54,7 @@ import {
   addWorkspaceDocument,
   Announcement,
   createWorkspaceExpense,
-  createWorkspaceTask,
+  createWorkspaceTasks,
   deleteWorkspaceExpense,
   deleteWorkspaceTask,
   ExhibitionBranding,
@@ -193,7 +195,21 @@ export function ExhibitorPlanWorkspace({
   const wsTyped = workspace as ExhibitorWorkspace & { plannedBudget?: number; teamNotes?: string };
   const [plannedBudget, setPlannedBudget] = useState(wsTyped.plannedBudget ?? 25000);
   const [teamNotes, setTeamNotes] = useState(wsTyped.teamNotes ?? '');
-  const [notesSavedMsg, setNotesSavedMsg] = useState(false);
+  const [savedNotes, setSavedNotes] = useState(teamNotes);
+  const [savingNotes, setSavingNotes] = useState(false);
+  const [notesError, setNotesError] = useState('');
+  const notesDirty = teamNotes !== savedNotes;
+
+  useEffect(() => {
+    if (!notesDirty || savingNotes) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [notesDirty, savingNotes]);
+  const [budgetDraft,setBudgetDraft]=useState('')
   const [showBudgetLimitEditor, setShowBudgetLimitEditor] = useState(false);
 
   // Expense creation state
@@ -219,6 +235,11 @@ export function ExhibitorPlanWorkspace({
     const typed = workspace as ExhibitorWorkspace & { plannedBudget?: number; teamNotes?: string };
     setPlannedBudget(typed.plannedBudget ?? 25000);
     setTeamNotes(typed.teamNotes ?? '');
+    setSavedNotes(typed.teamNotes ?? '');
+    setShowBudgetLimitEditor(false);
+  }, [workspace.id]);
+
+  useEffect(() => {
     setReadiness(workspace.readinessPercent);
   }, [workspace.id, workspace.readinessPercent]);
 
@@ -406,41 +427,59 @@ export function ExhibitorPlanWorkspace({
         completed: false,
       },
     ];
-    for (const t of starter) {
-      await createWorkspaceTask(workspace.id, t, tasks);
-    }
-    await loadAll();
-    await onWorkspaceMutated();
-  };
-
-  const handleCreateTask = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (lifecycleWindow.isReadOnly || !taskTitle.trim()) return;
-    await createWorkspaceTask(
-      workspace.id,
-      {
-        title: taskTitle.trim(),
-        category: taskCategory,
-        assignee: taskAssignee.trim() || 'Team',
-        dueDate: taskDueDate,
-        priority: taskPriority,
-        completed: false,
-      },
-      tasks
-    );
-    setTaskTitle('');
-    await loadAll();
-    const updatedTasks = await listWorkspaceTasks(workspace.id);
-    setTasks(updatedTasks);
-    const pct = updatedTasks.length
-      ? Math.round((updatedTasks.filter((t) => t.completed).length / updatedTasks.length) * 100)
-      : 0;
-    setReadiness(pct);
-    await onWorkspaceMutated();
+    await addTasks(starter);
   };
 
   const [pendingTask, setPendingTask] = useState<string | null>(null);
-  const handleToggleTask = async (t: WorkspaceTask) => {
+  const taskLocked = lifecycleWindow.isReadOnly || !!pendingTask;
+
+  const addTasks = async (items: Omit<WorkspaceTask, 'id' | 'createdAt' | 'updatedAt'>[]) => {
+    if (taskLocked) return;
+    setPendingTask('creating');
+    try {
+      await trackSync(createWorkspaceTasks(workspace.id, items, tasks));
+      if (items.length === 1) setTaskTitle('');
+      notify.success(items.length === 1 ? 'Task added' : 'Starter checklist added',
+        items.length === 1 ? items[0].title : formatPlural(items.length, 'task'));
+      setReadiness(Math.round(tasks.filter(t => t.completed).length * 100 / (tasks.length + items.length)));
+      await loadAll();
+    } catch (error) {
+      notify.error(getErrorMessage(error));
+      return;
+    } finally {
+      setPendingTask(null);
+    }
+    await onWorkspaceMutated();
+  };
+
+  const handleCreateTask = async (event: React.FormEvent) => {
+    event.preventDefault();
+    await addTasks([{
+      title: taskTitle.trim(),
+      category: taskCategory.trim(),
+      assignee: taskAssignee.trim() || 'Team',
+      dueDate: taskDueDate,
+      priority: taskPriority,
+      completed: false,
+    }]);
+  };
+
+  // A toast may outlive the workspace or a later edit to the same task.
+  const undoTask = React.useRef<((id: string, completed: boolean) => void) | null>(null);
+  const revisions = React.useRef(new Map<string, number>());
+  React.useLayoutEffect(() => {
+    undoTask.current = (id, completed) => {
+      const current = tasks.find(item => item.id === id);
+      if (!current || current.completed !== completed || taskLocked || loading) {
+        notify.info('Check the current task status before changing it again.');
+        return;
+      }
+      void handleToggleTask(current, true);
+    };
+    return () => { undoTask.current = null; };
+  });
+
+  const handleToggleTask = async (t: WorkspaceTask, undo = false) => {
     if (lifecycleWindow.isReadOnly || pendingTask) return;
     setPendingTask(t.id);
     const show = (completed: boolean) => setTasks(prev =>
@@ -449,7 +488,19 @@ export function ExhibitorPlanWorkspace({
     show(!t.completed);
     try {
       setReadiness(await trackSync(toggleWorkspaceTask(workspace.id, t, tasks)));
-      notify.success(t.completed ? 'Task reopened' : 'Task completed', t.title)
+      const version = (revisions.current.get(t.id) ?? 0) + 1;
+      revisions.current.set(t.id, version);
+      if (undo) notify.success('Task change undone', t.title);
+      else notify.successWithAction(t.completed ? 'Task reopened' : 'Task completed', {
+        label: 'Undo',
+        onClick: () => {
+          if (!undoTask.current || revisions.current.get(t.id) !== version) {
+            notify.info('Return to the checklist to review this task.');
+            return;
+          }
+          undoTask.current(t.id, !t.completed);
+        },
+      }, t.title);
     } catch (err) {
       show(t.completed);
       notify.error(getErrorMessage(err));
@@ -470,21 +521,37 @@ export function ExhibitorPlanWorkspace({
       confirmLabel: 'Delete task',
       tone: 'danger',
     });
-    if (!result.confirmed) return;
-    const nextPct = await deleteWorkspaceTask(workspace.id, taskId, tasks);
-    setReadiness(nextPct);
-    setTasks((prev) => prev.filter((item) => item.id !== taskId));
+    if (!result.confirmed || taskLocked) return;
+    setPendingTask(taskId);
+    try {
+      setReadiness(await trackSync(deleteWorkspaceTask(workspace.id, taskId, tasks)));
+      setTasks(prev => prev.filter(item => item.id !== taskId));
+      notify.success('Task deleted', task?.title);
+    } catch (error) {
+      notify.error(getErrorMessage(error));
+      return;
+    } finally {
+      setPendingTask(null);
+    }
     await onWorkspaceMutated();
   };
 
-  const handleSaveNotesAndBudget = async () => {
-    if (lifecycleWindow.isReadOnly) return;
-    await updateWorkspacePlanningMeta(workspace.id, {
-      plannedBudget,
-      teamNotes,
-    });
-    setNotesSavedMsg(true);
-    setTimeout(() => setNotesSavedMsg(false), 1500);
+  const handleSaveNotes = async () => {
+    if (lifecycleWindow.isReadOnly || savingNotes || !notesDirty) return;
+    setSavingNotes(true);
+    setNotesError('');
+    const text = teamNotes.trim();
+    try {
+      await trackSync(updateWorkspacePlanningMeta(workspace.id, {teamNotes: text}));
+      setSavedNotes(text);
+      setTeamNotes(text);
+      notify.success('Team notes saved');
+    } catch (error) {
+      setNotesError(getErrorMessage(error) + ' Your notes are still here. Try saving again.');
+      return;
+    } finally {
+      setSavingNotes(false);
+    }
     await onWorkspaceMutated();
   };
 
@@ -824,7 +891,7 @@ export function ExhibitorPlanWorkspace({
                   <p className="text-sm text-muted-foreground">
                     No checklist milestones yet for this exhibition.
                   </p>
-                  <Button variant="primary" size="sm" onClick={handleLoadStarterChecklist}>
+                  <Button variant="primary" size="sm" disabled={taskLocked} onClick={handleLoadStarterChecklist}>
                     Load starter checklist
                   </Button>
                 </div>
@@ -897,47 +964,54 @@ export function ExhibitorPlanWorkspace({
                 <span className="font-semibold text-foreground">{formatPlural(openTasks.length, 'outstanding task')}</span>
                 {completedTasksCount > 0 && ` · ${formatNumber(completedTasksCount)} completed`}
               </div>
-              {tasks.length === 0 && (
-                <Button variant="secondary" size="sm" onClick={handleLoadStarterChecklist}>
-                  Load starter checklist
-                </Button>
-              )}
             </div>
 
-            <form onSubmit={handleCreateTask} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-              <Input
+            {pendingTask && <p role="status" className="text-sm text-muted-foreground">Saving checklist changes…</p>}
+            <ValidatedForm onSubmit={handleCreateTask} className="grid grid-cols-1 max-w-2xl gap-4">
+              <FormField label="Task title" hint="Use 2 to 160 characters.">
+                <Input id="task-name" maxLength={160} disabled={taskLocked}
                 required
                 minLength={2}
                 value={taskTitle}
                 onChange={(e) => setTaskTitle(e.target.value)}
                 placeholder="Add preparation task..."
-                data-create="" aria-label="Task title"
-                className="sm:col-span-5 h-10 px-4 rounded-lg border border-border bg-background text-sm"
+                data-create=""
+                className="min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
               />
-              <Input
+              </FormField>
+              <FormField label="Category">
+                <Input id="task-category" required minLength={2} maxLength={60} disabled={taskLocked}
                 value={taskCategory}
                 onChange={(e) => setTaskCategory(e.target.value)}
-                aria-label="Category"
-                className="sm:col-span-3 h-10 px-4 rounded-lg border border-border bg-background text-sm"
+
+                className="h-10 px-4 rounded-lg border border-border bg-background text-sm"
               />
-              <Input
+              </FormField>
+              <FormField label="Due date">
+                <Input id="task-date" required disabled={taskLocked}
                 type="date"
                 value={taskDueDate}
                 onChange={(e) => setTaskDueDate(e.target.value)}
-                aria-label="Due date"
-                className="sm:col-span-2 h-10 px-2 rounded-lg border border-border bg-background font-mono text-sm"
+
+                className="h-10 px-2 rounded-lg border border-border bg-background font-mono text-sm"
               />
-              <Button type="submit" variant="primary" size="sm" className="sm:col-span-2 h-10">
+              </FormField>
+              <Button type="submit" disabled={taskLocked} variant="primary" size="sm" className="justify-self-end h-10">
                 <Plus className="w-3.5 h-3.5" />
                 Add
               </Button>
-            </form>
+            </ValidatedForm>
 
             <AnimatePresence initial={false}>{tasks.length === 0 ? (
               <EmptyState
                 icon={<CheckSquare className="w-6 h-6" aria-hidden="true" />}
                 title="No tasks added yet"
-                description="Add a custom preparation task above or load the 4-item starter checklist."
+                action={!lifecycleWindow.isReadOnly && (
+                  <Button variant="secondary" size="sm" disabled={!!pendingTask} onClick={handleLoadStarterChecklist}>
+                    Load starter checklist
+                  </Button>
+                )}
+                description={lifecycleWindow.isReadOnly ? "No preparation tasks were recorded for this exhibition." : "This workspace has no preparation tasks. Start with four suggested tasks or add your own above."}
               />
             ) : (
               <div key="filled" className="space-y-4">
@@ -969,7 +1043,7 @@ export function ExhibitorPlanWorkspace({
 
                           <UiButton variant="ghost" size="icon"
                             type="button"
-                            aria-label={`Delete task ${t.title}`}
+                            disabled={taskLocked} aria-label={`Delete task ${t.title}`}
                             onClick={() => handleDeleteTask(t.id)}
                             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-subtle hover:bg-danger-soft hover:text-danger cursor-pointer"
                           >
@@ -1019,7 +1093,7 @@ export function ExhibitorPlanWorkspace({
 
                               <UiButton variant="ghost" size="icon"
                                 type="button"
-                                aria-label={`Delete task ${t.title}`}
+                                disabled={taskLocked} aria-label={`Delete task ${t.title}`}
                                 onClick={() => handleDeleteTask(t.id)}
                                 className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-subtle hover:bg-danger-soft hover:text-danger cursor-pointer"
                               >
@@ -1043,16 +1117,24 @@ export function ExhibitorPlanWorkspace({
             />
             <Textarea
               rows={8}
+              aria-label="Internal team notes"
+              aria-describedby="team-notes-count"
+              maxLength={1500}
+              readOnly={savingNotes || lifecycleWindow.isReadOnly}
               value={teamNotes}
-              onChange={(e) => setTeamNotes(e.target.value)}
+              onChange={event => { setTeamNotes(event.target.value); setNotesError(''); }}
               placeholder="Record shipping reference numbers, contractor contacts, or stand briefing notes..."
               className="w-full p-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
             />
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-success">
-                {notesSavedMsg ? 'Notes saved' : ''}
+            <p id="team-notes-count" className="text-sm text-muted-foreground tabular-nums">
+              {formatNumber(teamNotes.length)} / 1,500 characters
+            </p>
+            {notesError && <p role="alert" className="text-sm text-danger">{notesError}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span role="status" className="text-sm text-muted-foreground">
+                {savingNotes ? 'Waiting for sync…' : notesDirty ? 'Unsaved changes' : savedNotes ? 'Saved' : ''}
               </span>
-              <Button variant="primary" size="sm" onClick={handleSaveNotesAndBudget}>
+              <Button variant="primary" size="sm" disabled={savingNotes || !notesDirty || lifecycleWindow.isReadOnly} onClick={handleSaveNotes}>
                 <Save className="w-3.5 h-3.5" />
                 Save notes
               </Button>
@@ -1070,7 +1152,8 @@ export function ExhibitorPlanWorkspace({
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => setShowBudgetLimitEditor((v) => !v)}
+                  aria-expanded={showBudgetLimitEditor}
+                  onClick={() => {setBudgetDraft(String(plannedBudget));setShowBudgetLimitEditor(v=>!v)}}
                 >
                   {showBudgetLimitEditor ? 'Close' : 'Edit budget limit'}
                 </Button>
@@ -1124,25 +1207,28 @@ export function ExhibitorPlanWorkspace({
                     </span>
                   </div>
                   {showBudgetLimitEditor && (
-                    <div className="pt-2 flex items-center gap-2">
-                      <Input
-                        type="number"
-                        value={plannedBudget}
-                        onChange={(e) => setPlannedBudget(Math.max(0, Number(e.target.value) || 0))}
-                        aria-label="Planned total budget"
-                        className="min-h-11 flex-1 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
-                      />
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={async () => {
-                          await handleSaveNotesAndBudget();
-                          setShowBudgetLimitEditor(false);
-                        }}
-                      >
-                        Save limit
-                      </Button>
-                    </div>
+                    <ValidatedForm className="grid gap-4 pt-2" onSubmit={async event=>{
+                      event.preventDefault()
+                      if(lifecycleWindow.isReadOnly) return
+                      const next=Number(budgetDraft)
+                      try {
+                        await updateWorkspacePlanningMeta(workspace.id,{plannedBudget:next})
+                        setPlannedBudget(next)
+                        setShowBudgetLimitEditor(false)
+                        notify.success('Budget limit saved', formatMoney(next))
+                      } catch(error) {
+                        notify.error(getErrorMessage(error))
+                        return
+                      }
+                      try { await onWorkspaceMutated() }
+                      catch { notify.error('Budget saved. Refresh to update totals.') }
+                    }}>
+                      <FormField label="Planned total budget (USD)" hint="Enter a value from 0 to 10,000,000.">
+                        <AmountInput id="budget-limit" required min={0} max={10000000} step="0.01"
+                          value={budgetDraft} onChange={event=>setBudgetDraft(event.target.value)} />
+                      </FormField>
+                      <Button type="submit" variant="primary" size="sm" className="justify-self-end">Save limit</Button>
+                    </ValidatedForm>
                   )}
                 </div>
               }
@@ -1155,20 +1241,22 @@ export function ExhibitorPlanWorkspace({
               subtitle="Log external space fees, travel, and contractor commitments."
             />
 
-            <form onSubmit={handleCreateExpense} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-              <Input
+            <ValidatedForm onSubmit={handleCreateExpense} className="grid grid-cols-1 max-w-2xl gap-4">
+              <FormField label="Expense description">
+                <Input id="expense-title"
                 required
                 minLength={2}
                 value={expTitle}
                 onChange={(e) => setExpTitle(e.target.value)}
                 placeholder="Expense description..."
-                className="sm:col-span-4 min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
+                className="min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
               />
-              <select
-                aria-label="Expense category"
+              </FormField>
+              <FormField label="Expense category">
+                <select id="expense-category"
                 value={expCat}
                 onChange={(e) => setExpCat(e.target.value as ExpenseCategory)}
-                className="sm:col-span-3 min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+                className="w-full min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
               >
                 {EXPENSE_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -1176,23 +1264,26 @@ export function ExhibitorPlanWorkspace({
                   </option>
                 ))}
               </select>
-              <Input
+              </FormField>
+              <FormField label="Amount (USD)" hint="This amount is recorded as estimated, committed and paid.">
+                <AmountInput id="expense-amount"
                 type="number"
-                min={0}
+                required min={0} max={5000000}
                 value={expCommitted}
                 onChange={(e) => {
                   setExpCommitted(e.target.value);
                   setExpEstimated(e.target.value);
                   setExpActual(e.target.value);
                 }}
-                placeholder="$ Amount"
-                className="sm:col-span-3 min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
+                placeholder="Amount"
+                className="min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
               />
-              <Button type="submit" variant="primary" size="sm" className="sm:col-span-2 min-h-11">
+              </FormField>
+              <Button type="submit" variant="primary" size="sm" className="justify-self-end min-h-11">
                 <Wallet className="w-3.5 h-3.5" />
                 Add expense
               </Button>
-            </form>
+            </ValidatedForm>
 
             <AnimatePresence initial={false}>{expenses.length === 0 ? (
               <EmptyState
@@ -1392,7 +1483,14 @@ export function ExhibitorPlanWorkspace({
         <ExhibitorLeadsPanel
           workspace={workspace}
           leads={leads}
-          onMutated={loadAll}
+          onMutated={async () => {
+            // Keep the selected contact and filters mounted when the list refreshes.
+            try {
+              setLeads(await listLeadsForWorkspace(workspace.id));
+            } catch (error) {
+              setLoadError(getErrorMessage(error));
+            }
+          }}
         />
       ) : activeTab === 'reports' ? (
         <ExhibitorReportsPanel

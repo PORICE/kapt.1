@@ -639,35 +639,37 @@ export async function listWorkspaceTasks(workspaceId: string): Promise<Workspace
   }
 }
 
-export async function createWorkspaceTask(
+export async function createWorkspaceTasks(
   workspaceId: string,
-  task: Omit<WorkspaceTask, 'id' | 'createdAt' | 'updatedAt'>,
+  additions: Omit<WorkspaceTask, 'id' | 'createdAt' | 'updatedAt'>[],
   currentTasks: WorkspaceTask[]
 ): Promise<void> {
-  const id = sanitizeId(`tsk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`);
+  if (!additions.length) return;
   const path = `workspaces/${workspaceId}/tasks`;
   try {
-    await setDoc(doc(db, path, id), {
-      id,
-      title: clamp(task.title, 160),
-      category: clamp(task.category, 60),
-      assignee: clamp(task.assignee, 80),
-      dueDate: task.dueDate,
-      priority: task.priority,
-      completed: task.completed,
-      createdAt: serverTimestamp(),
+    const batch = writeBatch(db);
+    for (const task of additions) {
+      const id = sanitizeId(`tsk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`);
+      batch.set(doc(db, path, id), {
+        id,
+        title: clamp(task.title, 160),
+        category: clamp(task.category, 60),
+        assignee: clamp(task.assignee, 80),
+        dueDate: task.dueDate,
+        priority: task.priority,
+        completed: task.completed,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    const next = [...currentTasks, ...additions];
+    batch.update(doc(db, 'workspaces', workspaceId), {
+      readinessPercent: Math.round(next.filter(t => t.completed).length * 100 / next.length),
       updatedAt: serverTimestamp(),
     });
-
-    const nextTasks = [...currentTasks, { ...task, id }];
-    const completedCount = nextTasks.filter((t) => t.completed).length;
-    const pct = Math.round((completedCount / nextTasks.length) * 100);
-    await updateDoc(doc(db, 'workspaces', workspaceId), {
-      readinessPercent: pct,
-      updatedAt: serverTimestamp(),
-    });
+    await batch.commit();
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `${path}/${id}`);
+    handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
 
@@ -709,15 +711,17 @@ export async function deleteWorkspaceTask(
 ): Promise<number> {
   const path = `workspaces/${workspaceId}/tasks/${taskId}`;
   try {
-    await deleteDoc(doc(db, path));
+    const batch = writeBatch(db);
+    batch.delete(doc(db, path));
     const remaining = allTasks.filter((t) => t.id !== taskId);
     const pct = remaining.length
       ? Math.round((remaining.filter((t) => t.completed).length / remaining.length) * 100)
       : 0;
-    await updateDoc(doc(db, 'workspaces', workspaceId), {
+    batch.update(doc(db, 'workspaces', workspaceId), {
       readinessPercent: pct,
       updatedAt: serverTimestamp(),
     });
+    await batch.commit();
     return pct;
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);

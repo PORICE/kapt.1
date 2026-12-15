@@ -1,3 +1,4 @@
+import {AmountInput} from '@/components/AmountInput'
 import {trackSync} from './pendingSync'
 import { ValidatedForm, FormField } from './ValidatedForm'
 import {cleanName, cleanEmail, cleanPhone} from '@/utils/contact'
@@ -206,6 +207,12 @@ export function ExhibitorLeadsPanel({
     };
   }, 3);
 
+  function checkLeadEmail(input: HTMLInputElement) {
+    const email = cleanEmail(input.value).toLowerCase();
+    const duplicate = leads.some(lead => lead.email.toLowerCase() === email);
+    input.setCustomValidity(duplicate ? 'This email is already on your lead list. Open the existing lead or enter another email.' : '');
+  }
+
   const handleCreateManualLead = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!cleanName(manName) || !cleanEmail(manEmail) || !manCompany.trim()) return;
@@ -232,7 +239,7 @@ export function ExhibitorLeadsPanel({
       }
       leadDraft.clear()
       setShowAddForm(false);
-      setBannerMsg('Lead saved and verified with consent metadata.');
+      notify.success('Lead saved', cleanName(manName));
       if (res.leadId) setSelectedLeadId(res.leadId);
       await onMutated();
     } catch (err) {
@@ -506,10 +513,14 @@ export function ExhibitorLeadsPanel({
         </div>
 
         {showAddForm && (
-          <ValidatedForm data-reveal="" onSubmit={handleCreateManualLead} className="pt-4 border-t border-secondary max-w-2xl grid grid-cols-1 gap-4">
+          <ValidatedForm data-reveal="" onSubmit={handleCreateManualLead}
+            onSubmitCapture={event => {
+              const email = event.currentTarget.querySelector<HTMLInputElement>('#manual-lead-2');
+              if (email) checkLeadEmail(email);
+            }} className="pt-4 border-t border-secondary max-w-2xl grid grid-cols-1 gap-4">
             {leadDraft.notice()}
             <FormField label="Full name">
-              <Input id="manual-lead-1"
+              <Input id="manual-lead-1" autoComplete="name" maxLength={100}
               required
               minLength={2}
               value={manName}
@@ -519,17 +530,21 @@ export function ExhibitorLeadsPanel({
             />
             </FormField>
             <FormField label="Work email">
-              <Input id="manual-lead-2"
+              <Input id="manual-lead-2" autoComplete="email" maxLength={120}
               required
               type="email"
               value={manEmail}
-              onChange={(e) => setManEmail(e.target.value)}
+              onBlur={event => checkLeadEmail(event.currentTarget)}
+              onChange={event => {
+                checkLeadEmail(event.currentTarget);
+                setManEmail(event.target.value);
+              }}
               placeholder="Work email"
               className="min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
             />
             </FormField>
             <FormField label="Company">
-              <Input id="manual-lead-3"
+              <Input id="manual-lead-3" autoComplete="organization" maxLength={120}
               required
               value={manCompany}
               onChange={(e) => setManCompany(e.target.value)}
@@ -542,7 +557,7 @@ export function ExhibitorLeadsPanel({
               aria-label="Lead priority rating"
               value={manRating}
               onChange={(e) => setManRating(e.target.value as LeadRating)}
-              className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+              className="w-full min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
             >
               <option value="Hot">Hot priority</option>
               <option value="Warm">Warm priority</option>
@@ -551,7 +566,7 @@ export function ExhibitorLeadsPanel({
             </FormField>
 
             <FormField label="Job title">
-              <Input id="manual-lead-5"
+              <Input id="manual-lead-5" autoComplete="organization-title" maxLength={100}
               value={manJobTitle}
               onChange={(e) => setManJobTitle(e.target.value)}
               placeholder="Job title"
@@ -559,7 +574,7 @@ export function ExhibitorLeadsPanel({
             />
             </FormField>
             <FormField label="Interest area">
-              <Input id="manual-lead-6"
+              <Input id="manual-lead-6" maxLength={80}
               value={manCategory}
               onChange={(e) => setManCategory(e.target.value)}
               placeholder="Interest area"
@@ -567,17 +582,17 @@ export function ExhibitorLeadsPanel({
             />
             </FormField>
             <FormField label="Estimated value (USD)">
-              <Input id="manual-lead-7"
+              <AmountInput id="manual-lead-7"
               type="number"
-              min={0}
+              min={0} max={10000000}
               value={manValue}
               onChange={(e) => setManValue(e.target.value)}
-              placeholder="Est. value ($)"
+              placeholder="Estimated value"
               className="min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm"
             />
             </FormField>
-            <FormField label="Conversation notes">
-              <Input id="manual-lead-8"
+            <FormField label="Conversation notes" hint={manNotes.length + ' / 600 characters'}>
+              <Textarea id="manual-lead-8" rows={3} maxLength={600}
               value={manNotes}
               onChange={(e) => setManNotes(e.target.value)}
               placeholder="Conversation notes..."
@@ -778,11 +793,11 @@ export function ExhibitorLeadsPanel({
 
                   <div>
                     <label htmlFor="editValue" className="block text-sm font-medium text-foreground mb-1">
-                      Est. deal value ($)
+                      Estimated deal value (USD)
                     </label>
-                    <Input id="editValue"
+                    <AmountInput id="editValue"
                       type="number"
-                      min={0}
+                      min={0} max={10000000}
                       value={editValue}
                       onChange={(e) => setEditValue(e.target.value)}
                       className="w-full min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"

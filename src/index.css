@@ -772,3 +772,32 @@ aside.kapt-dock nav {flex:0 1 auto}
   height:auto;
   padding-block:var(--ds-s4);
 }
+
+.kapt-shell .kapt-amount input {
+  padding-inline:var(--ds-s16) 4rem;
+  appearance:textfield;
+}
+.kapt-amount input::-webkit-inner-spin-button { appearance:none }
+
+@media (forced-colors:none) {
+  .kapt-shell .kapt-amount[data-grouped] input:valid:not(:focus) {
+    color:transparent;
+    -webkit-text-fill-color:transparent;
+  }
+  .kapt-amount input:valid:not(:focus) + .kapt-amount-display {display:flex}
+}
+
+@media (max-width: 767px) {
+  [data-sonner-toaster][data-y-position="top"] {
+    top: calc(16px + env(safe-area-inset-top));
+  }
+  [data-sonner-toaster] [data-sonner-toast] button[data-button] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  [data-sonner-toaster] [data-sonner-toast] button[data-close-button]::after {
+    content: "";
+    position: absolute;
+    inset: -12px;
+  }
+}

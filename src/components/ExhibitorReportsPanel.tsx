@@ -1,3 +1,4 @@
+import {AmountInput} from '@/components/AmountInput'
 import { CountUp } from '@/components/motion/CountUp'
 import { Button as UiButton } from '@/components/ui/button'
 import { Input } from '@/components/ui/input';
@@ -60,6 +61,7 @@ export function ExhibitorReportsPanel({
   appointments: Appointment[];
   documents: WorkspaceDocument[];
 }) {
+  const [profitTouched,setProfitTouched]=useState(false)
   const [grossProfitInput, setGrossProfitInput] = useState('');
   const [exportNotice, setExportNotice] = useState<string | null>(null);
 
@@ -429,18 +431,24 @@ export function ExhibitorReportsPanel({
                 htmlFor="rep-gross-profit"
                 className="block text-sm font-medium text-muted-foreground mb-1"
               >
-                Attributed gross profit from confirmed deals ($)
+                Attributed gross profit from confirmed deals (USD)
               </label>
-              <Input
+              <AmountInput
                 id="rep-gross-profit"
                 type="number"
                 min={0}
-                step={100}
+                step="any"
+                onBlur={()=>setProfitTouched(true)}
+                aria-invalid={profitTouched && !!grossProfitInput && attributedGrossProfit===null}
+                aria-describedby={profitTouched && grossProfitInput && attributedGrossProfit===null ? 'profit-error':undefined}
                 value={grossProfitInput}
                 onChange={(e) => setGrossProfitInput(e.target.value)}
                 placeholder="Enter confirmed gross profit to compute Realised ROI"
                 className="w-full h-9 px-4 rounded-lg border border-border bg-background font-mono text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
               />
+              {profitTouched && grossProfitInput && attributedGrossProfit===null && (
+                <p id="profit-error" role="alert" className="mt-1 text-sm text-danger">Enter zero or a positive amount in USD.</p>
+              )}
             </div>
             {grossProfitInput && (
               <Button variant="ghost" size="sm" onClick={() => setGrossProfitInput('')}>

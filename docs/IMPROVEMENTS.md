@@ -1,6 +1,6 @@
 # KAPT improvement tracker
 
-[Forms, search and mobile comparisons](http://localhost:3000/build/standards/index.html#2/light) · [Table comparisons](http://localhost:3000/build/tables/index.html#1/light) · [Before and after](http://localhost:3000/build/shared/index.html#12/light) · [Search and filter on localhost](http://localhost:3000/docs/improvements.html) · [Developer handoff](DEVELOPER-HANDOFF.md) · [Live app](http://localhost:3000/)
+[Checklist, notes and leads](http://localhost:3000/build/checklist/index.html#0/mobile) · [Amounts and forms](http://localhost:3000/build/money/index.html#0/light) · [Forms, search and mobile comparisons](http://localhost:3000/build/standards/index.html#2/light) · [Table comparisons](http://localhost:3000/build/tables/index.html#1/light) · [Before and after](http://localhost:3000/build/shared/index.html#12/light) · [Search and filter on localhost](http://localhost:3000/docs/improvements.html) · [Developer handoff](DEVELOPER-HANDOFF.md) · [Live app](http://localhost:3000/)
 
 1,163 individually tracked changes, behavioural checks and measures. The source is *KAPT Developer Handoff Super Page Instructions*, sections 3–8 and 11–13. The 17 extensions in §13 appear under their existing pages. Proposed additions retain the original numbers and priorities. A proposal may be a tab or drawer within a page.
 
@@ -115,6 +115,38 @@
 | 2026-12-15 | SH07-07 | In progress. Admin search opened the second ticket by ID. Requester-side lookup pending. |
 | 2026-12-15 | SH07-10 | In progress. N opened announcements and lead capture. Other creation flows still need review. |
 | 2026-12-15 | SH07-12 | In progress. Help drawer opened in Organiser. Other role and public entry points need verification. |
+| 2026-12-15 | SH03-14 | Implemented. AmountInput.tsx displays USD for equipment, stand quotations, lead values, budgets and ROI. Service quotes use the entered currency. |
+| 2026-12-15 | SH03-15 | Implemented. AmountInput.tsx shows grouped numbers on blur while keeping raw values for editing, screen readers and submission. |
+| 2026-12-15 | SH03-16 | Implemented. Validated budget drafts no longer change totals on invalid input or cancellation. Expense, stock, rental and quote limits follow existing data bounds. Zero stock is preserved. |
+| 2026-12-15 | SH03-14 | Verified. AmountInput displays the currency in eight fields. Checked USD in the budget, expense, ROI and inventory forms with tests/amount-fields.mjs. Service quotes use the entered currency. |
+| 2026-12-15 | SH03-15 | Verified. Checked grouped amounts on blur, raw values during editing and submission of 12345.67. ROI retains fractional precision. |
+| 2026-12-15 | SH03-16 | Verified. Local browser fixtures rejected negative budget, expense, ROI and stock values. Verified cancellation, isolated budget saves and zero stock submission. |
+| 2026-12-15 | SH04-12 | Implemented. Team notes and lead notes now wait for sync without overwriting the budget. Failed saves keep the editor contents. Pending writes require the tab to stay open. |
+| 2026-12-15 | SH04-13 | Implemented. Creation, starter tasks, toggles and deletion each commit with readiness in one Firestore batch. Pending writes use the shared sync indicator and block duplicate changes. |
+| 2026-12-15 | SH06-08 | Verified. tests/checklist-phone.mjs at 375px covered invalid input, offline add, completion, Undo, named deletion and starter tasks with a test store. |
+| 2026-12-15 | SH04-12 | Verified. Phone fixtures verified offline team and lead notes, reconnect, isolated notes writes, failure retention and retry. Keep the tab open until sync finishes. Live Firebase not tested. |
+| 2026-12-15 | SH04-13 | Verified. Phone fixtures verified offline add, toggle and deletion through reconnection, plus one atomic starter batch. Keep the tab open for acknowledgement. No live writes. |
+| 2026-12-15 | SH06-07 | Implemented. Added mobile autocomplete, record length limits, multi-line notes with a count, duplicate guidance and a save confirmation. |
+| 2026-12-15 | SH06-07 | Implemented. A save previously remounted the whole dashboard and selected the first contact. Lead-only refresh now preserves the selected ID and filters. |
+| 2026-12-15 | SH06-07 | Verified. tests/lead-phone.mjs at 375px rejected a duplicate on blur, focused the email on submit and saved the corrected contact with the right notes selected. Test data only. |
+| 2026-12-15 | SH03-04 | ExhibitorPlanWorkspace.tsx · Checklist title and category now match the storage limits and require a date. Inline feedback and the summary explain how to correct invalid fields. Budget, expenses and equipment forms also use shared validation. |
+| 2026-12-15 | SH03-05 | ExhibitorLeadsPanel.tsx · Lead email duplicates now validate on blur or submit. Correction clears the error as the email changes. |
+| 2026-12-15 | SH03-06 | ExhibitorLeadsPanel.tsx · Duplicate lead email now appears in the shared error summary with a link to the affected field. |
+| 2026-12-15 | SH03-07 | ExhibitorLeadsPanel.tsx · Manual capture returns focus to the existing email and keeps the draft. The shared form also handles negative values. |
+| 2026-12-15 | SH03-10 | ExhibitorPlanWorkspace.tsx · Unsaved team notes warn on browser exit. Pending writes use the shared sync guard. Internal navigation still under review. |
+| 2026-12-15 | SH04-03 | ExhibitorPlanWorkspace.tsx · Checklist empty state distinguishes a workspace without tasks from a completed checklist and a read-only exhibition. |
+| 2026-12-15 | SH04-04 | ExhibitorPlanWorkspace.tsx · Moved Load starter checklist into the empty state as its only action. Hidden for read-only exhibitions. |
+| 2026-12-15 | SH05-01 | ExhibitorPlanWorkspace.tsx · Checklist creation, starter tasks, deletion and team notes now show confirmation after acknowledgement. Failures keep the form data. |
+| 2026-12-15 | SH05-02 | ExhibitorPlanWorkspace.tsx · Checked phone completion and Undo restored readiness to zero and the task to open. Shared Undo duration is 10 seconds. Admin bulk actions still need browser checks. |
+| 2026-12-15 | SH06-09 | Feedback.tsx and index.css · Phone toasts now appear at the top with 44px Undo and expanded dismissal targets. The previous bottom position blocked Save notes in the phone flow. |
+| 2026-12-15 | SH05-03 | Implemented. SuperAdminPage.tsx groups messages by recorded exhibition name, counts each group and puts unassigned messages in Platform messages. |
+| 2026-12-15 | SH05-04 | Implemented. SuperAdminPage.tsx links search and email rows to the exact notification ID. Preview resolves only from the authorised message list and takes keyboard focus. |
+| 2026-12-15 | SH04-09 | Implemented. App.tsx identifies the required role on a mismatched dashboard link and keeps the current role active. |
+| 2026-12-15 | SH04-10 | Implemented. Signed-out users can sign in. Members can draft an access request to the existing KAPT support address. Only admins see role previews. |
+| 2026-12-15 | SH08-09 | Implemented. App.tsx gates admin mounting on both authenticated admin status and the active admin role. The hash only selects a tab. |
+| 2026-12-15 | SH07-12 | Implemented. App.tsx adds public and onboarding help plus Admin support queue access alongside the existing three workspace drawers. |
+| 2026-12-15 | SH07-07 | Implemented. RoleWorkspacePage.tsx registers requester-owned ticket IDs for search. SupportCenterPanel.tsx rechecks the caller’s ticket list when opening a thread. |
+| 2026-12-15 | SH07-04 | Implemented. Organiser search includes companies and stand numbers from the permitted portfolio. Opening a result selects its exhibition. |
 
 ## Directory
 
@@ -187,22 +219,22 @@
 
 | ID | Change or acceptance check | Status | Updated | Evidence or blocker |
 | --- | --- | --- | --- | --- |
-| SH03-01 | Stack form fields in one column | In progress | 2026-12-15 | Invitations, leads and support captured as single columns. Additional forms remain. |
-| SH03-02 | Put labels above controls | In progress | 2026-12-15 | ExhibitorLeadsPanel.tsx uses visible labels for all eight manual lead controls, with linked errors and single-column layout. |
-| SH03-03 | Place help directly below each field | In progress | 2026-12-15 | ValidatedForm.tsx used in five dashboard forms. Help is associated with controls via aria-describedby. |
-| SH03-04 | Describe how to correct each error | In progress | 2026-12-15 | Email example and non-negative lead amount messages passed. |
-| SH03-05 | Wait for blur before first validation | In progress | 2026-12-15 | Email validation was absent while typing and appeared on Tab. |
-| SH03-06 | Summarise errors on submit | In progress | 2026-12-15 | Two invitation errors appeared in a linked summary. Correcting the email cleared its error. |
-| SH03-07 | Focus the first invalid control | In progress | 2026-12-15 | The first invalid contact and negative lead value each received focus after one submit. |
+| SH03-01 | Stack form fields in one column | In progress | 2026-12-15 | Checklist creation now uses labelled single-column fields with a linked error summary. |
+| SH03-02 | Put labels above controls | In progress | 2026-12-15 | Equipment inventory now has five visible labels and linked controls in place of placeholder-only fields. |
+| SH03-03 | Place help directly below each field | In progress | 2026-12-15 | Expenses now explain which totals the amount affects, directly below the input. |
+| SH03-04 | Describe how to correct each error | In progress | 2026-12-15 | Checklist title and category now match the storage limits and require a date. Inline feedback and the summary explain how to correct invalid fields. Budget, expenses and equipment forms also use shared validation. |
+| SH03-05 | Wait for blur before first validation | In progress | 2026-12-15 | Lead email duplicates now validate on blur or submit. Correction clears the error as the email changes. |
+| SH03-06 | Summarise errors on submit | In progress | 2026-12-15 | Duplicate lead email now appears in the shared error summary with a link to the affected field. |
+| SH03-07 | Focus the first invalid control | In progress | 2026-12-15 | Manual capture returns focus to the existing email and keeps the draft. The shared form also handles negative values. |
 | SH03-08 | Autosave long-form drafts every few seconds | Verified | 2026-12-15 | Session draft restored after navigating from Invitations to Overview and back. Writes happen immediately in useDraft.tsx. |
 | SH03-09 | Show the last successful draft save time | Verified | 2026-12-15 | Invitation draft time parsed as a valid timestamp and appeared beside the saved state. |
-| SH03-10 | Warn on leaving with unsaved edits | In progress | 2026-12-15 | Failed session saves warn before closing the tab or clicking navigation links. Back and programmatic transitions still require review. |
+| SH03-10 | Warn on leaving with unsaved edits | In progress | 2026-12-15 | Unsaved team notes warn on browser exit. Pending writes use the shared sync guard. Internal navigation still under review. |
 | SH03-11 | Place primary actions to the right of secondary actions | In progress | 2026-12-15 | Service request and quote response forms both put Cancel before their primary submission button. |
 | SH03-12 | Separate destructive controls | To check | — | — |
 | SH03-13 | Name the affected record in destructive confirmations | To check | — | — |
-| SH03-14 | Display the currency beside amounts | To check | — | — |
-| SH03-15 | Format thousands separators | To check | — | — |
-| SH03-16 | Reject negative amounts except explicit credits | In progress | 2026-12-15 | Manual lead value below zero was blocked on mobile. Broader amount validation remains. |
+| SH03-14 | Display the currency beside amounts | Verified | 2026-12-15 | AmountInput displays the currency in eight fields. Checked USD in the budget, expense, ROI and inventory forms with tests/amount-fields.mjs. Service quotes use the entered currency. |
+| SH03-15 | Format thousands separators | Verified | 2026-12-15 | Checked grouped amounts on blur, raw values during editing and submission of 12345.67. ROI retains fractional precision. |
+| SH03-16 | Reject negative amounts except explicit credits | Verified | 2026-12-15 | Local browser fixtures rejected negative budget, expense, ROI and stock values. Verified cancellation, isolated budget saves and zero stock submission. |
 
 <a id="sh04"></a>
 
@@ -214,17 +246,17 @@
 | --- | --- | --- | --- | --- |
 | SH04-01 | Match skeletons to final layout | To check | — | — |
 | SH04-02 | Replace blank or spinner-only loads within one second | To check | — | — |
-| SH04-03 | Explain why each empty list has no records | To check | — | — |
-| SH04-04 | Offer one relevant action in empty states | To check | — | — |
+| SH04-03 | Explain why each empty list has no records | In progress | 2026-12-15 | Checklist empty state distinguishes a workspace without tasks from a completed checklist and a read-only exhibition. |
+| SH04-04 | Offer one relevant action in empty states | In progress | 2026-12-15 | Moved Load starter checklist into the empty state as its only action. Hidden for read-only exhibitions. |
 | SH04-05 | Identify the failed operation | Verified | 2026-12-15 | Connect named the failed meeting and availability load in the offline fixture. |
 | SH04-06 | Explain whether unsaved work is safe | Verified | 2026-12-15 | The retry panel describes saved session drafts. Invitation recovery passed on navigation. |
 | SH04-07 | Retry the failed request in place | Verified | 2026-12-15 | Connect recovered in place on Retry and showed Upcoming meetings. |
 | SH04-08 | Log an error reference visible to the user | Verified | 2026-12-15 | A simulated Connect failure displayed an eight-character reference. Log is local to the browser. |
-| SH04-09 | Name the required role when access is denied | To check | — | — |
-| SH04-10 | Offer a valid role switch or access request | To check | — | — |
+| SH04-09 | Name the required role when access is denied | Implemented | 2026-12-15 | App.tsx identifies the required role on a mismatched dashboard link and keeps the current role active. |
+| SH04-10 | Offer a valid role switch or access request | Implemented | 2026-12-15 | Signed-out users can sign in. Members can draft an access request to the existing KAPT support address. Only admins see role previews. |
 | SH04-11 | Show slow or offline connection status | Verified | 2026-12-15 | Offline status appeared on disconnection and cleared on reconnection. Slow hints depend on browser network support. |
-| SH04-12 | Queue offline notes for sync | In progress | 2026-12-15 | Simulated notes-only write waited offline and finished after reconnect. Real Firebase and tab closure not tested. |
-| SH04-13 | Queue offline checklist changes for sync | In progress | 2026-12-15 | Simulated checklist batch waited offline and finished after reconnect. Real Firebase and tab closure not tested. |
+| SH04-12 | Queue offline notes for sync | Verified | 2026-12-15 | Phone fixtures verified offline team and lead notes, reconnect, isolated notes writes, failure retention and retry. Keep the tab open until sync finishes. Live Firebase not tested. |
+| SH04-13 | Queue offline checklist changes for sync | Verified | 2026-12-15 | Phone fixtures verified offline add, toggle and deletion through reconnection, plus one atomic starter batch. Keep the tab open for acknowledgement. No live writes. |
 
 <a id="sh05"></a>
 
@@ -234,10 +266,10 @@
 
 | ID | Change or acceptance check | Status | Updated | Evidence or blocker |
 | --- | --- | --- | --- | --- |
-| SH05-01 | Confirm completed actions with a toast | To check | — | — |
-| SH05-02 | Allow ten seconds to undo reversible actions | To check | — | — |
-| SH05-03 | Group notifications by exhibition | To check | — | — |
-| SH05-04 | Open the exact record from a notification | To check | — | — |
+| SH05-01 | Confirm completed actions with a toast | In progress | 2026-12-15 | Checklist creation, starter tasks, deletion and team notes now show confirmation after acknowledgement. Failures keep the form data. |
+| SH05-02 | Allow ten seconds to undo reversible actions | In progress | 2026-12-15 | Checked phone completion and Undo restored readiness to zero and the task to open. Shared Undo duration is 10 seconds. Admin bulk actions still need browser checks. |
+| SH05-03 | Group notifications by exhibition | Implemented | 2026-12-15 | SuperAdminPage.tsx groups messages by recorded exhibition name, counts each group and puts unassigned messages in Platform messages. |
+| SH05-04 | Open the exact record from a notification | Implemented | 2026-12-15 | SuperAdminPage.tsx links search and email rows to the exact notification ID. Preview resolves only from the authorised message list and takes keyboard focus. |
 | SH05-05 | Send transactional emails for actions outside KAPT | To check | — | — |
 | SH05-06 | Distinguish queued, sent and failed email from confirmed delivery | Verified | 2026-12-15 | Seeded Queued, Sent, Failed and Bounced states rendered. A legacy Delivered log without a receipt stayed Logged. |
 
@@ -251,13 +283,13 @@
 | --- | --- | --- | --- | --- |
 | SH06-01 | Check WCAG 2.2 AA across shared components | To check | — | — |
 | SH06-02 | Reach every control by keyboard | To check | — | — |
-| SH06-03 | Keep keyboard focus visible | To check | — | — |
+| SH06-03 | Keep keyboard focus visible | In progress | 2026-12-15 | Verified keyboard focus and full visibility of Save limit after Tab at 375px in tests/amount-fields.mjs. Other screens pending. |
 | SH06-04 | Convey status in text as well as colour | To check | — | — |
 | SH06-05 | Stack table records as cards on phones | Verified | 2026-12-15 | At 375px invitations stack without page overflow, and admin records passed at 320px. Other operational tables use the same CSS. |
 | SH06-06 | Complete Connect tasks on a phone | In progress | 2026-12-15 | Connect retry recovered meeting list. Full phone booking remains. |
-| SH06-07 | Complete lead capture on a phone | In progress | 2026-12-15 | At 375px a negative manual lead value was blocked and note-only sync passed against a test store. Live capture not tested. |
-| SH06-08 | Complete checklist tasks on a phone | In progress | 2026-12-15 | At 375px the checklist toggle queued and acknowledged with a test store. Remaining phone tasks not yet tested. |
-| SH06-09 | Provide at least 44px touch targets | To check | — | — |
+| SH06-07 | Complete lead capture on a phone | Verified | 2026-12-15 | tests/lead-phone.mjs at 375px rejected a duplicate on blur, focused the email on submit and saved the corrected contact with the right notes selected. Test data only. |
+| SH06-08 | Complete checklist tasks on a phone | Verified | 2026-12-15 | tests/checklist-phone.mjs at 375px covered invalid input, offline add, completion, Undo, named deletion and starter tasks with a test store. |
+| SH06-09 | Provide at least 44px touch targets | In progress | 2026-12-15 | Phone toasts now appear at the top with 44px Undo and expanded dismissal targets. The previous bottom position blocked Save notes in the phone flow. |
 
 <a id="sh07"></a>
 
@@ -270,15 +302,15 @@
 | SH07-01 | Open search with the slash key | Verified | 2026-12-15 | Slash opened search from Overview and remained ordinary input in the email field. |
 | SH07-02 | Index permitted exhibitions | Verified | 2026-12-15 | Organiser search showed the loaded Design preview exhibition. |
 | SH07-03 | Index permitted accounts | Verified | 2026-12-15 | A seeded admin account appeared in Admin search and was absent in the exhibitor session. |
-| SH07-04 | Index permitted exhibitors | In progress | 2026-12-15 | Company names from organiser invitations are searchable. Full exhibitor index not yet verified. |
+| SH07-04 | Index permitted exhibitors | Implemented | 2026-12-15 | Organiser search includes companies and stand numbers from the permitted portfolio. Opening a result selects its exhibition. |
 | SH07-05 | Index permitted tasks | Verified | 2026-12-15 | Exhibitor search found Check lighting in the active workspace. |
 | SH07-06 | Index permitted quotes | In progress | 2026-12-15 | Exhibitor and partner stand quotations join search from scoped records. Service quote indexing pending. |
-| SH07-07 | Index permitted tickets | In progress | 2026-12-15 | Admin search opened the second ticket by ID. Requester-side lookup pending. |
+| SH07-07 | Index permitted tickets | Implemented | 2026-12-15 | RoleWorkspacePage.tsx registers requester-owned ticket IDs for search. SupportCenterPanel.tsx rechecks the caller’s ticket list when opening a thread. |
 | SH07-08 | Group search results by type | Verified | 2026-12-15 | Search grouped Invitations separately from exhibition records and page navigation. |
 | SH07-09 | Support g then a letter for page jumps | Verified | 2026-12-15 | G then I returned to Invitations and the previous draft. |
 | SH07-10 | Use n for the current page’s create action | In progress | 2026-12-15 | N opened announcements and lead capture. Other creation flows still need review. |
 | SH07-11 | List shortcuts with the question mark key | Verified | 2026-12-15 | Question mark opened the shortcut guide. Escape closed it. |
-| SH07-12 | Open Help & Support from every page | In progress | 2026-12-15 | Help drawer opened in Organiser. Other role and public entry points need verification. |
+| SH07-12 | Open Help & Support from every page | Implemented | 2026-12-15 | App.tsx adds public and onboarding help plus Admin support queue access alongside the existing three workspace drawers. |
 | SH07-13 | Prefill tickets with page, role, exhibition and browser context | Verified | 2026-12-15 | Contact support preview included organiser, announcements, Design preview and Chrome. No ticket sent. |
 
 <a id="sh08"></a>
@@ -297,8 +329,8 @@
 | SH08-06 | Log impersonation | To check | — | — |
 | SH08-07 | Capture actor, time, source page and target for each action | To check | — | — |
 | SH08-08 | Store permitted before and after values | To check | — | — |
-| SH08-09 | Prevent hash changes from granting access | To check | — | — |
-| SH08-10 | Check role and ownership on page load | To check | — | — |
+| SH08-09 | Prevent hash changes from granting access | Implemented | 2026-12-15 | App.tsx gates admin mounting on both authenticated admin status and the active admin role. The hash only selects a tab. |
+| SH08-10 | Check role and ownership on page load | In progress | 2026-12-15 | Workspace owners, organiser IDs and support requester IDs checked on loaded data. Admin routing also checks admin status. Other collections require review. |
 | SH08-11 | Recheck access for each data call | To check | — | — |
 | SH08-12 | Enforce matching ownership and role rules in Firestore | To check | — | — |
 

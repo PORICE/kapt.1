@@ -1,3 +1,4 @@
+import {Dialog, DialogContent, DialogDescription, DialogTitle} from './components/ui/dialog'
 import { ConnectionNotice } from './components/LoadFailure'
 import { Sun, Moon } from 'lucide-react'
 import { light, dark, variables } from './design-system/tokens'
@@ -195,11 +196,24 @@ function KaptAppShell() {
   // changes, so screen-reader/virtual users land on fresh content.
   const [activePage, setActivePage] = useState<AppPage>('calendar');
   const [supportOpen, setSupportOpen] = useState(false);
+  const [supportTicket, setSupportTicket] = useState<string>();
+  const openSupport = (ticketId?: string) => {
+    setSupportTicket(ticketId);
+    setSupportOpen(true);
+  };
   useEffect(() => setSupportOpen(false), [activePage, effectiveRole, user?.uid]);
   const [organiserTab, setOrganiserTab] = useDashboardTab<OrganiserTab>('organiser', ORGANISER_NAV, 'overview');
   const [exhibitorTab, setExhibitorTab] = useDashboardTab<ExhibitorTab>('exhibitor', EXHIBITOR_NAV, 'overview');
   const [partnerTab, setPartnerTab] = useDashboardTab<PartnerTab>('partner', PARTNER_NAV, 'overview');
   const [adminTab, setAdminTab] = useDashboardTab<AdminTab>('admin', ADMIN_NAV, 'overview');
+  const [routeRole, setRouteRole] = useState(() => location.hash.slice(1).split('/')[0]);
+  useEffect(() => {
+    const sync = () => setRouteRole(location.hash.slice(1).split('/')[0]);
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
+  const requestedRole = routeRole === 'admin' ? 'super_admin' :
+    routeRole === 'organiser' || routeRole === 'partner' || routeRole === 'exhibitor' ? routeRole : null;
   const focusKey = [activePage, effectiveRole, organiserTab, exhibitorTab, partnerTab, adminTab];
   useEffect(() => {
     const element = mainRef.current;
@@ -500,7 +514,7 @@ function KaptAppShell() {
         })}
       </nav>
       <div className="rail-foot flex flex-col">
-      {activePage === 'workspace' && (profile || isSuperAdmin || demoRole !== 'default') && (
+      {(activePage === 'workspace' || activePage === 'admin') && (
         <div className="shrink-0 px-2 pt-1">
           <UiButton variant="plain" size="custom"
             type="button"
@@ -510,7 +524,7 @@ function KaptAppShell() {
             aria-expanded={supportOpen}
             onClick={() => {
               if (mobile) drawer.current?.close();
-              setSupportOpen(true);
+              openSupport();
             }}
             className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-medium text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${compact ? 'justify-center' : 'justify-start'}`}
           >
@@ -531,7 +545,7 @@ function KaptAppShell() {
   const roleLabel = effectiveRole ? ROLE_LABELS[effectiveRole] ?? effectiveRole : 'My account';
 
   const workspaceSearch = inRoleDashboard && <WorkspaceSearch expanded={false} key={effectiveRole} items={roleNavItems}
-              help={activePage==='workspace' ? ()=>setSupportOpen(true):undefined}/>;
+              help={() => openSupport()}/>;
   const accountMenu = user && <AccountMenu
     compact={!desktopView}
     dashboard={inRoleDashboard}
@@ -613,6 +627,8 @@ function KaptAppShell() {
             {(!inRoleDashboard || !desktopView) && (<UiButton variant="ghost" size="icon" aria-label="Use dark theme" aria-pressed={night} onClick={()=>setNight(!night)}>
               {night ? <Moon size={20}/> : <Sun size={20}/>}
             </UiButton>)}
+            {!inRoleDashboard && <UiButton variant="ghost" size="icon" aria-label="Help & Support"
+              aria-haspopup="dialog" onClick={() => openSupport()}><HelpCircle size={20} /></UiButton>}
             <ViewExportMenu />
             {workspaceSearch}
             {!authReady ? (
@@ -673,6 +689,44 @@ function KaptAppShell() {
         className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-8 py-8 outline-none focus:outline-none"
       >
         <ConnectionNotice />
+        {activePage !== 'workspace' && (
+          <Dialog open={supportOpen} onOpenChange={setSupportOpen}>
+            <DialogContent>
+              <DialogTitle>Help & Support</DialogTitle>
+              <DialogDescription>
+                {activePage === 'admin'
+                  ? 'Review requests from exhibitors, organisers and partners in the support queue.'
+                  : 'For help with sign-in, registration or exhibition access, include the exhibition name and the step where you got stuck. Leave out passwords and payment details.'}
+              </DialogDescription>
+              {activePage === 'admin' && isSuperAdmin && (
+                <UiButton onClick={() => { setSupportOpen(false); setAdminTab('support'); }}>Open support queue</UiButton>
+              )}
+              <a className="inline-flex min-h-11 items-center underline underline-offset-4" href="mailto:support@kapt.com">Email support@kapt.com</a>
+            </DialogContent>
+          </Dialog>
+        )}
+        {authReady && requestedRole && requestedRole !== effectiveRole && (inRoleDashboard || !user) && (
+          <section role="status" className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-card p-4">
+            <div>
+              <h2 className="font-semibold">{ROLE_LABELS[requestedRole]} access required</h2>
+              <p className="text-sm text-muted-foreground">
+                {user ? 'This link belongs to another role. You are viewing your ' + roleLabel + ' workspace.' : 'Sign in with an account that has this role.'}
+              </p>
+            </div>
+            {!user ? (
+              <UiButton onClick={handlePrimaryAuthAction}>Sign in</UiButton>
+            ) : isSuperAdmin ? (
+              <UiButton onClick={() => handleRoleSelectChange(requestedRole)}>
+                {requestedRole === 'super_admin' ? 'Open Super Admin' : 'Open ' + ROLE_LABELS[requestedRole] + ' demo'}
+              </UiButton>
+            ) : (
+              <a className="inline-flex min-h-11 items-center underline underline-offset-4"
+                href={'mailto:support@kapt.com?subject=' + encodeURIComponent('Request ' + ROLE_LABELS[requestedRole] + ' access')}>
+                Request access by email
+              </a>
+            )}
+          </section>
+        )}
         <React.Suspense fallback={<WorkspaceSkeleton withHeader label="Loading workspace…" />}>
         {activePage === 'calendar' && (
           <PublicCalendarPage
@@ -704,6 +758,8 @@ function KaptAppShell() {
         {activePage === 'workspace' && (
           <RoleWorkspacePage key={user?.uid + String(effectiveRole)}
             supportOpen={supportOpen}
+            supportTicket={supportTicket}
+            onOpenTicket={openSupport}
             onCloseSupport={() => setSupportOpen(false)}
             onStartOnboarding={() => setActivePage('onboarding')}
             organiserTab={organiserTab}
@@ -720,7 +776,7 @@ function KaptAppShell() {
           />
         )}
 
-        {activePage === 'admin' && (
+        {activePage === 'admin' && isSuperAdmin && effectiveRole === 'super_admin' && (
           <SuperAdminPage
             activeTab={adminTab}
             onTabChange={setAdminTab}

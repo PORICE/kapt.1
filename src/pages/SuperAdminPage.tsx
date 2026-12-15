@@ -1,3 +1,5 @@
+import {ValidatedForm,FormField} from '@/components/ValidatedForm'
+import {AmountInput} from '@/components/AmountInput'
 import { Ellipsis } from 'lucide-react'
 import { Button as TableButton } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -223,7 +225,28 @@ export function SuperAdminPage({
   const [projects, setProjects] = useState<StandProject[]>([]);
   const [commissions, setCommissions] = useState<Commission[]>([]);
   const [notifications, setNotifications] = useState<NotificationLog[]>([]);
-  const [selectedMail, setSelectedMail] = useState<NotificationLog | null>(null);
+  const groupedMail = useMemo(() => {
+    const groups = new Map<string, NotificationLog[]>();
+    for (const mail of notifications) {
+      const name = mail.exhibitionName?.trim() || 'Platform messages';
+      const entries = groups.get(name) ?? [];
+      entries.push(mail);
+      groups.set(name, entries);
+    }
+    return Array.from(groups);
+  }, [notifications]);
+  const [mailHash, setMailHash] = useState(() => location.hash);
+  useEffect(() => {
+    const sync = () => setMailHash(location.hash);
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
+  const mailRoute = (id: string) => '#admin/communications/' + encodeURIComponent(id);
+  const selectedMail = notifications.find(mail => mailRoute(mail.id) === mailHash);
+  const preview = React.useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (activeTab === 'communications' && selectedMail) preview.current?.focus();
+  }, [activeTab, selectedMail?.id]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [workspaces, setWorkspaces] = useState<ExhibitorWorkspace[]>([]);
   const [partners, setPartners] = useState<PartnerProfile[]>([]);
@@ -376,6 +399,10 @@ export function SuperAdminPage({
 
   useSearchSource(()=>!isSuperAdmin?[]:[
     ...exhibitions.map(e=>({label:'Exhibitions · '+e.name,run:()=>onTabChange('exhibitions')})),
+    ...notifications.map(mail => ({
+      label: ['Emails', mail.subject, mail.exhibitionName || 'Platform messages', mail.id].join(' · '),
+      run: () => { location.hash = mailRoute(mail.id); },
+    })),
     ...tickets.map(t=>({label:'Tickets · '+t.subject+' · '+t.status,run:()=>{
       const url=new URL(location.href)
       url.searchParams.set('ticket',t.id)
@@ -585,8 +612,8 @@ export function SuperAdminPage({
         category: skuCat,
         description: skuDesc.trim(),
         dimensions: skuDim.trim(),
-        rentalPrice: Number(skuPrice) || 250,
-        totalStock: Number(skuStock) || 5,
+        rentalPrice: Number(skuPrice),
+        totalStock: Number(skuStock),
         inventoryStatus: 'Available',
         deliveryNotes: 'White-glove delivery to stand 24h prior to show open.',
         actorUid: user.uid,
@@ -1715,7 +1742,7 @@ export function SuperAdminPage({
               <Button
                 variant="primary"
                 size="sm"
-                onClick={() => setShowAddSkuForm(true)}
+                data-create="" onClick={() => setShowAddSkuForm(true)}
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add SKU
@@ -1858,7 +1885,7 @@ export function SuperAdminPage({
           ) : (
             <SurfaceCard className="space-y-4">
               {showAddSkuForm && (
-                <form onSubmit={handleAddSku} className="rounded-lg border border-border bg-background p-4 space-y-4">
+                <ValidatedForm onSubmit={handleAddSku} className="rounded-lg border border-border bg-background p-4 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div className="text-sm font-semibold text-foreground">Add equipment SKU</div>
                     <Button
@@ -1870,19 +1897,21 @@ export function SuperAdminPage({
                       Cancel
                     </Button>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-              <Input
+                  <div className="grid grid-cols-1 max-w-2xl gap-4">
+              <FormField label="Equipment name">
+                <Input id="sku-name"
                 required
                 value={skuName}
                 onChange={(e) => setSkuName(e.target.value)}
                 placeholder="New SKU name..."
-                className="sm:col-span-3 min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
+                className="min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
               />
-              <select
-                aria-label="SKU category"
+              </FormField>
+              <FormField label="Equipment category">
+                <select id="sku-category"
                 value={skuCat}
                 onChange={(e) => setSkuCat(e.target.value as ExclusivesCategory)}
-                className="sm:col-span-3 min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+                className="w-full min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
               >
                 {EXCLUSIVES_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -1890,33 +1919,40 @@ export function SuperAdminPage({
                   </option>
                 ))}
               </select>
-              <Input
+              </FormField>
+              <FormField label="Dimensions">
+                <Input id="sku-size"
                 value={skuDim}
                 onChange={(e) => setSkuDim(e.target.value)}
                 placeholder="Dimensions"
-                className="sm:col-span-2 min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
+                className="min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
               />
-              <Input
+              </FormField>
+              <FormField label="Rental price (USD)">
+                <AmountInput id="sku-price"
                 type="number"
-                min={1}
+                required min={1} max={100000}
                 value={skuPrice}
                 onChange={(e) => setSkuPrice(e.target.value)}
-                placeholder="$ Price"
-                className="sm:col-span-1 min-h-11 px-2 rounded-lg border border-border bg-background font-mono text-sm"
+                placeholder="Rental price"
+                className="min-h-11 px-2 rounded-lg border border-border bg-background font-mono text-sm"
               />
-              <Input
+              </FormField>
+              <FormField label="Stock quantity" hint="Enter 0 if the item is out of stock.">
+                <Input id="sku-stock"
                 type="number"
-                min={1}
+                required min={0} max={5000}
                 value={skuStock}
                 onChange={(e) => setSkuStock(e.target.value)}
                 placeholder="Stock"
-                className="sm:col-span-1 min-h-11 px-2 rounded-lg border border-border bg-background font-mono text-sm"
+                className="min-h-11 px-2 rounded-lg border border-border bg-background font-mono text-sm"
               />
-                    <Button data-magnetic="" type="submit" variant="primary" size="sm" className="sm:col-span-2 min-h-11" disabled={busyId === 'add-sku'}>
+              </FormField>
+                    <Button data-magnetic="" type="submit" variant="primary" size="sm" className="justify-self-end min-h-11" disabled={busyId === 'add-sku'}>
                       Save SKU
                     </Button>
                   </div>
-                </form>
+                </ValidatedForm>
               )}
 
             <div className="kapt-table overflow-auto max-h-[70dvh]" tabIndex={0} role="region" aria-label="Table results">
@@ -1939,8 +1975,8 @@ export function SuperAdminPage({
                             {prod.category} · {prod.dimensions}
                           </div>
                         </td>
-                        <td role="cell" data-field="Price" className="py-2 px-4 font-mono tabular-nums">${prod.rentalPrice}</td>
-                        <td role="cell" data-field="Stock" className="py-2 px-4 font-mono tabular-nums">{prod.totalStock} units</td>
+                        <td role="cell" data-field="Price" className="py-2 px-4 font-mono tabular-nums">{formatMoney(prod.rentalPrice)}</td>
+                        <td role="cell" data-field="Stock" className="py-2 px-4 font-mono tabular-nums">{prod.totalStock === 0 ? 'Out of stock' : formatPlural(prod.totalStock,'unit')}</td>
                         <td role="cell" data-field="Status" className="py-2 pl-4 text-right">
                           <select
                             aria-label={`Inventory status for ${prod.name}`}
@@ -2127,14 +2163,20 @@ export function SuperAdminPage({
                 description="Send an invitation or issue a licence invoice to record message previews here."
               />
             ) : (
-              <div className="divide-y divide-border/60 text-sm">
-                {notifications.map((mail) => (
+              <div className="space-y-4 text-sm">
+                {groupedMail.map(([name, messages]) => (
+                  <section key={name} aria-label={name} className="min-w-0">
+                    <h3 className="flex items-center justify-between gap-2 rounded-xl bg-secondary px-3 py-2 font-medium">
+                      <span className="[overflow-wrap:anywhere]">{name}</span>
+                      <span className="text-muted-foreground tabular-nums">{messages.length}</span>
+                    </h3>
+                    {messages.map((mail) => (
                   <MovingRow as="UiButton" key={mail.id}>
                     <UiButton variant="plain" size="custom"
                       type="button"
                       aria-pressed={selectedMail?.id === mail.id}
-                      onClick={() => setSelectedMail(mail)}
-                      className={`w-full text-left py-4 px-3 -mx-3 rounded-xl border flex items-start justify-between gap-4 cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      onClick={() => { location.hash = mailRoute(mail.id); }}
+                      className={`w-full text-left py-4 px-3 rounded-xl border flex items-start justify-between gap-4 cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                         selectedMail?.id === mail.id ? 'bg-secondary border-border' : 'border-transparent hover:bg-secondary/60'
                       }`}
                     >
@@ -2147,13 +2189,16 @@ export function SuperAdminPage({
                       <MailState status={mail.status} />
                     </UiButton>
                   </MovingRow>
+                    ))}
+                  </section>
                 ))}
               </div>
             )}
           </SurfaceCard>
 
           {selectedMail && (
-            <SurfaceCard className="lg:col-span-5">
+            <SurfaceCard className="lg:col-span-5 min-w-0 [overflow-wrap:anywhere]">
+              <h3 ref={preview} tabIndex={-1} className="break-words font-semibold scroll-mt-24">{selectedMail.subject}</h3>
               <CardHeader
                 title="Transactional email preview"
                 subtitle="Recorded message preview. No delivery confirmation."
@@ -2163,7 +2208,7 @@ export function SuperAdminPage({
                     variant="ghost"
                     size="sm"
                     aria-label="Close email preview"
-                    onClick={() => setSelectedMail(null)}
+                    onClick={() => { location.hash = 'admin/communications'; }}
                   >
                     <X className="w-4 h-4" />
                   </Button>

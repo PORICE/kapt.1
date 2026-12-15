@@ -1,3 +1,4 @@
+import {AmountInput} from '@/components/AmountInput'
 import {ExclusivesStore, type Rentals} from './ExclusivesStore'
 import { CardGridSkeleton, ListSkeleton } from './Skeletons'
 import {useDraft} from './useDraft'
@@ -388,7 +389,7 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
             {draft.notice(request.id,()=>setSelected(undefined))}
             <div className="grid gap-2">
               <label className={labelClass}><span>Quote amount <span aria-hidden="true" className="text-danger">*</span></span>
-                <Input value={draft.field(request.id)[0]?.amount ?? ''} onChange={event => editDraft(request.id, 'amount', event.target.value)} name="amount" type="number" className={fieldClass} required min="0.01" max="1000000000" step="0.01" />
+                <AmountInput currency={draft.field(request.id)[0]?.currency || ''} value={draft.field(request.id)[0]?.amount ?? ''} onChange={event => editDraft(request.id, 'amount', event.target.value)} name="amount" type="number" className={fieldClass} required min="0.01" max="1000000000" step="0.01" />
               </label>
               <label className={labelClass}><span>Currency <span aria-hidden="true" className="text-danger">*</span></span>
                 <Input value={draft.field(request.id)[0]?.currency ?? ''} onChange={event => editDraft(request.id, 'currency', event.target.value)} name="currency" className={fieldClass} required pattern="[A-Za-z]{3}" maxLength={3} placeholder="KES" />

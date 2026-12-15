@@ -239,6 +239,11 @@ export function OrganiserOperationsPanel({
     {label:'New exhibition',run:onNewExhibition},
     {label:'Invite exhibitor',run:()=>onTabChange('invitations')},
     ...exhibitions.map(event=>({label:'Open exhibition · '+event.name,run:()=>{setSelectedExId(event.id); onTabChange('overview')}})),
+    ...portfolio.filter(workspace => workspace.organiserUid === user?.uid &&
+      exhibitions.some(event => event.id === workspace.exhibitionId)).map(workspace => ({
+      label: ['Exhibitors', workspace.companyName, workspace.exhibitionName, 'Stand ' + workspace.standNumber].join(' · '),
+      run: () => { setSelectedExId(workspace.exhibitionId); onTabChange('overview'); },
+    })),
     ...invitations.map(i=>({label:'Invitations · '+i.companyName,run:()=>onTabChange('invitations')}))
   ])
 

@@ -1,3 +1,5 @@
+import {useSearchSource} from '../components/WorkspaceSearch'
+import {listMySupportTickets, type SupportTicket} from '../firebase/phase5Service'
 import {defaultExhibitionColor} from '../design-system/tokens'
 import {useSelection} from '@/components/useSelection'
 import { WorkspaceSkeleton } from '@/components/Skeletons'
@@ -35,7 +37,7 @@ import { PartnerDashboardPanel, PartnerTab } from '../components/PartnerDashboar
 import { SupportCenterPanel } from '../components/SupportCenterPanel';
 
 export function RoleWorkspacePage({
-  supportOpen,
+  supportOpen, supportTicket, onOpenTicket,
   onCloseSupport,
   onStartOnboarding,
   organiserTab,
@@ -49,6 +51,8 @@ export function RoleWorkspacePage({
 }: {
   onStartOnboarding: () => void;
   supportOpen: boolean;
+  supportTicket?: string;
+  onOpenTicket: (id:string) => void;
   onCloseSupport: () => void;
   organiserTab: OrganiserTab;
   onOrganiserTabChange: (tab: OrganiserTab) => void;
@@ -69,6 +73,19 @@ export function RoleWorkspacePage({
   } = useAuth();
   const confirm = useConfirm();
   const [exhibitions, setExhibitions] = useState<Exhibition[]>([]);
+  const [myTickets, setMyTickets] = useState<SupportTicket[]>([]);
+  useEffect(() => {
+    if (!user || supportOpen) return;
+    let current = true;
+    listMySupportTickets(user.uid)
+      .then(list => { if (current) setMyTickets(list); })
+      .catch(() => { if (current) setMyTickets([]); });
+    return () => { current = false; };
+  }, [user?.uid, supportOpen, refreshNonce]);
+  useSearchSource(() => myTickets.filter(ticket => ticket.requesterUid === user?.uid).map(ticket => ({
+    label: ['Tickets', ticket.subject, ticket.status, ticket.id].join(' · '),
+    run: () => onOpenTicket(ticket.id),
+  })));
   const [myWorkspaces, setMyWorkspaces] = useState<ExhibitorWorkspace[]>([]);
   const [orgWorkspaces, setOrgWorkspaces] = useState<ExhibitorWorkspace[]>([]);
   const [, setOrganisations] = useState<Organisation[]>([]);
@@ -222,7 +239,7 @@ export function RoleWorkspacePage({
         user.email ? listPendingInvitationsForEmail(user.email) : Promise.resolve([]),
       ]);
       setOrganisations(orgs);
-      setMyWorkspaces(wsMine);
+      setMyWorkspaces(wsMine.filter(workspace => workspace.ownerUid === user.uid));
       setPendingInvites(invitesForMe.filter((i) => i.status === 'sent'));
 
 
@@ -232,8 +249,8 @@ export function RoleWorkspacePage({
           listOrganiserExhibitions(user.uid),
           listExhibitionWorkspaces(user.uid),
         ]);
-        setExhibitions(orgEvents);
-        setOrgWorkspaces(eventWs);
+        setExhibitions(orgEvents.filter(event => event.organiserUid === user.uid));
+        setOrgWorkspaces(eventWs.filter(workspace => workspace.organiserUid === user.uid));
       }
 
       if (effectiveRole === 'exhibitor') {
@@ -779,6 +796,7 @@ export function RoleWorkspacePage({
         widthClass="w-[min(94vw,520px)]"
       >
         <SupportCenterPanel
+          initialTicketId={supportTicket}
           role={supportRole}
           organisationName={activeOrgName}
           page={supportRole==='organiser' ? organiserTab : supportRole==='exhibitor' ? exhibitorTab : partnerTab}

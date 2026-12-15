@@ -1,3 +1,4 @@
+import {AmountInput} from '@/components/AmountInput'
 import { ValidatedForm, FormField } from './ValidatedForm'
 import { DashboardHeader, pagePurpose } from '@/design-system/components/DashboardHeader'
 import { asDate } from '@/utils/phase9'
@@ -456,10 +457,10 @@ export function PartnerDashboardPanel({
                 {standDraft.notice()}
                 <div className="grid grid-cols-1 gap-4">
                   <FormField label="Contract amount (USD)" hint="Minimum USD 100. Use increments of USD 10.">
-                    <Input
+                    <AmountInput
                       id="q-amt"
                       type="number"
-                      min={100}
+                      min={100} max={5000000}
                       step={10}
                       required
                       value={quoteAmount}
