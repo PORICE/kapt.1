@@ -471,12 +471,12 @@ button[data-compact-label]:focus-visible::after { clip-path: inset(0) }
   }
 }
 
-.kapt-topbar {background:var(--ds-page)}
-.kapt-topbar > div > :is(nav,div) {background:var(--ds-surface);border-radius:var(--ds-rpill);padding:var(--ds-s4)}
+.kapt-topbar {background:transparent}
+.kapt-topbar > div > :is(nav,div) {background:var(--ds-surface);border-radius:var(--ds-rpill);padding:var(--ds-s4);box-shadow:0 3px 16px rgb(0 0 0/.03)}
 .kapt-topbar button,.kapt-dock button {border-radius:var(--ds-rpill)}
 .kapt-dock button {transition:color var(--ui-switch),background-color var(--ui-switch)}
 .kapt-dock nav {scrollbar-color:var(--ds-subtle) transparent}
-.kapt-dock [aria-current=page] {color:var(--ds-contrast)}
+.kapt-dock [aria-current=page] {color:var(--ds-inverse)}
 @media (max-height: 360px) {
   .kapt-shell > .kapt-dock { overflow-y: auto; }
   .kapt-dock nav { flex: none; }

@@ -485,8 +485,8 @@ function KaptAppShell() {
             const Icon = moduleIcons[id] ?? FileText;
             const control = <UiButton variant="plain" size="custom" key={id} aria-label={item.label}
               aria-current={item.active ? 'page' : undefined} onClick={() => { item.onClick(); drawer.current?.close(); }}
-              className={`flex min-h-7 w-full shrink basis-11 items-center gap-2 rounded-full px-3 text-left text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${compact ? 'justify-center' : 'justify-start'} ${item.active ? 'relative isolate font-medium text-card' : 'text-foreground hover:bg-secondary'}`}>
-              {item.active && <Indicator group={mobile ? "mobile-nav" : "desktop-nav"} className="bg-foreground" />}
+              className={`flex min-h-11 w-full shrink items-center gap-2 rounded-full px-3 text-left text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 ${compact ? 'justify-center' : 'justify-start'} ${item.active ? 'relative isolate font-medium text-primary-foreground' : 'text-muted-foreground hover:bg-[var(--ds-line)] hover:text-foreground'}`}>
+              {item.active && <Indicator group={mobile ? "mobile-nav" : "desktop-nav"} className="bg-primary" />}
               <Icon size={20} aria-hidden />{!compact && item.label}
             </UiButton>;
             return compact ? <Tooltip key={id}><TooltipTrigger asChild>{control}</TooltipTrigger><TooltipContent side="right">{item.label}</TooltipContent></Tooltip> : control;
@@ -565,7 +565,7 @@ function KaptAppShell() {
       </a>
 
       {/* Single unified topbar row adhering to Top Bar Contract */}
-      <header className="kapt-topbar w-full z-30 border-b border-border bg-background">
+      <header className="kapt-topbar w-full z-30">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-8 min-h-16 flex items-center justify-between gap-4">
           {/* Zone 1: Brand & Role */}
           <a
@@ -587,7 +587,7 @@ function KaptAppShell() {
           {roleNavItems.length > 0 && (
             <nav
               aria-label="Module navigation"
-              className="hidden md:flex items-center gap-1 overflow-x-auto [scrollbar-width:none] px-2 py-1 bg-surface rounded-full border border-border/60 shrink max-w-[50vw]"
+              className="hidden md:flex items-center gap-1 overflow-x-auto [scrollbar-width:none] p-1.5 bg-card rounded-full shadow-[0_3px_16px_rgb(0_0_0/0.03)] shrink max-w-[50vw]"
             >
               {roleNavItems.map((item) => {
                 const Icon = moduleIcons[item.id] ?? FileText;
@@ -598,13 +598,13 @@ function KaptAppShell() {
                     key={item.id}
                     type="button"
                     onClick={item.onClick}
-                    className={`inline-flex min-h-8 items-center gap-1 px-3 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    className={`inline-flex min-h-[42px] items-center gap-1.5 px-[18px] rounded-full text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 ${
                       item.active
-                        ? 'bg-foreground text-inverse shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-[var(--ds-line)]'
                     }`}
                   >
-                    <Icon size={14} aria-hidden="true" />
+                    <Icon size={18} aria-hidden="true" />
                     <span>{item.label}</span>
                   </UiButton>
                 );

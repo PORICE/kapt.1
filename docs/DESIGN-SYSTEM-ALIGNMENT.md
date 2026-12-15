@@ -55,7 +55,7 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` blocked/needs decisi
 | DS-04 | Inputs/forms | Align input/select/textarea styling to design system (12px radius, 44px min height, line border, focus accent, panel/surface bg). | `src/index.css`, `src/components/ui/input.tsx` | [x] | `b8b5ca4` |
 | DS-05 | Cards/panels/surfaces | Align card/panel/surface radius, shadow, border, nesting to reference. | `src/index.css`, `src/design-system/components/Primitives.tsx`, `src/components/ui/card.tsx` | [x] | `fe7aed0` |
 | DS-06 | Typography | Align type scale/weights/line-heights to design-system tokens; keep responsive safety. | `src/index.css`, `src/design-system/components/Primitives.tsx` | [x] | `e3e2a8b` |
-| DS-07 | Navigation/shell | Align topbar/sidebar/capsule active/hover/icon treatments to reference. | `src/App.tsx`, `src/index.css` | [ ] |  |
+| DS-07 | Navigation/shell | Align topbar/sidebar/capsule active/hover/icon treatments to reference. | `src/App.tsx`, `src/index.css` | [x] | this commit |
 | DS-08 | Tables/status/badges | Align tables/status pills/deltas/chart accents to reference semantics. | `src/design-system/components/AdminDataTable.tsx`, `src/design-system/components/DataViz.tsx`, `src/index.css` | [ ] |  |
 | DS-09 | Dashboard page pass | Fix visual regressions on key dashboard pages after system changes. | page components as needed | [ ] |  |
 | DS-10 | QA/verification | Typecheck/build + visual smoke checks; record gaps. | tracker | [ ] |  |
@@ -67,4 +67,5 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` blocked/needs decisi
 - 2026-12-15: DS-03 done - aligned shared button variants to reference (dark primary pill hover brightness, secondary hover=line, accent=featured gradient, link token) and button hover CSS (`src/components/ui/button.tsx`, `src/index.css`) (`3cae56b`).
 - 2026-12-15: DS-04 done - aligned form control focus ring to accent and input radius/bg to design-system tokens (`src/index.css`, `src/components/ui/input.tsx`) (`b8b5ca4`).
 - 2026-12-15: DS-05 done - aligned card/panel surfaces to reference softness (24px cards, 16px panels, softer shadow, nested panel shadow removed) (`src/index.css`, `src/design-system/components/Primitives.tsx`, `src/components/ui/card.tsx`) (`fe7aed0`).
-- 2026-12-15: DS-06 done - aligned typography to DS scale (Greeting/Heading/Stat/Body/Label/Caption), tuned card heading/subtitle styles, kept responsive clamps (`src/index.css`, `src/design-system/components/Primitives.tsx`).
+- 2026-12-15: DS-06 done - aligned typography to DS scale (Greeting/Heading/Stat/Body/Label/Caption), tuned card heading/subtitle styles, kept responsive clamps (`src/index.css`, `src/design-system/components/Primitives.tsx`) (`e3e2a8b`).
+- 2026-12-15: DS-07 done - aligned shell nav capsule styling to reference (surface capsule topbar nav, primary active pill, muted/line hover states, 42px/44px nav targets, sidebar active indicator uses primary) (`src/App.tsx`, `src/index.css`).
