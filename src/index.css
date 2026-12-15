@@ -639,19 +639,19 @@ td .kapt-status {font-size:var(--ds-sizeHeader)}
 }
 [data-slot=button]:disabled:not([aria-busy=true]) {opacity:.4;pointer-events:none}
 [data-slot=button]:not([data-variant=plain]) {border-radius:var(--ds-rpill)}
-[data-slot=button][data-variant=secondary]:enabled:hover {background:var(--ds-hover)}
+[data-slot=button][data-variant=secondary]:enabled:hover {background:var(--ds-line)}
 [data-slot=button][aria-busy=true] {cursor:wait}
 [data-slot=button]:disabled {translate:none;filter:none}
 [data-slot=button],button {transition:background-color var(--ui-fast),color var(--ui-fast),filter var(--ui-fast),translate var(--ui-fast),scale var(--ui-press)}
 :is(nav button,[role=tab],[aria-pressed]) {transition-duration:200ms}
 @media(hover:hover) {
-  [data-variant=default]:enabled:hover{filter:brightness(1.06)}
+  [data-slot=button][data-variant=default]:enabled:hover{filter:brightness(1.22)}
 }
 @media(prefers-reduced-motion:no-preference) {
   button:enabled:active:not(.ds-ref button),button[data-press]:not(.ds-ref button) {scale:.98}
 }
 @media(hover:hover) and (prefers-reduced-motion:no-preference) {
-  [data-variant=default]:enabled:hover,.kapt-card:not(:has(.kapt-card:hover)):hover {translate:0 -1px}
+  .kapt-card:not(:has(.kapt-card:hover)):hover {translate:0 -1px}
 }
 
 .kapt-featured {
