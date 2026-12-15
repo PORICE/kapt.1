@@ -246,8 +246,8 @@ main[data-dashboard] .grid > * { min-width: 0; }
   --card-foreground:var(--foreground);
   --popover:var(--card);
   --popover-foreground:var(--foreground);
-  --primary:var(--ds-primary);
-  --primary-foreground:var(--ds-inverse);
+  --primary:#E95226;
+  --primary-foreground:#FFFFFF;
   --secondary:var(--ds-panel);
   --secondary-foreground:var(--foreground);
   --muted:var(--secondary);
