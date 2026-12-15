@@ -554,6 +554,28 @@ function KaptAppShell() {
     onSignOut={signOutUser}
   />;
 
+  const topActions = (
+    <>
+      <UiButton variant="ghost" size="icon" aria-label={night ? "Use light theme" : "Use dark theme"} aria-pressed={night} onClick={()=>setNight(!night)}>
+        {night ? <Moon size={18}/> : <Sun size={18}/>}
+      </UiButton>
+      <ViewExportMenu />
+      {workspaceSearch}
+      {!authReady ? (
+        <div role="status" aria-label="Checking session…">
+          <span className="sr-only">Checking session…</span>
+          <Skeleton className="h-9 w-28" />
+        </div>
+      ) : !user ? (
+        <Button variant="primary" size="sm" onClick={handlePrimaryAuthAction}>
+          Sign in
+        </Button>
+      ) : (
+        accountMenu
+      )}
+    </>
+  );
+
   return (
     <div className="kapt-shell min-h-screen bg-background text-foreground flex flex-col">
       {/* Skip to content */}
@@ -587,7 +609,7 @@ function KaptAppShell() {
           {roleNavItems.length > 0 && (
             <nav
               aria-label="Module navigation"
-              className="hidden md:flex items-center gap-1 overflow-x-auto [scrollbar-width:none] p-1.5 bg-card rounded-full shadow-[0_3px_16px_rgb(0_0_0/0.03)] shrink max-w-[50vw]"
+              className="hidden md:flex items-center gap-1 overflow-x-auto [scrollbar-width:none] p-1.5 bg-card rounded-full shadow-[0_3px_16px_rgb(0_0_0/0.03)] flex-1 min-w-0"
             >
               {roleNavItems.map((item) => {
                 const Icon = moduleIcons[item.id] ?? FileText;
@@ -612,26 +634,6 @@ function KaptAppShell() {
             </nav>
           )}
 
-          {/* Zone 3: Actions */}
-          <div className="flex items-center gap-2 shrink-0">
-            <UiButton variant="ghost" size="icon" aria-label={night ? "Use light theme" : "Use dark theme"} aria-pressed={night} onClick={()=>setNight(!night)}>
-              {night ? <Moon size={18}/> : <Sun size={18}/>}
-            </UiButton>
-            <ViewExportMenu />
-            {workspaceSearch}
-            {!authReady ? (
-              <div role="status" aria-label="Checking session…">
-                <span className="sr-only">Checking session…</span>
-                <Skeleton className="h-9 w-28" />
-              </div>
-            ) : !user ? (
-              <Button variant="primary" size="sm" onClick={handlePrimaryAuthAction}>
-                Sign in
-              </Button>
-            ) : (
-              accountMenu
-            )}
-          </div>
         </div>
 
         {/* Mobile secondary row only if screen is narrow */}
@@ -666,13 +668,17 @@ function KaptAppShell() {
         )}
       </header>
 
-      <main
-        data-dashboard={inRoleDashboard || undefined}
-        id="kapt-main"
-        ref={mainRef}
-        tabIndex={-1}
-        className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-8 py-8 outline-none focus:outline-none"
-      >
+      <div className="flex flex-row items-start">
+        <aside className="flex flex-col gap-2 shrink-0 w-56 md:w-64 p-2">
+          {topActions}
+        </aside>
+        <main
+          data-dashboard={inRoleDashboard || undefined}
+          id="kapt-main"
+          ref={mainRef}
+          tabIndex={-1}
+          className="flex-1 min-w-0 max-w-[1380px] w-full px-4 sm:px-8 py-8 outline-none focus:outline-none"
+        >
         <React.Suspense fallback={<WorkspaceSkeleton withHeader label="Loading workspace…" />}>
         {activePage === 'calendar' && (
           <PublicCalendarPage
@@ -731,6 +737,7 @@ function KaptAppShell() {
         {activePage === 'design-system' && <DesignSystemReference />}
         </React.Suspense>
       </main>
+      </div>
 
       {!(inRoleDashboard && effectiveRole === 'exhibitor') && <footer className="border-t border-border/80 bg-card mt-8">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
