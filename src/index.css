@@ -564,13 +564,15 @@ body,.kapt-shell,.kapt-topbar,.kapt-dock,.kapt-topbar > div > :is(nav,div),.kapt
 .kapt-shell > aside {transition-property:color,background-color,width;transition-duration:200ms}
 .kapt-card, .kapt-tiles {
   border-radius:var(--ds-rcard);
-  box-shadow:0 2px 12px rgb(0 0 0 / .035);
+  /* Design-system reference: soft, nearly shadowless surface cards. */
+  box-shadow:0 3px 16px rgb(0 0 0 / .03);
 }
 .kapt-panel {
   border-radius:var(--ds-rpanel);
   background-color:var(--ds-panel);
 }
-button.kapt-card:enabled:hover {box-shadow:0 4px 16px rgb(0 0 0 / .08)}
+.kapt-card .kapt-panel { box-shadow:none; }
+button.kapt-card:enabled:hover {box-shadow:0 6px 20px rgb(0 0 0 / .06)}
 .kapt-pad {padding:var(--ds-s16)}
 @media (min-width:1024px) {
   .kapt-pad {padding:var(--ds-s24)}

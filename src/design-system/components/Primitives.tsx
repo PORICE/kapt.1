@@ -130,8 +130,10 @@ export function SurfaceCard({
   style?: React.CSSProperties;
 }) {
   return (
-    <Card ref={ref} style={style}
-      className={`kapt-card block gap-0 overflow-visible ring-0 bg-card rounded-2xl border-0 shadow-none ${padding} ${className}`}
+    <Card
+      ref={ref}
+      style={style}
+      className={`kapt-card block gap-0 overflow-visible rounded-[var(--ds-rcard)] border-0 bg-card ring-0 ${padding} ${className}`}
     >
       {children}
     </Card>
