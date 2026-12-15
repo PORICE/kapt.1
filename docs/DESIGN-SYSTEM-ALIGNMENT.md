@@ -57,7 +57,7 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` blocked/needs decisi
 | DS-06 | Typography | Align type scale/weights/line-heights to design-system tokens; keep responsive safety. | `src/index.css`, `src/design-system/components/Primitives.tsx` | [x] | `e3e2a8b` |
 | DS-07 | Navigation/shell | Align topbar/sidebar/capsule active/hover/icon treatments to reference. | `src/App.tsx`, `src/index.css` | [x] | `dfaa486` |
 | DS-08 | Tables/status/badges | Align tables/status pills/deltas/chart accents to reference semantics. | `src/design-system/components/AdminDataTable.tsx`, `src/design-system/components/DataViz.tsx`, `src/design-system/components/Primitives.tsx` | [x] | `d0acfc3` |
-| DS-09 | Dashboard page pass | Fix visual regressions on key dashboard pages after system changes. | `src/pages/PublicCalendarPage.tsx`, `src/pages/OnboardingView.tsx`, `src/components/LegalAcceptancePanel.tsx`, `src/components/ExhibitorReportsPanel.tsx` | [x] | this commit |
+| DS-09 | Dashboard page pass | Fix visual regressions on key dashboard pages after system changes. | `src/pages/PublicCalendarPage.tsx`, `src/pages/OnboardingView.tsx`, `src/components/LegalAcceptancePanel.tsx`, `src/components/ExhibitorReportsPanel.tsx` | [x] | `318fa20` |
 | DS-10 | QA/verification | Typecheck/build + visual smoke checks; record gaps. | tracker | [ ] |  |
 
 ## Update log
