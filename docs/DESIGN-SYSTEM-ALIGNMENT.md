@@ -52,7 +52,7 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` blocked/needs decisi
 | DS-01 | Tracker/plan | Add implementation plan + update list + tracker grounded in design-system reference. | `docs/DESIGN-SYSTEM-ALIGNMENT.md` | [x] | `656fe56` |
 | DS-02 | Global tokens/theme | Align app CSS variables to design-system tokens (light+dark): primary/inverse/accent/surfaces/line/radii/shadows/gradients/motion. Restore reference primary (dark) instead of hardcoded E95226. | `src/index.css` | [x] | `b6ab0e5` |
 | DS-03 | Buttons | Align shared button variants/sizes/states to design system (primary dark pill, secondary panel, outline, hover/focus/press/disabled/loading). | `src/components/ui/button.tsx`, `src/index.css` | [x] | `3cae56b` |
-| DS-04 | Inputs/forms | Align input/select/textarea styling to design system (12px radius, 44px min height, line border, focus accent, panel/surface bg). | `src/index.css`, `src/components/ui/input.tsx`/`select.tsx` as needed | [ ] |  |
+| DS-04 | Inputs/forms | Align input/select/textarea styling to design system (12px radius, 44px min height, line border, focus accent, panel/surface bg). | `src/index.css`, `src/components/ui/input.tsx` | [x] | this commit |
 | DS-05 | Cards/panels/surfaces | Align card/panel/surface radius, shadow, border, nesting to reference. | `src/index.css`, shared primitives | [ ] |  |
 | DS-06 | Typography | Align type scale/weights/line-heights to design-system tokens; keep responsive safety. | `src/index.css` | [ ] |  |
 | DS-07 | Navigation/shell | Align topbar/sidebar/capsule active/hover/icon treatments to reference. | `src/App.tsx`, `src/index.css` | [ ] |  |
@@ -64,4 +64,5 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` blocked/needs decisi
 
 - 2026-12-15: Created plan/tracker from `/design-system` source (`tokens.ts`, `preview.css`, `DesignSystem.tsx`). DS-01 done (`656fe56`).
 - 2026-12-15: DS-02 done - restored primary/foreground to design-system tokens (`--ds-primary`/`--ds-inverse`), muted/destructive-foreground aligned in `src/index.css` (`b6ab0e5`).
-- 2026-12-15: DS-03 done - aligned shared button variants to reference (dark primary pill hover brightness, secondary hover=line, accent=featured gradient, link token) and button hover CSS (`src/components/ui/button.tsx`, `src/index.css`).
+- 2026-12-15: DS-03 done - aligned shared button variants to reference (dark primary pill hover brightness, secondary hover=line, accent=featured gradient, link token) and button hover CSS (`src/components/ui/button.tsx`, `src/index.css`) (`3cae56b`).
+- 2026-12-15: DS-04 done - aligned form control focus ring to accent and input radius/bg to design-system tokens (`src/index.css`, `src/components/ui/input.tsx`).

@@ -54,8 +54,9 @@
    focus ring utility. Controls with their own focus classes are unaffected
    because Tailwind utilities win on specificity. */
 :where(input, select, textarea):focus-visible {
-  outline: 2px solid var(--ds-ink);
-  outline-offset: 1px;
+  /* Design-system reference uses accent focus ring. */
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
 }
 
 .tabular-nums {
