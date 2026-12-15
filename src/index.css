@@ -246,16 +246,17 @@ main[data-dashboard] .grid > * { min-width: 0; }
   --card-foreground:var(--foreground);
   --popover:var(--card);
   --popover-foreground:var(--foreground);
-  --primary:#E95226;
-  --primary-foreground:#FFFFFF;
+  /* Design-system reference: primary is dark ink button, accent/sunset is orange highlight. */
+  --primary:var(--ds-primary);
+  --primary-foreground:var(--ds-inverse);
   --secondary:var(--ds-panel);
   --secondary-foreground:var(--foreground);
-  --muted:var(--secondary);
+  --muted:var(--ds-panel);
   --muted-foreground:var(--ds-muted);
   --accent:var(--ds-hover);
   --accent-foreground:var(--foreground);
   --destructive:var(--ds-danger);
-  --destructive-foreground:var(--ds-contrast);
+  --destructive-foreground:#FFFFFF;
   --input:var(--ds-line);
   --border:var(--ds-line);
   --ring:var(--ds-accent);
