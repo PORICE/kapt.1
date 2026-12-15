@@ -334,7 +334,6 @@ export function SuperAdminPage({
   const steppedTrendPoints = monthly(records, months)
   const periodTotal = steppedTrendPoints.reduce((sum,p)=>sum+p.value,0)
   const invoiceTotal = (...statuses:string[]) => formatMoney(invoices.reduce((sum,r)=>sum+(statuses.includes(r.status)?r.amount:0),0))
-  const undated = records.filter(r=>!asDate(r.createdAt)).length
 
   useSearchSource(()=>!isSuperAdmin?[]:[
     ...exhibitions.map(e=>({label:'Exhibitions · '+e.name,run:()=>onTabChange('exhibitions')})),
@@ -624,9 +623,7 @@ export function SuperAdminPage({
                   points={steppedTrendPoints}
                   formatValue={formatMoney}
                 /> : <p className="py-4 text-sm">No dated commercial activity in this period.</p>}
-                <p className="text-sm text-muted-foreground">All-time KAPT invoice shares · Paid {invoiceTotal('Paid')} · Open {invoiceTotal('Issued','Overdue')} · Partially paid or disputed (face value) {invoiceTotal('Partially paid','Disputed')}. Rental orders are included in volume, not payment totals.
-                  {undated > 0 && ` Excluded ${undated} undated records from the chart.`}
-                </p>
+
               </div>
             </div>
 
