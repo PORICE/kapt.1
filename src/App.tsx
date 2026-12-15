@@ -669,7 +669,7 @@ function KaptAppShell() {
       </header>
 
       <div className="flex flex-row items-start">
-        <aside className="flex flex-col gap-2 shrink-0 w-56 md:w-64 p-2">
+        <aside className="kapt-side-actions flex flex-col gap-2 shrink-0 w-56 md:w-64 p-2">
           {topActions}
         </aside>
         <main

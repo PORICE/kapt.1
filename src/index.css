@@ -721,3 +721,13 @@ aside.kapt-dock nav {flex:0 1 auto}
 @container workspace (max-width:400px) {
   .kapt-metrics {grid-template-columns:minmax(0,1fr)}
 }
+
+/* Left sidebar holding topbar actions moved out of the topbar. */
+.kapt-side-actions {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-rpanel);
+}
+.kapt-side-actions > * {
+  max-width: 100%;
+}
