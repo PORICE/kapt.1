@@ -99,12 +99,12 @@ export function AccountMenu({
           <DropdownMenuItem className={item} onSelect={onOpenDesignSystem}><BookOpen />Design system reference</DropdownMenuItem>
           {isSuperAdmin && <>
             <DropdownMenuSeparator />
-            <DropdownMenuGroup>
+            {!dashboard && <DropdownMenuGroup className="md:hidden">
               <DropdownMenuLabel>Switch role view</DropdownMenuLabel>
               <DropdownMenuRadioGroup value={demoRoleValue} onValueChange={onRoleChange}>
                 {roleOptions.map(opt => <DropdownMenuRadioItem key={opt.id} value={opt.id} className="min-h-11">{opt.label}</DropdownMenuRadioItem>)}
               </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
+            </DropdownMenuGroup>}
             <DropdownMenuCheckboxItem className="min-h-11" checked={demoMode} onCheckedChange={onToggleDemoMode}>
               <FlaskConical />Demo mode
             </DropdownMenuCheckboxItem>

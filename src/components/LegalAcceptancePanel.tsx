@@ -91,7 +91,7 @@ export function LegalAcceptancePanel({
                 aria-pressed={active}
                 className={`inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg border px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${
                   active
-                    ? 'border-primary bg-primary text-primary-foreground'
+                    ? 'border-foreground bg-foreground text-inverse'
                     : 'border-border bg-card text-foreground hover:bg-secondary'
                 }`}
               >

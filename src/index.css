@@ -54,9 +54,8 @@
    focus ring utility. Controls with their own focus classes are unaffected
    because Tailwind utilities win on specificity. */
 :where(input, select, textarea):focus-visible {
-  /* Design-system reference uses accent focus ring. */
-  outline: 2px solid var(--ds-accent);
-  outline-offset: 2px;
+  outline: 2px solid var(--ds-ink);
+  outline-offset: 1px;
 }
 
 .tabular-nums {
@@ -104,7 +103,7 @@ input::placeholder, textarea::placeholder { color: var(--ds-subtle); opacity: 1;
 
 main[data-dashboard] :has(> div > h1):where(.flex) { flex-wrap: wrap; }
 
-body { font: var(--ds-Body); }
+body { font-size: 1rem; line-height: 1.5; }
 :where(main, dialog) :is(h1,h2,h3,h4,p,dd) { overflow-wrap: anywhere; }
 :where(table, output) { font-variant-numeric: tabular-nums; }
 
@@ -247,17 +246,16 @@ main[data-dashboard] .grid > * { min-width: 0; }
   --card-foreground:var(--foreground);
   --popover:var(--card);
   --popover-foreground:var(--foreground);
-  /* Design-system reference: primary is dark ink button, accent/sunset is orange highlight. */
   --primary:var(--ds-primary);
   --primary-foreground:var(--ds-inverse);
   --secondary:var(--ds-panel);
   --secondary-foreground:var(--foreground);
-  --muted:var(--ds-panel);
+  --muted:var(--secondary);
   --muted-foreground:var(--ds-muted);
   --accent:var(--ds-hover);
   --accent-foreground:var(--foreground);
   --destructive:var(--ds-danger);
-  --destructive-foreground:#FFFFFF;
+  --destructive-foreground:var(--ds-contrast);
   --input:var(--ds-line);
   --border:var(--ds-line);
   --ring:var(--ds-accent);
@@ -471,12 +469,12 @@ button[data-compact-label]:focus-visible::after { clip-path: inset(0) }
   }
 }
 
-.kapt-topbar {background:transparent}
-.kapt-topbar > div > :is(nav,div) {background:var(--ds-surface);border-radius:var(--ds-rpill);padding:var(--ds-s4);box-shadow:0 3px 16px rgb(0 0 0/.03)}
+.kapt-topbar {background:var(--ds-page)}
+.kapt-topbar > div > :is(nav,div) {background:var(--ds-surface);border-radius:var(--ds-rpill);padding:var(--ds-s4)}
 .kapt-topbar button,.kapt-dock button {border-radius:var(--ds-rpill)}
 .kapt-dock button {transition:color var(--ui-switch),background-color var(--ui-switch)}
 .kapt-dock nav {scrollbar-color:var(--ds-subtle) transparent}
-.kapt-dock [aria-current=page] {color:var(--ds-inverse)}
+.kapt-dock [aria-current=page] {color:var(--ds-contrast)}
 @media (max-height: 360px) {
   .kapt-shell > .kapt-dock { overflow-y: auto; }
   .kapt-dock nav { flex: none; }
@@ -564,15 +562,13 @@ body,.kapt-shell,.kapt-topbar,.kapt-dock,.kapt-topbar > div > :is(nav,div),.kapt
 .kapt-shell > aside {transition-property:color,background-color,width;transition-duration:200ms}
 .kapt-card, .kapt-tiles {
   border-radius:var(--ds-rcard);
-  /* Design-system reference: soft, nearly shadowless surface cards. */
-  box-shadow:0 3px 16px rgb(0 0 0 / .03);
+  box-shadow:0 2px 12px rgb(0 0 0 / .035);
 }
 .kapt-panel {
   border-radius:var(--ds-rpanel);
   background-color:var(--ds-panel);
 }
-.kapt-card .kapt-panel { box-shadow:none; }
-button.kapt-card:enabled:hover {box-shadow:0 6px 20px rgb(0 0 0 / .06)}
+button.kapt-card:enabled:hover {box-shadow:0 4px 16px rgb(0 0 0 / .08)}
 .kapt-pad {padding:var(--ds-s16)}
 @media (min-width:1024px) {
   .kapt-pad {padding:var(--ds-s24)}
@@ -600,30 +596,28 @@ td .kapt-status {font-size:var(--ds-sizeHeader)}
 .kapt-track {background:repeating-linear-gradient(120deg,var(--secondary) 0 3px,var(--border) 3px 5px)}
 .kapt-track > div {border-radius:var(--ds-rpill)}
 .kapt-shell main h1 {
-  /* Design-system reference: Greeting 36/600/1.2. */
   font:var(--ds-Greeting);
-  font-size:clamp(28px, 3.5vw, var(--ds-sizeGreeting));
-  letter-spacing:-.05em;
+  font-size:clamp(26px, 3vw, var(--ds-sizeGreeting));
+  letter-spacing:-.045em;
   text-wrap:balance;
   overflow-wrap:anywhere;
 }
-.kapt-shell main h1 + p {font:var(--ds-Body); line-height:1.5}
+.kapt-shell main h1 + p {line-height:1.5}
 .kapt-shell main :is(h2,h3).font-display {letter-spacing:-.035em}
 .kapt-shell main h2.font-display, .kapt-card h3.font-display {
   font:var(--ds-Heading);
   letter-spacing:-.035em;
 }
-.kapt-shell main :where(p,div,span).text-sm {font-size:var(--ds-sizeLabel); line-height:1.45}
-.kapt-shell main :where(p,div,span).text-xs {font-size:var(--ds-sizeCaption); line-height:1.4}
-.kapt-shell :is(button,a).text-sm {font-size:var(--ds-sizeLabel); line-height:1.35}
+.kapt-shell main :where(p,div,span):is(.text-sm,.text-xs) {line-height:1.45}
+.kapt-shell :is(button,a).text-sm {line-height:1.35}
 .kapt-shell main .font-display.tabular-nums.text-3xl {
   font:var(--ds-Stat);
-  font-size:clamp(24px,2.55vw,var(--ds-sizeStat));
-  letter-spacing:-.045em;
+  font-size:clamp(22px,2.2vw,var(--ds-sizeStat));
+  letter-spacing:-.04em;
 }
 .kapt-shell main .font-display.tabular-nums.text-xl {
   font:var(--ds-Heading);
-  letter-spacing:-.035em;
+  letter-spacing:-.025em;
 }
 .kapt-shell main .kapt-card :is(p,dd,dt) {overflow-wrap:anywhere}
 .kapt-shell main :is(td,th) {overflow-wrap:anywhere}
@@ -644,19 +638,19 @@ td .kapt-status {font-size:var(--ds-sizeHeader)}
 }
 [data-slot=button]:disabled:not([aria-busy=true]) {opacity:.4;pointer-events:none}
 [data-slot=button]:not([data-variant=plain]) {border-radius:var(--ds-rpill)}
-[data-slot=button][data-variant=secondary]:enabled:hover {background:var(--ds-line)}
+[data-slot=button][data-variant=secondary]:enabled:hover {background:var(--ds-hover)}
 [data-slot=button][aria-busy=true] {cursor:wait}
 [data-slot=button]:disabled {translate:none;filter:none}
 [data-slot=button],button {transition:background-color var(--ui-fast),color var(--ui-fast),filter var(--ui-fast),translate var(--ui-fast),scale var(--ui-press)}
 :is(nav button,[role=tab],[aria-pressed]) {transition-duration:200ms}
 @media(hover:hover) {
-  [data-slot=button][data-variant=default]:enabled:hover{filter:brightness(1.22)}
+  [data-variant=default]:enabled:hover{filter:brightness(1.06)}
 }
 @media(prefers-reduced-motion:no-preference) {
   button:enabled:active:not(.ds-ref button),button[data-press]:not(.ds-ref button) {scale:.98}
 }
 @media(hover:hover) and (prefers-reduced-motion:no-preference) {
-  .kapt-card:not(:has(.kapt-card:hover)):hover {translate:0 -1px}
+  [data-variant=default]:enabled:hover,.kapt-card:not(:has(.kapt-card:hover)):hover {translate:0 -1px}
 }
 
 .kapt-featured {
@@ -720,14 +714,4 @@ aside.kapt-dock nav {flex:0 1 auto}
 .kapt-shell main .font-display.tabular-nums.roi-pending {font:var(--ds-Body);letter-spacing:normal}
 @container workspace (max-width:400px) {
   .kapt-metrics {grid-template-columns:minmax(0,1fr)}
-}
-
-/* Left sidebar holding topbar actions moved out of the topbar. */
-.kapt-side-actions {
-  background: var(--ds-surface);
-  border: 1px solid var(--ds-line);
-  border-radius: var(--ds-rpanel);
-}
-.kapt-side-actions > * {
-  max-width: 100%;
 }

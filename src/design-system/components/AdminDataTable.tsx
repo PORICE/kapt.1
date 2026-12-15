@@ -608,7 +608,7 @@ export function AdminDataTable<T>({
                     checked={allFilteredSelected}
                     onChange={toggleSelectAll}
                     aria-label={`Select all filtered records in ${caption}`}
-                    className="h-4 w-4 rounded border-border accent-[var(--ds-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="h-4 w-4 rounded border-border accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </TableHead>
               )}
@@ -670,7 +670,7 @@ export function AdminDataTable<T>({
                             checked={selected.has(key)}
                             onChange={() => toggleRow(key)}
                             aria-label={`Select record ${key}`}
-                            className="h-4 w-4 rounded border-border accent-[var(--ds-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="h-4 w-4 rounded border-border accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           />
                         </TableCell>
                       )}

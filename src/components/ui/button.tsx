@@ -9,14 +9,13 @@ export const buttonVariants = cva(
   'inline-flex shrink-0 max-w-full items-center justify-center gap-2 rounded-full whitespace-normal [overflow-wrap:anywhere] text-center text-sm font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 transition-colors duration-150 disabled:cursor-not-allowed disabled:shadow-none [&_svg]:shrink-0',
   { variants: {
     variant: {
-      // Design-system reference: primary dark pill, secondary panel pill.
-      default: 'bg-primary text-primary-foreground hover:brightness-[1.22]',
-      secondary: 'bg-secondary text-secondary-foreground hover:bg-[var(--ds-line)]',
+      default: 'bg-primary text-primary-foreground hover:bg-primary',
+      secondary: 'bg-secondary text-secondary-foreground hover:bg-border',
       outline: 'border border-border bg-card text-foreground hover:bg-secondary',
       ghost: 'text-muted-foreground hover:bg-secondary hover:text-foreground',
       destructive: 'bg-destructive text-destructive-foreground hover:brightness-95',
-      link: 'text-[var(--ds-link)] underline-offset-4 hover:underline',
-      accent: 'bg-[image:var(--ds-featured)] text-white hover:brightness-[1.05]',
+      link: 'text-brand underline-offset-4 hover:underline',
+      accent: 'bg-primary text-primary-foreground hover:brightness-105',
       danger: 'border border-destructive bg-card text-destructive hover:bg-danger-soft',
       plain: '',
     },

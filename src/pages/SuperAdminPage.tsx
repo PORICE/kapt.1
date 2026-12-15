@@ -136,98 +136,6 @@ const ALL_EVENT_STATUSES: ExhibitionStatus[] = [
   'Cancelled',
 ];
 
-function exhibitionStatusTone(status: ExhibitionStatus) {
-  switch (status) {
-    case 'Live':
-      return 'success' as const;
-    case 'Upcoming':
-    case 'Preparing':
-    case 'Reporting':
-      return 'info' as const;
-    case 'Pending verification':
-      return 'warning' as const;
-    case 'Cancelled':
-      return 'danger' as const;
-    case 'Draft':
-    case 'Closed':
-    case 'Archived':
-    default:
-      return 'neutral' as const;
-  }
-}
-
-function ExhibitionStatusAction({
-  exhibition,
-  busy,
-  onUpdate,
-}: {
-  exhibition: Exhibition;
-  busy: boolean;
-  onUpdate: (status: ExhibitionStatus, reason?: string) => Promise<void>;
-}) {
-  const confirm = useConfirm();
-  const [nextStatus, setNextStatus] = useState<ExhibitionStatus>(exhibition.status);
-
-  useEffect(() => {
-    setNextStatus(exhibition.status);
-  }, [exhibition.status, exhibition.id]);
-
-  return (
-    <div className="space-y-2">
-      <label className="block text-sm font-medium text-foreground" htmlFor={`ex-status-${exhibition.id}`}>
-        Change lifecycle status
-      </label>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-        <select
-          id={`ex-status-${exhibition.id}`}
-          disabled={busy}
-          value={nextStatus}
-          onChange={(e) => setNextStatus(e.target.value as ExhibitionStatus)}
-          className="min-h-11 px-4 rounded-md border border-border bg-card text-sm font-medium text-foreground"
-        >
-          {ALL_EVENT_STATUSES.map((st) => (
-            <option key={st} value={st}>
-              {st}
-            </option>
-          ))}
-        </select>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={busy || nextStatus === exhibition.status}
-          onClick={async () => {
-            if (nextStatus === exhibition.status) return;
-            const destructive =
-              nextStatus === 'Closed' || nextStatus === 'Archived' || nextStatus === 'Cancelled';
-            const result = await confirm({
-              title: destructive
-                ? `Move ${exhibition.name} to ${nextStatus}?`
-                : `Change ${exhibition.name} to ${nextStatus}?`,
-              description: destructive
-                ? `${exhibition.name} will be marked ${nextStatus}. Exhibitors may lose access to booking and workspace editing. This change is recorded in the audit log.${
-                    exhibition.status === 'Live' ? ' The exhibition is currently Live.' : ''
-                  }`
-                : `${exhibition.name} will move from ${exhibition.status} to ${nextStatus}. This change is recorded in the audit log.`,
-              confirmLabel: `Set ${nextStatus}`,
-              tone: destructive ? 'danger' : 'primary',
-              requireReason: destructive,
-              reasonLabel: 'Reason for status change (required)',
-              reasonPlaceholder: 'e.g. Organiser requested postponement pending venue confirmation',
-            });
-            if (!result.confirmed) return;
-            await onUpdate(nextStatus, result.reason);
-          }}
-        >
-          {busy ? 'Saving...' : 'Change status'}
-        </Button>
-      </div>
-      <p className="text-xs text-subtle">
-        Status changes are recorded in the audit log. Closed, archived, or cancelled exhibitions may affect exhibitor access.
-      </p>
-    </div>
-  );
-}
-
 const INVOICE_STATUSES: InvoicePaymentStatus[] = [
   'Issued',
   'Partially paid',
@@ -944,9 +852,58 @@ export function SuperAdminPage({
                 },
                 {
                   key: 'status',
-                  header: 'Lifecycle status',
+                  header: 'Lifecycle Status',
                   sortValue: (ex) => ex.status,
-                  render: (ex) => <SemanticStatus tone={exhibitionStatusTone(ex.status)} label={ex.status} />,
+                  render: (ex) => (
+                    <select
+                      aria-label={`Status for ${ex.name}`}
+                      disabled={busyId === ex.id}
+                      value={ex.status}
+                      onChange={async (e) => {
+                        const select = e.currentTarget;
+                        const nextStatus = e.target.value as ExhibitionStatus;
+                        if (nextStatus === ex.status) return;
+                        const destructive =
+                          nextStatus === 'Closed' ||
+                          nextStatus === 'Archived' ||
+                          nextStatus === 'Cancelled';
+                        const result = await confirm({
+                          title: destructive
+                            ? `Move ${ex.name} to ${nextStatus}?`
+                            : `Change ${ex.name} to ${nextStatus}?`,
+                          description: destructive
+                            ? `${ex.name} will be marked ${nextStatus}. Exhibitors may lose access to booking and workspace editing. This change is recorded in the audit log.${
+                                ex.status === 'Live' ? ' The exhibition is currently Live.' : ''
+                              }`
+                            : `${ex.name} will move from ${ex.status} to ${nextStatus}. This change is recorded in the audit log.`,
+                          confirmLabel: `Set ${nextStatus}`,
+                          tone: destructive ? 'danger' : 'primary',
+                          requireReason: destructive,
+                          reasonLabel: 'Reason for status change (required)',
+                          reasonPlaceholder:
+                            'e.g. Organiser requested postponement pending venue confirmation',
+                        });
+                        if (!result.confirmed) {
+                          // Restore the controlled select if the operator cancelled.
+                          select.value = ex.status;
+                          return;
+                        }
+                        await handleExhibitionUpdate(
+                          ex,
+                          nextStatus,
+                          ex.partnershipVerified,
+                          result.reason
+                        );
+                      }}
+                      className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+                    >
+                      {ALL_EVENT_STATUSES.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                    </select>
+                  ),
                 },
                 {
                   key: 'partnership',
@@ -992,25 +949,11 @@ export function SuperAdminPage({
               renderDetail={(ex) => (
                 <div className="space-y-4">
                   <div>
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <h2 className="font-display text-xl font-semibold text-foreground">{ex.name}</h2>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          {ex.city}, {ex.country} · {ex.industry}
-                        </p>
-                      </div>
-                      <SemanticStatus tone={exhibitionStatusTone(ex.status)} label={ex.status} />
-                    </div>
+                    <h2 className="font-display text-xl font-semibold text-foreground">{ex.name}</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {ex.city}, {ex.country} · {ex.industry}
+                    </p>
                   </div>
-
-                  <div className="rounded-md border border-border bg-surface p-4">
-                    <ExhibitionStatusAction
-                      exhibition={ex}
-                      busy={busyId === ex.id}
-                      onUpdate={(status, reason) => handleExhibitionUpdate(ex, status, ex.partnershipVerified, reason)}
-                    />
-                  </div>
-
                   <dl className="grid grid-cols-2 gap-2 text-sm">
                     {[
                       ['Organiser', ex.organiserName],

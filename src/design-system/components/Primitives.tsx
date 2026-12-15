@@ -130,10 +130,8 @@ export function SurfaceCard({
   style?: React.CSSProperties;
 }) {
   return (
-    <Card
-      ref={ref}
-      style={style}
-      className={`kapt-card block gap-0 overflow-visible rounded-[var(--ds-rcard)] border-0 bg-card ring-0 ${padding} ${className}`}
+    <Card ref={ref} style={style}
+      className={`kapt-card block gap-0 overflow-visible ring-0 bg-card rounded-2xl border-0 shadow-none ${padding} ${className}`}
     >
       {children}
     </Card>
@@ -152,11 +150,11 @@ export function CardHeader({
   return (
     <div className="kapt-heading flex flex-wrap items-center justify-between">
       <div>
-        <h3 className="font-display text-[length:var(--ds-sizeHeading)] font-medium leading-[1.3] tracking-[-0.035em] text-foreground">
+        <h3 className="font-display text-xl font-medium tracking-[-0.015em] text-foreground">
           {title}
         </h3>
         {subtitle && (
-          <p className="mt-1 text-sm leading-[1.45] text-muted-foreground">{subtitle}</p>
+          <p className="text-sm text-muted-foreground mt-1">{subtitle}</p>
         )}
       </div>
       {action && <div className="min-w-0 max-w-full">{action}</div>}
@@ -264,7 +262,7 @@ export function SemanticStatus({
 }) {
   const color = {
     success: 'text-success', warning: 'text-warning', danger: 'text-danger',
-    info: 'text-[var(--ds-info)]', neutral: 'text-muted-foreground',
+    info: 'text-brand', neutral: 'text-muted-foreground',
   }[tone];
 
   return (
