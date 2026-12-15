@@ -600,18 +600,18 @@ export function ExhibitorReportsPanel({
                 });
                 notifyExport('Generated consolidated exhibition ZIP archive.');
               }}
-              className="w-full p-4 rounded-lg border border-foreground bg-foreground text-inverse hover:bg-foreground transition-colors flex items-center justify-between text-left cursor-pointer"
+              className="w-full p-4 rounded-lg border border-primary bg-primary text-primary-foreground hover:brightness-[1.06] transition-colors flex items-center justify-between text-left cursor-pointer"
             >
               <div className="flex items-center gap-2">
-                <Archive className="w-4 h-4 text-inverse" />
+                <Archive className="w-4 h-4 text-primary-foreground" />
                 <div>
                   <div className="text-sm font-medium">Full consolidated ZIP bundle</div>
-                  <div className="text-sm text-inverse/75">
+                  <div className="text-sm text-primary-foreground/75">
                     HTML report + Leads CSV + Appointments CSV + Expenses CSV + Manifest
                   </div>
                 </div>
               </div>
-              <Download className="w-4 h-4 text-inverse" />
+              <Download className="w-4 h-4 text-primary-foreground" />
             </UiButton>
           </div>
         </SurfaceCard>

@@ -1158,7 +1158,7 @@ export function PublicCalendarPage({
                                       aria-current={active ? 'step' : undefined}
                                       className={`inline-flex h-6 w-6 items-center justify-center rounded-full border text-xs font-semibold ${
                                         active
-                                          ? 'border-foreground bg-foreground text-inverse'
+                                          ? 'border-primary bg-primary text-primary-foreground'
                                           : complete
                                           ? 'border-foreground text-foreground'
                                           : 'border-border'
@@ -1232,7 +1232,7 @@ export function PublicCalendarPage({
                                       }}
                                       className={`min-h-11 px-4 rounded-lg border font-mono text-sm font-medium transition-colors cursor-pointer ${
                                         selectedDate === d
-                                          ? 'bg-foreground text-inverse border-foreground'
+                                          ? 'bg-primary text-primary-foreground border-primary'
                                           : 'bg-card text-foreground border-border hover:border-foreground/40'
                                       }`}
                                     >
@@ -1280,7 +1280,7 @@ export function PublicCalendarPage({
                                             isBooked
                                               ? 'bg-secondary text-subtle border-border line-through cursor-not-allowed'
                                               : isSelected
-                                              ? 'bg-foreground text-inverse border-brand cursor-pointer'
+                                              ? 'bg-primary text-primary-foreground border-primary cursor-pointer'
                                               : 'bg-card text-foreground border-border hover:border-foreground cursor-pointer'
                                           }`}
                                         >
