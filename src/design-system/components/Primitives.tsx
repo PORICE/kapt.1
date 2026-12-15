@@ -152,11 +152,11 @@ export function CardHeader({
   return (
     <div className="kapt-heading flex flex-wrap items-center justify-between">
       <div>
-        <h3 className="font-display text-xl font-medium tracking-[-0.015em] text-foreground">
+        <h3 className="font-display text-[length:var(--ds-sizeHeading)] font-medium leading-[1.3] tracking-[-0.035em] text-foreground">
           {title}
         </h3>
         {subtitle && (
-          <p className="text-sm text-muted-foreground mt-1">{subtitle}</p>
+          <p className="mt-1 text-sm leading-[1.45] text-muted-foreground">{subtitle}</p>
         )}
       </div>
       {action && <div className="min-w-0 max-w-full">{action}</div>}

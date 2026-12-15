@@ -104,7 +104,7 @@ input::placeholder, textarea::placeholder { color: var(--ds-subtle); opacity: 1;
 
 main[data-dashboard] :has(> div > h1):where(.flex) { flex-wrap: wrap; }
 
-body { font-size: 1rem; line-height: 1.5; }
+body { font: var(--ds-Body); }
 :where(main, dialog) :is(h1,h2,h3,h4,p,dd) { overflow-wrap: anywhere; }
 :where(table, output) { font-variant-numeric: tabular-nums; }
 
@@ -600,28 +600,30 @@ td .kapt-status {font-size:var(--ds-sizeHeader)}
 .kapt-track {background:repeating-linear-gradient(120deg,var(--secondary) 0 3px,var(--border) 3px 5px)}
 .kapt-track > div {border-radius:var(--ds-rpill)}
 .kapt-shell main h1 {
+  /* Design-system reference: Greeting 36/600/1.2. */
   font:var(--ds-Greeting);
-  font-size:clamp(26px, 3vw, var(--ds-sizeGreeting));
-  letter-spacing:-.045em;
+  font-size:clamp(28px, 3.5vw, var(--ds-sizeGreeting));
+  letter-spacing:-.05em;
   text-wrap:balance;
   overflow-wrap:anywhere;
 }
-.kapt-shell main h1 + p {line-height:1.5}
+.kapt-shell main h1 + p {font:var(--ds-Body); line-height:1.5}
 .kapt-shell main :is(h2,h3).font-display {letter-spacing:-.035em}
 .kapt-shell main h2.font-display, .kapt-card h3.font-display {
   font:var(--ds-Heading);
   letter-spacing:-.035em;
 }
-.kapt-shell main :where(p,div,span):is(.text-sm,.text-xs) {line-height:1.45}
-.kapt-shell :is(button,a).text-sm {line-height:1.35}
+.kapt-shell main :where(p,div,span).text-sm {font-size:var(--ds-sizeLabel); line-height:1.45}
+.kapt-shell main :where(p,div,span).text-xs {font-size:var(--ds-sizeCaption); line-height:1.4}
+.kapt-shell :is(button,a).text-sm {font-size:var(--ds-sizeLabel); line-height:1.35}
 .kapt-shell main .font-display.tabular-nums.text-3xl {
   font:var(--ds-Stat);
-  font-size:clamp(22px,2.2vw,var(--ds-sizeStat));
-  letter-spacing:-.04em;
+  font-size:clamp(24px,2.55vw,var(--ds-sizeStat));
+  letter-spacing:-.045em;
 }
 .kapt-shell main .font-display.tabular-nums.text-xl {
   font:var(--ds-Heading);
-  letter-spacing:-.025em;
+  letter-spacing:-.035em;
 }
 .kapt-shell main .kapt-card :is(p,dd,dt) {overflow-wrap:anywhere}
 .kapt-shell main :is(td,th) {overflow-wrap:anywhere}
