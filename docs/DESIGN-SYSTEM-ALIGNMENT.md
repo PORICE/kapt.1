@@ -54,7 +54,7 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` blocked/needs decisi
 | DS-03 | Buttons | Align shared button variants/sizes/states to design system (primary dark pill, secondary panel, outline, hover/focus/press/disabled/loading). | `src/components/ui/button.tsx`, `src/index.css` | [x] | `3cae56b` |
 | DS-04 | Inputs/forms | Align input/select/textarea styling to design system (12px radius, 44px min height, line border, focus accent, panel/surface bg). | `src/index.css`, `src/components/ui/input.tsx` | [x] | `b8b5ca4` |
 | DS-05 | Cards/panels/surfaces | Align card/panel/surface radius, shadow, border, nesting to reference. | `src/index.css`, `src/design-system/components/Primitives.tsx`, `src/components/ui/card.tsx` | [x] | `fe7aed0` |
-| DS-06 | Typography | Align type scale/weights/line-heights to design-system tokens; keep responsive safety. | `src/index.css`, `src/design-system/components/Primitives.tsx` | [x] | this commit |
+| DS-06 | Typography | Align type scale/weights/line-heights to design-system tokens; keep responsive safety. | `src/index.css`, `src/design-system/components/Primitives.tsx` | [x] | `e3e2a8b` |
 | DS-07 | Navigation/shell | Align topbar/sidebar/capsule active/hover/icon treatments to reference. | `src/App.tsx`, `src/index.css` | [ ] |  |
 | DS-08 | Tables/status/badges | Align tables/status pills/deltas/chart accents to reference semantics. | `src/design-system/components/AdminDataTable.tsx`, `src/design-system/components/DataViz.tsx`, `src/index.css` | [ ] |  |
 | DS-09 | Dashboard page pass | Fix visual regressions on key dashboard pages after system changes. | page components as needed | [ ] |  |
