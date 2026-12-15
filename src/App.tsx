@@ -529,6 +529,22 @@ function KaptAppShell() {
 
   const roleLabel = effectiveRole ? ROLE_LABELS[effectiveRole] ?? effectiveRole : 'My account';
 
+  const topMainItems = [
+    { id: 'calendar', label: 'Calendar', onClick: () => setActivePage('calendar') },
+    { id: 'workspace', label: 'Dashboard', onClick: () => setActivePage('workspace') },
+    { id: 'admin', label: 'Exhibitions', onClick: () => setActivePage('admin') },
+    { id: 'design-system', label: 'Design system', onClick: () => setActivePage('design-system') },
+    { id: 'onboarding', label: 'Onboarding', onClick: () => setActivePage('onboarding') },
+  ];
+
+  const topMainIcons: Record<string, typeof LayoutDashboard> = {
+    calendar: CalendarDays,
+    workspace: LayoutDashboard,
+    admin: Store,
+    'design-system': ChartColumn,
+    onboarding: ListChecks,
+  };
+
   const workspaceSearch = inRoleDashboard && <WorkspaceSearch expanded={false} key={effectiveRole} items={roleNavItems}
               help={activePage==='workspace' ? ()=>setSupportOpen(true):undefined}/>;
   const accountMenu = user && <AccountMenu
@@ -605,34 +621,30 @@ function KaptAppShell() {
             )}
           </a>
 
-          {/* Zone 2: Module Navigation (Inline scrollable in single topbar row) */}
-          {roleNavItems.length > 0 && (
-            <nav
-              aria-label="Module navigation"
-              className="hidden md:flex items-center gap-1 overflow-x-auto [scrollbar-width:none] p-1.5 bg-card rounded-full shadow-[0_3px_16px_rgb(0_0_0/0.03)] flex-1 min-w-0"
-            >
-              {roleNavItems.map((item) => {
-                const Icon = moduleIcons[item.id] ?? FileText;
-                return (
-                  <UiButton
-                    variant="plain"
-                    size="custom"
-                    key={item.id}
-                    type="button"
-                    onClick={item.onClick}
-                    className={`inline-flex min-h-[42px] items-center gap-1.5 px-[18px] rounded-full text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 ${
-                      item.active
-                        ? 'bg-primary text-primary-foreground'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-[var(--ds-line)]'
-                    }`}
-                  >
-                    <Icon size={18} aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </UiButton>
-                );
-              })}
-            </nav>
-          )}
+          {/* Zone 2: Main pages (only 5) */}
+          <div className="hidden md:flex items-center gap-1 shrink">
+            {topMainItems.map((item) => {
+              const Icon = topMainIcons[item.id] ?? FileText;
+              const active = activePage === item.id;
+              return (
+                <UiButton
+                  variant="plain"
+                  size="custom"
+                  key={item.id}
+                  type="button"
+                  onClick={item.onClick}
+                  className={`inline-flex min-h-[42px] items-center gap-1.5 px-[18px] rounded-full text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 ${
+                    active
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-[var(--ds-line)]'
+                  }`}
+                >
+                  <Icon size={18} aria-hidden="true" />
+                  <span>{item.label}</span>
+                </UiButton>
+              );
+            })}
+          </div>
 
         </div>
 
@@ -670,6 +682,22 @@ function KaptAppShell() {
 
       <div className="flex flex-row items-start">
         <aside className="kapt-side-actions flex flex-col gap-2 shrink-0 w-56 md:w-64 p-2">
+          {roleNavItems.map((item) => {
+            const Icon = moduleIcons[item.id] ?? FileText;
+            return (
+              <UiButton
+                variant="plain"
+                size="custom"
+                key={item.id}
+                type="button"
+                onClick={item.onClick}
+                className={`flex min-h-11 w-full items-center gap-2 rounded-full px-3 text-left text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 ${item.active ? 'relative isolate font-medium text-primary-foreground' : 'text-muted-foreground hover:bg-[var(--ds-line)] hover:text-foreground'}`}
+              >
+                {item.active && <Indicator group="desktop-nav" className="bg-primary" />}
+                <Icon size={20} aria-hidden="true" />{item.label}
+              </UiButton>
+            );
+          })}
           {topActions}
         </aside>
         <main
