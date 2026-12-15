@@ -10,6 +10,7 @@ import { formatDate, formatMoney, formatNumber, formatPlural } from '../utils/fo
 import { useExportSource } from '../utils/viewExport';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowUpDown,
   Download,
   FileSpreadsheet,
   Plus,
@@ -37,10 +38,13 @@ import {
   SurfaceCard,
   ToolbarDropdown,
 } from '../design-system/components/Primitives';
-import {
-  DotMatrixActivityChart,
-  HatchedBreakdownCard,
-} from '../design-system/components/DataViz';
+
+const SORT_OPTIONS = [
+  { value: 'Newest', label: 'Newest first' },
+  { value: 'Hot', label: 'Hot first' },
+  { value: 'Value', label: 'Highest value' },
+  { value: 'Follow-up', label: 'Follow-up due' },
+] as const;
 
 export function ExhibitorLeadsPanel({
   workspace,
@@ -55,6 +59,7 @@ export function ExhibitorLeadsPanel({
   const [searchQuery, setSearchQuery] = useState('');
   const [ratingFilter, setRatingFilter] = useState<'All' | LeadRating>('All');
   const [sourceFilter, setSourceFilter] = useState<'All sources' | LeadSource>('All sources');
+  const [sortBy, setSortBy] = useState<'Newest' | 'Hot' | 'Value' | 'Follow-up'>('Newest');
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(leads[0]?.id ?? null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [showCsvForm, setShowCsvForm] = useState(false);
@@ -89,7 +94,7 @@ export function ExhibitorLeadsPanel({
 
   const filteredLeads = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return leads.filter((l) => {
+    const matching = leads.filter((l) => {
       if (ratingFilter !== 'All' && l.rating !== ratingFilter) return false;
       if (sourceFilter !== 'All sources' && l.source !== sourceFilter) return false;
       if (!q) return true;
@@ -101,7 +106,22 @@ export function ExhibitorLeadsPanel({
         (l.notes ?? '').toLowerCase().includes(q)
       );
     });
-  }, [leads, ratingFilter, sourceFilter, searchQuery]);
+
+    const ratingRank: Record<string, number> = { Hot: 0, Warm: 1, Cold: 2 };
+    return [...matching].sort((a, b) => {
+      if (sortBy === 'Hot') {
+        return (
+          ratingRank[a.rating] - ratingRank[b.rating] ||
+          (b.estimatedValue || 0) - (a.estimatedValue || 0)
+        );
+      }
+      if (sortBy === 'Value') return (b.estimatedValue || 0) - (a.estimatedValue || 0);
+      if (sortBy === 'Follow-up') {
+        return (a.followUpDate || '9999-12-31').localeCompare(b.followUpDate || '9999-12-31');
+      }
+      return (b.captureDay || '').localeCompare(a.captureDay || '');
+    });
+  }, [leads, ratingFilter, sourceFilter, searchQuery, sortBy]);
 
   const selectedLead = useMemo(
     () =>
@@ -123,53 +143,33 @@ export function ExhibitorLeadsPanel({
     }
   }, [selectedLead?.id]);
 
+  const today = new Date().toISOString().slice(0, 10);
+  const sortLabel = SORT_OPTIONS.find((option) => option.value === sortBy)?.label ?? 'Newest first';
+
   const stats = useMemo(() => {
     const hot = leads.filter((l) => l.rating === 'Hot');
     const warm = leads.filter((l) => l.rating === 'Warm');
     const cold = leads.filter((l) => l.rating === 'Cold');
-    const qrOrBooking = leads.filter(
-      (l) => l.source === 'Stand QR code' || l.source === 'Appointment booking'
-    );
     const pipeline = leads.reduce((sum, l) => sum + (l.estimatedValue || 0), 0);
-    const hotValue = hot.reduce((sum, l) => sum + (l.estimatedValue || 0), 0);
-    const warmValue = warm.reduce((sum, l) => sum + (l.estimatedValue || 0), 0);
-    const coldValue = cold.reduce((sum, l) => sum + (l.estimatedValue || 0), 0);
+    const today = new Date().toISOString().slice(0, 10);
+    const scheduled = leads.filter((l) => !!l.followUpDate);
+    const overdue = scheduled.filter((l) => (l.followUpDate ?? '') < today).length;
+    const dueToday = scheduled.filter((l) => l.followUpDate === today).length;
     return {
       total: leads.length,
       hotCount: hot.length,
       warmCount: warm.length,
       coldCount: cold.length,
-      qrOrBookingCount: qrOrBooking.length,
       pipeline,
-      hotValue,
-      warmValue,
-      coldValue,
+      hotValue: hot.reduce((sum, l) => sum + (l.estimatedValue || 0), 0),
       qrCount: leads.filter((l) => l.source === 'Stand QR code').length,
       bookedCount: leads.filter((l) => l.source === 'Appointment booking').length,
       manualCount: leads.filter((l) => l.source === 'Manual entry').length,
-      csvCount: leads.filter((l) => l.source === 'CSV import').length,
+      dueCount: overdue + dueToday,
+      overdueCount: overdue,
+      unscheduledCount: leads.length - scheduled.length,
     };
   }, [leads]);
-
-  const dotColumns = useMemo(() => {
-    const buckets = [
-      { label: 'QR', count: stats.qrCount },
-      { label: 'Booked', count: stats.bookedCount },
-      { label: 'Manual', count: stats.manualCount },
-      { label: 'CSV', count: stats.csvCount },
-      { label: 'Hot', count: stats.hotCount },
-      { label: 'Warm', count: stats.warmCount },
-      { label: 'Cold', count: stats.coldCount },
-    ];
-    const maxCount = Math.max(...buckets.map((b) => b.count), 1);
-    const peakCount = Math.max(...buckets.map((b) => b.count));
-    return buckets.map((b) => ({
-      label: b.label,
-      count: b.count,
-      dots: b.count === 0 ? 1 : Math.max(1, Math.min(6, Math.round((b.count / maxCount) * 6))),
-      isPeak: b.count > 0 && b.count === peakCount,
-    }));
-  }, [stats]);
 
   useExportSource(() => {
     const filters: string[] = [];
@@ -335,48 +335,56 @@ export function ExhibitorLeadsPanel({
 
   return (
     <div className="space-y-6">
-      {/* Consolidated Analytics (hidden when zero leads recorded) */}
+      {/* Summary strip: the four numbers that decide the stand's next move */}
       {leads.length > 0 && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-          <div className="lg:col-span-7">
-            <DotMatrixActivityChart
-              title="Lead capture mix"
-              heroValue={`${formatNumber(stats.total)}`}
-              comparisonText={`${formatNumber(stats.qrOrBookingCount)} floor (${formatNumber(stats.qrCount)} QR · ${formatNumber(stats.bookedCount)} booked)`}
-              peakLabel={`${formatNumber(stats.hotCount)} Hot · ${formatNumber(stats.warmCount)} Warm · ${formatNumber(stats.coldCount)} Cold`}
-              columns={dotColumns}
-              accent="emerald"
-            />
+        <SurfaceCard padding="p-4">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="space-y-2">
+              <div className="text-sm text-muted-foreground">Leads captured</div>
+              <div className="font-display text-2xl font-semibold tabular-nums text-foreground">
+                {formatNumber(stats.total)}
+              </div>
+              <div className="text-sm text-subtle tabular-nums">
+                {formatNumber(stats.qrCount)} QR · {formatNumber(stats.bookedCount)} booked ·{' '}
+                {formatNumber(stats.manualCount)} manual
+              </div>
+            </div>
+            <div className="space-y-2">
+              <div className="text-sm text-muted-foreground">Hot leads</div>
+              <div className="font-display text-2xl font-semibold tabular-nums text-foreground">
+                {formatNumber(stats.hotCount)}
+              </div>
+              <div className="text-sm text-subtle tabular-nums">
+                {formatMoney(stats.hotValue)} hot pipeline
+              </div>
+            </div>
+            <div className="space-y-2">
+              <div className="text-sm text-muted-foreground">Pipeline value</div>
+              <div className="font-display text-2xl font-semibold tabular-nums text-foreground">
+                {formatMoney(stats.pipeline)}
+              </div>
+              <div className="text-sm text-subtle tabular-nums">
+                {formatNumber(stats.warmCount)} warm · {formatNumber(stats.coldCount)} cold
+              </div>
+            </div>
+            <div className="space-y-2">
+              <div className="text-sm text-muted-foreground">Follow-ups due</div>
+              <div
+                className={`font-display text-2xl font-semibold tabular-nums ${
+                  stats.overdueCount > 0 ? 'text-danger' : 'text-foreground'
+                }`}
+              >
+                {formatNumber(stats.dueCount)}
+              </div>
+              <div className="text-sm text-subtle tabular-nums">
+                {stats.overdueCount > 0
+                  ? `${formatNumber(stats.overdueCount)} overdue`
+                  : 'none overdue'}{' '}
+                · {formatNumber(stats.unscheduledCount)} unscheduled
+              </div>
+            </div>
           </div>
-
-          <div className="lg:col-span-5">
-            <HatchedBreakdownCard
-              title="Qualification pipeline"
-              heroAmount={formatMoney(stats.pipeline)}
-              deltaLabel={`${formatNumber(stats.total)} contacts · Stand ${workspace.standNumber || 'TBD'}`}
-              rows={[
-                {
-                  label: `Hot (${formatNumber(stats.hotCount)})`,
-                  amountLabel: formatMoney(stats.hotValue),
-                  percent: stats.pipeline ? (stats.hotValue / stats.pipeline) * 100 : 0,
-                  hatchClass: 'kapt-hatch-rose',
-                },
-                {
-                  label: `Warm (${formatNumber(stats.warmCount)})`,
-                  amountLabel: formatMoney(stats.warmValue),
-                  percent: stats.pipeline ? (stats.warmValue / stats.pipeline) * 100 : 0,
-                  hatchClass: 'kapt-hatch-amber',
-                },
-                {
-                  label: `Cold (${formatNumber(stats.coldCount)})`,
-                  amountLabel: formatMoney(stats.coldValue),
-                  percent: stats.pipeline ? (stats.coldValue / stats.pipeline) * 100 : 0,
-                  hatchClass: 'kapt-hatch-cobalt',
-                },
-              ]}
-            />
-          </div>
-        </div>
+        </SurfaceCard>
       )}
 
       {bannerMsg && (
@@ -436,6 +444,17 @@ export function ExhibitorLeadsPanel({
                 'Public exhibitor page',
               ]}
             />
+
+            <ToolbarDropdown
+              icon={<ArrowUpDown size={16} aria-hidden="true" />}
+              label="Sort leads"
+              value={sortLabel}
+              onChange={(v) => {
+                const match = SORT_OPTIONS.find((option) => option.label === v);
+                if (match) setSortBy(match.value);
+              }}
+              options={SORT_OPTIONS.map((option) => option.label)}
+            />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -446,7 +465,7 @@ export function ExhibitorLeadsPanel({
               onClick={() => exportLeadsToCsv(filteredLeads, workspace.companyName)}
             >
               <Download className="w-3.5 h-3.5" />
-              Export CSV
+              Export
             </Button>
             <Button
               variant="secondary"
@@ -457,7 +476,7 @@ export function ExhibitorLeadsPanel({
               }}
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
-              Import CSV
+              Import
             </Button>
             <Button
               variant="primary"
@@ -598,6 +617,7 @@ export function ExhibitorLeadsPanel({
             <div className="divide-y divide-border/60">
               {filteredLeads.map((lead) => {
                 const active = selectedLead?.id === lead.id;
+                const overdue = !!lead.followUpDate && lead.followUpDate < today;
                 return (
                   <MovingRow as="UiButton" key={lead.id}>
                     <UiButton variant="plain" size="custom"
@@ -634,8 +654,14 @@ export function ExhibitorLeadsPanel({
                         <div className="font-mono text-sm font-semibold text-foreground tabular-nums">
                           {formatMoney(lead.estimatedValue || 0)}
                         </div>
-                        <div className="font-mono text-sm text-subtle tabular-nums">
-                          {formatDate(lead.captureDay)}
+                        <div
+                          className={`text-sm tabular-nums ${
+                            overdue ? 'text-danger font-medium' : 'text-subtle'
+                          }`}
+                        >
+                          {lead.followUpDate
+                            ? `Follow up ${formatDate(lead.followUpDate)}`
+                            : `Captured ${formatDate(lead.captureDay)}`}
                         </div>
                       </div>
                     </UiButton>
@@ -671,62 +697,70 @@ export function ExhibitorLeadsPanel({
                 />
               </div>
 
-              <div className="p-4 kapt-panel space-y-2 text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Email</span>
-                  <span className="font-mono text-foreground">{selectedLead.email}</span>
+              <div className="space-y-2">
+                <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Contact
                 </div>
-                {selectedLead.phone && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Phone</span>
-                    <span className="font-mono text-foreground">{selectedLead.phone}</span>
+                <div className="p-4 kapt-panel space-y-2 text-sm">
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-muted-foreground">Email</span>
+                    <span className="font-mono text-foreground truncate">{selectedLead.email}</span>
                   </div>
-                )}
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Source</span>
-                  <span className="font-medium text-foreground">{selectedLead.source}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Consent scope</span>
-                  <span className="inline-flex items-center gap-2 text-success font-medium">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    Direct stand data share ({formatDate(selectedLead.captureDay)})
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-sm font-medium text-muted-foreground mb-1">
-                    Rating
-                  </label>
-                  <select
-                    aria-label="Edit lead rating"
-                    value={editRating}
-                    onChange={(e) => setEditRating(e.target.value as LeadRating)}
-                    className="w-full min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
-                  >
-                    <option value="Hot">Hot</option>
-                    <option value="Warm">Warm</option>
-                    <option value="Cold">Cold</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-muted-foreground mb-1">
-                    Est. deal value ($)
-                  </label>
-                  <Input
-                    type="number"
-                    min={0}
-                    value={editValue}
-                    onChange={(e) => setEditValue(e.target.value)}
-                    className="w-full min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
-                  />
+                  {selectedLead.phone && (
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-muted-foreground">Phone</span>
+                      <span className="font-mono text-foreground">{selectedLead.phone}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-muted-foreground">Source</span>
+                    <span className="font-medium text-foreground">{selectedLead.source}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-muted-foreground">Consent scope</span>
+                    <span className="inline-flex items-center gap-2 text-success font-medium">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      Direct stand data share ({formatDate(selectedLead.captureDay)})
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-2">
+                <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Qualification
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-sm font-medium text-muted-foreground mb-1">
+                      Rating
+                    </label>
+                    <select
+                      aria-label="Edit lead rating"
+                      value={editRating}
+                      onChange={(e) => setEditRating(e.target.value as LeadRating)}
+                      className="w-full min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+                    >
+                      <option value="Hot">Hot</option>
+                      <option value="Warm">Warm</option>
+                      <option value="Cold">Cold</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-muted-foreground mb-1">
+                      Est. deal value ($)
+                    </label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={editValue}
+                      onChange={(e) => setEditValue(e.target.value)}
+                      className="w-full min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
+                    />
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-sm font-medium text-muted-foreground mb-1">
                     Interest category
@@ -737,34 +771,42 @@ export function ExhibitorLeadsPanel({
                     className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
                   />
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-muted-foreground mb-1">
-                    Assigned owner
-                  </label>
-                  <Input
-                    value={editAssignee}
-                    onChange={(e) => setEditAssignee(e.target.value)}
-                    className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
-                  />
+              </div>
+
+              <div className="space-y-2">
+                <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Follow-up
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-sm font-medium text-muted-foreground mb-1">
+                      Assigned owner
+                    </label>
+                    <Input
+                      value={editAssignee}
+                      onChange={(e) => setEditAssignee(e.target.value)}
+                      className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-muted-foreground mb-1">
+                      Follow-up date
+                    </label>
+                    <Input
+                      type="date"
+                      value={editFollowUp}
+                      onChange={(e) => setEditFollowUp(e.target.value)}
+                      className="w-full min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-muted-foreground mb-1">
-                  Follow-up date
-                </label>
-                <Input
-                  type="date"
-                  value={editFollowUp}
-                  onChange={(e) => setEditFollowUp(e.target.value)}
-                  className="w-full min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-muted-foreground mb-1">
-                  Qualification notes
-                </label>
+              <div className="space-y-2">
+                <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Notes
+                </div>
                 <Textarea
                   rows={3}
                   value={editNotes}
