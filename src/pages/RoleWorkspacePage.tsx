@@ -1,3 +1,4 @@
+import { navigateWithUnsavedCheck } from '../components/useUnsavedNavigation';
 import {useSearchSource} from '../components/WorkspaceSearch'
 import {listMySupportTickets, type SupportTicket} from '../firebase/phase5Service'
 import {defaultExhibitionColor} from '../design-system/tokens'
@@ -750,7 +751,9 @@ export function RoleWorkspacePage({
           <ExhibitorPlanWorkspace key={activeExhibitorWorkspace.id}
             workspace={activeExhibitorWorkspace}
             allWorkspaces={myWorkspaces}
-            onSelectWorkspace={setSelectedWsId}
+            onSelectWorkspace={id => {
+              if (id !== selectedWsId) navigateWithUnsavedCheck(() => setSelectedWsId(id));
+            }}
             onOpenJoinExhibition={() => setShowJoinPanel(true)}
             activeTab={exhibitorTab}
             onTabChange={handleExhibitorTabChange}

@@ -55,7 +55,12 @@ export function WorkspaceSearch({items,help,expanded}:{expanded?:boolean;items:{
       if(letter==='/'){event.preventDefault();setOpen(true)}
       if(letter==='?'){event.preventDefault();setGuide(true)}
       if(letter==='n'){
-        const control=document.querySelector<HTMLElement>('main [data-create]:not(:disabled):not([aria-expanded=true])')
+        const candidates = document.querySelectorAll<HTMLElement>('main [data-create]:not(:disabled):not([aria-expanded=true])')
+        const control = Array.from(candidates).find(candidate =>
+          !candidate.closest('[inert], [hidden], [aria-hidden=true], [aria-disabled=true]') &&
+          !candidate.matches('[readonly]') &&
+          candidate.checkVisibility({ visibilityProperty: true })
+        )
         if(control){
           event.preventDefault()
           if(control.matches('input,textarea')) control.focus()

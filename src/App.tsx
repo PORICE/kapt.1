@@ -1,3 +1,4 @@
+import { hasUnsavedNavigation, navigateWithUnsavedCheck } from './components/useUnsavedNavigation';
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from './components/ui/dialog'
 import { ConnectionNotice } from './components/LoadFailure'
 import { Sun, Moon } from 'lucide-react'
@@ -105,13 +106,31 @@ function useDashboardTab<T extends string>(role: string, modules: { id: T }[], f
   };
   const [tab, setTab] = useState<T>(read);
   useEffect(() => {
-    const sync = () => setTab(read());
+    const sync = (event: HashChangeEvent) => {
+      const next = read();
+      if (role !== 'exhibitor' || next === tab || !hasUnsavedNavigation()) {
+        setTab(next);
+        return;
+      }
+      const destination = window.location.hash;
+      const current = new URL(window.location.href);
+      current.hash = new URL(event.oldURL).hash;
+      history.replaceState(history.state, '', current);
+      navigateWithUnsavedCheck(() => {
+        window.location.hash = destination;
+        setTab(next);
+      });
+    };
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
-  }, [role, modules, fallback]);
+  }, [role, modules, fallback, tab]);
   return [tab, next => {
-    window.location.hash = role + '/' + next;
-    setTab(next);
+    const navigate = () => {
+      window.location.hash = role + '/' + next;
+      setTab(next);
+    };
+    if (next !== tab && role === 'exhibitor') navigateWithUnsavedCheck(navigate);
+    else navigate();
   }];
 }
 
@@ -194,7 +213,10 @@ function KaptAppShell() {
 
   // Move keyboard focus to the main region when a dashboard tab or page
   // changes, so screen-reader/virtual users land on fresh content.
-  const [activePage, setActivePage] = useState<AppPage>('calendar');
+  const [activePage, setPage] = useState<AppPage>('calendar');
+  const setActivePage = (page: AppPage) => {
+    if (page !== activePage) navigateWithUnsavedCheck(() => setPage(page));
+  };
   const [supportOpen, setSupportOpen] = useState(false);
   const [supportTicket, setSupportTicket] = useState<string>();
   const openSupport = (ticketId?: string) => {
@@ -274,7 +296,7 @@ function KaptAppShell() {
     if (!authReady) return;
     if (!user) {
       if (activePage !== 'design-system') {
-        setActivePage('calendar');
+        setPage('calendar');
       }
       return;
     }
@@ -315,7 +337,7 @@ function KaptAppShell() {
     }
   };
 
-  const handleRoleSelectChange = (value: string) => {
+  const handleRoleSelectChange = (value: string) => navigateWithUnsavedCheck(() => {
     if (value === 'design-system') {
       setActivePage('design-system');
       return;
@@ -335,7 +357,7 @@ function KaptAppShell() {
     } else {
       setActivePage('workspace');
     }
-  };
+  });
 
   const handleToggleDemoMode = () => {
     if (demoMode) {

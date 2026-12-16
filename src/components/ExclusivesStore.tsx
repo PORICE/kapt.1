@@ -33,6 +33,7 @@ const shortcuts = ['All','Rentals','Services','Experiences','Exhibition hostesse
 const base = '#exhibitor/exclusives'
 function readPage() {
   const hash = location.hash
+  if (hash.startsWith(base + '/activity/')) return 'activity'
   return hash.startsWith(base+'/') ? hash.slice(base.length+1) : ''
 }
 type Item = {key:string; title:string; category:string; description:string; subtitle:string; product?:ExclusivesProduct; listing?:ServiceListing}
@@ -80,7 +81,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
       if(last.current.startsWith('category/') && /^(service|rent)\//.test(page)) setOrigin(last.current)
       if(!page) setOrigin('')
       if(previous) previous.focus()
-      else {anchor.current?.focus({preventScroll:true}); anchor.current?.closest('main')?.scrollTo(0,0); window.scrollTo(0,0)}
+      else if (!location.hash.startsWith(base + '/activity/')) {anchor.current?.focus({preventScroll:true}); anchor.current?.closest('main')?.scrollTo(0,0); window.scrollTo(0,0)}
     }
     last.current=page
   },[page])

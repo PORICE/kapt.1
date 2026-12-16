@@ -1,6 +1,6 @@
 # KAPT improvement tracker
 
-[Checklist, notes and leads](http://localhost:3000/build/checklist/index.html#0/mobile) · [Amounts and forms](http://localhost:3000/build/money/index.html#0/light) · [Forms, search and mobile comparisons](http://localhost:3000/build/standards/index.html#2/light) · [Table comparisons](http://localhost:3000/build/tables/index.html#1/light) · [Before and after](http://localhost:3000/build/shared/index.html#12/light) · [Search and filter on localhost](http://localhost:3000/docs/improvements.html) · [Developer handoff](DEVELOPER-HANDOFF.md) · [Live app](http://localhost:3000/)
+[Marketplace audit](http://localhost:3000/build/listing-audit/index.html#0/light) · [Admin verification and Undo](http://localhost:3000/build/admin-undo/index.html#0/light) · [Unsaved notes](http://localhost:3000/build/notes-navigation/index.html#0/mobile) · [Connect appointments](http://localhost:3000/build/connect-standards/index.html#0/mobile) · [Marketplace loading and empty states](http://localhost:3000/build/marketplace-feed/index.html#0/mobile) · [Marketplace forms](http://localhost:3000/build/marketplace-forms/index.html#0/light) · [Quote search, withdrawal and listing shortcut](http://localhost:3000/build/quote-search/index.html#0/mobile) · [Search, access and messages](http://localhost:3000/build/inbox/index.html#0/mobile) · [Checklist, notes and leads](http://localhost:3000/build/checklist/index.html#0/mobile) · [Amounts and forms](http://localhost:3000/build/money/index.html#0/light) · [Forms, search and mobile comparisons](http://localhost:3000/build/standards/index.html#2/light) · [Table comparisons](http://localhost:3000/build/tables/index.html#1/light) · [Before and after](http://localhost:3000/build/shared/index.html#12/light) · [Search and filter on localhost](http://localhost:3000/docs/improvements.html) · [Developer handoff](DEVELOPER-HANDOFF.md) · [Live app](http://localhost:3000/)
 
 1,163 individually tracked changes, behavioural checks and measures. The source is *KAPT Developer Handoff Super Page Instructions*, sections 3–8 and 11–13. The 17 extensions in §13 appear under their existing pages. Proposed additions retain the original numbers and priorities. A proposal may be a tab or drawer within a page.
 
@@ -147,6 +147,67 @@
 | 2026-12-15 | SH07-12 | Implemented. App.tsx adds public and onboarding help plus Admin support queue access alongside the existing three workspace drawers. |
 | 2026-12-15 | SH07-07 | Implemented. RoleWorkspacePage.tsx registers requester-owned ticket IDs for search. SupportCenterPanel.tsx rechecks the caller’s ticket list when opening a thread. |
 | 2026-12-15 | SH07-04 | Implemented. Organiser search includes companies and stand numbers from the permitted portfolio. Opening a result selects its exhibition. |
+| 2026-12-16 | SH07-06 | Implemented. ServiceMarketplacePanel.tsx adds loaded service requests to search for exhibitors, providers and admins. Each result opens the record by ID. Exhibitor and provider lists apply workspace and account checks. |
+| 2026-12-16 | SH03-13 | In progress. Marketplace withdrawal now names the specific service and provider before confirmation. Checklist deletion already names the affected task. Other destructive actions remain under review. |
+| 2026-12-16 | SH07-10 | In progress. Marketplace now supports N to start a listing. The shared shortcut ignores hidden, disabled and read-only controls. Remaining create actions still need review. |
+| 2026-12-16 | SH07-06 | Verified. tests/quote-search.mjs checks exact service requests and focus in each marketplace view. Non-admin search excludes other accounts and exhibitor search excludes other workspaces. The index covers records loaded in the current dashboard section. |
+| 2026-12-16 | SH05-03 | Verified. tests/workspace-discovery.mjs checks both exhibition groups and the Platform messages group for unassigned messages. Legacy logs only carry the exhibition name. |
+| 2026-12-16 | SH05-04 | Verified. tests/workspace-discovery.mjs opens two email records by ID and checks browser Back restores the exact preview. |
+| 2026-12-16 | SH04-09 | Verified. tests/workspace-discovery.mjs checks the named Super Admin requirement on an exhibitor account and confirms email history does not render. |
+| 2026-12-16 | SH04-10 | Verified. tests/workspace-discovery.mjs checks the access-request link from the wrong role and the sign-in action on a signed-out dashboard link. |
+| 2026-12-16 | SH08-09 | Verified. tests/workspace-discovery.mjs checks that changing the hash to an admin email route does not mount the admin dashboard on an exhibitor account. |
+| 2026-12-16 | SH07-07 | Verified. tests/workspace-discovery.mjs opens the second requester-owned ticket by ID. tests/standards-flows.mjs checks exact ticket navigation in the admin queue. |
+| 2026-12-16 | SH07-04 | Verified. tests/workspace-discovery.mjs searches for the permitted exhibitor by company and stand and confirms selection of its exhibition. |
+| 2026-12-16 | SH07-12 | In progress. Verified Help & Support entry points for all four dashboard roles and the public calendar in tests/workspace-discovery.mjs. Onboarding still needs a browser check. |
+| 2026-12-16 | SH03-01 | In progress. Marketplace listing and provider response editors use one column at every width. Other editors remain under review. |
+| 2026-12-16 | SH03-02 | In progress. Marketplace listing and response text controls now use linked labels above their fields. |
+| 2026-12-16 | SH03-03 | In progress. Quote currency and terms, plus listing location and description, have guidance linked directly beneath the fields. |
+| 2026-12-16 | SH03-04 | In progress. Marketplace quote validation reports a correction for invalid currency codes and identifies missing or short fields. |
+| 2026-12-16 | SH03-05 | In progress. Marketplace editors now use shared blur-first validation. |
+| 2026-12-16 | SH03-06 | In progress. Marketplace editors show the shared error summary with links to invalid fields. |
+| 2026-12-16 | SH03-07 | In progress. Marketplace editors focus the first invalid field after a submit attempt. |
+| 2026-12-16 | SH03-11 | In progress. Marketplace listing actions now appear together after the fields with Cancel to the left of Save listing. |
+| 2026-12-16 | SH04-01 | In progress. Marketplace quote request skeleton now matches the filters and stacked request cards. |
+| 2026-12-16 | SH04-02 | In progress. Confirmed that the labelled skeleton renders with a stalled Firestore subscription in the localhost fixture. |
+| 2026-12-16 | SH04-03 | In progress. Marketplace quote lists explain when requests appear for exhibitors, providers and admins. Checklist empty states distinguish no tasks, complete work and read-only mode. |
+| 2026-12-16 | SH04-04 | In progress. The exhibitor quote empty state offers a single Browse services action that returns to the catalog. |
+| 2026-12-16 | SH03-05 | Verified. Shared validation defers the first currency error until blur or submit in tests/marketplace-forms.mjs. Existing lead duplicate and other form coverage is in tests/standards-flows.mjs and tests/lead-phone.mjs. |
+| 2026-12-16 | SH03-06 | Verified. tests/marketplace-forms.mjs checks three linked errors appear on submit and that an error link focuses its field. The same shared summary is used by checklist and lead forms. |
+| 2026-12-16 | SH03-07 | Verified. tests/marketplace-forms.mjs checks focus on the first invalid field on both phones and desktop. tests/amount-fields.mjs checks amount forms. |
+| 2026-12-16 | SH06-09 | In progress. Checked the provider send action at 375px has a minimum 44px target. Existing amount, checklist and Undo checks also pass. Remaining shared controls still need review. |
+| 2026-12-16 | SH03-01 | In progress. Connect booking uses one column on phone and desktop, alongside the Marketplace editors. |
+| 2026-12-16 | SH03-02 | In progress. Connect booking has visible linked labels above all seven fields, including the slot pickers. |
+| 2026-12-16 | SH03-03 | In progress. Connect shows the venue time zone or an actionable no-slot hint below the meeting time. |
+| 2026-12-16 | SH03-11 | In progress. Connect groups Close booking form before Confirm and Marketplace groups Cancel before Save. |
+| 2026-12-16 | SH05-01 | In progress. Connect now confirms successful bookings with a toast after Firestore acknowledges the booking. |
+| 2026-12-16 | SH07-10 | In progress. N opens Add meeting on Connect and Add listing on Marketplace. |
+| 2026-12-16 | SH02-14 | In progress. Connect groups calendar download and appointment cancellation in a labelled More actions menu. |
+| 2026-12-16 | SH02-15 | In progress. Connect leaves Check in or Complete directly available for appointments in the corresponding status. |
+| 2026-12-16 | SH03-12 | In progress. Connect separates cancellation from check-in and completion in the actions menu. |
+| 2026-12-16 | SH03-13 | In progress. Connect cancellation requires confirmation naming the visitor, date and time. Tests also cover named checklist and Marketplace confirmations. |
+| 2026-12-16 | SH03-13 | In progress. Connect names the exact meeting in its cancellation dialog. Cancellation and slot release commit together, and a changed appointment must be reviewed again. |
+| 2026-12-16 | SH06-06 | Verified. tests/connect-phone.mjs at 375px books an available slot, confirms the calendar update, and exercises keyboard check-in and cancellation with sample data. |
+| 2026-12-16 | SH06-02 | In progress. Connect booking, row actions, check-in and completion work with the keyboard. Keyboard audit across remaining components is open. |
+| 2026-12-16 | SH06-04 | In progress. Connect shows Scheduled, Checked in, Completed and Cancelled as text. Tests verify status text changes. Marketplace and email history also show textual status labels. |
+| 2026-12-16 | SH06-09 | In progress. Connect date, slot and representative selects and the More actions trigger use a minimum 44px target. Phone test measures the row action trigger. |
+| 2026-12-16 | SH03-10 | Implemented. Unsaved team notes now prompt before changing tabs, workspace, role or dashboard page. Browser exit uses the native warning. Confirming discard restores the saved note. |
+| 2026-12-16 | SH05-02 | Implemented. Bulk account Undo now targets successful writes only, compares the current status before restoring and reports incomplete restores. The shared ten-second action also covers checklist completion. |
+| 2026-12-16 | SH08-04 | In progress. Account verification, rejection and Undo write their status change and audit record in one Firestore transaction. |
+| 2026-12-16 | SH08-07 | In progress. Account verification audit entries record the signed-in actor, server time, target UID and Accounts page. |
+| 2026-12-16 | SH08-08 | In progress. Account verification audit details capture the previous and new verification status using the existing audit schema. |
+| 2026-12-16 | SH03-10 | Verified. tests/notes-navigation.mjs checks browser-exit warning, cancelling sidebar and hash navigation, cancelling workspace switching, explicit discard and navigation after saving. This check covers the unsaved team notes editor. |
+| 2026-12-16 | SH05-02 | Verified. tests/admin-undo.mjs verifies partial success, restoration of successful writes only and rejection of a stale Undo. tests/checklist-phone.mjs verifies checklist Undo. Both use the shared ten-second toast. |
+| 2026-12-16 | SH08-01 | In progress. Creating a Marketplace listing now writes a linked audit entry in the same Firestore transaction. |
+| 2026-12-16 | SH08-02 | In progress. Marketplace listing edits record the changed field names and reject stale edits instead of replacing newer data. |
+| 2026-12-16 | SH08-04 | In progress. Publishing or hiding a service listing records the visibility transition with the listing change. |
+| 2026-12-16 | SH08-07 | In progress. Marketplace entries include the signed-in actor, server timestamp, listing ID and Marketplace source. |
+| 2026-12-16 | SH08-08 | In progress. Marketplace entries record before and after category and visibility. Notes, descriptions and free-text values are excluded. |
+| 2026-12-16 | SH05-01 | In progress. Marketplace now confirms saves, withdrawals and quote submissions with the shared toast after acknowledgement. Errors remain visible in the page. |
+| 2026-12-16 | SH08-10 | In progress. The Marketplace editor checks admin role and lists only verified partners on the client. Existing Firestore rules enforce listing access and provider requirements independently. |
+| 2026-12-16 | SH08-01 | In progress. tests/listing-audit.mjs checks listing creation and audit ID. Account creation and other record types remain open. |
+| 2026-12-16 | SH08-04 | In progress. tests/listing-audit.mjs checks visibility transitions and rejected transactions. Account status and Undo are also verified locally. |
+| 2026-12-16 | SH08-08 | Verified. Account and Marketplace audit tests confirm permitted before-and-after status and category values. Marketplace audit excludes descriptions and other free-text values. |
+| 2026-12-16 | SH08-02 | In progress. tests/listing-audit.mjs verifies a stale listing edit is rejected and a visibility update records the fields that changed. Other record types remain open. |
 
 ## Directory
 
@@ -208,8 +269,8 @@
 | SH02-11 | Virtualise large result sets | Verified | 2026-12-15 | KAPT_LARGE table-standards test reached row 100 and exported all 128 matches with fewer than 100 rows mounted. Tab restored full rendering. |
 | SH02-12 | Export the entire filtered view as CSV | Verified | 2026-12-15 | tests/table-standards.mjs · CSV contained 48 filtered accounts across two pages in descending order, without hidden Role or unrelated accounts. |
 | SH02-13 | Exclude unauthorised fields and records from exports | In progress | 2026-12-15 | SuperAdminPage.tsx exports only mapped fields from supplied records. Live permission boundaries still need separate verification. |
-| SH02-14 | Put secondary row actions in a three-dot menu | In progress | 2026-12-15 | SuperAdminPage.tsx moves account rejection to a labelled three-dot menu. Other secondary actions remain under review. |
-| SH02-15 | Keep the most frequent action inline | In progress | 2026-12-15 | Accounts retains Verify as its primary inline action. Other tables remain under review. |
+| SH02-14 | Put secondary row actions in a three-dot menu | In progress | 2026-12-16 | Connect groups calendar download and appointment cancellation in a labelled More actions menu. |
+| SH02-15 | Keep the most frequent action inline | In progress | 2026-12-16 | Connect leaves Check in or Complete directly available for appointments in the corresponding status. |
 
 <a id="sh03"></a>
 
@@ -219,19 +280,19 @@
 
 | ID | Change or acceptance check | Status | Updated | Evidence or blocker |
 | --- | --- | --- | --- | --- |
-| SH03-01 | Stack form fields in one column | In progress | 2026-12-15 | Checklist creation now uses labelled single-column fields with a linked error summary. |
-| SH03-02 | Put labels above controls | In progress | 2026-12-15 | Equipment inventory now has five visible labels and linked controls in place of placeholder-only fields. |
-| SH03-03 | Place help directly below each field | In progress | 2026-12-15 | Expenses now explain which totals the amount affects, directly below the input. |
-| SH03-04 | Describe how to correct each error | In progress | 2026-12-15 | Checklist title and category now match the storage limits and require a date. Inline feedback and the summary explain how to correct invalid fields. Budget, expenses and equipment forms also use shared validation. |
-| SH03-05 | Wait for blur before first validation | In progress | 2026-12-15 | Lead email duplicates now validate on blur or submit. Correction clears the error as the email changes. |
-| SH03-06 | Summarise errors on submit | In progress | 2026-12-15 | Duplicate lead email now appears in the shared error summary with a link to the affected field. |
-| SH03-07 | Focus the first invalid control | In progress | 2026-12-15 | Manual capture returns focus to the existing email and keeps the draft. The shared form also handles negative values. |
+| SH03-01 | Stack form fields in one column | In progress | 2026-12-16 | Connect booking uses one column on phone and desktop, alongside the Marketplace editors. |
+| SH03-02 | Put labels above controls | In progress | 2026-12-16 | Connect booking has visible linked labels above all seven fields, including the slot pickers. |
+| SH03-03 | Place help directly below each field | In progress | 2026-12-16 | Connect shows the venue time zone or an actionable no-slot hint below the meeting time. |
+| SH03-04 | Describe how to correct each error | In progress | 2026-12-16 | Marketplace quote validation reports a correction for invalid currency codes and identifies missing or short fields. |
+| SH03-05 | Wait for blur before first validation | Verified | 2026-12-16 | Shared validation defers the first currency error until blur or submit in tests/marketplace-forms.mjs. Existing lead duplicate and other form coverage is in tests/standards-flows.mjs and tests/lead-phone.mjs. |
+| SH03-06 | Summarise errors on submit | Verified | 2026-12-16 | tests/marketplace-forms.mjs checks three linked errors appear on submit and that an error link focuses its field. The same shared summary is used by checklist and lead forms. |
+| SH03-07 | Focus the first invalid control | Verified | 2026-12-16 | tests/marketplace-forms.mjs checks focus on the first invalid field on both phones and desktop. tests/amount-fields.mjs checks amount forms. |
 | SH03-08 | Autosave long-form drafts every few seconds | Verified | 2026-12-15 | Session draft restored after navigating from Invitations to Overview and back. Writes happen immediately in useDraft.tsx. |
 | SH03-09 | Show the last successful draft save time | Verified | 2026-12-15 | Invitation draft time parsed as a valid timestamp and appeared beside the saved state. |
-| SH03-10 | Warn on leaving with unsaved edits | In progress | 2026-12-15 | Unsaved team notes warn on browser exit. Pending writes use the shared sync guard. Internal navigation still under review. |
-| SH03-11 | Place primary actions to the right of secondary actions | In progress | 2026-12-15 | Service request and quote response forms both put Cancel before their primary submission button. |
-| SH03-12 | Separate destructive controls | To check | — | — |
-| SH03-13 | Name the affected record in destructive confirmations | To check | — | — |
+| SH03-10 | Warn on leaving with unsaved edits | Verified | 2026-12-16 | tests/notes-navigation.mjs checks browser-exit warning, cancelling sidebar and hash navigation, cancelling workspace switching, explicit discard and navigation after saving. This check covers the unsaved team notes editor. |
+| SH03-11 | Place primary actions to the right of secondary actions | In progress | 2026-12-16 | Connect groups Close booking form before Confirm and Marketplace groups Cancel before Save. |
+| SH03-12 | Separate destructive controls | In progress | 2026-12-16 | Connect separates cancellation from check-in and completion in the actions menu. |
+| SH03-13 | Name the affected record in destructive confirmations | In progress | 2026-12-16 | Connect names the exact meeting in its cancellation dialog. Cancellation and slot release commit together, and a changed appointment must be reviewed again. |
 | SH03-14 | Display the currency beside amounts | Verified | 2026-12-15 | AmountInput displays the currency in eight fields. Checked USD in the budget, expense, ROI and inventory forms with tests/amount-fields.mjs. Service quotes use the entered currency. |
 | SH03-15 | Format thousands separators | Verified | 2026-12-15 | Checked grouped amounts on blur, raw values during editing and submission of 12345.67. ROI retains fractional precision. |
 | SH03-16 | Reject negative amounts except explicit credits | Verified | 2026-12-15 | Local browser fixtures rejected negative budget, expense, ROI and stock values. Verified cancellation, isolated budget saves and zero stock submission. |
@@ -244,16 +305,16 @@
 
 | ID | Change or acceptance check | Status | Updated | Evidence or blocker |
 | --- | --- | --- | --- | --- |
-| SH04-01 | Match skeletons to final layout | To check | — | — |
-| SH04-02 | Replace blank or spinner-only loads within one second | To check | — | — |
-| SH04-03 | Explain why each empty list has no records | In progress | 2026-12-15 | Checklist empty state distinguishes a workspace without tasks from a completed checklist and a read-only exhibition. |
-| SH04-04 | Offer one relevant action in empty states | In progress | 2026-12-15 | Moved Load starter checklist into the empty state as its only action. Hidden for read-only exhibitions. |
+| SH04-01 | Match skeletons to final layout | In progress | 2026-12-16 | Marketplace quote request skeleton now matches the filters and stacked request cards. |
+| SH04-02 | Replace blank or spinner-only loads within one second | In progress | 2026-12-16 | Marketplace quote requests render a labelled skeleton on the initial loading render, including with a stalled subscription. |
+| SH04-03 | Explain why each empty list has no records | In progress | 2026-12-16 | Marketplace quote lists explain when requests appear for exhibitors, providers and admins. Checklist empty states distinguish no tasks, complete work and read-only mode. |
+| SH04-04 | Offer one relevant action in empty states | In progress | 2026-12-16 | The exhibitor quote empty state offers a single Browse services action that returns to the catalog. |
 | SH04-05 | Identify the failed operation | Verified | 2026-12-15 | Connect named the failed meeting and availability load in the offline fixture. |
 | SH04-06 | Explain whether unsaved work is safe | Verified | 2026-12-15 | The retry panel describes saved session drafts. Invitation recovery passed on navigation. |
 | SH04-07 | Retry the failed request in place | Verified | 2026-12-15 | Connect recovered in place on Retry and showed Upcoming meetings. |
 | SH04-08 | Log an error reference visible to the user | Verified | 2026-12-15 | A simulated Connect failure displayed an eight-character reference. Log is local to the browser. |
-| SH04-09 | Name the required role when access is denied | Implemented | 2026-12-15 | App.tsx identifies the required role on a mismatched dashboard link and keeps the current role active. |
-| SH04-10 | Offer a valid role switch or access request | Implemented | 2026-12-15 | Signed-out users can sign in. Members can draft an access request to the existing KAPT support address. Only admins see role previews. |
+| SH04-09 | Name the required role when access is denied | Verified | 2026-12-16 | tests/workspace-discovery.mjs checks the named Super Admin requirement on an exhibitor account and confirms email history does not render. |
+| SH04-10 | Offer a valid role switch or access request | Verified | 2026-12-16 | tests/workspace-discovery.mjs checks the access-request link from the wrong role and the sign-in action on a signed-out dashboard link. |
 | SH04-11 | Show slow or offline connection status | Verified | 2026-12-15 | Offline status appeared on disconnection and cleared on reconnection. Slow hints depend on browser network support. |
 | SH04-12 | Queue offline notes for sync | Verified | 2026-12-15 | Phone fixtures verified offline team and lead notes, reconnect, isolated notes writes, failure retention and retry. Keep the tab open until sync finishes. Live Firebase not tested. |
 | SH04-13 | Queue offline checklist changes for sync | Verified | 2026-12-15 | Phone fixtures verified offline add, toggle and deletion through reconnection, plus one atomic starter batch. Keep the tab open for acknowledgement. No live writes. |
@@ -266,10 +327,10 @@
 
 | ID | Change or acceptance check | Status | Updated | Evidence or blocker |
 | --- | --- | --- | --- | --- |
-| SH05-01 | Confirm completed actions with a toast | In progress | 2026-12-15 | Checklist creation, starter tasks, deletion and team notes now show confirmation after acknowledgement. Failures keep the form data. |
-| SH05-02 | Allow ten seconds to undo reversible actions | In progress | 2026-12-15 | Checked phone completion and Undo restored readiness to zero and the task to open. Shared Undo duration is 10 seconds. Admin bulk actions still need browser checks. |
-| SH05-03 | Group notifications by exhibition | Implemented | 2026-12-15 | SuperAdminPage.tsx groups messages by recorded exhibition name, counts each group and puts unassigned messages in Platform messages. |
-| SH05-04 | Open the exact record from a notification | Implemented | 2026-12-15 | SuperAdminPage.tsx links search and email rows to the exact notification ID. Preview resolves only from the authorised message list and takes keyboard focus. |
+| SH05-01 | Confirm completed actions with a toast | In progress | 2026-12-16 | Marketplace now confirms saves, withdrawals and quote submissions with the shared toast after acknowledgement. Errors remain visible in the page. |
+| SH05-02 | Allow ten seconds to undo reversible actions | Verified | 2026-12-16 | tests/admin-undo.mjs verifies partial success, restoration of successful writes only and rejection of a stale Undo. tests/checklist-phone.mjs verifies checklist Undo. Both use the shared ten-second toast. |
+| SH05-03 | Group notifications by exhibition | Verified | 2026-12-16 | tests/workspace-discovery.mjs checks both exhibition groups and the Platform messages group for unassigned messages. Legacy logs only carry the exhibition name. |
+| SH05-04 | Open the exact record from a notification | Verified | 2026-12-16 | tests/workspace-discovery.mjs opens two email records by ID and checks browser Back restores the exact preview. |
 | SH05-05 | Send transactional emails for actions outside KAPT | To check | — | — |
 | SH05-06 | Distinguish queued, sent and failed email from confirmed delivery | Verified | 2026-12-15 | Seeded Queued, Sent, Failed and Bounced states rendered. A legacy Delivered log without a receipt stayed Logged. |
 
@@ -282,14 +343,14 @@
 | ID | Change or acceptance check | Status | Updated | Evidence or blocker |
 | --- | --- | --- | --- | --- |
 | SH06-01 | Check WCAG 2.2 AA across shared components | To check | — | — |
-| SH06-02 | Reach every control by keyboard | To check | — | — |
+| SH06-02 | Reach every control by keyboard | In progress | 2026-12-16 | Connect booking, row actions, check-in and completion work with the keyboard. Keyboard audit across remaining components is open. |
 | SH06-03 | Keep keyboard focus visible | In progress | 2026-12-15 | Verified keyboard focus and full visibility of Save limit after Tab at 375px in tests/amount-fields.mjs. Other screens pending. |
-| SH06-04 | Convey status in text as well as colour | To check | — | — |
+| SH06-04 | Convey status in text as well as colour | In progress | 2026-12-16 | Connect shows Scheduled, Checked in, Completed and Cancelled as text. Tests verify status text changes. Marketplace and email history also show textual status labels. |
 | SH06-05 | Stack table records as cards on phones | Verified | 2026-12-15 | At 375px invitations stack without page overflow, and admin records passed at 320px. Other operational tables use the same CSS. |
-| SH06-06 | Complete Connect tasks on a phone | In progress | 2026-12-15 | Connect retry recovered meeting list. Full phone booking remains. |
+| SH06-06 | Complete Connect tasks on a phone | Verified | 2026-12-16 | tests/connect-phone.mjs at 375px books an available slot, confirms the calendar update, and exercises keyboard check-in and cancellation with sample data. |
 | SH06-07 | Complete lead capture on a phone | Verified | 2026-12-15 | tests/lead-phone.mjs at 375px rejected a duplicate on blur, focused the email on submit and saved the corrected contact with the right notes selected. Test data only. |
 | SH06-08 | Complete checklist tasks on a phone | Verified | 2026-12-15 | tests/checklist-phone.mjs at 375px covered invalid input, offline add, completion, Undo, named deletion and starter tasks with a test store. |
-| SH06-09 | Provide at least 44px touch targets | In progress | 2026-12-15 | Phone toasts now appear at the top with 44px Undo and expanded dismissal targets. The previous bottom position blocked Save notes in the phone flow. |
+| SH06-09 | Provide at least 44px touch targets | In progress | 2026-12-16 | Connect date, slot and representative selects and the More actions trigger use a minimum 44px target. Phone test measures the row action trigger. |
 
 <a id="sh07"></a>
 
@@ -302,15 +363,15 @@
 | SH07-01 | Open search with the slash key | Verified | 2026-12-15 | Slash opened search from Overview and remained ordinary input in the email field. |
 | SH07-02 | Index permitted exhibitions | Verified | 2026-12-15 | Organiser search showed the loaded Design preview exhibition. |
 | SH07-03 | Index permitted accounts | Verified | 2026-12-15 | A seeded admin account appeared in Admin search and was absent in the exhibitor session. |
-| SH07-04 | Index permitted exhibitors | Implemented | 2026-12-15 | Organiser search includes companies and stand numbers from the permitted portfolio. Opening a result selects its exhibition. |
+| SH07-04 | Index permitted exhibitors | Verified | 2026-12-16 | tests/workspace-discovery.mjs searches for the permitted exhibitor by company and stand and confirms selection of its exhibition. |
 | SH07-05 | Index permitted tasks | Verified | 2026-12-15 | Exhibitor search found Check lighting in the active workspace. |
-| SH07-06 | Index permitted quotes | In progress | 2026-12-15 | Exhibitor and partner stand quotations join search from scoped records. Service quote indexing pending. |
-| SH07-07 | Index permitted tickets | Implemented | 2026-12-15 | RoleWorkspacePage.tsx registers requester-owned ticket IDs for search. SupportCenterPanel.tsx rechecks the caller’s ticket list when opening a thread. |
+| SH07-06 | Index permitted quotes | Verified | 2026-12-16 | tests/quote-search.mjs checks exact service requests and focus in each marketplace view. Non-admin search excludes other accounts and exhibitor search excludes other workspaces. The index covers records loaded in the current dashboard section. |
+| SH07-07 | Index permitted tickets | Verified | 2026-12-16 | tests/workspace-discovery.mjs opens the second requester-owned ticket by ID. tests/standards-flows.mjs checks exact ticket navigation in the admin queue. |
 | SH07-08 | Group search results by type | Verified | 2026-12-15 | Search grouped Invitations separately from exhibition records and page navigation. |
 | SH07-09 | Support g then a letter for page jumps | Verified | 2026-12-15 | G then I returned to Invitations and the previous draft. |
-| SH07-10 | Use n for the current page’s create action | In progress | 2026-12-15 | N opened announcements and lead capture. Other creation flows still need review. |
+| SH07-10 | Use n for the current page’s create action | In progress | 2026-12-16 | N opens Add meeting on Connect and Add listing on Marketplace. |
 | SH07-11 | List shortcuts with the question mark key | Verified | 2026-12-15 | Question mark opened the shortcut guide. Escape closed it. |
-| SH07-12 | Open Help & Support from every page | Implemented | 2026-12-15 | App.tsx adds public and onboarding help plus Admin support queue access alongside the existing three workspace drawers. |
+| SH07-12 | Open Help & Support from every page | In progress | 2026-12-16 | Verified Help & Support entry points for all four dashboard roles and the public calendar in tests/workspace-discovery.mjs. Onboarding still needs a browser check. |
 | SH07-13 | Prefill tickets with page, role, exhibition and browser context | Verified | 2026-12-15 | Contact support preview included organiser, announcements, Design preview and Chrome. No ticket sent. |
 
 <a id="sh08"></a>
@@ -321,16 +382,16 @@
 
 | ID | Change or acceptance check | Status | Updated | Evidence or blocker |
 | --- | --- | --- | --- | --- |
-| SH08-01 | Log record creation | To check | — | — |
-| SH08-02 | Log record updates | To check | — | — |
+| SH08-01 | Log record creation | In progress | 2026-12-16 | tests/listing-audit.mjs checks listing creation and audit ID. Account creation and other record types remain open. |
+| SH08-02 | Log record updates | In progress | 2026-12-16 | tests/listing-audit.mjs verifies a stale listing edit is rejected and a visibility update records the fields that changed. Other record types remain open. |
 | SH08-03 | Log deletions | To check | — | — |
-| SH08-04 | Log status changes | To check | — | — |
+| SH08-04 | Log status changes | In progress | 2026-12-16 | tests/listing-audit.mjs checks visibility transitions and rejected transactions. Account status and Undo are also verified locally. |
 | SH08-05 | Log exports | To check | — | — |
 | SH08-06 | Log impersonation | To check | — | — |
-| SH08-07 | Capture actor, time, source page and target for each action | To check | — | — |
-| SH08-08 | Store permitted before and after values | To check | — | — |
-| SH08-09 | Prevent hash changes from granting access | Implemented | 2026-12-15 | App.tsx gates admin mounting on both authenticated admin status and the active admin role. The hash only selects a tab. |
-| SH08-10 | Check role and ownership on page load | In progress | 2026-12-15 | Workspace owners, organiser IDs and support requester IDs checked on loaded data. Admin routing also checks admin status. Other collections require review. |
+| SH08-07 | Capture actor, time, source page and target for each action | In progress | 2026-12-16 | Marketplace entries include the signed-in actor, server timestamp, listing ID and Marketplace source. |
+| SH08-08 | Store permitted before and after values | Verified | 2026-12-16 | Account and Marketplace audit tests confirm permitted before-and-after status and category values. Marketplace audit excludes descriptions and other free-text values. |
+| SH08-09 | Prevent hash changes from granting access | Verified | 2026-12-16 | tests/workspace-discovery.mjs checks that changing the hash to an admin email route does not mount the admin dashboard on an exhibitor account. |
+| SH08-10 | Check role and ownership on page load | In progress | 2026-12-16 | The Marketplace editor checks admin role and lists only verified partners on the client. Existing Firestore rules enforce listing access and provider requirements independently. |
 | SH08-11 | Recheck access for each data call | To check | — | — |
 | SH08-12 | Enforce matching ownership and role rules in Firestore | To check | — | — |
 

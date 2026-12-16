@@ -1,0 +1,72 @@
+import {chromium} from '@playwright/test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {workspaceBundle} from './workspace-fixture.mjs'
+const seed="records.users=[{id:'provider',uid:'provider',role:'partner',verificationStatus:'verified',displayName:'Venue Crew'}]\nrecords.serviceListings=[{id:'av',providerUid:'provider',title:'Show AV',providerName:'Venue Crew',category:'exhibition_services',location:'Nairobi',description:'Full AV package for trade shows.',active:true}]\nrecords.auditLogs=[]\nmodule.exports.serverTimestamp=()=>new Date()\nmodule.exports.doc=(_,path,id)=>({id:id || path || 'new-listing'})\nconst lookup=id=>records.serviceListings.find(listing=>listing.id===id)\nmodule.exports.getDoc=async ({id})=>({exists:()=>Boolean(lookup(id)),data:()=>lookup(id)})\nmodule.exports.updateDoc=async({id},data)=>{Object.assign(lookup(id),data)}\nmodule.exports.setDoc=async({id},data)=>{if(id==='new-listing') records.serviceListings.push({id,...data});else if(id.startsWith('log-'))records.auditLogs.unshift({id,...data})}\nmodule.exports.runTransaction=async (_,execute)=>{const ops=[];await execute({get:module.exports.getDoc,update:(...args)=>ops.push(()=>module.exports.updateDoc(...args)),set:(...args)=>ops.push(()=>module.exports.setDoc(...args))});if(window.failListing)throw Error('Simulated rejected transaction');for(const op of ops)await op()}\nwindow.listingState=()=>({listings:records.serviceListings,audit:records.auditLogs}); window.changeListing=()=>{records.serviceListings[0].location='Kisumu'}\n"
+const code=(await workspaceBundle(seed)).outputFiles[0].text
+const css=fs.readFileSync('dist/assets/'+fs.readdirSync('dist/assets').find(x=>x.endsWith('.css')),'utf8')
+
+const browser=await chromium.launch({channel:'chrome'})
+try{
+const p=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'})
+p.setDefaultTimeout(4000)
+p.on('pageerror',e=>console.log(e.message))
+await p.route('**/*',r=>r.request().isNavigationRequest()?r.fulfill({contentType:'text/html',body:'<!doctype html><div id="root"></div>'}):r.request().url().endsWith('woff2')?r.fulfill({path:'dist'+new URL(r.request().url()).pathname}):r.abort())
+await p.goto('http://localhost:3000/organiser')
+await p.addStyleTag({content:css})
+await p.addScriptTag({content:code})
+const nav=label=>p.locator('aside nav button[aria-label="'+label+'"]').click()
+const button=name=>p.getByRole('button',{name,exact:true}).first()
+async function open(role){
+ await p.goto('http://localhost:3000/'+role)
+ await p.addStyleTag({content:css})
+ await p.addScriptTag({content:code})
+}
+
+await open('super_admin')
+await nav('Marketplace')
+await button('Edit listing').click()
+await p.getByLabel('Description').fill('Updated private draft description.')
+await p.getByLabel('Category').selectOption('logistics')
+await p.getByRole('checkbox',{name:'Published in the directory'}).click()
+await p.evaluate(()=>window.failListing=true)
+await button('Save listing').click()
+await p.getByText(/Could not save the listing/).waitFor()
+assert.equal(await p.getByLabel('Description').inputValue(),'Updated private draft description.')
+assert.equal(await p.evaluate(()=>window.listingState().audit.length),0)
+assert.equal(await p.evaluate(()=>window.listingState().listings[0].active),true)
+await p.evaluate(()=>window.failListing=false)
+await button('Save listing').click()
+await p.getByText('Service listing saved.',{exact:true}).waitFor()
+const hidden = await p.evaluate(()=>window.listingState().audit[0])
+assert.equal(hidden.actorUid,'sample')
+assert.equal(hidden.targetId,'av')
+assert.match(hidden.details,/Marketplace · Visibility: Published → Hidden/)
+assert.match(hidden.details,/Category: Other exhibition services → Freight, customs & storage/)
+assert.ok(!hidden.details.includes('Updated private draft description'))
+await nav('Audit')
+await p.getByText('Service listing hidden',{exact:true}).waitFor()
+await nav('Marketplace')
+await button('Add listing').click()
+await p.getByRole('button',{name:/Select a verified partner/}).click()
+await p.getByRole('option',{name:'Venue Crew'}).click()
+await p.getByLabel('Service title').fill('Table hire')
+await p.getByLabel('Provider name').fill('Venue Crew')
+await p.getByLabel('Service location').fill('Nairobi')
+await p.getByLabel('Description').fill('Furniture hire for stands.')
+await button('Save listing').click()
+await p.waitForFunction(()=>window.listingState().audit.some(entry=>entry.action==='Service listing created'))
+assert.equal(await p.evaluate(()=>window.listingState().audit.find(entry=>entry.action==='Service listing created').targetId),'new-listing')
+await nav('Audit')
+await p.getByText('Service listing created',{exact:true}).waitFor()
+await nav('Marketplace')
+await button('Edit listing').click()
+await p.getByLabel('Service location').fill('Mombasa')
+await p.evaluate(()=>window.changeListing())
+await button('Save listing').click()
+await p.getByText('This listing changed. Reopen it before saving.',{exact:true}).waitFor()
+assert.equal(await p.evaluate(()=>window.listingState().listings[0].location),'Kisumu')
+assert.equal(await p.evaluate(()=>window.listingState().audit.length),2)
+
+console.log('PASS Marketplace creation, status audit, retry and exclusion of free text')
+}finally{await browser.close()}

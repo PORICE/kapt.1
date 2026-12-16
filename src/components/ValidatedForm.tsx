@@ -21,6 +21,7 @@ function problem(field:Control): Issue | undefined {
   else if ('minLength' in field && text && text.length < field.minLength) message = 'Enter at least ' + field.minLength + ' characters.'
   else if (field instanceof HTMLInputElement && validity.rangeUnderflow) message = 'Enter at least ' + field.min + '.'
   else if (field instanceof HTMLInputElement && validity.rangeOverflow) message = 'Enter no more than ' + field.max + '.'
+  else if (validity.patternMismatch && field.title) message = field.title
   else if (!validity.valid) message = field.validationMessage
   return message ? {label,message} : undefined
 }

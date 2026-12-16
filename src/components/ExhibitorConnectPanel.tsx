@@ -1,3 +1,5 @@
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { FormField, ValidatedForm } from '@/components/ValidatedForm';
 import {Confirmation} from './motion/feedback'
 import { LoadFailure } from '@/components/LoadFailure'
 import { venueZone } from '../utils/venueTime'
@@ -7,7 +9,7 @@ import { Expand } from '@/components/motion/Expand'
 import { Button as UiButton } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
-import { notify } from '../design-system/components/Feedback';
+import { notify, useConfirm } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import { formatDate, formatPlural } from '../utils/format';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -23,6 +25,7 @@ import {
   SlidersHorizontal,
   UserCheck,
   XCircle,
+  Ellipsis,
 } from 'lucide-react';
 import { ExhibitorWorkspace } from '../firebase/kaptService';
 import { ExhibitionBranding } from '../firebase/phase2Service';
@@ -77,6 +80,8 @@ export function ExhibitorConnectPanel({
   const [query, setQuery] = useState('');
   const [timeView, setTimeView] = useState<'All' | 'Upcoming' | 'Today' | 'Past'>('All');
   const [showSettingsForm, setShowSettingsForm] = useState(false);
+  const confirm = useConfirm();
+  const [updatingId, setUpdatingId] = useState<string>();
   const [showManualForm, setShowManualForm] = useState(false);
 
   // Editable settings form fields
@@ -150,6 +155,8 @@ export function ExhibitorConnectPanel({
   }, [workspace.id]);
 
   const bookedKeySet = useMemo(() => new Set(bookedSlots.map((s) => s.id)), [bookedSlots]);
+  const availableTimes = profile?.timeSlots.filter(time => !bookedKeySet.has(makeSlotKey(manDate, time))) ?? [];
+  const bookingTime = availableTimes.includes(manTime) ? manTime : (availableTimes[0] ?? '');
 
   const filteredAppointments = useMemo(() => {
     const tz = venueZone(exhibition);
@@ -286,11 +293,12 @@ export function ExhibitorConnectPanel({
 
   const handleManualBook = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!profile || !manName.trim() || !manEmail.trim() || !manCompany.trim()) return;
+    if (!profile || bookingBusy || !profile.availableDates.includes(manDate) || !bookingTime ||
+      !manName.trim() || !manEmail.trim() || !manCompany.trim()) return;
     setBookingError('');
-    const key = makeSlotKey(manDate, manTime);
+    const key = makeSlotKey(manDate, bookingTime);
     if (bookedKeySet.has(key)) {
-      setBookingError(`The ${manTime} slot on ${formatDate(manDate)} is already reserved. Pick another time.`);
+      setBookingError(`The ${bookingTime} slot on ${formatDate(manDate)} is already reserved. Pick another time.`);
       return;
     }
     setBookingBusy(true);
@@ -299,7 +307,7 @@ export function ExhibitorConnectPanel({
         timeZone:venueZone(exhibition),
         profile,
         slotDate: manDate,
-        slotTime: manTime,
+        slotTime: bookingTime,
         assignedRep: manRep || profile.representatives[0] || 'Stand Lead',
         visitorName: manName.trim(),
         visitorEmail: manEmail.trim(),
@@ -314,6 +322,7 @@ export function ExhibitorConnectPanel({
       setManCompany('');
       setManNotes('');
       setShowManualForm(false);
+      notify.success('Meeting booked', manName.trim());
       await loadConnect();
       await onMutated();
     } catch (err) {
@@ -325,12 +334,29 @@ export function ExhibitorConnectPanel({
   };
 
   const handleStatusChange = async (apt: Appointment, nextStatus: AppointmentStatus) => {
-    await updateAppointmentDetails({
-      appointment: apt,
-      status: nextStatus,
-    });
-    await loadConnect();
-    await onMutated();
+    if (updatingId) return;
+    setUpdatingId(apt.id);
+    try {
+      if (nextStatus === 'Cancelled') {
+        const result = await confirm({
+          title: 'Cancel appointment',
+          description: 'Cancel the appointment with ' + apt.visitorName + ' on ' + formatDate(apt.slotDate) + ' at ' + apt.slotTime + '? This releases the time slot.',
+          confirmLabel: 'Cancel appointment',
+          cancelLabel: 'Keep appointment',
+          tone: 'danger',
+        });
+        if (!result.confirmed) return;
+      }
+      await updateAppointmentDetails({ appointment: apt, status: nextStatus });
+      notify.success(nextStatus === 'Cancelled' ? 'Appointment cancelled' :
+        nextStatus === 'Completed' ? 'Appointment completed' : 'Visitor checked in', apt.visitorName);
+      await loadConnect();
+      await onMutated();
+    } catch (error) {
+      notify.error(getErrorMessage(error));
+    } finally {
+      setUpdatingId(undefined);
+    }
   };
 
   const handleSaveAppointmentChanges = async (e: React.FormEvent) => {
@@ -532,6 +558,9 @@ export function ExhibitorConnectPanel({
               <Button
                 variant="secondary"
                 size="sm"
+                data-create={showManualForm ? undefined : ''}
+                aria-expanded={showManualForm}
+                disabled={bookingBusy}
                 onClick={() => setShowManualForm((v) => !v)}
               >
                 <Plus data-open={showManualForm} className="kapt-plus w-3.5 h-3.5" />
@@ -695,89 +724,55 @@ export function ExhibitorConnectPanel({
             )}
 
             {showManualForm && (
-              <form data-reveal="" onSubmit={handleManualBook} className="pt-4 border-t border-secondary space-y-2">
-                <div className="text-sm font-semibold text-foreground">
-                  Schedule internal appointment
-                </div>
-                {bookingError && (
-                  <div className="p-2 rounded-lg bg-danger-soft text-danger text-sm">
-                    {bookingError}
-                  </div>
-                )}
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={manDate}
-                    onChange={(e) => setManDate(e.target.value)}
-                    className="h-9 px-2 rounded-lg border border-border bg-card font-mono text-sm"
-                  >
-                    {profile.availableDates.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
+              <ValidatedForm data-reveal="" onSubmit={handleManualBook} className="space-y-4 border-t border-secondary pt-4">
+                <h3 className="text-sm font-semibold text-foreground">Schedule internal appointment</h3>
+                {bookingError && <p role="alert" className="rounded-lg bg-danger-soft p-4 text-sm text-danger">{bookingError}</p>}
+                <FormField label="Meeting date">
+                  <select id="connect-meeting-date" required value={manDate} onChange={event => setManDate(event.target.value)}
+                    className="min-h-11 w-full rounded-lg border border-border bg-card px-4 text-sm">
+                    {profile.availableDates.map(date => <option key={date} value={date}>{formatDate(date)}</option>)}
+                  </select>
+                </FormField>
+                <FormField label="Meeting time" hint={bookingTime ? 'Times are in ' + venueZone(exhibition) + '.' : 'Choose a date with an available slot.'}>
+                  <select id="connect-meeting-time" required value={bookingTime} onChange={event => setManTime(event.target.value)}
+                    className="min-h-11 w-full rounded-lg border border-border bg-card px-4 text-sm">
+                    {!bookingTime && <option value="">No slots available</option>}
+                    {profile.timeSlots.map(time => (
+                      <option key={time} value={time} disabled={!availableTimes.includes(time)}>
+                        {time}{!availableTimes.includes(time) ? ' (Booked)' : ''}
                       </option>
                     ))}
                   </select>
-                  <select
-                    value={manTime}
-                    onChange={(e) => setManTime(e.target.value)}
-                    className="h-9 px-2 rounded-lg border border-border bg-card font-mono text-sm"
-                  >
-                    {profile.timeSlots.map((t) => {
-                      const taken = bookedKeySet.has(makeSlotKey(manDate, t));
-                      return (
-                        <option key={t} value={t} disabled={taken}>
-                          {t} {taken ? '(Booked)' : ''}
-                        </option>
-                      );
-                    })}
+                </FormField>
+                <FormField label="Visitor full name">
+                  <Input id="connect-visitor-name" required minLength={2} maxLength={100} value={manName}
+                    onChange={event => setManName(event.target.value)} placeholder="Visitor full name" />
+                </FormField>
+                <FormField label="Work email">
+                  <Input id="connect-visitor-email" required type="email" maxLength={120} value={manEmail}
+                    onChange={event => setManEmail(event.target.value)} placeholder="Work email" />
+                </FormField>
+                <FormField label="Company name">
+                  <Input id="connect-visitor-company" required maxLength={120} value={manCompany}
+                    onChange={event => setManCompany(event.target.value)} placeholder="Company name" />
+                </FormField>
+                <FormField label="Representative">
+                  <select id="connect-meeting-rep" value={manRep} onChange={event => setManRep(event.target.value)}
+                    className="min-h-11 w-full rounded-lg border border-border bg-card px-4 text-sm">
+                    {profile.representatives.map(rep => <option key={rep} value={rep}>{rep}</option>)}
                   </select>
+                </FormField>
+                <FormField label="Agenda or preparation notes">
+                  <Textarea id="connect-meeting-notes" maxLength={500} rows={3} value={manNotes}
+                    onChange={event => setManNotes(event.target.value)} />
+                </FormField>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button variant="secondary" size="sm" disabled={bookingBusy} onClick={() => setShowManualForm(false)}>Close booking form</Button>
+                  <Button type="submit" variant="primary" size="sm" loading={bookingBusy} disabled={!bookingTime || !manDate}>
+                    Confirm &amp; lock time slot
+                  </Button>
                 </div>
-
-                <Input
-                  required
-                  minLength={2}
-                  value={manName}
-                  onChange={(e) => setManName(e.target.value)}
-                  placeholder="Visitor full name"
-                  className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <Input
-                    required
-                    type="email"
-                    value={manEmail}
-                    onChange={(e) => setManEmail(e.target.value)}
-                    placeholder="Work email"
-                    className="h-9 px-4 rounded-lg border border-border bg-background text-sm"
-                  />
-                  <Input
-                    required
-                    value={manCompany}
-                    onChange={(e) => setManCompany(e.target.value)}
-                    placeholder="Company name"
-                    className="h-9 px-4 rounded-lg border border-border bg-background text-sm"
-                  />
-                </div>
-                <select
-                  value={manRep}
-                  onChange={(e) => setManRep(e.target.value)}
-                  className="w-full h-9 px-4 rounded-lg border border-border bg-card text-sm"
-                >
-                  {profile.representatives.map((r) => (
-                    <option key={r} value={r}>
-                      Rep: {r}
-                    </option>
-                  ))}
-                </select>
-                <Input
-                  value={manNotes}
-                  onChange={(e) => setManNotes(e.target.value)}
-                  placeholder="Agenda or preparation notes"
-                  className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
-                />
-                <Button type="submit" variant="primary" size="sm" loading={bookingBusy} className="w-full">
-                  {bookingBusy ? 'Booking slot...' : 'Confirm & lock time slot'}
-                </Button>
-              </form>
+              </ValidatedForm>
             )}
           </SurfaceCard>
         </div>
@@ -922,9 +917,10 @@ export function ExhibitorConnectPanel({
                           <div className="flex flex-wrap items-center gap-2 shrink-0">
                             {apt.status === 'Scheduled' || apt.status === 'Rescheduled' ? (
                               <Button
-                                variant="secondary"
+                                variant="primary"
                                 size="sm"
-                                onClick={() => handleStatusChange(apt, 'Checked in')}
+                                disabled={Boolean(updatingId)}
+                                onClick={() => void handleStatusChange(apt, 'Checked in')}
                               >
                                 <UserCheck className="w-3.5 h-3.5" />
                                 Check in
@@ -934,29 +930,34 @@ export function ExhibitorConnectPanel({
                               <Button
                                 variant="primary"
                                 size="sm"
-                                onClick={() => handleStatusChange(apt, 'Completed')}
+                                disabled={Boolean(updatingId)}
+                                onClick={() => void handleStatusChange(apt, 'Completed')}
                               >
                                 Complete
                               </Button>
                             )}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => {try { downloadAppointmentIcs(apt,venueZone(exhibition)) } catch(error){notify.error(getErrorMessage(error))}}}
-                            >
-                              <Download className="w-3.5 h-3.5" />
-                              .ics
-                            </Button>
-                            {apt.status !== 'Cancelled' && apt.status !== 'Completed' && (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                aria-label={`Cancel appointment with ${apt.visitorName}`}
-                                onClick={() => handleStatusChange(apt, 'Cancelled')}
-                              >
-                                <XCircle className="w-3.5 h-3.5 text-danger" />
-                              </Button>
-                            )}
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <UiButton variant="outline" size="icon" aria-label={'More actions for ' + apt.visitorName}>
+                                  <Ellipsis aria-hidden="true" />
+                                </UiButton>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem className="min-h-11" onSelect={() => {
+                                  try { downloadAppointmentIcs(apt, venueZone(exhibition)); }
+                                  catch (error) { notify.error(getErrorMessage(error)); }
+                                }}>
+                                  <Download aria-hidden="true" /> Download calendar invite
+                                </DropdownMenuItem>
+                                {apt.status !== 'Cancelled' && <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem variant="destructive" className="min-h-11" disabled={Boolean(updatingId)}
+                                    onSelect={() => void handleStatusChange(apt, 'Cancelled')}>
+                                    <XCircle aria-hidden="true" /> Cancel appointment
+                                  </DropdownMenuItem>
+                                </>}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </div>
                         </div>
 

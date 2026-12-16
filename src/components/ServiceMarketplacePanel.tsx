@@ -1,3 +1,6 @@
+import { useAuth } from '../firebase/authContext';
+import { FormField, ValidatedForm } from './ValidatedForm';
+import { useSearchSource } from './WorkspaceSearch';
 import {AmountInput} from '@/components/AmountInput'
 import {ExclusivesStore, type Rentals} from './ExclusivesStore'
 import { CardGridSkeleton, ListSkeleton } from './Skeletons'
@@ -17,7 +20,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { onSnapshot } from 'firebase/firestore';
 import type { Query } from 'firebase/firestore';
-import { Inbox, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Inbox, AlertTriangle } from 'lucide-react';
 import { EmptyState, ErrorState, Skeleton, Button, CardHeader, SemanticStatus, SurfaceCard } from '../design-system/components/Primitives';
 import type { UserProfile } from '../firebase/authContext';
 import type { ExhibitorWorkspace } from '../firebase/kaptService';
@@ -69,7 +72,7 @@ function useFeed<T>(source: Query, enabled = true): Feed<T> {
 function useMarketplaceWrite() {
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ message: string; error: boolean }>();
+  const [feedback, setFeedback] = useState<string>();
 
   async function run(action: () => Promise<unknown>, success: string, failure: string) {
     if (pending.current) return false;
@@ -78,10 +81,10 @@ function useMarketplaceWrite() {
     setFeedback(undefined);
     try {
       await action();
-      setFeedback({ message: success, error: false });
+      notify.success(success);
       return true;
     } catch (err) {
-      setFeedback({ message: failure, error: true });
+      setFeedback(failure);
       notify.error(getErrorMessage(err));
       return false;
     } finally {
@@ -91,12 +94,12 @@ function useMarketplaceWrite() {
   }
 
   const notice = feedback && (
-    <p role={feedback.error ? 'alert' : 'status'} className={`flex items-start gap-2 rounded-xl p-4 text-sm ${feedback.error ? 'bg-danger-soft text-danger' : 'bg-success-soft text-success'}`}>
-      {feedback.error ? <AlertTriangle size={20} aria-hidden /> : <CheckCircle2 size={20} aria-hidden />}
-      {feedback.message}
+    <p role="alert" className="flex items-start gap-2 rounded-xl bg-danger-soft p-4 text-sm text-danger">
+      <AlertTriangle size={20} aria-hidden />
+      {feedback}
     </p>
   );
-  return { busy, notice, run, clearNotice: () => setFeedback(undefined), showError: (message: string) => setFeedback({ message, error: true }) };
+  return { busy, notice, run, clearNotice: () => setFeedback(undefined), showError: setFeedback };
 }
 
 function CategoryOptions() {
@@ -104,34 +107,111 @@ function CategoryOptions() {
 }
 
 function FeedContents<T>({
-  feed, label, empty, children,
+  feed, label, empty, emptyDescription, emptyAction, loading, children,
 }: {
   feed: Feed<T>;
   label: string;
   empty: string;
+  emptyDescription?: string;
+  emptyAction?: ReactNode;
+  loading?: ReactNode;
   children: (records: T[]) => ReactNode;
 }) {
-  if (feed.state === 'loading') return (
+  if (feed.state === 'loading') return loading ?? (
     <ListSkeleton rows={3} label={`Loading ${label}…`} />
   );
   if (feed.state === 'error') return (
     <ErrorState title={`Could not load ${label}`} description={feed.message} onRetry={feed.retry} />
   );
-  return feed.records.length ? children(feed.records) : <EmptyState icon={<Inbox size={36} aria-hidden />} title={empty} />;
+  return feed.records.length ? children(feed.records) : <EmptyState icon={<Inbox size={36} aria-hidden />} title={empty} description={emptyDescription} action={emptyAction} />;
+}
+
+const exhibitorQuoteRoute = '#exhibitor/exclusives/activity';
+const providerQuoteRoute = '#partner/service_quotes';
+const adminQuoteRoute = '#admin/marketplace';
+
+function scopeQuoteRequests(
+  feed: Feed<ServiceQuoteRequest>,
+  includes: (request: ServiceQuoteRequest) => boolean,
+): Feed<ServiceQuoteRequest> {
+  return feed.state === 'ready' ? { ...feed, records: feed.records.filter(includes) } : feed;
+}
+
+function useQuoteSearch(feed: Feed<ServiceQuoteRequest>, route: string) {
+  useSearchSource(() => {
+    if (feed.state !== 'ready') return [];
+    return feed.records.map(request => ({
+      label: ['Quotes', request.serviceTitle, request.exhibitionName, request.companyName, request.id].filter(Boolean).join(' · '),
+      run: () => { window.location.hash = route + '/' + encodeURIComponent(request.id); },
+    }));
+  });
+}
+
+function QuoteRequestsSkeleton() {
+  return (
+    <div role="status" aria-label="Loading quote requests…" className="space-y-4">
+      <span className="sr-only">Loading quote requests…</span>
+      <div aria-hidden="true" className="flex flex-wrap gap-2">
+        <Skeleton className="h-11 w-32" />
+        <Skeleton className="h-11 min-w-40 flex-1" />
+        <Skeleton className="h-11 w-28" />
+        <Skeleton className="h-11 w-28" />
+      </div>
+      {[0, 1, 2].map(row => (
+        <div key={row} aria-hidden="true" className="space-y-4 rounded-xl border border-border p-4">
+          <div className="flex flex-wrap justify-between gap-2">
+            <div className="min-w-0 space-y-2">
+              <Skeleton className="h-5 w-40 max-w-full" />
+              <Skeleton className="h-4 w-48 max-w-full" />
+            </div>
+            <Skeleton className="h-6 w-24 rounded-full" />
+          </div>
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-11 w-36" />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function QuoteRequestList({
-  feed, empty, action, providerView = false,
+  feed, route, empty, emptyDescription, emptyAction, action, providerView = false,
 }: {
   feed: Feed<ServiceQuoteRequest>;
+  route: string;
   empty: string;
+  emptyDescription?: string;
+  emptyAction?: ReactNode;
   providerView?: boolean;
   action?: (request: ServiceQuoteRequest) => ReactNode;
 }) {
+  const [hash, setHash] = useState(() => window.location.hash);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const synchronize = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', synchronize);
+    return () => window.removeEventListener('hashchange', synchronize);
+  }, []);
+  const selected = feed.state === 'ready'
+    ? feed.records.find(request => hash === route + '/' + encodeURIComponent(request.id))
+    : undefined;
+  const unavailable = feed.state === 'ready' && hash.startsWith(route + '/') && !selected;
+  useEffect(() => { if (selected) heading.current?.focus(); }, [selected?.id]);
+
   return (
-    <FeedContents feed={feed} label="quote requests" empty={empty}>
+    <>
+    {(selected || unavailable) && (
+      <div className="mb-4 flex flex-wrap items-center gap-4">
+        <Button variant="secondary" size="sm" onClick={() => { window.location.hash = route; }}>
+          All quote requests
+        </Button>
+        {unavailable && <p role="status" className={mutedClass}>This quote request is unavailable in this workspace.</p>}
+      </div>
+    )}
+    <FeedContents feed={feed} label="quote requests" empty={empty} emptyDescription={emptyDescription}
+      emptyAction={emptyAction} loading={<QuoteRequestsSkeleton />}>
       {(requests) => (
-        <RecordList preset={providerView ? {label:'Needs a quote',status:'Requested'} : {label:'Quotes received',status:'Quoted'}} label="quote requests" rows={[...requests].sort((a,b)=>(b.createdAt?.toMillis()??0)-(a.createdAt?.toMillis()??0))}
+        <RecordList key={selected?.id ?? "all"} preset={providerView ? {label:'Needs a quote',status:'Requested'} : {label:'Quotes received',status:'Quoted'}} label="quote requests" rows={(selected ? [selected] : [...requests]).sort((a,b)=>(b.createdAt?.toMillis()??0)-(a.createdAt?.toMillis()??0))}
           name={r=>[r.serviceTitle,r.providerName,r.companyName,r.exhibitionName].join(' ')} status={r=>r.status}>
           {visible=><ul className="grid gap-4">
           {visible.map((request) => (
@@ -139,7 +219,12 @@ function QuoteRequestList({
               <li className="min-w-0 space-y-4 rounded-xl border border-border p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h4 className="text-lg font-semibold text-foreground">{request.serviceTitle}</h4>
+                    <h4
+                      ref={selected?.id === request.id ? heading : undefined}
+                      id={selected?.id === request.id ? 'selected-quote' : undefined}
+                      tabIndex={selected?.id === request.id ? -1 : undefined}
+                      className="text-lg font-semibold text-foreground"
+                    >{request.serviceTitle}</h4>
                     <p className={mutedClass}>{request.providerName} · {request.companyName} · {request.exhibitionName}</p>
                   </div>
                   <SemanticStatus
@@ -163,6 +248,7 @@ function QuoteRequestList({
         </RecordList>
       )}
     </FeedContents>
+    </>
   );
 }
 
@@ -263,7 +349,9 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest, renta
   const listingsQuery = useMemo(() => serviceListingsQuery(false), []);
   const requestsQuery = useMemo(() => exhibitorServiceRequestsQuery(userId, workspace.id), [userId, workspace.id]);
   const listings = useFeed<ServiceListing>(listingsQuery,verified);
-  const requests = useFeed<ServiceQuoteRequest>(requestsQuery,verified);
+  const requests = scopeQuoteRequests(useFeed<ServiceQuoteRequest>(requestsQuery, verified),
+    request => request.requesterUid === userId && request.workspaceId === workspace.id);
+  useQuoteSearch(requests, exhibitorQuoteRoute);
   const published = listings.state==='ready' ? listings.records : []
   const samples = demo && verified ? examples.filter(sample=>!published.some(item=>item.category===sample.category)) : []
   const [previews,setPreviews] = useState<ServiceQuoteRequest[]>([])
@@ -330,12 +418,17 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest, renta
       </SurfaceCard>}
       <SurfaceCard>
         <CardHeader title="My quote requests" />
-        <QuoteRequestList feed={requests} empty="No requests for this exhibition yet. Choose a published service to request a quote." action={canRequest ? (request) => (
+        <QuoteRequestList feed={requests} route={exhibitorQuoteRoute} empty="No quote requests for this exhibition yet"
+          emptyDescription="Requests appear here after you contact a provider from a service listing."
+          emptyAction={<Button variant="secondary" size="sm" onClick={() => {
+            window.location.hash = 'exhibitor/exclusives';
+          }}>Browse services</Button>}
+          action={canRequest ? (request) => (
           <Button size="sm" variant="secondary" disabled={busy} onClick={async () => {
             const result = await confirm({
               title: 'Withdraw quote request',
               description:
-                'The provider will see this request as withdrawn and can no longer quote. You can send a new request later.',
+                `Withdraw the request for “${request.serviceTitle}” from ${request.providerName}? The provider can no longer quote on this request.`,
               confirmLabel: 'Withdraw request',
               tone: 'danger',
             });
@@ -354,7 +447,9 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest, renta
 
 export function ProviderServiceQuotes({ userId }: { userId: string }) {
   const source = useMemo(() => providerServiceRequestsQuery(userId), [userId]);
-  const requests = useFeed<ServiceQuoteRequest>(source);
+  const requests = scopeQuoteRequests(useFeed<ServiceQuoteRequest>(source),
+    request => request.providerUid === userId);
+  useQuoteSearch(requests, providerQuoteRoute);
   const [selected, setSelected] = useState<string>();
   const { busy, notice, run, showError } = useMarketplaceWrite();
 
@@ -383,26 +478,26 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
   return (
     <SurfaceCard className="space-y-4">
       {notice}
-      <QuoteRequestList providerView feed={requests} empty="No service quote requests yet. Ensure your provider profile and listings are published." action={(request) => (
+      <QuoteRequestList providerView feed={requests} route={providerQuoteRoute} empty="No service quote requests yet"
+        emptyDescription="New enquiries appear here when exhibitors request a quote from one of your published listings."
+        action={(request) => (
         selected === request.id ? (
-          <form data-reveal="" className="max-w-xl space-y-4 rounded-xl bg-background p-4" onSubmit={(event) => void sendQuote(event, request)}>
+          <ValidatedForm key={request.id} data-reveal="" className="max-w-xl space-y-4 rounded-xl bg-background p-4" onSubmit={(event) => void sendQuote(event, request)}>
             {draft.notice(request.id,()=>setSelected(undefined))}
-            <div className="grid gap-2">
-              <label className={labelClass}><span>Quote amount <span aria-hidden="true" className="text-danger">*</span></span>
-                <AmountInput currency={draft.field(request.id)[0]?.currency || ''} value={draft.field(request.id)[0]?.amount ?? ''} onChange={event => editDraft(request.id, 'amount', event.target.value)} name="amount" type="number" className={fieldClass} required min="0.01" max="1000000000" step="0.01" />
-              </label>
-              <label className={labelClass}><span>Currency <span aria-hidden="true" className="text-danger">*</span></span>
-                <Input value={draft.field(request.id)[0]?.currency ?? ''} onChange={event => editDraft(request.id, 'currency', event.target.value)} name="currency" className={fieldClass} required pattern="[A-Za-z]{3}" maxLength={3} placeholder="KES" />
-              </label>
-            </div>
-            <label className={labelClass}><span>Scope and terms <span aria-hidden="true" className="text-danger">*</span></span>
-              <Textarea value={draft.field(request.id)[0]?.terms ?? ''} onChange={event => editDraft(request.id, 'terms', event.target.value)} name="terms" className={fieldClass} required minLength={10} maxLength={2000} rows={4} />
-            </label>
+            <FormField label="Quote amount">
+              <AmountInput id="service-quote-amount" currency={/^[A-Za-z]{3}$/.test(draft.field(request.id)[0]?.currency ?? '') ? draft.field(request.id)[0].currency : ''} value={draft.field(request.id)[0]?.amount ?? ''} onChange={event => editDraft(request.id, 'amount', event.target.value)} name="amount" type="number" className={fieldClass} required min="0.01" max="1000000000" step="0.01" />
+            </FormField>
+            <FormField label="Currency" hint="Use a three-letter currency code, such as KES.">
+              <Input id="service-quote-currency" title="Use a three-letter currency code, such as KES." value={draft.field(request.id)[0]?.currency ?? ''} onChange={event => editDraft(request.id, 'currency', event.target.value)} name="currency" className={fieldClass} required pattern="[A-Za-z]{3}" maxLength={3} placeholder="KES" />
+            </FormField>
+            <FormField label="Scope and terms" hint="Describe what is included and any payment or delivery terms.">
+              <Textarea id="service-quote-terms" value={draft.field(request.id)[0]?.terms ?? ''} onChange={event => editDraft(request.id, 'terms', event.target.value)} name="terms" className={fieldClass} required minLength={10} maxLength={2000} rows={4} />
+            </FormField>
             <div className="flex flex-wrap justify-end gap-2">
               <Button size="sm" variant="secondary" disabled={busy} onClick={() => setSelected(undefined)}>Cancel</Button>
               <Button type="submit" size="sm" loading={busy}>{busy ? 'Sending…' : 'Send quote'}</Button>
             </div>
-          </form>
+          </ValidatedForm>
         ) : <Button size="sm" disabled={busy} data-magnetic="" onClick={() => setSelected(request.id)}>Respond with quote</Button>
       )} />
     </SurfaceCard>
@@ -410,17 +505,22 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
 }
 
 export function AdminServiceMarketplace() {
+  const { user, isSuperAdmin } = useAuth();
   const listings = useFeed<ServiceListing>(useMemo(() => serviceListingsQuery(true), []));
   const requests = useFeed<ServiceQuoteRequest>(useMemo(adminServiceRequestsQuery, []));
+  useQuoteSearch(requests, adminQuoteRoute);
   const providerFeed = useFeed<UserProfile>(useMemo(serviceProvidersQuery, []));
   const [editing, setEditing] = useState<ServiceListing>();
   const [showForm, setShowForm] = useState(false);
-  const providers = providerFeed.state === 'ready' ? providerFeed.records : [];
+  const providers = providerFeed.state === 'ready'
+    ? providerFeed.records.filter(provider => provider.role === 'partner' && provider.verificationStatus === 'verified')
+    : [];
   const { busy, notice, run, showError } = useMarketplaceWrite();
 
   const [providerUid, setProviderUid] = useState('');
   async function saveListing(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!user || !isSuperAdmin) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     if (!editing && !providers.some(provider => provider.uid === providerUid)) {
@@ -441,7 +541,7 @@ export function AdminServiceMarketplace() {
         providerUid: editing?.providerUid ?? String(data.get('providerUid')),
         category: data.get('category') as ServiceCategory,
         active: data.has('active'),
-      }, editing?.id),
+      }, { actorUid: user.uid, actorName: user.displayName || 'Super Admin' }, editing),
       'Service listing saved.',
       'Could not save the listing. Published listings require a verified provider.',
     )) {
@@ -453,37 +553,24 @@ export function AdminServiceMarketplace() {
   }
 
   const formOpen = showForm || Boolean(editing);
+  function closeEditor() {
+    setEditing(undefined);
+    setShowForm(false);
+  }
 
   return (
     <div className="space-y-4">
       {formOpen && (
         <SurfaceCard>
-          <CardHeader
-            title={editing ? 'Edit service listing' : 'Add service listing'}
-            action={
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => {
-                  setEditing(undefined);
-                  setShowForm(false);
-                }}
-              >
-                Cancel
-              </Button>
-            }
-          />
+          <CardHeader title={editing ? 'Edit service listing' : 'Add service listing'} />
           {notice}
-          <form key={editing?.id ?? 'new'} onSubmit={(event) => void saveListing(event)} className="space-y-2">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className={labelClass}><span>Service title <span aria-hidden="true" className="text-danger">*</span></span>
-                <Input name="title" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.title} />
-              </label>
-              <label className={labelClass}><span>Provider name <span aria-hidden="true" className="text-danger">*</span></span>
-                <Input name="providerName" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.providerName} />
-              </label>
-            </div>
+          <ValidatedForm key={editing?.id ?? 'new'} onSubmit={(event) => void saveListing(event)} className="max-w-xl space-y-4">
+            <FormField label="Service title">
+              <Input id="service-listing-title" name="title" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.title} />
+            </FormField>
+            <FormField label="Provider name">
+              <Input id="service-listing-provider" name="providerName" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.providerName} />
+            </FormField>
             {!editing && (
               <div className={labelClass}>
                 <span>Provider account <span aria-hidden="true" className="text-danger">*</span></span>
@@ -502,24 +589,23 @@ export function AdminServiceMarketplace() {
             {!editing && providerFeed.state === 'ready' && !providers.length && (
               <p className={mutedClass}>A verified provider is required. Verify a partner in Accounts before adding a listing.</p>
             )}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className={labelClass}>Category
-                <select name="category" className={fieldClass} defaultValue={editing?.category}><CategoryOptions /></select>
-              </label>
-              <label className={labelClass}><span>Service location <span aria-hidden="true" className="text-danger">*</span></span>
-                <Input name="location" className={fieldClass} required minLength={2} maxLength={160} defaultValue={editing?.location} />
-              </label>
-            </div>
-            <label className={labelClass}><span>Description <span aria-hidden="true" className="text-danger">*</span></span>
-              <Textarea name="description" className={fieldClass} required minLength={10} maxLength={1000} rows={3} defaultValue={editing?.description} />
-            </label>
+            <FormField label="Category">
+              <select id="service-listing-category" name="category" className={fieldClass} defaultValue={editing?.category}><CategoryOptions /></select>
+            </FormField>
+            <FormField label="Service location" hint="Enter the city or area where the provider operates.">
+              <Input id="service-listing-location" name="location" className={fieldClass} required minLength={2} maxLength={160} defaultValue={editing?.location} />
+            </FormField>
+            <FormField label="Description" hint="Describe what customers can request. Use 10 to 1,000 characters.">
+              <Textarea id="service-listing-description" name="description" className={fieldClass} required minLength={10} maxLength={1000} rows={3} defaultValue={editing?.description} />
+            </FormField>
             <label className="flex items-center gap-2 text-sm">
               <Checkbox className="size-5" name="active" value="on" defaultChecked={editing?.active ?? true} /> Published in the directory
             </label>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={closeEditor}>Cancel</Button>
               <Button type="submit" size="sm" loading={busy} disabled={!editing && !providers.length}>Save listing</Button>
             </div>
-          </form>
+          </ValidatedForm>
         </SurfaceCard>
       )}
 
@@ -531,6 +617,7 @@ export function AdminServiceMarketplace() {
               <Button
                 size="sm"
                 variant="primary"
+                data-create=""
                 onClick={() => {
                   setEditing(undefined);
                   setProviderUid('');
@@ -565,7 +652,7 @@ export function AdminServiceMarketplace() {
 
       <SurfaceCard>
         <CardHeader title="Marketplace quote requests" />
-        <QuoteRequestList feed={requests} empty="No marketplace quote requests yet." />
+        <QuoteRequestList feed={requests} route={adminQuoteRoute} empty="No marketplace quote requests yet" emptyDescription="Requests appear after exhibitors contact a marketplace provider." />
       </SurfaceCard>
     </div>
   );

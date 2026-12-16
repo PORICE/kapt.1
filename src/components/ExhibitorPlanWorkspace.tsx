@@ -1,3 +1,4 @@
+import { useUnsavedNavigation } from './useUnsavedNavigation';
 import {ValidatedForm,FormField} from '@/components/ValidatedForm'
 import {AmountInput} from '@/components/AmountInput'
 import {trackSync} from './pendingSync'
@@ -200,15 +201,11 @@ export function ExhibitorPlanWorkspace({
   const [notesError, setNotesError] = useState('');
   const notesDirty = teamNotes !== savedNotes;
 
-  useEffect(() => {
-    if (!notesDirty || savingNotes) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = true;
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [notesDirty, savingNotes]);
+  const discardNotes = React.useCallback(() => {
+    setTeamNotes(savedNotes);
+    setNotesError('');
+  }, [savedNotes]);
+  useUnsavedNavigation(activeTab === 'tasks' && notesDirty && !savingNotes, discardNotes);
   const [budgetDraft,setBudgetDraft]=useState('')
   const [showBudgetLimitEditor, setShowBudgetLimitEditor] = useState(false);
 

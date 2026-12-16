@@ -248,6 +248,14 @@ export function SuperAdminPage({
     if (activeTab === 'communications' && selectedMail) preview.current?.focus();
   }, [activeTab, selectedMail?.id]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  useEffect(() => {
+    if (activeTab !== 'audit' || !isSuperAdmin || !user) return;
+    let active = true;
+    void listAuditLogsForAdmin()
+      .then(entries => { if (active) setAuditLogs(entries); })
+      .catch(error => { if (active) notify.error(getErrorMessage(error)); });
+    return () => { active = false; };
+  }, [activeTab, isSuperAdmin, user?.uid]);
   const [workspaces, setWorkspaces] = useState<ExhibitorWorkspace[]>([]);
   const [partners, setPartners] = useState<PartnerProfile[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
@@ -559,13 +567,15 @@ export function SuperAdminPage({
     targetUid: string,
     status: 'verified' | 'rejected' | 'pending',
     reason?: string,
-    reload = true
+    reload = true,
+    expectedStatus?: UserProfile['verificationStatus']
   ): Promise<boolean> => {
     setBusyId(targetUid);
     try {
       await verifyUserAccount({
         targetUid,
         verificationStatus: status,
+        expectedStatus,
         actorUid: user.uid,
         actorName: user.displayName || user.email || 'Super Admin',
         reason,
@@ -578,6 +588,42 @@ export function SuperAdminPage({
     } finally {
       setBusyId(null);
     }
+  };
+
+  const runBulkAccountStatus = async (rows: UserProfile[], nextStatus: 'verified' | 'rejected') => {
+    const targets = rows.filter(row => row.verificationStatus !== nextStatus);
+    if (!targets.length) {
+      notify.info('Every selected account is already ' + nextStatus + '.');
+      return;
+    }
+    const changed: { uid: string; status: UserProfile['verificationStatus'] }[] = [];
+    for (const row of targets) {
+      const previous = { uid: row.uid, status: row.verificationStatus };
+      const reason = nextStatus === 'rejected' ? 'Bulk rejection from the accounts table' : undefined;
+      const ok = await handleVerifyUser(row.uid, nextStatus, reason, false, row.verificationStatus);
+      if (ok) changed.push(previous);
+    }
+    await loadAll();
+    if (!changed.length) {
+      notify.error('No accounts were ' + nextStatus + '.', 'Review the account statuses and try again.');
+      return;
+    }
+    notify.successWithAction(formatPlural(changed.length, 'account') + ' ' + nextStatus, {
+      label: 'Undo',
+      onClick: async () => {
+        let restored = 0;
+        for (const row of changed) {
+          const ok = await handleVerifyUser(row.uid, row.status, 'Bulk account status change undone', false, nextStatus);
+          if (ok) restored += 1;
+        }
+        await loadAll();
+        if (restored === changed.length) {
+          notify.success('Bulk change undone', formatPlural(restored, 'account') + ' restored.');
+        } else {
+          notify.error('Undo did not restore every account', restored + ' of ' + changed.length + ' restored. Review the Accounts table.');
+        }
+      },
+    }, changed.length < targets.length ? 'Some updates failed. Undo applies to the successful updates.' : 'The audit log records each status change.');
   };
 
   const handleInvoiceStatus = async (
@@ -1144,57 +1190,7 @@ export function SuperAdminPage({
                     ),
                     confirmLabel: 'Verify accounts',
                   },
-                  onRun: async (rows) => {
-                    // Capture the pre-action status so "Undo" restores each
-                    // account exactly as it was, not to a blanket default.
-                    const targets = rows.filter((row) => row.verificationStatus !== 'verified');
-                    if (targets.length === 0) {
-                      notify.info(
-                        'No accounts needed verification',
-                        'Every selected account is already verified.'
-                      );
-                      return;
-                    }
-                    const originals = targets.map((row) => ({
-                      uid: row.uid,
-                      status: row.verificationStatus,
-                    }));
-                    let verified = 0;
-                    for (const row of targets) {
-                      const ok = await handleVerifyUser(row.uid, 'verified', undefined, false);
-                      if (ok) verified += 1;
-                    }
-                    await loadAll();
-                    if (verified === 0) {
-                      notify.error(
-                        'No accounts were verified',
-                        'The server rejected every write. Check your permissions and try again.'
-                      );
-                      return;
-                    }
-                    notify.successWithAction(
-                      `${verified} account${verified === 1 ? '' : 's'} verified`,
-                      {
-                        label: 'Undo',
-                        onClick: async () => {
-                          for (const original of originals) {
-                            await handleVerifyUser(
-                              original.uid,
-                              original.status,
-                              'Bulk verification undone',
-                              false
-                            );
-                          }
-                          await loadAll();
-                          notify.info(
-                            'Bulk verification undone',
-                            'The affected accounts are back to their previous status. The audit log keeps both entries.'
-                          );
-                        },
-                      },
-                      'Each verification is recorded in the audit log.'
-                    );
-                  },
+                  onRun: rows => runBulkAccountStatus(rows, 'verified'),
                 },
                 {
                   id: 'reject-selected',
@@ -1221,60 +1217,7 @@ export function SuperAdminPage({
                     confirmLabel: 'Reject accounts',
                     tone: 'danger',
                   },
-                  onRun: async (rows) => {
-                    const targets = rows.filter((row) => row.verificationStatus !== 'rejected');
-                    if (targets.length === 0) {
-                      notify.info(
-                        'No accounts needed rejection',
-                        'Every selected account is already rejected.'
-                      );
-                      return;
-                    }
-                    const originals = targets.map((row) => ({
-                      uid: row.uid,
-                      status: row.verificationStatus,
-                    }));
-                    let rejected = 0;
-                    for (const row of targets) {
-                      const ok = await handleVerifyUser(
-                        row.uid,
-                        'rejected',
-                        'Bulk rejection from the accounts table',
-                        false
-                      );
-                      if (ok) rejected += 1;
-                    }
-                    await loadAll();
-                    if (rejected === 0) {
-                      notify.error(
-                        'No accounts were rejected',
-                        'The server rejected every write. Check your permissions and try again.'
-                      );
-                      return;
-                    }
-                    notify.successWithAction(
-                      `${rejected} account${rejected === 1 ? '' : 's'} rejected`,
-                      {
-                        label: 'Undo',
-                        onClick: async () => {
-                          for (const original of originals) {
-                            await handleVerifyUser(
-                              original.uid,
-                              original.status,
-                              'Bulk rejection undone',
-                              false
-                            );
-                          }
-                          await loadAll();
-                          notify.info(
-                            'Bulk rejection undone',
-                            'The affected accounts are back to their previous status. The audit log keeps both entries.'
-                          );
-                        },
-                      },
-                      'Each rejection is recorded in the audit log.'
-                    );
-                  },
+                  onRun: rows => runBulkAccountStatus(rows, 'rejected'),
                 },
               ]}
               columns={[

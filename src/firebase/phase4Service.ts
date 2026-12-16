@@ -8,6 +8,7 @@ import {
   increment,
   limit,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -639,6 +640,7 @@ export async function bookAppointment(params: {
 
     // Log transactional confirmation if signed-in exhibitor/actor created or tested it
     if (params.actorUid) {
+      // The booking is already committed. A failed email log must not look like a failed booking.
       await logCentralEmail({
         senderIdentity: 'notifications@kapt.com',
         recipientEmail: appointment.visitorEmail,
@@ -648,7 +650,7 @@ export async function bookAppointment(params: {
         triggerEvent: 'Appointment confirmed',
         exhibitionName: appointment.exhibitionName,
         actorUid: params.actorUid,
-      });
+      }).catch(() => { console.warn('Appointment confirmation could not be recorded.'); });
     }
 
     return appointment;
@@ -693,7 +695,24 @@ export async function updateAppointmentDetails(params: {
   const slotChanged = nextDate !== apt.slotDate || nextTime !== apt.slotTime;
 
   try {
-    await updateDoc(doc(db, 'appointments', apt.id), {
+    const appointmentRef = doc(db, 'appointments', apt.id);
+    if (nextStatus === 'Cancelled') {
+      await runTransaction(db, async transaction => {
+        const snapshot = await transaction.get(appointmentRef);
+        if (!snapshot.exists()) throw new Error('This appointment no longer exists.');
+        const current = snapshot.data() as Appointment;
+        if (current.status === 'Cancelled') return;
+        if (current.slotDate !== apt.slotDate || current.slotTime !== apt.slotTime) {
+          throw new Error('The appointment time changed. Refresh the calendar before cancelling.');
+        }
+        transaction.update(appointmentRef, { status: 'Cancelled', updatedAt: serverTimestamp() });
+        transaction.delete(doc(db, 'bookingProfiles', current.workspaceId, 'bookedSlots',
+          makeSlotKey(current.slotDate, current.slotTime)));
+      });
+      return;
+    }
+
+    await updateDoc(appointmentRef, {
       status: nextStatus,
       slotDate: nextDate,
       slotTime: nextTime,
@@ -704,14 +723,14 @@ export async function updateAppointmentDetails(params: {
     });
 
     const oldSlotKey = makeSlotKey(apt.slotDate, apt.slotTime);
-    if (nextStatus === 'Cancelled' || slotChanged) {
+    if (slotChanged) {
       try {
         await deleteDoc(doc(db, 'bookingProfiles', apt.workspaceId, 'bookedSlots', oldSlotKey));
       } catch {
         // slot may already be cleared
       }
     }
-    if (slotChanged && nextStatus !== 'Cancelled') {
+    if (slotChanged) {
       const newSlotKey = makeSlotKey(nextDate, nextTime);
       await setDoc(doc(db, 'bookingProfiles', apt.workspaceId, 'bookedSlots', newSlotKey), {
         id: newSlotKey,

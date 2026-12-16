@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -9,7 +10,7 @@ import {
 } from 'firebase/firestore';
 import type { Timestamp } from 'firebase/firestore';
 import { db } from './config';
-import type { ExhibitorWorkspace } from './kaptService';
+import { newAuditEntry, type ExhibitorWorkspace } from './kaptService';
 
 export const SERVICE_CATEGORIES = {
   accommodation: 'Hotels & accommodation',
@@ -84,7 +85,22 @@ export function adminServiceRequestsQuery() {
   return query(requests);
 }
 
-export async function saveServiceListing(fields: ServiceListingFields, id?: string) {
+const listingFields = {
+  title: 'title',
+  providerName: 'provider name',
+  providerUid: 'provider account',
+  category: 'category',
+  location: 'location',
+  description: 'description',
+  active: 'visibility',
+} satisfies Record<keyof ServiceListingFields, string>;
+
+export async function saveServiceListing(
+  fields: ServiceListingFields,
+  actor: { actorUid: string; actorName: string },
+  original?: ServiceListing,
+) {
+  const listing = original ? doc(listings, original.id) : doc(listings);
   const data = {
     ...fields,
     title: fields.title.trim(),
@@ -93,11 +109,38 @@ export async function saveServiceListing(fields: ServiceListingFields, id?: stri
     description: fields.description.trim(),
     updatedAt: serverTimestamp(),
   };
-  if (id) {
-    await updateDoc(doc(listings, id), data);
-  } else {
-    await setDoc(doc(listings), { ...data, createdAt: serverTimestamp() });
-  }
+  const keys = Object.keys(listingFields) as (keyof ServiceListingFields)[];
+  await runTransaction(db, async transaction => {
+    const details = ['Marketplace'];
+    let action = 'Service listing created';
+
+    if (original) {
+      const snapshot = await transaction.get(listing);
+      if (!snapshot.exists()) throw new Error('This listing no longer exists.');
+      const current = snapshot.data() as ServiceListingFields;
+      if (keys.some(key => current[key] !== original[key])) {
+        throw new Error('This listing changed. Reopen it before saving.');
+      }
+      const changed = keys.filter(key => current[key] !== data[key]);
+      if (!changed.length) return;
+      action = 'Service listing updated';
+      if (current.active !== data.active) {
+        action = data.active ? 'Service listing published' : 'Service listing hidden';
+        details.push('Visibility: ' + (current.active ? 'Published' : 'Hidden') + ' → ' + (data.active ? 'Published' : 'Hidden'));
+      }
+      if (current.category !== data.category) {
+        details.push('Category: ' + SERVICE_CATEGORIES[current.category] + ' → ' + SERVICE_CATEGORIES[data.category]);
+      }
+      details.push('Fields changed: ' + changed.map(key => listingFields[key]).join(', '));
+      transaction.update(listing, data);
+    } else {
+      details.push('Category: ' + SERVICE_CATEGORIES[data.category], data.active ? 'Published' : 'Hidden');
+      transaction.set(listing, { ...data, createdAt: serverTimestamp() });
+    }
+
+    const audit = newAuditEntry({ ...actor, action, targetType: 'product', targetId: listing.id, details: details.join(' · ') });
+    transaction.set(audit.ref, audit.data);
+  });
 }
 
 export async function createServiceQuoteRequest(

@@ -5,6 +5,7 @@ import {
   limit,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -475,30 +476,40 @@ export async function listOrganisationsForAdmin(): Promise<Organisation[]> {
 export async function verifyUserAccount(params: {
   targetUid: string;
   verificationStatus: VerificationStatus;
+  expectedStatus?: VerificationStatus;
   actorUid: string;
   actorName: string;
-  /** Operator-supplied justification, recorded in the audit trail. */
   reason?: string;
 }): Promise<void> {
   const uid = sanitizeId(params.targetUid);
+  const account = doc(db, 'users', uid);
+  const audit = doc(db, 'auditLogs', createAuditId());
   try {
-    await updateDoc(doc(db, 'users', uid), {
-      verificationStatus: params.verificationStatus,
-      updatedAt: serverTimestamp(),
-    });
+    await runTransaction(db, async transaction => {
+      const current = await transaction.get(account);
+      if (!current.exists()) throw new Error('This account no longer exists.');
+      const previous = (current.data() as UserProfile).verificationStatus;
+      if (params.expectedStatus && previous !== params.expectedStatus) {
+        throw new Error('The account status changed. Refresh Accounts before updating it.');
+      }
+      if (previous === params.verificationStatus) return;
 
-    await appendAuditLog({
-      actorUid: params.actorUid,
-      actorName: params.actorName,
-      action: `User verification ${params.verificationStatus}`,
-      targetType: 'user',
-      targetId: uid,
-      details: `Set verificationStatus to ${params.verificationStatus}${
-        params.reason ? ` · Reason: ${params.reason}` : ''
-      }`,
+      transaction.update(account, {
+        verificationStatus: params.verificationStatus,
+        updatedAt: serverTimestamp(),
+      });
+      transaction.set(audit, auditRecord({
+        actorUid: params.actorUid,
+        actorName: params.actorName,
+        action: 'User verification ' + params.verificationStatus,
+        targetType: 'user',
+        targetId: uid,
+        details: 'Accounts · Verification status: ' + (previous ?? 'unset') + ' → ' + params.verificationStatus +
+          (params.reason ? ' · Reason: ' + params.reason : ''),
+      }));
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
+    handleFirestoreError(error, OperationType.UPDATE, 'users/' + uid);
   }
 }
 
@@ -518,27 +529,41 @@ export async function listAuditLogsForAdmin(target?: Pick<AuditLog, 'targetId' |
   }
 }
 
-export async function appendAuditLog(params: {
+type AuditInput = {
   actorUid: string;
   actorName: string;
   action: string;
   targetType: AuditLog['targetType'];
   targetId: string;
   details: string;
-}): Promise<void> {
-  const id = sanitizeId(`log-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`);
+};
+
+function createAuditId() {
+  return sanitizeId('log-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7));
+}
+
+function auditRecord(params: AuditInput) {
+  return {
+    actorUid: sanitizeId(params.actorUid),
+    actorName: clampString(params.actorName, 100),
+    action: clampString(params.action, 120),
+    targetType: params.targetType,
+    targetId: clampString(params.targetId, 128),
+    details: clampString(params.details, 400),
+    createdAt: serverTimestamp(),
+  };
+}
+
+export function newAuditEntry(params: AuditInput) {
+  return { ref: doc(db, 'auditLogs', createAuditId()), data: auditRecord(params) };
+}
+
+export async function appendAuditLog(params: AuditInput): Promise<void> {
+  const entry = newAuditEntry(params);
   try {
-    await setDoc(doc(db, 'auditLogs', id), {
-      actorUid: sanitizeId(params.actorUid),
-      actorName: clampString(params.actorName, 100),
-      action: clampString(params.action, 120),
-      targetType: params.targetType,
-      targetId: clampString(params.targetId, 128),
-      details: clampString(params.details, 400),
-      createdAt: serverTimestamp(),
-    });
+    await setDoc(entry.ref, entry.data);
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `auditLogs/${id}`);
+    handleFirestoreError(error, OperationType.CREATE, entry.ref.path);
   }
 }
 
