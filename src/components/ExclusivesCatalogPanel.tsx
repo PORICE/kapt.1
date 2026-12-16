@@ -1,3 +1,4 @@
+import { ListSkeleton } from './Skeletons';
 import {PackagePhoto, RentalPackageEditor} from './RentalPackageEditor'
 import { AnimatePresence } from 'motion/react'
 import { MovingRow } from '@/components/motion/MovingRow'
@@ -34,6 +35,7 @@ import {
   Button,
   CardHeader,
   EmptyState,
+  ErrorState,
   SemanticStatus,
   SurfaceCard,
 } from '../design-system/components/Primitives';
@@ -135,6 +137,17 @@ export function ExclusivesCatalogPanel({
         })
         .filter((item) => item.quantity > 0)
     );
+  };
+
+  const browseEquipment = () => { window.location.hash = 'exhibitor/exclusives/category/rentals'; };
+
+  const removeCartEntry = (entry: CartEntry) => {
+    const index = cart.findIndex(item => item.product.id === entry.product.id);
+    const neighbour = cart[index + 1] ?? cart[index - 1];
+    adjustQty(entry.product.id, -entry.quantity);
+    requestAnimationFrame(() => {
+      document.getElementById(neighbour ? 'rental-cart-line-' + neighbour.product.id : 'browse-empty-rental-cart')?.focus();
+    });
   };
 
   const rawSubtotal = useMemo(
@@ -272,10 +285,12 @@ export function ExclusivesCatalogPanel({
           )}
 
           <AnimatePresence initial={false}>{cart.length === 0 ? (
-            <div className="py-6 text-center text-sm text-subtle space-y-2">
-              <ShoppingBag className="w-6 h-6 mx-auto" />
-              <div>Add furniture, electronics, or a turnkey package to reserve inventory.</div>
-            </div>
+            <EmptyState
+              icon={<ShoppingBag className="w-6 h-6" aria-hidden="true" />}
+              title="Your rental cart is empty"
+              description="Equipment you add for this exhibition will appear here."
+              action={<Button id="browse-empty-rental-cart" variant="secondary" onClick={browseEquipment}>Browse equipment rentals</Button>}
+            />
           ) : (
             <React.Fragment key="filled">
               {selectedPackageName && (
@@ -287,7 +302,8 @@ export function ExclusivesCatalogPanel({
               <div className="divide-y divide-secondary text-sm">
                 <AnimatePresence propagate initial={false}>{cart.map((entry) => (
                   <MovingRow as="div" key={entry.product.id}>
-                    <div className="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div id={'rental-cart-line-' + entry.product.id} tabIndex={-1}
+                      className="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 focus-visible:ring-2 focus-visible:ring-ring">
                       <div className="min-w-0">
                         <div className="font-medium text-foreground truncate">{entry.product.name}</div>
                         <div className="font-mono text-sm text-muted-foreground tabular-nums">
@@ -297,18 +313,18 @@ export function ExclusivesCatalogPanel({
                       <div className="flex items-center gap-2 shrink-0">
                         <UiButton variant="ghost" size="icon"
                           type="button"
-                          aria-label="Decrease quantity" disabled={submitting}
-                          onClick={() => adjustQty(entry.product.id, -1)}
+                          aria-label={entry.quantity === 1 ? `Remove last ${entry.product.name}` : `Decrease quantity of ${entry.product.name}`} disabled={submitting}
+                          onClick={() => entry.quantity === 1 ? removeCartEntry(entry) : adjustQty(entry.product.id, -1)}
                           className="h-11 w-11 rounded-md border border-border flex items-center justify-center hover:bg-background cursor-pointer"
                         >
                           <Minus className="w-3 h-3" />
                         </UiButton>
-                        <span className="w-6 text-center font-mono text-sm tabular-nums">
-                          {entry.quantity}
+                        <span className="w-6 text-center font-mono text-sm tabular-nums" aria-live="polite">
+                          <span className="sr-only">{entry.product.name} quantity: </span>{entry.quantity}
                         </span>
                         <UiButton variant="ghost" size="icon"
                           type="button"
-                          aria-label="Increase quantity"
+                          aria-label={`Increase quantity of ${entry.product.name}`}
                           disabled={submitting || itemCount >= 20 || entry.quantity >= (availabilityMap.get(entry.product.id) ?? 0)}
                           onClick={() => adjustQty(entry.product.id, 1)}
                           className="h-11 w-11 rounded-md border border-border flex items-center justify-center hover:bg-background cursor-pointer"
@@ -317,8 +333,8 @@ export function ExclusivesCatalogPanel({
                         </UiButton>
                         <UiButton variant="ghost" size="icon"
                           type="button"
-                          aria-label="Remove item" disabled={submitting}
-                          onClick={() => adjustQty(entry.product.id, -entry.quantity)}
+                          aria-label={`Remove ${entry.product.name} from cart`} disabled={submitting}
+                          onClick={() => removeCartEntry(entry)}
                           className="h-11 w-11 rounded-md flex items-center justify-center text-subtle hover:text-danger cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -369,11 +385,16 @@ export function ExclusivesCatalogPanel({
           title="My KAPT Exclusives rental orders"
           subtitle="Track logistics dispatch and confirm equipment condition on stand arrival."
         />
-        {myOrders.length === 0 ? (
+        {loading ? (
+          <ListSkeleton rows={3} label="Loading rental orders…" />
+        ) : loadError ? (
+          <ErrorState title="Rental history could not load" description="Retry to see your rental orders for this exhibition." onRetry={loadData} />
+        ) : myOrders.length === 0 ? (
           <EmptyState
             icon={<Package className="w-6 h-6" aria-hidden="true" />}
             title="No rental orders yet"
-            description="No equipment rental orders placed for this exhibition yet. Add packages or items from the catalog above."
+            description="Your confirmed equipment rentals for this exhibition will appear here."
+            action={<Button variant="secondary" onClick={browseEquipment}>Browse equipment rentals</Button>}
           />
         ) : (
           <div className="divide-y divide-secondary text-sm">

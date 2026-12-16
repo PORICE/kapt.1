@@ -67,5 +67,9 @@ await p.getByRole('status').getByRole('button',{name:'Sign in',exact:true}).wait
 await p.evaluate(()=>location.hash='top')
 await button('Help & Support').click()
 await p.getByRole('dialog',{name:'Help & Support'}).getByRole('link',{name:'Email support@kapt.com'}).waitFor()
+await open('public?view=calendar&month=2030-04')
+await p.getByText('No exhibitions this month.',{exact:true}).waitFor()
+await button('Next month').press('Enter')
+await p.getByRole('grid',{name:'Exhibitions in May 2030'}).getByRole('button',{name:'Design preview',exact:true}).first().waitFor()
 console.log('PASS grouped email history, exact record navigation, role gating, requester tickets, exhibitor search and public help')
 }finally{await browser.close()}

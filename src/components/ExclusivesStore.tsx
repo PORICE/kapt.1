@@ -67,6 +67,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
   const [category,setCategory] = useState('')
   const [sort,setSort] = useState('Recommended')
   const anchor = useRef<HTMLDivElement>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
   const last = useRef('')
   const [origin,setOrigin] = useState('')
   useEffect(()=>{
@@ -118,7 +119,12 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
   const price = (i:Item) => i.product ? formatMoney(i.product.rentalPrice)+' / event' : 'Price on request'
   const action = (i:Item) => i.product ? 'Rent' : ['staffing','transport','car_rentals'].includes(i.category)?'Hire':'Enquire'
   const remaining = (i:Item) => i.product ? rentals!.remaining(i.product) : 0
-  const clear = () => {setSearch('');setCategory('');setFilter('All')}
+  const clear = () => {
+    setSearch('')
+    setCategory('')
+    setFilter('All')
+    searchInput.current?.focus()
+  }
   const selectStyle = 'min-h-11 max-w-full rounded-xl border border-border bg-card px-4 text-sm cursor-pointer'
   const rentalStatus = rentals?.loadError ? <div role="alert">Rentals unavailable. <Button variant="link" onClick={rentals.retry}>Retry rentals</Button></div>
     : loading ? (
@@ -127,6 +133,12 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
           <Skeleton className="h-5 w-48" />
         </div>
       ) : null
+  const serviceCategory = Object.keys(SERVICE_CATEGORIES).includes(category)
+  const showServiceStatus = filter !== 'Rentals' && (!category || serviceCategory)
+  const showRentalStatus = ['All', 'Rentals'].includes(filter) && (!category || !serviceCategory)
+  const resultsUnresolved = Boolean((showServiceStatus && serviceStatus) || (showRentalStatus && rentalStatus))
+  const hasFilters = Boolean(search.trim() || category || filter !== 'All')
+
   const card = (i:Item) => <button type="button" key={i.key} data-offer={i.key} onClick={()=>go(i.key)}
           className="group flex min-w-0 flex-col overflow-hidden kapt-card bg-card text-left transition-shadow focus-visible:ring-2">
           <span className="flex aspect-[2/1] w-full items-center overflow-hidden">
@@ -150,7 +162,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
       {page ? <Button variant="outline" disabled={busy} onClick={()=>go(back)}><ArrowLeft size={16}/>Back to {back ? collections.find(section=>back.endsWith('/'+section.slug))?.title : "Exclusives"}</Button> :
         <label className="flex min-w-0 flex-1 basis-72 items-center gap-2 kapt-search border border-border">
           <Search size={20} className="shrink-0 text-muted-foreground"/>
-          <Input type="search" aria-label="Search Exclusives" placeholder="Search services, experiences and rentals" className="border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" value={search} onChange={e=>setSearch(e.target.value)}/>
+          <Input ref={searchInput} type="search" aria-label="Search Exclusives" placeholder="Search services, experiences and rentals" className="border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" value={search} onChange={e=>setSearch(e.target.value)}/>
         </label>}
       <div className="flex flex-wrap gap-2">
         <Button variant={page==='activity'?'default':'outline'} disabled={busy} onClick={()=>go('activity')}><ClipboardList size={16}/>My requests & orders</Button>
@@ -200,7 +212,9 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
           aria-pressed={filter===name&&!category} className="rounded-full" onClick={()=>{setFilter(name);setCategory('')}}>{name}</Button>)}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm text-muted-foreground" aria-live="polite">{formatPlural(matches.length,'listing')}</span>
+        <span className="text-sm text-muted-foreground" aria-live="polite">
+          {!resultsUnresolved && formatPlural(matches.length,'listing')}
+        </span>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {['All','Rentals','Services'].includes(filter) && (
             <>
@@ -219,12 +233,14 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
           </select>
         </div>
       </div>
-      {filter!=='Rentals' && serviceStatus}
-      {['All','Rentals'].includes(filter) && rentalStatus}
-      {!matches.length && !loading && !serviceStatus && <section className="space-y-2 kapt-card bg-card kapt-pad text-center">
-        <h2 className="font-semibold">No matching listings</h2>
-        <p className="text-sm text-muted-foreground">Try another category or search term.</p>
-        <Button variant="outline" onClick={clear}>Clear filters</Button>
+      {showServiceStatus && serviceStatus}
+      {showRentalStatus && rentalStatus}
+      {!matches.length && !resultsUnresolved && <section className="space-y-2 kapt-card bg-card kapt-pad text-center">
+        <h2 className="font-semibold">{hasFilters ? 'No matching listings' : 'No listings available yet'}</h2>
+        <p className="text-sm text-muted-foreground">
+          {hasFilters ? 'Clear your search and categories to browse all listings.' : 'Published services, experiences and available rentals will appear here.'}
+        </p>
+        {hasFilters && <Button variant="outline" onClick={clear}>Clear filters</Button>}
       </section>}
       <div className="space-y-6">
         {rentals && !category && !search.trim() && ['All','Rentals'].includes(filter) &&

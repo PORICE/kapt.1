@@ -1,5 +1,6 @@
 import { useSlide } from '@/components/motion/useSlide'
 import { Button as UiButton } from '@/components/ui/button'
+import { Skeleton } from '@/design-system/components/Primitives';
 import React, { useMemo } from 'react';
 import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { Exhibition } from '../firebase/kaptService';
@@ -21,6 +22,47 @@ function shiftMonthKey(key: string, delta: number): string {
   return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
+function monthLayout(year: number, month: number) {
+  const firstWeekday = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7; // Monday start
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const cellCount = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
+  return { firstWeekday, daysInMonth, cellCount };
+}
+
+export function MonthGridCalendarSkeleton({ monthKey }: { monthKey: string }) {
+  const [year, month] = monthKey.split('-').map(Number);
+  const { cellCount } = monthLayout(year, month);
+  return (
+    <div role="status" aria-label="Loading exhibitions…" data-loading-layout="calendar" className="rounded-xl border border-border bg-card p-4">
+      <span className="sr-only">Loading exhibitions…</span>
+      <div aria-hidden="true" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex gap-2">
+            <Skeleton className="size-11" />
+            <Skeleton className="size-11" />
+            <Skeleton className="h-11 w-24" />
+          </div>
+          <Skeleton className="h-6 w-32" />
+        </div>
+        <div className="space-y-4 md:hidden">
+          {[0, 1, 2].map(row => <div key={row} className="space-y-2">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-16 w-full" />
+          </div>)}
+        </div>
+        <div className="hidden overflow-x-auto md:block">
+          <div className="grid min-w-[760px] grid-cols-7 gap-px bg-border">
+            {WEEKDAYS.map(day => <div key={day} className="bg-background p-2"><Skeleton className="mx-auto h-4 w-8" /></div>)}
+            {Array.from({ length: cellCount }, (_, index) => <div key={index} className="min-h-[112px] bg-card p-2">
+              <Skeleton className="ml-auto h-4 w-4" />
+            </div>)}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function MonthGridCalendar({
   exhibitions,
   monthKey,
@@ -39,9 +81,7 @@ export function MonthGridCalendar({
   const [year, month] = safeKey.split('-').map(Number);
   const slide = useSlide<HTMLDivElement>(year * 12 + month)
 
-  const firstWeekday = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7; // Monday start
-  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const cellCount = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
+  const { firstWeekday, daysInMonth, cellCount } = monthLayout(year, month);
 
   const eventsByDate = useMemo(() => {
     const map = new Map<string, Exhibition[]>();
@@ -115,8 +155,10 @@ export function MonthGridCalendar({
         </h2>
       </div>
 
+      {eventsByDate.size === 0 && (
+        <p role="status" className="py-4 text-sm text-muted-foreground">No exhibitions this month.</p>
+      )}
       <div className="divide-y divide-border md:hidden">
-        {eventsByDate.size === 0 && <p className="py-6 text-sm text-muted-foreground">No exhibitions this month.</p>}
         {cells.map(cell => {
           if (!cell || !eventsByDate.has(cell.date)) return null;
           return <section key={cell.date} className="space-y-2 py-4">

@@ -61,7 +61,7 @@ import {
 } from '../firebase/phase4Service';
 import { useAuth } from '../firebase/authContext';
 import { QrCodeSvg } from '../components/QrCodeSvg';
-import { MonthGridCalendar } from '../components/MonthGridCalendar';
+import { MonthGridCalendar, MonthGridCalendarSkeleton } from '../components/MonthGridCalendar';
 import {
   Button,
   Drawer,
@@ -152,6 +152,7 @@ export function PublicCalendarPage({
   const confirm = useConfirm();
   const [exhibitions, setExhibitions] = useState<Exhibition[]>([]);
   const [loading, setLoading] = useState(true);
+  const exhibitionSearch = React.useRef<HTMLInputElement>(null);
   const [searchQuery, setSearchQuery] = useState(() => readInitialFilterParam('search', ''));
   const [countryFilter, setCountryFilter] = useState(() => readInitialFilterParam('country', 'All countries'));
   const [industryFilter, setIndustryFilter] = useState(() => readInitialFilterParam('industry', 'All industries'));
@@ -431,11 +432,11 @@ export function PublicCalendarPage({
 
   // Initialise the calendar month from the first matching exhibition.
   useEffect(() => {
-    if (calendarMonthKey) return;
+    if (loading || loadError || calendarMonthKey) return;
     if (monthFilter !== 'All dates' && /^\d{4}-\d{2}$/.test(monthFilter)) return;
     const firstMonth = filteredExhibitions[0]?.startDate.slice(0, 7);
     setCalendarMonthKey(firstMonth ?? toMonthKey());
-  }, [calendarMonthKey, filteredExhibitions, monthFilter]);
+  }, [calendarMonthKey, filteredExhibitions, monthFilter, loading, loadError]);
 
   /** Month-grid events: all public filters *except* the month restriction;
       the grid itself chooses which month to render. */
@@ -453,6 +454,20 @@ export function PublicCalendarPage({
       return matchesSearch && matchesCountry && matchesIndustry;
     });
   }, [exhibitions, searchQuery, countryFilter, industryFilter]);
+
+  const noMatchingExhibitions = (viewMode === 'calendar' ? calendarPool : filteredExhibitions).length === 0;
+  const visibleCount = viewMode === 'list' ? filteredExhibitions.length : calendarPool.filter(ex =>
+    ex.startDate.slice(0, 7) <= effectiveCalendarMonthKey &&
+    (ex.endDate || ex.startDate).slice(0, 7) >= effectiveCalendarMonthKey
+  ).length;
+
+  function clearExhibitionFilters() {
+    setSearchQuery('');
+    setCountryFilter('All countries');
+    setIndustryFilter('All industries');
+    setMonthFilter('All dates');
+    exhibitionSearch.current?.focus();
+  }
 
   const handleCalendarMonthChange = (key: string) => {
     setCalendarMonthKey(key);
@@ -2063,6 +2078,7 @@ export function PublicCalendarPage({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search exhibitions by name, city, venue, or industry..."
+              ref={exhibitionSearch}
               aria-label="Search exhibitions"
               className="w-full h-11 pl-8 pr-4 rounded-lg border border-border bg-background text-sm text-foreground placeholder:text-subtle focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
             />
@@ -2100,20 +2116,17 @@ export function PublicCalendarPage({
               <option value="name">Sort: Name</option>
               <option value="country">Sort: Country</option>
             </select>
-            <span className="text-sm text-muted-foreground px-2">
-              <CountUp>{formatPlural(filteredExhibitions.length, 'exhibition')}</CountUp>
-            </span>
-            {hasActiveFilters && (
+            {!loading && !loadError && (
+              <span className="text-sm text-muted-foreground px-2">
+                <CountUp>{formatPlural(visibleCount, 'exhibition')}</CountUp>
+              </span>
+            )}
+            {hasActiveFilters && (loading || loadError || !noMatchingExhibitions) && (
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                onClick={() => {
-                  setSearchQuery('');
-                  setCountryFilter('All countries');
-                  setIndustryFilter('All industries');
-                  setMonthFilter('All dates');
-                }}
+                onClick={clearExhibitionFilters}
               >
                 Reset
               </Button>
@@ -2133,8 +2146,10 @@ export function PublicCalendarPage({
 
       {/* Loading State */}
       {loadError ? <LoadFailure operation="the exhibition calendar" error={loadError} retry={loadExhibitions} /> : loading ? (
-        <CardGridSkeleton count={getSkeletonCount()} label="Loading exhibitions…" />
-      ) : filteredExhibitions.length === 0 ? (
+        viewMode === 'calendar'
+          ? <MonthGridCalendarSkeleton monthKey={effectiveCalendarMonthKey} />
+          : <CardGridSkeleton count={getSkeletonCount()} label="Loading exhibitions…" />
+      ) : noMatchingExhibitions ? (
         <SurfaceCard className="py-6 text-center space-y-4">
           <CalendarIcon className="w-8 h-8 text-subtle mx-auto" />
           <div className="space-y-2">
@@ -2153,14 +2168,9 @@ export function PublicCalendarPage({
             {exhibitions.length > 0 && (
               <Button
                 variant="secondary"
-                onClick={() => {
-                  setSearchQuery('');
-                  setCountryFilter('All countries');
-                  setIndustryFilter('All industries');
-                  setMonthFilter('All dates');
-                }}
+                onClick={clearExhibitionFilters}
               >
-                Reset filters
+                Clear filters
               </Button>
             )}
             {exhibitions.length === 0 && (
