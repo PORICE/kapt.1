@@ -17,7 +17,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './config';
-import { appendAuditLog, Exhibition } from './kaptService';
+import { appendAuditLog, Exhibition, newAuditEntry } from './kaptService';
 import { formatDate, formatMoney, formatPlural } from '../utils/format';
 
 export type SenderIdentity =
@@ -639,10 +639,31 @@ export async function listWorkspaceTasks(workspaceId: string): Promise<Workspace
   }
 }
 
+type ChecklistActor = { actorUid: string; actorName: string };
+
+function addChecklistAudit(
+  batch: ReturnType<typeof writeBatch>,
+  actor: ChecklistActor,
+  workspaceId: string,
+  taskId: string,
+  action: string,
+  detail = '',
+) {
+  const entry = newAuditEntry({
+    ...actor,
+    action,
+    targetType: 'workspace',
+    targetId: workspaceId,
+    details: 'Checklist · Task ID: ' + taskId + detail,
+  });
+  batch.set(entry.ref, entry.data);
+}
+
 export async function createWorkspaceTasks(
   workspaceId: string,
   additions: Omit<WorkspaceTask, 'id' | 'createdAt' | 'updatedAt'>[],
-  currentTasks: WorkspaceTask[]
+  currentTasks: WorkspaceTask[],
+  actor: ChecklistActor
 ): Promise<void> {
   if (!additions.length) return;
   const path = `workspaces/${workspaceId}/tasks`;
@@ -661,6 +682,7 @@ export async function createWorkspaceTasks(
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      addChecklistAudit(batch, actor, workspaceId, id, 'Checklist task created');
     }
     const next = [...currentTasks, ...additions];
     batch.update(doc(db, 'workspaces', workspaceId), {
@@ -676,7 +698,8 @@ export async function createWorkspaceTasks(
 export async function toggleWorkspaceTask(
   workspaceId: string,
   task: WorkspaceTask,
-  allTasks: WorkspaceTask[]
+  allTasks: WorkspaceTask[],
+  actor: ChecklistActor
 ): Promise<number> {
   const path = `workspaces/${workspaceId}/tasks/${task.id}`;
   const nextCompleted = !task.completed;
@@ -686,6 +709,9 @@ export async function toggleWorkspaceTask(
       completed: nextCompleted,
       updatedAt: serverTimestamp(),
     });
+
+    addChecklistAudit(batch, actor, workspaceId, task.id, 'Checklist task status changed',
+      ' · Status: ' + (task.completed ? 'Complete → Open' : 'Open → Complete'));
 
     const updated = allTasks.map((t) =>
       t.id === task.id ? { ...t, completed: nextCompleted } : t
@@ -707,12 +733,14 @@ export async function toggleWorkspaceTask(
 export async function deleteWorkspaceTask(
   workspaceId: string,
   taskId: string,
-  allTasks: WorkspaceTask[]
+  allTasks: WorkspaceTask[],
+  actor: ChecklistActor
 ): Promise<number> {
   const path = `workspaces/${workspaceId}/tasks/${taskId}`;
   try {
     const batch = writeBatch(db);
     batch.delete(doc(db, path));
+    addChecklistAudit(batch, actor, workspaceId, taskId, 'Checklist task deleted');
     const remaining = allTasks.filter((t) => t.id !== taskId);
     const pct = remaining.length
       ? Math.round((remaining.filter((t) => t.completed).length / remaining.length) * 100)

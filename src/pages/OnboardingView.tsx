@@ -42,6 +42,19 @@ interface RoleOption {
   icon: React.ReactNode;
 }
 
+const detailsFields = [
+  { key: 'displayName', id: 'onb-name', label: 'Contact person' },
+  { key: 'organisationName', id: 'onb-org', label: 'Organisation' },
+  { key: 'country', id: 'onb-country', label: 'Country' },
+  { key: 'phone', id: 'onb-phone', label: 'Telephone' },
+  { key: 'website', id: 'onb-web', label: 'Website' },
+  { key: 'consent', id: 'onb-consent', label: 'Legal acceptance' },
+];
+
+const phoneHint = 'Include your country code, for example +254 700 000 000.';
+const websiteHint = 'Enter the public address of your website, for example https://company.com.';
+const organisationHint = 'Enter the name exhibitors and organisers should see.';
+
 const PHONE_PATTERN = /^[+]?[0-9][0-9\s().-]{5,29}$/;
 
 function readDraft(uid:string): Partial<OnboardingDraft> | null {
@@ -235,7 +248,12 @@ export function OnboardingView({
     e?.preventDefault();
     const errors = validateDetails();
     setFieldErrors(errors);
-    if (Object.keys(errors).length === 0) setStep('review');
+    const firstInvalid = detailsFields.find(field => errors[field.key]);
+    if (firstInvalid) {
+      requestAnimationFrame(() => document.getElementById(firstInvalid.id)?.focus());
+    } else {
+      setStep('review');
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -400,7 +418,7 @@ export function OnboardingView({
 
       {step === 'details' && (
         <SurfaceCard>
-          <form onSubmit={goToReview} className="space-y-4" noValidate>
+          <form onSubmit={goToReview} className="mx-auto max-w-xl space-y-4" noValidate>
             <p className="text-sm text-muted-foreground">
               Contact details are stored in a private, owner-only subcollection.
             </p>
@@ -411,34 +429,54 @@ export function OnboardingView({
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {Object.keys(fieldErrors).length > 0 && (
+              <div role="alert" className="space-y-2 rounded-xl bg-danger-soft p-4 text-sm text-foreground">
+                <p className="font-semibold">Check the following fields</p>
+                <ul>
+                  {detailsFields.filter(field => fieldErrors[field.key]).map(field => (
+                    <li key={field.id}>
+                      <UiButton type="button" variant="plain" size="custom"
+                        className="min-h-11 text-left underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+                        onClick={() => document.getElementById(field.id)?.focus()}>
+                        {field.label} — {fieldErrors[field.key]}
+                      </UiButton>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="space-y-4">
               <Field id="onb-name" label="Contact person" required error={fieldErrors.displayName}>
                 <Input
-                  id="onb-name"
+                  id="onb-name"                  required
+                  autoComplete="name"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring aria-[invalid=true]:border-danger"
+                  className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 aria-[invalid=true]:border-danger"
                   {...fieldControlProps('onb-name', { error: fieldErrors.displayName })}
                 />
               </Field>
 
-              <Field id="onb-org" label="Organisation / company name" required error={fieldErrors.organisationName}>
+              <Field id="onb-org" label="Organisation / company name" hint={organisationHint} required error={fieldErrors.organisationName}>
                 <Input
-                  id="onb-org"
+                  id="onb-org"                  required
+                  autoComplete="organization"
                   value={organisationName}
                   onChange={(e) => setOrganisationName(e.target.value)}
                   placeholder="e.g. Acme Manufacturing Ltd"
-                  className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
-                  {...fieldControlProps('onb-org', { error: fieldErrors.organisationName })}
+                  className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+                  {...fieldControlProps('onb-org', { error: fieldErrors.organisationName, hint: fieldErrors.organisationName ? undefined : organisationHint })}
                 />
               </Field>
 
               <Field id="onb-country" label="Country" required error={fieldErrors.country}>
                 <select
-                  id="onb-country"
+                  id="onb-country"                  required
+                  autoComplete="country-name"
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
-                  className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
                   {...fieldControlProps('onb-country', { error: fieldErrors.country })}
                 >
                   {!COUNTRIES.includes(country) && country ? (
@@ -452,31 +490,31 @@ export function OnboardingView({
                 </select>
               </Field>
 
-              <Field id="onb-phone" label="Telephone number (optional)" error={fieldErrors.phone}>
+              <Field id="onb-phone" label="Telephone number (optional)" hint={phoneHint} error={fieldErrors.phone}>
                 <Input
                   id="onb-phone"
+                  autoComplete="tel"
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+254 700 000 000"
-                  className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
-                  {...fieldControlProps('onb-phone', { error: fieldErrors.phone })}
+                  className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+                  {...fieldControlProps('onb-phone', { error: fieldErrors.phone, hint: fieldErrors.phone ? undefined : phoneHint })}
                 />
               </Field>
 
-              <div className={selectedRole === 'partner' ? '' : 'sm:col-span-2'}>
-                <Field id="onb-web" label="Official website (optional)" error={fieldErrors.website}>
-                  <Input
-                    id="onb-web"
-                    type="url"
-                    value={website}
-                    onChange={(e) => setWebsite(e.target.value)}
-                    placeholder="https://company.com"
-                    className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
-                    {...fieldControlProps('onb-web', { error: fieldErrors.website })}
-                  />
-                </Field>
-              </div>
+              <Field id="onb-web" label="Official website (optional)" hint={websiteHint} error={fieldErrors.website}>
+                <Input
+                  id="onb-web"
+                  autoComplete="url"
+                  type="url"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                  placeholder="https://company.com"
+                  className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+                  {...fieldControlProps('onb-web', { error: fieldErrors.website, hint: fieldErrors.website ? undefined : websiteHint })}
+                />
+              </Field>
 
               {selectedRole === 'partner' && (
                 <Field id="onb-loc" label="Service locations (optional)">
@@ -485,7 +523,7 @@ export function OnboardingView({
                     value={serviceLocations}
                     onChange={(e) => setServiceLocations(e.target.value)}
                     placeholder="Nairobi, Dubai, Johannesburg"
-                    className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
                   />
                 </Field>
               )}
@@ -504,11 +542,13 @@ export function OnboardingView({
                   </UiButton>
                 ))}
               </div>
-              <label className="flex items-start gap-2 text-sm leading-relaxed cursor-pointer">
+              <label className="flex min-h-11 items-start gap-2 rounded-lg p-2 text-sm leading-relaxed cursor-pointer">
                 <input
-                  id="onb-consent"
+                  id="onb-consent"                  required
                   type="checkbox"
                   checked={consentAccepted}
+                  aria-invalid={fieldErrors.consent ? true : undefined}
+                  aria-describedby={fieldErrors.consent ? 'onb-consent-error' : undefined}
                   onChange={(e) => setConsentAccepted(e.target.checked)}
                   className="mt-1 h-4 w-4 shrink-0 rounded border-border accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 />
@@ -518,7 +558,7 @@ export function OnboardingView({
                 </span>
               </label>
               {fieldErrors.consent && (
-                <p role="alert" className="mt-2 text-sm font-medium text-danger">
+                <p id="onb-consent-error" role="alert" className="mt-2 text-sm font-medium text-danger">
                   {fieldErrors.consent}
                 </p>
               )}

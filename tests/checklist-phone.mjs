@@ -20,6 +20,7 @@ const save=async (ops)=>{
  if(data===null) list.splice(i,1)
  else list[i]={...list[i],...data}
  }
+ else if(key==='auditLogs') continue
  else if(key==='workspaces')Object.assign(workspace,data)
  else throw Error('Unexpected path '+key)
  }
@@ -62,7 +63,8 @@ try{
  await button('Add').click()
  await reconnect()
  await task.waitFor()
- assert.equal(await p.evaluate(()=>window.writes[0].length),2)
+ assert.equal(await p.evaluate(()=>window.writes[0].length),3)
+ assert.equal(await p.evaluate(()=>window.writes[0].find(([path])=>path==='auditLogs')[1].action),'Checklist task created')
  await task.press('Enter')
  const undo=button('Undo')
  await undo.waitFor()
@@ -72,7 +74,8 @@ try{
  await undo.click()
  await p.getByText('Task change undone',{exact:true}).waitFor()
  await task.waitFor()
- assert.equal(await p.evaluate(()=>window.writes.at(-1)[1][1].readinessPercent),0)
+ assert.equal(await p.evaluate(()=>window.writes.at(-1).find(([path])=>path==='workspaces')[1].readinessPercent),0)
+ assert.match(await p.evaluate(()=>window.writes.at(-1).find(([path])=>path==='auditLogs')[1].details),/Complete → Open/)
  await notes.fill('Check with the stand team')
  await offline()
  await button('Save notes').click({timeout:12000})
@@ -94,7 +97,7 @@ try{
  await dialog.getByRole('button',{name:'Delete task'}).click()
  await reconnect()
  await button('Load starter checklist').click({timeout:12000})
- await p.waitForFunction(()=>window.writes.at(-1).length===5)
+ await p.waitForFunction(()=>window.writes.at(-1).length===9)
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
  console.log('PASS phone validation, offline add, keyboard toggle, undo, notes isolation, retry, offline deletion and starter batch')
 } finally {await browser.close()}

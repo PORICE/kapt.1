@@ -26,7 +26,7 @@ if(location.pathname==='/exhibitor'){
    if(path!=='workspaces/w/leads/l'||Object.keys(data).sort().join(',')!=='notes,updatedAt')throw Error('Unexpected write')
    await confirmWrite()
  }
- module.exports.writeBatch=()=>({update:()=>{},commit:confirmWrite})
+ module.exports.writeBatch=()=>({update:()=>{},set:()=>{},commit:confirmWrite})
  let fail=true
  module.exports.getDoc=async path=>{
   if(path==='bookingProfiles' && fail){fail=false;throw Error('Connection interrupted. Check your network and retry.')}

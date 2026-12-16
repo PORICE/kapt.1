@@ -429,12 +429,13 @@ export function ExhibitorPlanWorkspace({
 
   const [pendingTask, setPendingTask] = useState<string | null>(null);
   const taskLocked = lifecycleWindow.isReadOnly || !!pendingTask;
+  const taskActor = user && { actorUid: user.uid, actorName: user.displayName || 'Workspace member' };
 
   const addTasks = async (items: Omit<WorkspaceTask, 'id' | 'createdAt' | 'updatedAt'>[]) => {
-    if (taskLocked) return;
+    if (taskLocked || !taskActor) return;
     setPendingTask('creating');
     try {
-      await trackSync(createWorkspaceTasks(workspace.id, items, tasks));
+      await trackSync(createWorkspaceTasks(workspace.id, items, tasks, taskActor));
       if (items.length === 1) setTaskTitle('');
       notify.success(items.length === 1 ? 'Task added' : 'Starter checklist added',
         items.length === 1 ? items[0].title : formatPlural(items.length, 'task'));
@@ -477,14 +478,14 @@ export function ExhibitorPlanWorkspace({
   });
 
   const handleToggleTask = async (t: WorkspaceTask, undo = false) => {
-    if (lifecycleWindow.isReadOnly || pendingTask) return;
+    if (lifecycleWindow.isReadOnly || pendingTask || !taskActor) return;
     setPendingTask(t.id);
     const show = (completed: boolean) => setTasks(prev =>
       prev.map(item => item.id === t.id ? { ...item, completed } : item)
     );
     show(!t.completed);
     try {
-      setReadiness(await trackSync(toggleWorkspaceTask(workspace.id, t, tasks)));
+      setReadiness(await trackSync(toggleWorkspaceTask(workspace.id, t, tasks, taskActor)));
       const version = (revisions.current.get(t.id) ?? 0) + 1;
       revisions.current.set(t.id, version);
       if (undo) notify.success('Task change undone', t.title);
@@ -518,10 +519,10 @@ export function ExhibitorPlanWorkspace({
       confirmLabel: 'Delete task',
       tone: 'danger',
     });
-    if (!result.confirmed || taskLocked) return;
+    if (!result.confirmed || taskLocked || !taskActor) return;
     setPendingTask(taskId);
     try {
-      setReadiness(await trackSync(deleteWorkspaceTask(workspace.id, taskId, tasks)));
+      setReadiness(await trackSync(deleteWorkspaceTask(workspace.id, taskId, tasks, taskActor)));
       setTasks(prev => prev.filter(item => item.id !== taskId));
       notify.success('Task deleted', task?.title);
     } catch (error) {

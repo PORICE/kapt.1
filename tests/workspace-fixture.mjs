@@ -7,6 +7,7 @@ const state = {
   profile:{role,organisationName:'KAPT sample',displayName:'Test operator',verificationStatus:'verified'},
   isSuperAdmin:role === 'super_admin', demoRole:role, effectiveRole:role, authReady:true
 }
+if(role==='onboarding')Object.assign(state,{profile:null,demoRole:'default',effectiveRole:'visitor'})
 if(role==='public')Object.assign(state,{user:null,profile:null,demoRole:'default',effectiveRole:'visitor'})
 import {useState} from 'react'
 export const useAuth=()=>{

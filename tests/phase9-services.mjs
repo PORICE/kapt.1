@@ -54,12 +54,14 @@ const updates=[]
 let saved=false
 globalThis.mockBatch=()=>({
   update:(ref,data)=>updates.push([ref,data]),
+  set:(ref,data)=>updates.push([ref,data]),
   commit:async()=>{saved=true}
 })
 const task={id:'one',completed:false}
-assert.equal(await api.toggleWorkspaceTask('test',task,[task,{id:'two',completed:false}]),50)
+const actor={actorUid:'owner',actorName:'Workspace member'}
+assert.equal(await api.toggleWorkspaceTask('test',task,[task,{id:'two',completed:false}],actor),50)
 assert.ok(saved)
-assert.deepEqual(updates.map(([ref,data])=>[ref.path,data.completed??data.readinessPercent]),[['workspaces/test/tasks/one',true],['workspaces',50]])
-globalThis.mockBatch=()=>({update(){},commit:async()=>{throw Error('Rejected')}})
-await assert.rejects(()=>api.toggleWorkspaceTask('test',task,[task]),/Rejected/)
+assert.deepEqual(updates.map(([ref,data])=>[ref.path,data.completed??data.readinessPercent]),[['workspaces/test/tasks/one',true],['auditLogs',undefined],['workspaces',50]])
+globalThis.mockBatch=()=>({update(){},set(){},commit:async()=>{throw Error('Rejected')}})
+await assert.rejects(()=>api.toggleWorkspaceTask('test',task,[task],actor),/Rejected/)
 console.log('PASS checklist write and rejection')

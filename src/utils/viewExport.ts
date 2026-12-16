@@ -22,6 +22,7 @@ export interface ViewExportPayload {
   columns?: string[];
   rows?: (string | number)[][];
   sections?: ViewExportSection[];
+  onDownload?: (format: 'csv' | 'pdf', rowCount: number) => void;
 }
 
 interface ExportSourceEntry {
@@ -237,6 +238,7 @@ export function exportViewAsCsv(payload: ViewExportPayload): {
   const rowCount = countExportRows(payload);
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   triggerBlobDownload(filename, blob);
+  payload.onDownload?.('csv', rowCount);
   emitReportExportToast({
     format: 'csv',
     title: 'CSV report downloaded',
@@ -442,6 +444,7 @@ export function exportViewAsPdf(payload: ViewExportPayload): {
 } {
   const built = buildViewPdfDocument(payload);
   built.doc.save(built.filename);
+  payload.onDownload?.('pdf', built.rowCount);
   emitReportExportToast({
     format: 'pdf',
     title: 'PDF report downloaded',

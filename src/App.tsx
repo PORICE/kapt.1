@@ -1,3 +1,6 @@
+import { appendAuditLog } from './firebase/kaptService';
+import { registerExportAuditHandler } from './utils/exportNotification';
+import { formatPlural } from './utils/format';
 import { hasUnsavedNavigation, navigateWithUnsavedCheck } from './components/useUnsavedNavigation';
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from './components/ui/dialog'
 import { ConnectionNotice } from './components/LoadFailure'
@@ -337,17 +340,33 @@ function KaptAppShell() {
     }
   };
 
+  const recordRolePreview = (next: DemoRole, source: string) => {
+    if (!user || !isSuperAdmin || demoRole === next) return;
+    const action = next === 'default' ? 'Role preview ended' :
+      demoRole === 'default' ? 'Role preview started' : 'Role preview switched';
+    void appendAuditLog({
+      actorUid: user.uid,
+      actorName: user.displayName || 'Super Admin',
+      action,
+      targetType: 'user',
+      targetId: user.uid,
+      details: source + ' · ' + ROLE_LABELS[demoRole] + ' → ' + ROLE_LABELS[next],
+    }).catch(() => notify.error('Role view changed, but the audit entry could not be saved.'));
+  };
+
   const handleRoleSelectChange = (value: string) => navigateWithUnsavedCheck(() => {
     if (value === 'design-system') {
       setActivePage('design-system');
       return;
     }
+    if (!isSuperAdmin || !ROLE_SWITCHER_OPTIONS.some(option => option.id === value)) return;
     const nextRole = value as DemoRole;
     // Selecting a demo role switches to demo mode so the product chrome
     // that is demo-only is visible; returning to My account exits it.
     setVisitorTarget(null);
     setDemoMode(nextRole !== 'default');
     setDemoRole(nextRole);
+    recordRolePreview(nextRole, 'Dashboard role selector');
     window.location.hash = 'top';
 
     if (nextRole === 'visitor') {
@@ -361,8 +380,11 @@ function KaptAppShell() {
 
   const handleToggleDemoMode = () => {
     if (demoMode) {
-      setDemoMode(false);
-      setDemoRole('default');
+      navigateWithUnsavedCheck(() => {
+        setDemoMode(false);
+        setDemoRole('default');
+        recordRolePreview('default', 'Demo mode control');
+      });
     } else {
       setDemoMode(true);
     }
@@ -565,6 +587,30 @@ function KaptAppShell() {
   }
 
   const roleLabel = effectiveRole ? ROLE_LABELS[effectiveRole] ?? effectiveRole : 'My account';
+
+  const currentNavId = roleNavItems.find(item => item.active)?.id;
+  const currentNavLabel = roleNavItems.find(item => item.active)?.label;
+  useEffect(() => {
+    if (!inRoleDashboard || !currentNavLabel || !user || !user.emailVerified) return;
+    // Reports supplies a more specific audit entry for each format and workspace.
+    if (effectiveRole === 'exhibitor' && currentNavId === 'reports') return;
+
+    registerExportAuditHandler(({ format, rowCount, target }) => {
+      const details = [roleLabel + ' / ' + currentNavLabel, format.toUpperCase()];
+      if (rowCount !== undefined) details.push(formatPlural(rowCount, 'record'));
+      void appendAuditLog({
+        actorUid: user.uid,
+        actorName: user.displayName || 'KAPT user',
+        action: 'Export initiated',
+        // A view may contain several records. Attribute that export to its operator.
+        targetType: target?.targetType ?? 'user',
+        targetId: target?.targetId ?? user.uid,
+        details: details.join(' · '),
+      }).catch(() => notify.error('Download started, but the audit entry could not be saved.'));
+    });
+
+    return () => registerExportAuditHandler(null);
+  }, [inRoleDashboard, effectiveRole, currentNavId, currentNavLabel, roleLabel, user]);
 
   const workspaceSearch = inRoleDashboard && <WorkspaceSearch expanded={false} key={effectiveRole} items={roleNavItems}
               help={() => openSupport()}/>;

@@ -1,3 +1,5 @@
+import { useAuth } from '../firebase/authContext';
+import type { ExportFormat } from '../utils/exportNotification';
 import {AmountInput} from '@/components/AmountInput'
 import { CountUp } from '@/components/motion/CountUp'
 import { Button as UiButton } from '@/components/ui/button'
@@ -13,7 +15,7 @@ import {
   Lock,
   Printer,
 } from 'lucide-react';
-import { ExhibitorWorkspace } from '../firebase/kaptService';
+import { appendAuditLog, type ExhibitorWorkspace } from '../firebase/kaptService';
 import {
   ExhibitionBranding,
   WorkspaceDocument,
@@ -61,6 +63,7 @@ export function ExhibitorReportsPanel({
   appointments: Appointment[];
   documents: WorkspaceDocument[];
 }) {
+  const { user, isSuperAdmin } = useAuth();
   const [profitTouched,setProfitTouched]=useState(false)
   const [grossProfitInput, setGrossProfitInput] = useState('');
   const [exportNotice, setExportNotice] = useState<string | null>(null);
@@ -122,7 +125,24 @@ export function ExhibitorReportsPanel({
     setTimeout(() => setExportNotice(null), 3500);
   };
 
+  function recordExport(report: string, format: ExportFormat | 'print', rowCount?: number) {
+    if (!user || (user.uid !== workspace.ownerUid && !isSuperAdmin)) return;
+    const details = ['Reports', report, format.toUpperCase()];
+    if (rowCount !== undefined) details.push(formatPlural(rowCount, 'record'));
+    void appendAuditLog({
+      actorUid: user.uid,
+      actorName: user.displayName || 'Workspace member',
+      action: format === 'print' ? 'Report print requested' : 'Report export initiated',
+      targetType: 'workspace',
+      targetId: workspace.id,
+      details: details.join(' · '),
+    }).catch(() => notify.error(format === 'print'
+      ? 'The print request could not be logged.'
+      : 'Download started, but the audit entry could not be saved.'));
+  }
+
   const buildReportExportPayload = (): ViewExportPayload => ({
+    onDownload: (format, count) => recordExport('Performance and ROI', format, count),
     title: `Exhibition Performance & ROI — ${workspace.companyName}`,
     subtitle: `${workspace.exhibitionName} · Stand ${workspace.standNumber} · ${windowInfo.label}`,
     filename: `kapt-roi-report-${slug}`,
@@ -229,6 +249,7 @@ export function ExhibitorReportsPanel({
               variant="secondary"
               size="sm"
               onClick={() => {
+                recordExport('Performance and ROI', 'print');
                 window.print();
               }}
             >
@@ -487,6 +508,7 @@ export function ExhibitorReportsPanel({
                 });
                 const filename = `kapt-report-${slug}.html`;
                 downloadTextFile(filename, html, 'text/html;charset=utf-8;');
+                recordExport('Branded performance report', 'html', expenses.length);
                 notify.reportExport({
                   format: 'html',
                   title: 'HTML performance report downloaded',
@@ -513,6 +535,7 @@ export function ExhibitorReportsPanel({
               onClick={() => {
                 const filename = `kapt-leads-${slug}.csv`;
                 downloadTextFile(filename, buildLeadsCsvString(leads));
+                recordExport('Leads register', 'csv', leads.length);
                 notify.reportExport({
                   format: 'csv',
                   title: 'Leads register CSV downloaded',
@@ -540,6 +563,7 @@ export function ExhibitorReportsPanel({
               onClick={() => {
                 const filename = `kapt-appointments-${slug}.csv`;
                 downloadTextFile(filename, buildAppointmentsCsvString(appointments));
+                recordExport('Appointment history', 'csv', appointments.length);
                 notify.reportExport({
                   format: 'csv',
                   title: 'Appointment history CSV downloaded',
@@ -569,6 +593,7 @@ export function ExhibitorReportsPanel({
               onClick={() => {
                 const filename = `kapt-expenses-${slug}.csv`;
                 downloadTextFile(filename, buildExpensesCsvString(expenses));
+                recordExport('Expense ledger', 'csv', expenses.length);
                 notify.reportExport({
                   format: 'csv',
                   title: 'Expense ledger CSV downloaded',
@@ -606,6 +631,7 @@ export function ExhibitorReportsPanel({
                   documents,
                   attributedGrossProfit,
                 });
+                recordExport('Consolidated exhibition archive', 'zip');
                 notifyExport('Generated consolidated exhibition ZIP archive.');
               }}
               className="w-full p-4 rounded-lg border border-foreground bg-foreground text-inverse hover:bg-foreground transition-colors flex items-center justify-between text-left cursor-pointer"

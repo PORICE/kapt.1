@@ -55,6 +55,7 @@ export function StandMarketplacePanel({
   const [budgetRange, setBudgetRange] = draft.field('budgetRange');
   const [preferences, setPreferences] = draft.field('preferences');
   const [submitting, setSubmitting] = useState(false);
+  const openBriefButton = React.useRef<HTMLButtonElement>(null);
   const [briefFormOverride, setBriefFormOverride] = useState<boolean | null>(null);
   const showBriefForm = briefFormOverride ?? (!loading && briefs.length === 0);
   const [selectedQuote, setSelectedQuote] = useState<{ briefId: string; quoteId: string } | null>(null);
@@ -179,15 +180,16 @@ export function StandMarketplacePanel({
               {activeProject.stage}
             </span>
           )}
-          <Button
-            type="button"
-            variant={showBriefForm ? 'secondary' : 'primary'}
-            size="sm"
-            onClick={() => setBriefFormOverride(!showBriefForm)}
-          >
-            <Plus data-open={showBriefForm} className="kapt-plus h-4 w-4" />
-            {showBriefForm ? 'Close form' : briefs.length > 0 ? 'New stand brief' : 'Create stand brief'}
-          </Button>
+          {!showBriefForm && (
+            <Button ref={openBriefButton} type="button" variant="primary" size="sm" data-create=""
+              onClick={() => {
+                setBriefFormOverride(true);
+                requestAnimationFrame(() => document.getElementById('rfq-dim')?.focus());
+              }}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {briefs.length > 0 ? 'New stand brief' : 'Create stand brief'}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -259,30 +261,19 @@ export function StandMarketplacePanel({
               <CardHeader
                 title="Stand design brief"
                 subtitle="Verified KAPT stand builders review your requirements and respond with quotations."
-                action={
-                  briefs.length > 0 ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setBriefFormOverride(false)}
-                    >
-                      Close
-                    </Button>
-                  ) : undefined
-                }
               />
               <ValidatedForm data-reveal="" onSubmit={handleSubmitBrief} className="max-w-2xl space-y-4">
                 {draft.notice()}
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <FormField label="Stand dimensions and configuration">
+                <div className="space-y-4">
+                  <FormField label="Stand dimensions and configuration" hint="Include the width, depth, and whether the stand is a corner or inline space.">
                     <Input
                       id="rfq-dim"
+                      data-create=""
                       required
                       value={dimensions}
                       onChange={(e) => setDimensions(e.target.value)}
                       placeholder="e.g. 6m x 4m (Corner)"
-                      className="h-10 w-full rounded-lg border border-border bg-background px-4 text-sm"
+                      className="min-h-11 w-full rounded-lg border border-border bg-background px-4 text-sm"
                     />
                   </FormField>
                   <FormField label="Target budget range" hint="Include the currency and both ends of your budget range.">
@@ -292,7 +283,7 @@ export function StandMarketplacePanel({
                       value={budgetRange}
                       onChange={(e) => setBudgetRange(e.target.value)}
                       placeholder="$5,000 - $8,000"
-                      className="h-10 w-full rounded-lg border border-border bg-background px-4 text-sm"
+                      className="min-h-11 w-full rounded-lg border border-border bg-background px-4 text-sm"
                     />
                   </FormField>
                 </div>
@@ -308,7 +299,13 @@ export function StandMarketplacePanel({
                     className="w-full rounded-lg border border-border bg-background p-4 text-sm"
                   />
                 </FormField>
-                <div className="flex justify-end">
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button type="button" variant="secondary" disabled={submitting} onClick={() => {
+                    setBriefFormOverride(false);
+                    requestAnimationFrame(() => openBriefButton.current?.focus());
+                  }}>
+                    Close form
+                  </Button>
                   <Button type="submit" variant="primary" loading={submitting}>
                     <Send className="h-4 w-4" />
                     {submitting ? 'Broadcasting brief...' : 'Publish stand brief'}
@@ -348,14 +345,7 @@ export function StandMarketplacePanel({
                   <span className="rounded-full bg-card px-3 py-2 border border-border">Compare quotes side by side</span>
                   <span className="rounded-full bg-card px-3 py-2 border border-border">Awarding syncs to Budget</span>
                 </div>
-                {!showBriefForm && (
-                  <div className="mt-4">
-                    <Button type="button" variant="primary" size="sm" onClick={() => setBriefFormOverride(true)}>
-                      <Plus className="h-4 w-4" />
-                      Create stand brief
-                    </Button>
-                  </div>
-                )}
+
               </div>
             ) : (
               <div className="space-y-4">

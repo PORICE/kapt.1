@@ -61,6 +61,24 @@ export function registerReportExportHandler(handler: ReportExportHandler | null)
   registeredHandler = handler;
 }
 
-export function emitReportExportToast(payload: ReportExportToastPayload): void {
+type ExportAuditTarget = { targetType: 'exhibition' | 'workspace'; targetId: string };
+type ExportActivity = {
+  format: ExportFormat | 'ics';
+  rowCount?: number;
+  target?: ExportAuditTarget;
+};
+
+let exportAuditHandler: ((activity: ExportActivity) => void) | null = null;
+
+export function registerExportAuditHandler(handler: ((activity: ExportActivity) => void) | null): void {
+  exportAuditHandler = handler;
+}
+
+export function emitExportActivity(activity: ExportActivity): void {
+  exportAuditHandler?.(activity);
+}
+
+export function emitReportExportToast(payload: ReportExportToastPayload, target?: ExportAuditTarget): void {
   registeredHandler?.(payload);
+  emitExportActivity({ format: payload.format, rowCount: payload.rowCount, target });
 }

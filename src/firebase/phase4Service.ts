@@ -19,7 +19,7 @@ import { db, handleFirestoreError, OperationType } from './config';
 import { appendAuditLog, Exhibition, ExhibitorWorkspace } from './kaptService';
 import { logCentralEmail } from './phase2Service';
 import { formatDate, toIsoDate } from '../utils/format';
-import { emitReportExportToast } from '../utils/exportNotification';
+import { emitExportActivity, emitReportExportToast } from '../utils/exportNotification';
 
 export type AppointmentStatus =
   | 'Scheduled'
@@ -299,6 +299,7 @@ export function downloadAppointmentIcs(apt: Appointment, zone: string): void {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+  emitExportActivity({ format: 'ics', rowCount: 1, target: { targetType: 'workspace', targetId: apt.workspaceId } });
 }
 
 export function exportLeadsToCsv(leads: WorkspaceLead[], companyName: string): void {

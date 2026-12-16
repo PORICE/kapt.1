@@ -756,6 +756,7 @@ export function downloadOrganiserPerformanceCsv(params: {
 }): void {
   const exBatches = params.batches.filter((b) => b.exhibitionId === params.exhibition.id);
   const exWorkspaces = params.orgWorkspaces.filter((w) => w.exhibitionId === params.exhibition.id);
+  const exStats = params.engagementStats.filter(stat => stat.exhibitionId === params.exhibition.id);
   const totalPurchased = exBatches.reduce((s, b) => s + b.licenceQuantity, 0);
   const totalAssigned = exBatches.reduce((s, b) => s + b.assignedCount, 0);
   const orgShare = exBatches.reduce((s, b) => s + b.organiserShareAmount, 0);
@@ -772,7 +773,7 @@ export function downloadOrganiserPerformanceCsv(params: {
     ['Stand', 'Company', 'Unique Visitors', 'QR Scans', 'Appointments', 'Total Interactions']
       .map(csvCell)
       .join(','),
-    ...params.engagementStats.map((st) =>
+    ...exStats.map((st) =>
       [
         st.standNumber,
         st.companyName,
@@ -792,8 +793,8 @@ export function downloadOrganiserPerformanceCsv(params: {
     format: 'csv',
     title: 'Organiser CSV report downloaded',
     filename,
-    rowCount: params.engagementStats.length,
-  });
+    rowCount: exStats.length,
+  }, { targetType: 'exhibition', targetId: params.exhibition.id });
 }
 
 export function downloadOrganiserPerformanceHtml(params: {
@@ -804,9 +805,10 @@ export function downloadOrganiserPerformanceHtml(params: {
 }): void {
   const exBatches = params.batches.filter((b) => b.exhibitionId === params.exhibition.id);
   const exWorkspaces = params.orgWorkspaces.filter((w) => w.exhibitionId === params.exhibition.id);
-  const totalInteractions = params.engagementStats.reduce((s, x) => s + x.interactionsCount, 0);
-  const totalUnique = params.engagementStats.reduce((s, x) => s + x.uniqueVisitorsCount, 0);
-  const totalAppts = params.engagementStats.reduce((s, x) => s + x.appointmentsCount, 0);
+  const exStats = params.engagementStats.filter(stat => stat.exhibitionId === params.exhibition.id);
+  const totalInteractions = exStats.reduce((s, x) => s + x.interactionsCount, 0);
+  const totalUnique = exStats.reduce((s, x) => s + x.uniqueVisitorsCount, 0);
+  const totalAppts = exStats.reduce((s, x) => s + x.appointmentsCount, 0);
   const orgShare = exBatches.reduce((s, b) => s + b.organiserShareAmount, 0);
 
   const html = `<!DOCTYPE html>
@@ -836,7 +838,7 @@ export function downloadOrganiserPerformanceHtml(params: {
       <div class="kpi"><small>Unique Visitors / Meetings</small><strong>${formatNumber(totalUnique)} / ${formatNumber(totalAppts)}</strong></div>
     </div>
     <table><thead><tr><th>Stand</th><th>Exhibitor</th><th class="num">Unique Visitors</th><th class="num">QR Scans</th><th class="num">Meetings</th><th class="num">Total</th></tr></thead>
-    <tbody>${params.engagementStats
+    <tbody>${exStats
       .map(
         (st) =>
           `<tr><td>${escapeHtml(st.standNumber)}</td><td>${escapeHtml(st.companyName)}</td><td class="num">${formatNumber(st.uniqueVisitorsCount)}</td><td class="num">${formatNumber(st.qrScansCount)}</td><td class="num">${formatNumber(st.appointmentsCount)}</td><td class="num">${formatNumber(st.interactionsCount)}</td></tr>`
@@ -851,8 +853,8 @@ export function downloadOrganiserPerformanceHtml(params: {
     format: 'html',
     title: 'Organiser HTML report downloaded',
     filename,
-    rowCount: params.engagementStats.length,
-  });
+    rowCount: exStats.length,
+  }, { targetType: 'exhibition', targetId: params.exhibition.id });
 }
 
 function shiftIsoYear(dateStr: string, years = 1): string {
