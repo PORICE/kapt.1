@@ -22,6 +22,8 @@ import {
   CardHeader,
   EmptyState,
   ErrorState,
+  Field,
+  fieldControlProps,
   LoadingState,
   SegmentedTabs,
   SemanticStatus,
@@ -69,14 +71,26 @@ export function SupportCenterPanel({
   const [priority, setPriority] = ticketDraft.field('priority');
   const [subject, setSubject] = ticketDraft.field('subject');
   const [description, setDescription] = ticketDraft.field('description');
+  const trimmedDetails = description.trim();
+  const subjectError = subject.trim().length < 3 ? 'Add a subject of at least 3 characters.' : undefined;
+  const detailsError = trimmedDetails.length < 5
+    ? 'Add at least 5 characters describing what you need.'
+    : trimmedDetails.length + contextLine.length > 1000
+      ? 'Shorten the details or uncheck the page information to fit 1,000 characters.'
+      : undefined;
+  const subjectHint = 'Use 3 to 140 characters.';
+  const detailsHint = 'Include the stand number or order reference if it helps. Details and page information must fit within 1,000 characters.';
   const [attachments, setAttachments] = useState<SupportAttachment[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [showFieldErrors, setShowFieldErrors] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [submittedNotice, setSubmittedNotice] = useState<string | null>(null);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const backToTickets = React.useRef<HTMLButtonElement>(null);
   const [selectedTicketId, setSelectedTicketId] = useState<string>(initialTicketId ?? '');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const ticketCount = loading || loadError ? '' : ` (${formatNumber(tickets.length)})`;
 
   const loadTickets = async () => {
     if (!user) return;
@@ -124,25 +138,24 @@ export function SupportCenterPanel({
     );
   }, [faqQuery]);
 
+  const openNewRequest = () => {
+    setView('new');
+    requestAnimationFrame(() => document.getElementById('sup-subj')?.focus());
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
 
-    if (subject.trim().length < 3) {
-      setFormError('Add a subject of at least 3 characters.');
-      return;
-    }
-    if (description.trim().length < 5) {
-      setFormError('Add at least 5 characters describing what you need.');
+    const invalidField = subjectError ? 'sup-subj' : detailsError ? 'sup-desc' : undefined;
+    setShowFieldErrors(Boolean(invalidField));
+    setFormError(null);
+    if (invalidField) {
+      requestAnimationFrame(() => document.getElementById(invalidField)?.focus());
       return;
     }
 
-    if(description.trim().length+contextLine.length>1000){
-      setFormError('Shorten the details or uncheck the page information to fit 1,000 characters.')
-      return
-    }
     setSubmitting(true);
-    setFormError(null);
     setSubmittedNotice(null);
     try {
       const ticketId = await createSupportTicket({
@@ -191,7 +204,7 @@ export function SupportCenterPanel({
         options={[
           { value: 'faq', label: 'Help articles' },
           { value: 'new', label: 'Contact support' },
-          { value: 'tickets', label: `My tickets (${formatNumber(tickets.length)})` },
+          { value: 'tickets', label: `My tickets${ticketCount}` },
         ]}
         value={view}
         onChange={setView}
@@ -218,7 +231,7 @@ export function SupportCenterPanel({
               title="No matching help articles"
               description="Try a shorter search, or contact the support desk and we will answer directly."
               action={
-                <Button size="sm" variant="secondary" onClick={() => setView('new')}>
+                <Button size="sm" variant="secondary" onClick={openNewRequest}>
                   Contact support
                 </Button>
               }
@@ -288,36 +301,34 @@ export function SupportCenterPanel({
             </div>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="sup-subj">
-              Subject
-            </label>
+          <Field id="sup-subj" label="Subject" required hint={subjectHint} error={showFieldErrors ? subjectError : undefined}>
             <Input
               id="sup-subj"
+              required
+              minLength={3}
               maxLength={140}
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               placeholder="Brief summary of the assistance needed"
-              aria-invalid={formError ? true : undefined}
+              {...fieldControlProps('sup-subj', { hint: subjectHint, error: showFieldErrors ? subjectError : undefined })}
               className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="sup-desc">
-              Details
-            </label>
+          <Field id="sup-desc" label="Details" required hint={detailsHint} error={showFieldErrors ? detailsError : undefined}>
             <Textarea
               id="sup-desc"
+              required
+              minLength={5}
               rows={4}
               maxLength={1000}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Include stand number, invoice reference, or rental order number if applicable…"
-              aria-invalid={formError ? true : undefined}
+              {...fieldControlProps('sup-desc', { hint: detailsHint, error: showFieldErrors ? detailsError : undefined })}
               className="w-full p-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
-          </div>
+          </Field>
 
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <input type="checkbox" checked={includeContext} onChange={event=>setIncludeContext(event.target.checked)} />
@@ -353,12 +364,14 @@ export function SupportCenterPanel({
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <div className="text-sm font-semibold text-foreground">
-              Your support tickets ({formatNumber(tickets.length)})
+              Your support tickets{ticketCount}
             </div>
-            <Button size="sm" variant="secondary" onClick={() => setView('new')}>
-              <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" />
-              New request
-            </Button>
+            {(loading || loadError || sortedTickets.length > 0) && (
+              <Button size="sm" variant="secondary" onClick={openNewRequest}>
+                <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" />
+                New request
+              </Button>
+            )}
           </div>
 
           {loading ? (
@@ -377,7 +390,7 @@ export function SupportCenterPanel({
               title="No support requests yet"
               description="Open a request and the conversation will appear here with replies from the KAPT team."
               action={
-                <Button size="sm" variant="secondary" onClick={() => setView('new')}>
+                <Button size="sm" variant="secondary" onClick={openNewRequest}>
                   Contact support
                 </Button>
               }
@@ -386,8 +399,12 @@ export function SupportCenterPanel({
             <div className="space-y-2">
               <UiButton variant="plain" size="custom"
                 type="button"
-                onClick={() => setSelectedTicketId('')}
-                className="text-sm font-medium text-brand hover:underline cursor-pointer"
+                ref={backToTickets}
+                onClick={() => {
+                  setSelectedTicketId('');
+                  requestAnimationFrame(() => document.getElementById('support-ticket-' + selectedTicket.id)?.focus());
+                }}
+                className="inline-flex min-h-11 items-center rounded-md text-sm font-medium text-brand hover:underline focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
               >
                 ← All tickets
               </UiButton>
@@ -442,10 +459,12 @@ export function SupportCenterPanel({
                 <MovingRow as="UiButton" key={ticket.id}>
                   <UiButton variant="plain" size="custom"
                     type="button"
+                    id={'support-ticket-' + ticket.id}
                     onClick={() => {
                       setSelectedTicketId(ticket.id);
+                      requestAnimationFrame(() => backToTickets.current?.focus());
                     }}
-                    className="w-full text-left py-4 px-2 -mx-2 rounded-lg transition-colors hover:bg-background cursor-pointer"
+                    className="w-full text-left py-4 px-2 -mx-2 rounded-lg transition-colors hover:bg-background focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">

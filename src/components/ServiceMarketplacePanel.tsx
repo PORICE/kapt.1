@@ -13,7 +13,7 @@ import {serviceProfile} from './ServiceGallery'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
-import { notify, useConfirm } from '../design-system/components/Feedback';
+import { notify, useConfirm, useToast } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import { formatMoneyCode } from '../utils/format';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -70,6 +70,7 @@ function useFeed<T>(source: Query, enabled = true): Feed<T> {
 }
 
 function useMarketplaceWrite() {
+  const toast = useToast();
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string>();
@@ -81,7 +82,7 @@ function useMarketplaceWrite() {
     setFeedback(undefined);
     try {
       await action();
-      notify.success(success);
+      toast.success(success, { duration: 3000 });
       return true;
     } catch (err) {
       setFeedback(failure);
@@ -451,7 +452,19 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
     request => request.providerUid === userId);
   useQuoteSearch(requests, providerQuoteRoute);
   const [selected, setSelected] = useState<string>();
-  const { busy, notice, run, showError } = useMarketplaceWrite();
+  const { busy, notice, run, showError, clearNotice } = useMarketplaceWrite();
+
+  function openResponse(id: string) {
+    clearNotice();
+    setSelected(id);
+    requestAnimationFrame(() => document.getElementById('service-quote-amount')?.focus());
+  }
+
+  function closeResponse(id: string) {
+    clearNotice();
+    setSelected(undefined);
+    requestAnimationFrame(() => document.getElementById('provider-quote-response-' + id)?.focus());
+  }
 
   const draft = useDraft('response.'+userId,{} as Record<string,{amount:string;currency:string;terms:string}>)
   function editDraft(id: string, field: 'amount' | 'currency' | 'terms', value: string) {
@@ -483,22 +496,23 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
         action={(request) => (
         selected === request.id ? (
           <ValidatedForm key={request.id} data-reveal="" className="max-w-xl space-y-4 rounded-xl bg-background p-4" onSubmit={(event) => void sendQuote(event, request)}>
-            {draft.notice(request.id,()=>setSelected(undefined))}
-            <FormField label="Quote amount">
-              <AmountInput id="service-quote-amount" currency={/^[A-Za-z]{3}$/.test(draft.field(request.id)[0]?.currency ?? '') ? draft.field(request.id)[0].currency : ''} value={draft.field(request.id)[0]?.amount ?? ''} onChange={event => editDraft(request.id, 'amount', event.target.value)} name="amount" type="number" className={fieldClass} required min="0.01" max="1000000000" step="0.01" />
+            {!busy && draft.notice(request.id, () => closeResponse(request.id))}
+            <FormField label="Quote amount" hint="Enter 0.01 to 1,000,000,000 with up to two decimal places.">
+              <AmountInput id="service-quote-amount" disabled={busy} currency={/^[A-Za-z]{3}$/.test(draft.field(request.id)[0]?.currency ?? '') ? draft.field(request.id)[0].currency : ''} value={draft.field(request.id)[0]?.amount ?? ''} onChange={event => editDraft(request.id, 'amount', event.target.value)} name="amount" type="number" className={fieldClass} required min="0.01" max="1000000000" step="0.01" />
             </FormField>
             <FormField label="Currency" hint="Use a three-letter currency code, such as KES.">
-              <Input id="service-quote-currency" title="Use a three-letter currency code, such as KES." value={draft.field(request.id)[0]?.currency ?? ''} onChange={event => editDraft(request.id, 'currency', event.target.value)} name="currency" className={fieldClass} required pattern="[A-Za-z]{3}" maxLength={3} placeholder="KES" />
+              <Input id="service-quote-currency" disabled={busy} title="Use a three-letter currency code, such as KES." value={draft.field(request.id)[0]?.currency ?? ''} onChange={event => editDraft(request.id, 'currency', event.target.value)} name="currency" className={fieldClass} required pattern="[A-Za-z]{3}" maxLength={3} placeholder="KES" />
             </FormField>
-            <FormField label="Scope and terms" hint="Describe what is included and any payment or delivery terms.">
-              <Textarea id="service-quote-terms" value={draft.field(request.id)[0]?.terms ?? ''} onChange={event => editDraft(request.id, 'terms', event.target.value)} name="terms" className={fieldClass} required minLength={10} maxLength={2000} rows={4} />
+            <FormField label="Scope and terms" hint="Describe what is included and any payment or delivery terms in 10 to 2,000 characters.">
+              <Textarea id="service-quote-terms" disabled={busy} value={draft.field(request.id)[0]?.terms ?? ''} onChange={event => editDraft(request.id, 'terms', event.target.value)} name="terms" className={fieldClass} required minLength={10} maxLength={2000} rows={4} />
             </FormField>
             <div className="flex flex-wrap justify-end gap-2">
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => setSelected(undefined)}>Cancel</Button>
-              <Button type="submit" size="sm" loading={busy}>{busy ? 'Sending…' : 'Send quote'}</Button>
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => closeResponse(request.id)}>Cancel</Button>
+              <Button type="submit" size="sm" loading={busy}>Send quote</Button>
             </div>
           </ValidatedForm>
-        ) : <Button size="sm" disabled={busy} data-magnetic="" onClick={() => setSelected(request.id)}>Respond with quote</Button>
+        ) : <Button id={'provider-quote-response-' + request.id} size="sm" disabled={busy} data-magnetic=""
+          onClick={() => openResponse(request.id)}>Respond with quote</Button>
       )} />
     </SurfaceCard>
   );
@@ -566,7 +580,7 @@ export function AdminServiceMarketplace() {
           {notice}
           <ValidatedForm key={editing?.id ?? 'new'} onSubmit={(event) => void saveListing(event)} className="max-w-xl space-y-4">
             <FormField label="Service title">
-              <Input id="service-listing-title" name="title" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.title} />
+              <Input id="service-listing-title" data-create={editing ? undefined : ""} name="title" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.title} />
             </FormField>
             <FormField label="Provider name">
               <Input id="service-listing-provider" name="providerName" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.providerName} />

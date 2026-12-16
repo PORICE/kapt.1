@@ -283,7 +283,7 @@ export function fieldControlProps(
   options: { hint?: string; error?: string } = {}
 ) {
   const describedBy = [
-    options.hint ? `${id}-hint` : null,
+    options.hint && !options.error ? `${id}-hint` : null,
     options.error ? `${id}-error` : null,
   ].filter(Boolean);
   return {

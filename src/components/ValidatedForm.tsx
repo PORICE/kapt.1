@@ -26,6 +26,27 @@ function problem(field:Control): Issue | undefined {
   return message ? {label,message} : undefined
 }
 
+export function FormErrorSummary({ errors }: { errors: Issues }) {
+  const entries = Object.entries(errors);
+  if (entries.length === 0) return null;
+
+  return (
+    <div role="alert" className="col-span-full rounded-xl bg-danger-soft p-4 text-sm text-foreground">
+      <p className="font-medium">Check the following fields</p>
+      <ul>
+        {entries.map(([id, issue]) => (
+          <li key={id}>
+            <button type="button" className="min-h-11 text-left underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+              onClick={() => document.getElementById(id)?.focus()}>
+              {issue.label} — {issue.message}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function ValidatedForm({children,onSubmit,...props}:React.ComponentProps<'form'>) {
   const pointerSubmit=React.useRef(false)
   const [errors,setErrors]=useState<Issues>({})
@@ -76,13 +97,7 @@ export function ValidatedForm({children,onSubmit,...props}:React.ComponentProps<
         requestAnimationFrame(()=>target.focus())
       }else onSubmit?.(event)
     }}>
-      {submitted && Object.keys(errors).length>0 && <div role="alert" className="col-span-full rounded-xl bg-danger-soft p-4 text-sm text-foreground">
-        <p className="font-medium">Check the following fields</p>
-        <ul>{Object.entries(errors).map(([id,issue])=><li key={id}>
-          <button type="button" className="min-h-11 text-left underline underline-offset-4"
-            onClick={()=>document.getElementById(id)?.focus()}>{issue.label} — {issue.message}</button>
-        </li>)}</ul>
-      </div>}
+      {submitted && <FormErrorSummary errors={errors} />}
       {children}
     </form>
   </Errors.Provider>

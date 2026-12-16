@@ -1291,7 +1291,7 @@ export function ExhibitorPlanWorkspace({
 
             <ValidatedForm onSubmit={handleCreateExpense} className="grid grid-cols-1 max-w-2xl gap-4">
               <FormField label="Expense description">
-                <Input id="expense-title"
+                <Input id="expense-title" data-create=""
                 required
                 minLength={2}
                 value={expTitle}
@@ -1418,7 +1418,7 @@ export function ExhibitorPlanWorkspace({
                     Full name
                   </label>
                   <Input
-                    id="tm-name"
+                    id="tm-name" data-create=""
                     required
                     minLength={2}
                     value={memberName}
@@ -1581,7 +1581,7 @@ export function ExhibitorPlanWorkspace({
                     Document title
                   </label>
                   <Input
-                    id="doc-title"
+                    id="doc-title" data-create=""
                     required
                     minLength={2}
                     value={docTitle}

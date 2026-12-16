@@ -12,7 +12,7 @@ import { MovingRow } from '@/components/motion/MovingRow'
 import { CountUp } from '@/components/motion/CountUp'
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
-import { notify } from '../design-system/components/Feedback';
+import { notify, useToast } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import { LockKeyhole } from 'lucide-react';
 import { EmptyState } from '../design-system/components/Primitives';
@@ -72,6 +72,7 @@ export function PartnerDashboardPanel({
   refreshNonce?: number;
 }) {
   const { user, profile, isSuperAdmin } = useAuth();
+  const toast = useToast();
   const [myPartners, setMyPartners] = useState<PartnerProfile[]>([]);
   const [briefs, setBriefs] = useState<StandBrief[]>([]);
   const [quotations, setQuotations] = useState<Quotation[]>([]);
@@ -82,7 +83,20 @@ export function PartnerDashboardPanel({
 
   // Selected brief to quote
   const [selectedBrief, setSelectedBrief] = useState<StandBrief | null>(null);
-  const standDraft = useDraft('offer.'+user?.uid+'.'+selectedBrief?.id, {quoteAmount:'5400',quoteDays:'14',quoteScope:'Custom structural framing, tension fabric graphics, lighting rig, installation and teardown.'})
+  const quotationOpener = React.useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (selectedBrief && activeTab === 'enquiries' && !loading) document.getElementById('q-amt')?.focus();
+  }, [selectedBrief, activeTab, loading]);
+  const activePartner = myPartners[0];
+  const existingQuotation = selectedBrief && activePartner
+    ? quotations.find((quote) => quote.briefId === selectedBrief.id && quote.partnerId === activePartner.id)
+    : undefined;
+  const [savingQuotation, setSavingQuotation] = useState(false);
+  const standDraft = useDraft('offer.' + user?.uid + '.' + selectedBrief?.id, {
+    quoteAmount: existingQuotation ? String(existingQuotation.amount) : '5400',
+    quoteDays: existingQuotation ? String(existingQuotation.deliveryDays) : '14',
+    quoteScope: existingQuotation?.scopeSummary ?? 'Custom structural framing, tension fabric graphics, lighting rig, installation and teardown.',
+  });
   const [quoteAmount, setQuoteAmount] = standDraft.field('quoteAmount');
   const [quoteDays, setQuoteDays] = standDraft.field('quoteDays');
   const [quoteScope, setQuoteScope] = standDraft.field('quoteScope');
@@ -216,23 +230,35 @@ export function PartnerDashboardPanel({
     );
   }
 
-  const activePartner = myPartners[0];
   const isVerifiedPartner =
     Boolean(activePartner?.verified) ||
     profile?.verificationStatus === 'verified' ||
     isSuperAdmin ||
     isDemoMode;
 
+  const openQuotation = (brief: StandBrief, trigger: HTMLButtonElement) => {
+    quotationOpener.current = trigger;
+    setSelectedBrief(brief);
+    if (activeTab !== 'enquiries') onTabChange('enquiries');
+  };
+
+  const closeQuotation = () => {
+    const briefId = selectedBrief?.id;
+    setSelectedBrief(null);
+    requestAnimationFrame(() => {
+      const opener = quotationOpener.current;
+      const target = opener?.isConnected ? opener : document.getElementById('quote-brief-' + briefId);
+      target?.focus();
+    });
+  };
+
   const handleSubmitQuote = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedBrief || !activePartner) return;
-    setBusyId(selectedBrief.id);
+    if (!selectedBrief || !activePartner || savingQuotation) return;
+    setSavingQuotation(true);
     try {
-      const existing = quotations.find(
-        (q) => q.briefId === selectedBrief.id && q.partnerId === activePartner.id
-      );
       await submitOrReviseQuotation({
-        existingQuotationId: existing?.id,
+        existingQuotationId: existingQuotation?.id,
         brief: selectedBrief,
         partner: activePartner,
         partnerUid: user.uid,
@@ -240,13 +266,14 @@ export function PartnerDashboardPanel({
         scopeSummary: quoteScope,
         deliveryDays: Number(quoteDays) || 14,
       });
-      standDraft.clear()
-      setSelectedBrief(null);
+      standDraft.clear();
+      toast.success(existingQuotation ? 'Quotation revised' : 'Quotation submitted', { duration: 3000 });
       await loadData();
+      closeQuotation();
     } catch (err) {
       notify.error(getErrorMessage(err));
     } finally {
-      setBusyId(null);
+      setSavingQuotation(false);
     }
   };
 
@@ -418,11 +445,8 @@ export function PartnerDashboardPanel({
                         <Button
                           variant="primary"
                           size="sm"
-                          disabled={!activePartner || !isVerifiedPartner}
-                          onClick={() => {
-                            setSelectedBrief(b);
-                            onTabChange('enquiries');
-                          }}
+                          disabled={!activePartner || !isVerifiedPartner || savingQuotation}
+                          onClick={(event) => openQuotation(b, event.currentTarget)}
                         >
                           Quote brief
                         </Button>
@@ -452,23 +476,23 @@ export function PartnerDashboardPanel({
           {selectedBrief && (
             <SurfaceCard>
               <CardHeader
-                title={`Quote for ${selectedBrief.companyName}`}
+                title={`${existingQuotation ? 'Revise quotation' : 'Quote'} for ${selectedBrief.companyName}`}
                 subtitle={`${selectedBrief.exhibitionName} · ${selectedBrief.standDimensions} · Target ${selectedBrief.budgetRange}`}
                 action={
-                  <Button variant="ghost" size="sm" onClick={() => setSelectedBrief(null)}>
+                  <Button variant="ghost" size="sm" onClick={closeQuotation} disabled={savingQuotation}>
                     Close
                   </Button>
                 }
               />
-              <ValidatedForm data-reveal="" onSubmit={handleSubmitQuote} className="max-w-2xl space-y-4">
+              <ValidatedForm key={selectedBrief.id} data-reveal="" onSubmit={handleSubmitQuote} className="max-w-2xl space-y-4">
                 {standDraft.notice()}
                 <div className="grid grid-cols-1 gap-4">
-                  <FormField label="Contract amount (USD)" hint="Minimum USD 100. Use increments of USD 10.">
+                  <FormField label="Contract amount (USD)" hint="Enter a whole USD amount from 100 to 5,000,000.">
                     <AmountInput
-                      id="q-amt"
+                      id="q-amt" disabled={savingQuotation}
                       type="number"
                       min={100} max={5000000}
-                      step={10}
+                      step={1}
                       required
                       value={quoteAmount}
                       onChange={(e) => setQuoteAmount(e.target.value)}
@@ -477,7 +501,7 @@ export function PartnerDashboardPanel({
                   </FormField>
                   <FormField label="Turnaround (days)" hint="Enter 1 to 365 days.">
                     <Input
-                      id="q-days"
+                      id="q-days" disabled={savingQuotation}
                       type="number"
                       min={1}
                       max={365}
@@ -488,10 +512,11 @@ export function PartnerDashboardPanel({
                     />
                   </FormField>
                 </div>
-                <FormField label="Deliverables & scope summary">
+                <FormField label="Deliverables & scope summary" hint="Describe what the quotation includes in up to 300 characters.">
                   <Textarea
-                    id="q-scope"
+                    id="q-scope" disabled={savingQuotation}
                     rows={3}
+                    maxLength={300}
                     required
                     value={quoteScope}
                     onChange={(e) => setQuoteScope(e.target.value)}
@@ -505,18 +530,18 @@ export function PartnerDashboardPanel({
                       {formatMoney(Math.round((Number(quoteAmount) || 0) * 0.9))}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Button variant="secondary" size="sm" onClick={() => setSelectedBrief(null)}>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <Button variant="secondary" size="sm" onClick={closeQuotation} disabled={savingQuotation}>
                       Cancel
                     </Button>
                     <Button
                       type="submit"
                       variant="primary"
                       size="sm"
-                      disabled={busyId === selectedBrief.id}
+                      loading={savingQuotation}
                     >
                       <Send className="w-3.5 h-3.5" />
-                      {busyId === selectedBrief.id ? 'Submitting...' : 'Submit quotation'}
+                      {existingQuotation ? 'Save revision' : 'Submit quotation'}
                     </Button>
                   </div>
                 </div>
@@ -574,12 +599,14 @@ export function PartnerDashboardPanel({
                         <Button
                           variant={existingQuote ? 'secondary' : 'primary'}
                           size="sm"
-                          disabled={!activePartner || !isVerifiedPartner}
-                          onClick={() => setSelectedBrief(isSelected ? null : b)}
+                          disabled={!activePartner || !isVerifiedPartner || savingQuotation}
+                          id={'quote-brief-' + b.id}
+                          aria-expanded={isSelected}
+                          onClick={(event) => isSelected ? closeQuotation() : openQuotation(b, event.currentTarget)}
                           className="shrink-0"
                         >
                           <Hammer className="w-3.5 h-3.5" />
-                          {isSelected ? 'Editing' : existingQuote ? 'Revise quote' : 'Quote brief'}
+                          {isSelected ? 'Close quote editor' : existingQuote ? 'Revise quote' : 'Quote brief'}
                         </Button>
                       </div>
                     </MovingRow>
@@ -654,10 +681,8 @@ export function PartnerDashboardPanel({
                               <Button
                                 variant="secondary"
                                 size="sm"
-                                onClick={() => {
-                                  setSelectedBrief(matchedBrief);
-                                  onTabChange('enquiries');
-                                }}
+                                disabled={savingQuotation}
+                                onClick={(event) => openQuotation(matchedBrief, event.currentTarget)}
                               >
                                 Revise
                               </Button>

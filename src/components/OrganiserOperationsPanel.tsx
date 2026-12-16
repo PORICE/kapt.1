@@ -310,16 +310,20 @@ export function OrganiserOperationsPanel({
     };
   }, 2, canExportTab);
 
-  const parsedCsvRows = useMemo(() => {
-    return csvText
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line && !line.toLowerCase().startsWith('companyname'))
-      .map((line) => {
-        const [comp = '', cName = '', cEmail = '', stand = ''] = line.split(',').map((s) => s.trim());
-        return { companyName: comp, contactName: cName, contactEmail: cEmail, standNumber: stand };
-      })
-      .filter((r) => r.companyName.length >= 2 && r.contactEmail.includes('@'));
+  const { rows: parsedCsvRows, skippedLines } = useMemo(() => {
+    const rows: { companyName: string; contactName: string; contactEmail: string; standNumber: string }[] = [];
+    const skippedLines: number[] = [];
+    csvText.split('\n').forEach((rawLine, index) => {
+      const line = rawLine.trim();
+      if (!line || line.toLowerCase().startsWith('companyname')) return;
+      const [companyName = '', contactName = '', contactEmail = '', standNumber = ''] = line.split(',').map((cell) => cell.trim());
+      if (companyName.length < 2 || !contactEmail.includes('@')) {
+        skippedLines.push(index + 1);
+        return;
+      }
+      rows.push({ companyName, contactName, contactEmail, standNumber });
+    });
+    return { rows, skippedLines };
   }, [csvText]);
 
   if (!user) return null;
@@ -513,7 +517,7 @@ export function OrganiserOperationsPanel({
     <div className="space-y-6">
       <DashboardHeader title={tabHeading} purpose={pagePurpose.organiser[activeTab]} context={orgName} selection={selectedEx?.name}>
         {activeTab === 'exhibitions' && (
-          <Button variant="primary" size="sm" onClick={onNewExhibition}><Plus />New exhibition</Button>
+          <Button variant="primary" size="sm" data-create="" onClick={onNewExhibition}><Plus />New exhibition</Button>
         )}
         {activeTab === 'invitations' && invitations.length > 0 && (
           <Button variant={showInvitePanel ? 'secondary' : 'primary'} data-create="" size="sm" aria-expanded={showInvitePanel}
@@ -947,9 +951,6 @@ export function OrganiserOperationsPanel({
 
                 {showCsvBox ? (
                   <div className="space-y-4">
-                    <div className="text-sm text-muted-foreground">
-                      Format: <code className="font-mono text-foreground">companyName,contactName,contactEmail,standNumber</code>
-                    </div>
                     <input
                       type="file"
                       accept=".csv,text/csv"
@@ -957,13 +958,28 @@ export function OrganiserOperationsPanel({
                       aria-label="Upload exhibitor CSV"
                       className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-md file:border file:border-border file:bg-card file:text-sm file:font-medium file:text-foreground"
                     />
-                    <Textarea
-                      rows={4}
-                      value={csvText}
-                      onChange={(e) => setCsvText(e.target.value)}
-                      placeholder={'Company Name,Contact Name,contact@example.com,Stand\nExample Company,Example Person,example@example.com,C01'}
-                      className="w-full p-4 rounded-lg border border-border bg-background font-mono text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
-                    />
+                    <div className="space-y-2">
+                      <label htmlFor="inv-csv" className="block text-sm font-medium text-foreground">Paste invitation CSV</label>
+                      <Textarea
+                        id="inv-csv" data-create="" aria-describedby={skippedLines.length > 0 ? 'inv-csv-help inv-csv-skipped' : 'inv-csv-help'}
+                        rows={4}
+                        value={csvText}
+                        onChange={(e) => setCsvText(e.target.value)}
+                        placeholder={'Company Name,Contact Name,contact@example.com,Stand\nExample Company,Example Person,example@example.com,C01'}
+                        className="w-full p-4 rounded-lg border border-border bg-background font-mono text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+                      />
+                      <p id="inv-csv-help" className="text-sm text-muted-foreground">
+                        Enter one exhibitor per line in the order <code className="break-all font-mono text-foreground">companyName,contactName,contactEmail,standNumber</code>.
+                        Leave the stand number blank if unassigned. Record up to 25 invitations at a time.
+                      </p>
+                      {skippedLines.length > 0 && (
+                        <p id="inv-csv-skipped" className="text-sm text-danger">
+                          Skipped {skippedLines.length === 1 ? 'line' : 'lines'} {skippedLines.slice(0, 5).join(', ')}
+                          {skippedLines.length > 5 && ` and ${formatPlural(skippedLines.length - 5, 'more line')}`}.
+                          Use a company name of at least 2 characters and an email address containing @.
+                        </p>
+                      )}
+                    </div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm text-muted-foreground tabular-nums">
                         {formatPlural(parsedCsvRows.length, 'valid row')} detected {parsedCsvRows.length > 25 && '· Split into groups of 25 or fewer.'}
@@ -986,7 +1002,7 @@ export function OrganiserOperationsPanel({
                     <div className="grid grid-cols-1 gap-4">
                       <FormField label="Exhibiting company">
                         <Input
-                          id="inv-comp"
+                          id="inv-comp" data-create=""
                           required
                           minLength={2}
                           value={companyName}
@@ -1124,7 +1140,7 @@ export function OrganiserOperationsPanel({
                       Number of 50-licence batches
                     </label>
                     <Input
-                      id="batch-qty"
+                      id="batch-qty" data-create=""
                       type="number"
                       min={1}
                       max={20}
@@ -1388,7 +1404,7 @@ export function OrganiserOperationsPanel({
                 {announcementDraft.notice()}
                 <FormField label="Headline">
                   <Input
-                    id="ann-title"
+                    id="ann-title" data-create=""
                     required
                     minLength={2}
                     value={annTitle}

@@ -7,6 +7,17 @@ import { exportViewAsCsv, exportViewAsPdf, getCurrentViewExport } from '../utils
 
 type Choice = {label:string; run:()=>void}
 const sources = new Set<()=>Choice[]>()
+const createFieldSelector = 'input,textarea,select'
+
+function findCreateControl(fieldsOnly = false) {
+  const candidates = document.querySelectorAll<HTMLElement>('main [data-create]:not(:disabled):not([aria-expanded=true])')
+  return Array.from(candidates).find(candidate =>
+    (!fieldsOnly || candidate.matches(createFieldSelector)) &&
+    !candidate.closest('[inert], [hidden], [aria-hidden=true], [aria-disabled=true]') &&
+    !candidate.matches('[readonly]') &&
+    candidate.checkVisibility({ visibilityProperty: true })
+  )
+}
 
 // Only the mounted dashboard contributes records. Read on open rather than caching results.
 export function useSearchSource(source:()=>Choice[]) {
@@ -55,17 +66,20 @@ export function WorkspaceSearch({items,help,expanded}:{expanded?:boolean;items:{
       if(letter==='/'){event.preventDefault();setOpen(true)}
       if(letter==='?'){event.preventDefault();setGuide(true)}
       if(letter==='n'){
-        const candidates = document.querySelectorAll<HTMLElement>('main [data-create]:not(:disabled):not([aria-expanded=true])')
-        const control = Array.from(candidates).find(candidate =>
-          !candidate.closest('[inert], [hidden], [aria-hidden=true], [aria-disabled=true]') &&
-          !candidate.matches('[readonly]') &&
-          candidate.checkVisibility({ visibilityProperty: true })
-        )
-        if(control){
-          event.preventDefault()
-          if(control.matches('input,textarea')) control.focus()
-          else control.click()
+        const control = findCreateControl()
+        if(!control) return
+        event.preventDefault()
+        if(control.matches(createFieldSelector)){
+          control.focus()
+          return
         }
+        const previousFocus = document.activeElement
+        control.click()
+        requestAnimationFrame(()=>{
+          if(document.activeElement === previousFocus || document.activeElement === document.body){
+            findCreateControl(true)?.focus()
+          }
+        })
       }
     }
     document.addEventListener('keydown',key)

@@ -1850,7 +1850,7 @@ export function SuperAdminPage({
                   </div>
                   <div className="grid grid-cols-1 max-w-2xl gap-4">
               <FormField label="Equipment name">
-                <Input id="sku-name"
+                <Input id="sku-name" data-create=""
                 required
                 value={skuName}
                 onChange={(e) => setSkuName(e.target.value)}

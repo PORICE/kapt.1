@@ -728,7 +728,7 @@ export function ExhibitorConnectPanel({
                 <h3 className="text-sm font-semibold text-foreground">Schedule internal appointment</h3>
                 {bookingError && <p role="alert" className="rounded-lg bg-danger-soft p-4 text-sm text-danger">{bookingError}</p>}
                 <FormField label="Meeting date">
-                  <select id="connect-meeting-date" required value={manDate} onChange={event => setManDate(event.target.value)}
+                  <select id="connect-meeting-date" data-create="" required value={manDate} onChange={event => setManDate(event.target.value)}
                     className="min-h-11 w-full rounded-lg border border-border bg-card px-4 text-sm">
                     {profile.availableDates.map(date => <option key={date} value={date}>{formatDate(date)}</option>)}
                   </select>

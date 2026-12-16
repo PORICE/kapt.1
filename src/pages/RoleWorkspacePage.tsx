@@ -35,7 +35,24 @@ import { formatDate, normaliseUrl, toIsoDate } from '../utils/format';
 import { OrganiserOperationsPanel, OrganiserTab } from '../components/OrganiserOperationsPanel';
 import { ExhibitorPlanWorkspace, ExhibitorTab } from '../components/ExhibitorPlanWorkspace';
 import { PartnerDashboardPanel, PartnerTab } from '../components/PartnerDashboardPanel';
+import { FormErrorSummary } from '../components/ValidatedForm';
 import { SupportCenterPanel } from '../components/SupportCenterPanel';
+
+const startDateHint = 'Choose today or a future date.';
+const exhibitorCountHint = 'Enter a whole number from 1 to 50,000. Use an estimate if the final count is unknown.';
+const websiteHint = 'Use the public exhibition website, such as https://exhibition.com.';
+
+const createFormFields = [
+  { key: 'eventName', id: 'ev-name', label: 'Exhibition name' },
+  { key: 'industry', id: 'ev-industry', label: 'Industry' },
+  { key: 'startDate', id: 'ev-start', label: 'Start date' },
+  { key: 'endDate', id: 'ev-end', label: 'End date' },
+  { key: 'country', id: 'ev-country', label: 'Country' },
+  { key: 'city', id: 'ev-city', label: 'City' },
+  { key: 'venue', id: 'ev-venue', label: 'Venue' },
+  { key: 'expectedExhibitors', id: 'ev-expected', label: 'Expected exhibitors' },
+  { key: 'website', id: 'ev-web', label: 'Official website' },
+];
 
 export function RoleWorkspacePage({
   supportOpen, supportTicket, onOpenTicket,
@@ -162,9 +179,11 @@ export function RoleWorkspacePage({
     if (!endDate) errs.endDate = 'Choose an end date.';
     if (startDate && startDate < todayIso()) errs.startDate = 'Start date can’t be in the past.';
     if (startDate && endDate && endDate < startDate) errs.endDate = 'End date must be on or after the start date.';
-    if (website.trim() && !normaliseUrl(website)) errs.website = 'Enter a valid website URL.';
+    if (website.trim() && !normaliseUrl(website)) errs.website = 'Enter a website address such as https://exhibition.com.';
     const expected = Number(expectedExhibitors);
-    if (!Number.isFinite(expected) || expected < 1) errs.expectedExhibitors = 'Enter at least 1 exhibitor.';
+    if (!Number.isInteger(expected) || expected < 1 || expected > 50000) {
+      errs.expectedExhibitors = 'Enter a whole number from 1 to 50,000.';
+    }
     return errs;
   };
 
@@ -326,7 +345,11 @@ export function RoleWorkspacePage({
     if (!user) return;
     const errs = validateCreateEvent();
     setCreateErrors(errs);
-    if (Object.keys(errs).length > 0) return;
+    const firstInvalid = createFormFields.find(({key}) => errs[key]);
+    if (firstInvalid) {
+      requestAnimationFrame(() => document.getElementById(firstInvalid.id)?.focus());
+      return;
+    }
     setSubmitting(true);
     try {
       await createExhibition({
@@ -499,24 +522,20 @@ export function RoleWorkspacePage({
               </Button>
             }
           />
-          <form onSubmit={handleCreateEvent} className="space-y-4" noValidate>
-            {Object.keys(createErrors).length > 0 && (
-              <div
-                role="alert"
-                className="p-4 rounded-lg bg-danger-soft border border-danger-soft text-sm text-danger"
-              >
-                Please fix the highlighted fields below.
-              </div>
-            )}
+          <form onSubmit={handleCreateEvent} className="max-w-2xl space-y-4" noValidate>
+            <FormErrorSummary errors={Object.fromEntries(
+              createFormFields.filter(({key}) => createErrors[key])
+                .map(({key, id, label}) => [id, { label, message: createErrors[key] }])
+            )} />
 
             <fieldset>
               <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-4">
                 Event
               </legend>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Field id="ev-name" label="Exhibition name" required error={createErrors.eventName} className="sm:col-span-2">
+              <div className="space-y-4">
+                <Field id="ev-name" label="Exhibition name" required error={createErrors.eventName}>
                   <Input
-                    id="ev-name"
+                    id="ev-name" data-create="" required
                     value={eventName}
                     onChange={(e) => setEventName(e.target.value)}
                     placeholder="e.g. East Africa Manufacturing Expo"
@@ -527,7 +546,7 @@ export function RoleWorkspacePage({
 
                 <Field id="ev-industry" label="Industry" required error={createErrors.industry}>
                   <Input
-                    id="ev-industry"
+                    id="ev-industry" required
                     value={industry}
                     onChange={(e) => setIndustry(e.target.value)}
                     className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
@@ -535,19 +554,17 @@ export function RoleWorkspacePage({
                   />
                 </Field>
 
-                <div className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-2">
-                  <Field id="ev-start" label="Start date" required error={createErrors.startDate}>
-                    <DateField id="ev-start" label="start date" value={startDate} onValueChange={setStartDate}
-                      {...fieldControlProps('ev-start', { error: createErrors.startDate })}
-                    />
-                  </Field>
+                <Field id="ev-start" label="Start date" required hint={startDateHint} error={createErrors.startDate}>
+                  <DateField id="ev-start" required label="start date" value={startDate} onValueChange={setStartDate}
+                    {...fieldControlProps('ev-start', { hint: startDateHint, error: createErrors.startDate })}
+                  />
+                </Field>
 
-                  <Field id="ev-end" label="End date" required error={createErrors.endDate}>
-                    <DateField id="ev-end" label="end date" value={endDate} onValueChange={setEndDate}
-                      {...fieldControlProps('ev-end', { error: createErrors.endDate })}
-                    />
-                  </Field>
-                </div>
+                <Field id="ev-end" label="End date" required error={createErrors.endDate}>
+                  <DateField id="ev-end" required label="end date" value={endDate} onValueChange={setEndDate}
+                    {...fieldControlProps('ev-end', { error: createErrors.endDate })}
+                  />
+                </Field>
               </div>
             </fieldset>
 
@@ -555,10 +572,10 @@ export function RoleWorkspacePage({
               <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-4">
                 Venue
               </legend>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-4">
                 <Field id="ev-country" label="Country" required error={createErrors.country}>
                   <Input
-                    id="ev-country"
+                    id="ev-country" required
                     value={country}
                     onChange={(e) => {setCountry(e.target.value);setZoneOverride('')}}
                     className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
@@ -568,7 +585,7 @@ export function RoleWorkspacePage({
 
                 <Field id="ev-city" label="City" required error={createErrors.city}>
                   <Input
-                    id="ev-city"
+                    id="ev-city" required
                     value={city}
                     onChange={(e) => {setCity(e.target.value);setZoneOverride('')}}
                     className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
@@ -585,7 +602,7 @@ export function RoleWorkspacePage({
                 </Field>
                 <Field id="ev-venue" label="Venue" required error={createErrors.venue}>
                   <Input
-                    id="ev-venue"
+                    id="ev-venue" required
                     value={venue}
                     onChange={(e) => setVenue(e.target.value)}
                     placeholder="Convention Centre"
@@ -600,17 +617,17 @@ export function RoleWorkspacePage({
               <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-4">
                 Commercials
               </legend>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Field id="ev-expected" label="Expected exhibitors" required error={createErrors.expectedExhibitors}>
+              <div className="space-y-4">
+                <Field id="ev-expected" label="Expected exhibitors" required hint={exhibitorCountHint} error={createErrors.expectedExhibitors}>
                   <Input
-                    id="ev-expected"
+                    id="ev-expected" required
                     type="number"
                     min={1}
                     max={50000}
                     value={expectedExhibitors}
                     onChange={(e) => setExpectedExhibitors(e.target.value)}
                     className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm tabular-nums focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
-                    {...fieldControlProps('ev-expected', { error: createErrors.expectedExhibitors })}
+                    {...fieldControlProps('ev-expected', { hint: exhibitorCountHint, error: createErrors.expectedExhibitors })}
                   />
                 </Field>
 
@@ -627,29 +644,27 @@ export function RoleWorkspacePage({
                   </div>
                 </Field>
 
-                <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Field id="ev-web" label="Official website (optional)" error={createErrors.website}>
-                    <Input
-                      id="ev-web"
-                      type="url"
-                      value={website}
-                      onChange={(e) => setWebsite(e.target.value)}
-                      placeholder="https://exhibition.com"
-                      className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
-                      {...fieldControlProps('ev-web', { error: createErrors.website })}
-                    />
-                  </Field>
+                <Field id="ev-web" label="Official website (optional)" hint={websiteHint} error={createErrors.website}>
+                  <Input
+                    id="ev-web"
+                    type="url"
+                    value={website}
+                    onChange={(e) => setWebsite(e.target.value)}
+                    placeholder="https://exhibition.com"
+                    className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+                    {...fieldControlProps('ev-web', { hint: websiteHint, error: createErrors.website })}
+                  />
+                </Field>
 
-                  <Field id="ev-desc" label="Summary (optional)">
-                    <Input
-                      id="ev-desc"
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      placeholder="Brief overview for discovering exhibitors"
-                      className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
-                    />
-                  </Field>
-                </div>
+                <Field id="ev-desc" label="Summary (optional)">
+                  <Input
+                    id="ev-desc"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Brief overview for discovering exhibitors"
+                    className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+                  />
+                </Field>
               </div>
             </fieldset>
 

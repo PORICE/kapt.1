@@ -520,7 +520,7 @@ export function ExhibitorLeadsPanel({
             }} className="pt-4 border-t border-secondary max-w-2xl grid grid-cols-1 gap-4">
             {leadDraft.notice()}
             <FormField label="Full name">
-              <Input id="manual-lead-1" autoComplete="name" maxLength={100}
+              <Input id="manual-lead-1" data-create="" autoComplete="name" maxLength={100}
               required
               minLength={2}
               value={manName}
