@@ -4,6 +4,8 @@
 
 1,163 individually tracked changes, behavioural checks and measures. The source is *KAPT Developer Handoff Super Page Instructions*, sections 3–8 and 11–13. The 17 extensions in §13 appear under their existing pages. Proposed additions retain the original numbers and priorities. A proposal may be a tab or drawer within a page.
 
+For the full process and a worked example, see the [improvement implementation guide](IMPLEMENTATION-WORKFLOW.md).
+
 ## How to maintain this list
 
 - Keep the ID stable. Append new items within their page without renumbering earlier entries.

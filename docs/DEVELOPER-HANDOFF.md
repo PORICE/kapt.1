@@ -4,6 +4,8 @@ KAPT manages exhibitions from publication through post-event reporting. An organ
 
 **35 dashboard pages** across four roles. This inventory follows the navigation arrays in [App.tsx](../src/App.tsx) at commit `b25999f`. It counts each sidebar destination once. Tabs, drawers, public screens and detail views are listed separately below.
 
+For the process used to implement improvements, update the tracker, and produce localhost comparisons, see the [improvement implementation guide](IMPLEMENTATION-WORKFLOW.md).
+
 ## Follow one exhibition through the system
 
 1. An organiser creates an exhibition, configures its public information and branding, orders licences and invites exhibitors. Admin staff review verification and billing.
