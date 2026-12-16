@@ -191,3 +191,32 @@ export function CalendarPopoverSkeleton({ label = 'Loading calendar…' }: { lab
     </div>
   );
 }
+
+export function TableSkeleton({ label, columns = 4 }: { label: string; columns?: 4 | 5 }) {
+  const columnClass = columns === 5 ? 'md:grid-cols-5' : 'md:grid-cols-4';
+  const cells = Array.from({ length: columns }, (_, index) => index);
+  return (
+    <div role="status" aria-label={label} data-loading-layout="table">
+      <span className="sr-only">{label}</span>
+      <div aria-hidden="true" className="space-y-4">
+        <div className="flex flex-wrap gap-2">
+          <Skeleton className="h-11 min-w-40 flex-1" />
+          <Skeleton className="h-11 w-32" />
+          <Skeleton className="h-11 w-24" />
+        </div>
+        <div className="divide-y divide-border rounded-xl border border-border">
+          <div className={'hidden gap-4 bg-muted/30 px-4 py-2 md:grid ' + columnClass}>
+            {cells.map(column => <Skeleton key={column} className="h-4 w-3/4" />)}
+          </div>
+          {[0, 1, 2].map(row => (
+            <div key={row} className={'grid grid-cols-2 items-center gap-4 px-4 py-4 ' + columnClass}>
+              {cells.map(column => (
+                <Skeleton key={column} className={column === columns - 1 ? 'h-9 w-24 max-w-full justify-self-end' : 'h-4 w-3/4'} />
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 # KAPT improvement tracker
 
-[Stand brief](http://localhost:3000/build/stand-brief-standards/index.html#0/light) · [Role preview audit](http://localhost:3000/build/role-preview-audit/index.html#0/light) · [Onboarding details](http://localhost:3000/build/onboarding-standards/index.html#0/light) · [Dashboard export audit](http://localhost:3000/build/dashboard-export-audit/index.html#0/light) · [Report export audit](http://localhost:3000/build/report-audit/index.html#0/light) · [Checklist audit](http://localhost:3000/build/checklist-audit/index.html#0/light) · [Marketplace audit](http://localhost:3000/build/listing-audit/index.html#0/light) · [Admin verification and Undo](http://localhost:3000/build/admin-undo/index.html#0/light) · [Unsaved notes](http://localhost:3000/build/notes-navigation/index.html#0/mobile) · [Connect appointments](http://localhost:3000/build/connect-standards/index.html#0/mobile) · [Marketplace loading and empty states](http://localhost:3000/build/marketplace-feed/index.html#0/mobile) · [Marketplace forms](http://localhost:3000/build/marketplace-forms/index.html#0/light) · [Quote search, withdrawal and listing shortcut](http://localhost:3000/build/quote-search/index.html#0/mobile) · [Search, access and messages](http://localhost:3000/build/inbox/index.html#0/mobile) · [Checklist, notes and leads](http://localhost:3000/build/checklist/index.html#0/mobile) · [Amounts and forms](http://localhost:3000/build/money/index.html#0/light) · [Forms, search and mobile comparisons](http://localhost:3000/build/standards/index.html#2/light) · [Table comparisons](http://localhost:3000/build/tables/index.html#1/light) · [Before and after](http://localhost:3000/build/shared/index.html#12/light) · [Search and filter on localhost](http://localhost:3000/docs/improvements.html) · [Developer handoff](DEVELOPER-HANDOFF.md) · [Live app](http://localhost:3000/)
+[Partner export scope](http://localhost:3000/build/partner-export-scope/index.html#0/light) · [Loading and empty states](http://localhost:3000/build/loading-standards/index.html#0/light) · [Invitation reminders](http://localhost:3000/build/invitation-reminders/index.html#0/mobile) · [Expense actions and audit](http://localhost:3000/build/expense-audit/index.html#0/mobile) · [Stand brief](http://localhost:3000/build/stand-brief-standards/index.html#0/light) · [Role preview audit](http://localhost:3000/build/role-preview-audit/index.html#0/light) · [Onboarding details](http://localhost:3000/build/onboarding-standards/index.html#0/light) · [Dashboard export audit](http://localhost:3000/build/dashboard-export-audit/index.html#0/light) · [Report export audit](http://localhost:3000/build/report-audit/index.html#0/light) · [Checklist audit](http://localhost:3000/build/checklist-audit/index.html#0/light) · [Marketplace audit](http://localhost:3000/build/listing-audit/index.html#0/light) · [Admin verification and Undo](http://localhost:3000/build/admin-undo/index.html#0/light) · [Unsaved notes](http://localhost:3000/build/notes-navigation/index.html#0/mobile) · [Connect appointments](http://localhost:3000/build/connect-standards/index.html#0/mobile) · [Marketplace loading and empty states](http://localhost:3000/build/marketplace-feed/index.html#0/mobile) · [Marketplace forms](http://localhost:3000/build/marketplace-forms/index.html#0/light) · [Quote search, withdrawal and listing shortcut](http://localhost:3000/build/quote-search/index.html#0/mobile) · [Search, access and messages](http://localhost:3000/build/inbox/index.html#0/mobile) · [Checklist, notes and leads](http://localhost:3000/build/checklist/index.html#0/mobile) · [Amounts and forms](http://localhost:3000/build/money/index.html#0/light) · [Forms, search and mobile comparisons](http://localhost:3000/build/standards/index.html#2/light) · [Table comparisons](http://localhost:3000/build/tables/index.html#1/light) · [Before and after](http://localhost:3000/build/shared/index.html#12/light) · [Search and filter on localhost](http://localhost:3000/docs/improvements.html) · [Developer handoff](DEVELOPER-HANDOFF.md) · [Live app](http://localhost:3000/)
 
 1,163 individually tracked changes, behavioural checks and measures. The source is *KAPT Developer Handoff Super Page Instructions*, sections 3–8 and 11–13. The 17 extensions in §13 appear under their existing pages. Proposed additions retain the original numbers and priorities. A proposal may be a tab or drawer within a page.
 
@@ -243,6 +243,38 @@ For the full process and a worked example, see the [improvement implementation g
 | 2026-12-16 | SH08-07 | In progress. Browser checks confirm role preview start, switch and exit record the same actor and target identity, with server time, source control and the two preview modes. |
 | 2026-12-16 | SH07-10 | In progress. Browser checks confirm N focuses an open stand brief and reopens a closed brief with its draft intact. Close returns keyboard focus to Create stand brief. |
 | 2026-12-16 | SH04-04 | In progress. Browser check confirms Stand builders offers one Create stand brief button when empty and closed. Checklist and Marketplace empty states already have scoped checks. |
+| 2026-12-16 | SH02-14 | In progress. Exhibitor Budget places expense removal in the labelled row menu. Existing Connect and Admin Accounts menus also use labelled triggers. |
+| 2026-12-16 | SH03-12 | In progress. Expense removal is separated from ordinary Budget controls in a destructive menu item and requires confirmation. |
+| 2026-12-16 | SH03-13 | In progress. Budget removal confirmation identifies the exact expense and includes an explicit Keep expense action. |
+| 2026-12-16 | SH08-03 | Implemented. Exhibitor expense removal now commits its audit entry and deletion together, completing the user-facing record deletion paths alongside checklist tasks. |
+| 2026-12-16 | SH08-01 | In progress. Budget expense creation writes an audit entry in the same batch. It records the actor, workspace and expense ID while excluding titles and amounts. |
+| 2026-12-16 | SH05-01 | In progress. Budget now confirms successful additions and removals with toasts and preserves the form or expense row if a write fails. |
+| 2026-12-16 | SH08-03 | Verified. Browser tests cover the two user-facing record deletion paths, checklist tasks and Budget expenses. Both require named confirmation and batch the deletion with the audit entry. A rejected batch preserves the record. Calendar slot locks are internal coordination records. |
+| 2026-12-16 | SH06-09 | In progress. tests/expense-audit.mjs verifies the Budget row actions button is at least 44px wide and high on a 375px viewport. |
+| 2026-12-16 | SH06-02 | In progress. Budget removal supports keyboard menu and dialog activation. The browser test also exercises declining removal and retrying after a failed write. |
+| 2026-12-16 | SH02-15 | In progress. The Invitations table keeps Log reminder inline for invitations awaiting acceptance. Activated and revoked rows have no reminder action. |
+| 2026-12-16 | SH06-04 | In progress. Invitations now distinguish Awaiting acceptance, Activated and Revoked in text. The number of recorded messages is shown separately. |
+| 2026-12-16 | SH05-01 | In progress. The invitation reminder toast appears after acknowledgement and explains that the reminder was recorded in KAPT. |
+| 2026-12-16 | SH08-02 | In progress. Invitation reminder count, message and audit entry commit together. The transaction reads current ownership and status before making a change. |
+| 2026-12-16 | SH08-11 | In progress. Reminder logging checks the current owner, exhibition, pending status and reminder limit inside the transaction before updating. |
+| 2026-12-16 | SH06-04 | In progress. The Organiser Invitations test confirms Awaiting acceptance, Revoked and Activated appear in text and only a pending row exposes its action. |
+| 2026-12-16 | SH08-02 | In progress. The Invitations browser test checks successful count and audit updates, rejected transaction rollback, and exclusion of recipient email from the audit entry. |
+| 2026-12-16 | SH08-11 | In progress. Verified a now-activated invitation is rejected even when the reminder was offered by a stale row. Broader access coverage remains open. |
+| 2026-12-16 | SH06-09 | In progress. The 375px Invitations browser check measures an inline reminder button of at least 44px in height. |
+| 2026-12-16 | SH04-01 | In progress. Admin table destinations and Organiser Invitations now load with filter and row placeholders. Partner Projects and briefs show list placeholders, and quotations and commissions use table placeholders. |
+| 2026-12-16 | SH04-02 | In progress. Admin record history shows labelled row placeholders when history is pending and there are no cached events. Dashboard loading feedback renders while the read is held. |
+| 2026-12-16 | SH04-03 | In progress. Partner Projects explains that a project starts after an exhibitor awards a quote. |
+| 2026-12-16 | SH04-04 | In progress. The Partner Projects empty state keeps one Review quotations action that opens the quotation list. |
+| 2026-12-16 | SH04-01 | In progress. tests/loading-standards.mjs confirms table-shaped placeholders on Admin Accounts and Organiser Invitations, a list placeholder on Partner Projects, and correct replacement when data arrives. |
+| 2026-12-16 | SH04-02 | In progress. Held-read tests verify the three named loading states appear within one second of opening their tabs. |
+| 2026-12-16 | SH04-04 | In progress. Partner Projects test confirms one Review quotations action and verifies keyboard activation opens Stand quotations. |
+| 2026-12-16 | SH02-13 | In progress. Partner Projects and Commissions reject out-of-scope records for display and export, including export totals. Export controls are unavailable while partner data loads or after a failed load. |
+| 2026-12-16 | SH08-11 | In progress. Project stage changes read the current project and recheck partner ownership and the displayed stage inside the Firestore transaction. |
+| 2026-12-16 | SH08-04 | In progress. Partner project stages now commit the change together with its audit entry. Each entry records the previous and next stage and excludes company names. |
+| 2026-12-16 | SH05-01 | In progress. Partner Projects shows a success toast after the stage update is acknowledged. |
+| 2026-12-16 | SH02-13 | In progress. Partner Projects and Commissions test confirms foreign rows and values are absent in CSV. Organiser licence and analytics data and exhibitor appointments now recheck actor ownership when reading the records. |
+| 2026-12-16 | SH08-04 | In progress. Partner stage browser checks verified success, rejected transaction rollback and the previous/new stage pair in the audit entry. |
+| 2026-12-16 | SH08-11 | In progress. Partner stage changes reject a stale stage and reload the current stage. Read filters now also check actor scope for partner records, organiser records and exhibitor appointments. |
 
 ## Directory
 
@@ -303,9 +335,9 @@ For the full process and a worked example, see the [improvement implementation g
 | SH02-10 | Offer 25, 50 and 100 rows per page | Verified | 2026-12-15 | tests/table-standards.mjs · Admin pagination displayed 25, 50 and all 51 rows at the three sizes. RecordList also uses these sizes. |
 | SH02-11 | Virtualise large result sets | Verified | 2026-12-15 | KAPT_LARGE table-standards test reached row 100 and exported all 128 matches with fewer than 100 rows mounted. Tab restored full rendering. |
 | SH02-12 | Export the entire filtered view as CSV | Verified | 2026-12-15 | tests/table-standards.mjs · CSV contained 48 filtered accounts across two pages in descending order, without hidden Role or unrelated accounts. |
-| SH02-13 | Exclude unauthorised fields and records from exports | In progress | 2026-12-16 | Direct organiser CSV and HTML reports now filter supplied engagement records by the selected exhibition before building totals or rows. Other export routes remain under review. |
-| SH02-14 | Put secondary row actions in a three-dot menu | In progress | 2026-12-16 | Connect groups calendar download and appointment cancellation in a labelled More actions menu. |
-| SH02-15 | Keep the most frequent action inline | In progress | 2026-12-16 | Connect leaves Check in or Complete directly available for appointments in the corresponding status. |
+| SH02-13 | Exclude unauthorised fields and records from exports | In progress | 2026-12-16 | Partner Projects and Commissions test confirms foreign rows and values are absent in CSV. Organiser licence and analytics data and exhibitor appointments now recheck actor ownership when reading the records. |
+| SH02-14 | Put secondary row actions in a three-dot menu | In progress | 2026-12-16 | Exhibitor Budget places expense removal in the labelled row menu. Existing Connect and Admin Accounts menus also use labelled triggers. |
+| SH02-15 | Keep the most frequent action inline | In progress | 2026-12-16 | The Invitations table keeps Log reminder inline for invitations awaiting acceptance. Activated and revoked rows have no reminder action. |
 
 <a id="sh03"></a>
 
@@ -326,8 +358,8 @@ For the full process and a worked example, see the [improvement implementation g
 | SH03-09 | Show the last successful draft save time | Verified | 2026-12-15 | Invitation draft time parsed as a valid timestamp and appeared beside the saved state. |
 | SH03-10 | Warn on leaving with unsaved edits | Verified | 2026-12-16 | tests/notes-navigation.mjs checks browser-exit warning, cancelling sidebar and hash navigation, cancelling workspace switching, explicit discard and navigation after saving. This check covers the unsaved team notes editor. |
 | SH03-11 | Place primary actions to the right of secondary actions | In progress | 2026-12-16 | The stand brief Close and Publish actions now share a footer with the primary action on the right. |
-| SH03-12 | Separate destructive controls | In progress | 2026-12-16 | Connect separates cancellation from check-in and completion in the actions menu. |
-| SH03-13 | Name the affected record in destructive confirmations | In progress | 2026-12-16 | Connect names the exact meeting in its cancellation dialog. Cancellation and slot release commit together, and a changed appointment must be reviewed again. |
+| SH03-12 | Separate destructive controls | In progress | 2026-12-16 | Expense removal is separated from ordinary Budget controls in a destructive menu item and requires confirmation. |
+| SH03-13 | Name the affected record in destructive confirmations | In progress | 2026-12-16 | Budget removal confirmation identifies the exact expense and includes an explicit Keep expense action. |
 | SH03-14 | Display the currency beside amounts | Verified | 2026-12-15 | AmountInput displays the currency in eight fields. Checked USD in the budget, expense, ROI and inventory forms with tests/amount-fields.mjs. Service quotes use the entered currency. |
 | SH03-15 | Format thousands separators | Verified | 2026-12-15 | Checked grouped amounts on blur, raw values during editing and submission of 12345.67. ROI retains fractional precision. |
 | SH03-16 | Reject negative amounts except explicit credits | Verified | 2026-12-15 | Local browser fixtures rejected negative budget, expense, ROI and stock values. Verified cancellation, isolated budget saves and zero stock submission. |
@@ -340,10 +372,10 @@ For the full process and a worked example, see the [improvement implementation g
 
 | ID | Change or acceptance check | Status | Updated | Evidence or blocker |
 | --- | --- | --- | --- | --- |
-| SH04-01 | Match skeletons to final layout | In progress | 2026-12-16 | Marketplace quote request skeleton now matches the filters and stacked request cards. |
-| SH04-02 | Replace blank or spinner-only loads within one second | In progress | 2026-12-16 | Marketplace quote requests render a labelled skeleton on the initial loading render, including with a stalled subscription. |
-| SH04-03 | Explain why each empty list has no records | In progress | 2026-12-16 | Marketplace quote lists explain when requests appear for exhibitors, providers and admins. Checklist empty states distinguish no tasks, complete work and read-only mode. |
-| SH04-04 | Offer one relevant action in empty states | In progress | 2026-12-16 | Browser check confirms Stand builders offers one Create stand brief button when empty and closed. Checklist and Marketplace empty states already have scoped checks. |
+| SH04-01 | Match skeletons to final layout | In progress | 2026-12-16 | tests/loading-standards.mjs confirms table-shaped placeholders on Admin Accounts and Organiser Invitations, a list placeholder on Partner Projects, and correct replacement when data arrives. |
+| SH04-02 | Replace blank or spinner-only loads within one second | In progress | 2026-12-16 | Held-read tests verify the three named loading states appear within one second of opening their tabs. |
+| SH04-03 | Explain why each empty list has no records | In progress | 2026-12-16 | Partner Projects explains that a project starts after an exhibitor awards a quote. |
+| SH04-04 | Offer one relevant action in empty states | In progress | 2026-12-16 | Partner Projects test confirms one Review quotations action and verifies keyboard activation opens Stand quotations. |
 | SH04-05 | Identify the failed operation | Verified | 2026-12-15 | Connect named the failed meeting and availability load in the offline fixture. |
 | SH04-06 | Explain whether unsaved work is safe | Verified | 2026-12-15 | The retry panel describes saved session drafts. Invitation recovery passed on navigation. |
 | SH04-07 | Retry the failed request in place | Verified | 2026-12-15 | Connect recovered in place on Retry and showed Upcoming meetings. |
@@ -362,7 +394,7 @@ For the full process and a worked example, see the [improvement implementation g
 
 | ID | Change or acceptance check | Status | Updated | Evidence or blocker |
 | --- | --- | --- | --- | --- |
-| SH05-01 | Confirm completed actions with a toast | In progress | 2026-12-16 | Marketplace now confirms saves, withdrawals and quote submissions with the shared toast after acknowledgement. Errors remain visible in the page. |
+| SH05-01 | Confirm completed actions with a toast | In progress | 2026-12-16 | Partner Projects shows a success toast after the stage update is acknowledged. |
 | SH05-02 | Allow ten seconds to undo reversible actions | Verified | 2026-12-16 | tests/admin-undo.mjs verifies partial success, restoration of successful writes only and rejection of a stale Undo. tests/checklist-phone.mjs verifies checklist Undo. Both use the shared ten-second toast. |
 | SH05-03 | Group notifications by exhibition | Verified | 2026-12-16 | tests/workspace-discovery.mjs checks both exhibition groups and the Platform messages group for unassigned messages. Legacy logs only carry the exhibition name. |
 | SH05-04 | Open the exact record from a notification | Verified | 2026-12-16 | tests/workspace-discovery.mjs opens two email records by ID and checks browser Back restores the exact preview. |
@@ -378,14 +410,14 @@ For the full process and a worked example, see the [improvement implementation g
 | ID | Change or acceptance check | Status | Updated | Evidence or blocker |
 | --- | --- | --- | --- | --- |
 | SH06-01 | Check WCAG 2.2 AA across shared components | To check | — | — |
-| SH06-02 | Reach every control by keyboard | In progress | 2026-12-16 | Onboarding errors now provide keyboard-reachable links to fields. Full site keyboard coverage remains open. |
+| SH06-02 | Reach every control by keyboard | In progress | 2026-12-16 | Budget removal supports keyboard menu and dialog activation. The browser test also exercises declining removal and retrying after a failed write. |
 | SH06-03 | Keep keyboard focus visible | In progress | 2026-12-15 | Verified keyboard focus and full visibility of Save limit after Tab at 375px in tests/amount-fields.mjs. Other screens pending. |
-| SH06-04 | Convey status in text as well as colour | In progress | 2026-12-16 | Connect shows Scheduled, Checked in, Completed and Cancelled as text. Tests verify status text changes. Marketplace and email history also show textual status labels. |
+| SH06-04 | Convey status in text as well as colour | In progress | 2026-12-16 | The Organiser Invitations test confirms Awaiting acceptance, Revoked and Activated appear in text and only a pending row exposes its action. |
 | SH06-05 | Stack table records as cards on phones | Verified | 2026-12-15 | At 375px invitations stack without page overflow, and admin records passed at 320px. Other operational tables use the same CSS. |
 | SH06-06 | Complete Connect tasks on a phone | Verified | 2026-12-16 | tests/connect-phone.mjs at 375px books an available slot, confirms the calendar update, and exercises keyboard check-in and cancellation with sample data. |
 | SH06-07 | Complete lead capture on a phone | Verified | 2026-12-15 | tests/lead-phone.mjs at 375px rejected a duplicate on blur, focused the email on submit and saved the corrected contact with the right notes selected. Test data only. |
 | SH06-08 | Complete checklist tasks on a phone | Verified | 2026-12-15 | tests/checklist-phone.mjs at 375px covered invalid input, offline add, completion, Undo, named deletion and starter tasks with a test store. |
-| SH06-09 | Provide at least 44px touch targets | In progress | 2026-12-16 | tests/onboarding-standards.mjs confirms a 44px consent label target and no horizontal overflow at 375px. Other control families remain under review. |
+| SH06-09 | Provide at least 44px touch targets | In progress | 2026-12-16 | The 375px Invitations browser check measures an inline reminder button of at least 44px in height. |
 
 <a id="sh07"></a>
 
@@ -417,17 +449,17 @@ For the full process and a worked example, see the [improvement implementation g
 
 | ID | Change or acceptance check | Status | Updated | Evidence or blocker |
 | --- | --- | --- | --- | --- |
-| SH08-01 | Log record creation | In progress | 2026-12-16 | Checklist phone test confirms task creation and its audit entry commit together. Marketplace listing creation is also covered. |
-| SH08-02 | Log record updates | In progress | 2026-12-16 | tests/listing-audit.mjs verifies a stale listing edit is rejected and a visibility update records the fields that changed. Other record types remain open. |
-| SH08-03 | Log deletions | In progress | 2026-12-16 | tests/checklist-audit.mjs verifies a named deletion, rejected batch rollback and the Admin Audit record. Other deletion flows still need review. |
-| SH08-04 | Log status changes | In progress | 2026-12-16 | Checklist Undo now records Complete → Open in the same batch. Account verification and Marketplace visibility have separate checks. |
+| SH08-01 | Log record creation | In progress | 2026-12-16 | Budget expense creation writes an audit entry in the same batch. It records the actor, workspace and expense ID while excluding titles and amounts. |
+| SH08-02 | Log record updates | In progress | 2026-12-16 | The Invitations browser test checks successful count and audit updates, rejected transaction rollback, and exclusion of recipient email from the audit entry. |
+| SH08-03 | Log deletions | Verified | 2026-12-16 | Browser tests cover the two user-facing record deletion paths, checklist tasks and Budget expenses. Both require named confirmation and batch the deletion with the audit entry. A rejected batch preserves the record. Calendar slot locks are internal coordination records. |
+| SH08-04 | Log status changes | In progress | 2026-12-16 | Partner stage browser checks verified success, rejected transaction rollback and the previous/new stage pair in the audit entry. |
 | SH08-05 | Log exports | Verified | 2026-12-16 | Local browser checks cover all four dashboard roles, search export, direct organiser CSV and HTML, Admin ledger, Connect ICS, and Exhibitor Reports including print. One entry per action. Print is recorded as a request. Tests use simulated Firebase. |
 | SH08-06 | Log impersonation | Blocked | 2026-12-16 | KAPT currently supports admin role previews on the same signed-in account. Acting as another user is separately proposed under NEW05-15 through NEW05-17. Its audit coverage requires that feature. |
 | SH08-07 | Capture actor, time, source page and target for each action | In progress | 2026-12-16 | Browser checks confirm role preview start, switch and exit record the same actor and target identity, with server time, source control and the two preview modes. |
 | SH08-08 | Store permitted before and after values | Verified | 2026-12-16 | Account and Marketplace audit tests confirm permitted before-and-after status and category values. Marketplace audit excludes descriptions and other free-text values. |
 | SH08-09 | Prevent hash changes from granting access | Verified | 2026-12-16 | tests/workspace-discovery.mjs checks that changing the hash to an admin email route does not mount the admin dashboard on an exhibitor account. |
 | SH08-10 | Check role and ownership on page load | In progress | 2026-12-16 | The Marketplace editor checks admin role and lists only verified partners on the client. Existing Firestore rules enforce listing access and provider requirements independently. |
-| SH08-11 | Recheck access for each data call | To check | — | — |
+| SH08-11 | Recheck access for each data call | In progress | 2026-12-16 | Partner stage changes reject a stale stage and reload the current stage. Read filters now also check actor scope for partner records, organiser records and exhibitor appointments. |
 | SH08-12 | Enforce matching ownership and role rules in Firestore | To check | — | — |
 
 <a id="area-2"></a>

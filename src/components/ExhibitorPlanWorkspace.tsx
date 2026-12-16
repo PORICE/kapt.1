@@ -1,3 +1,5 @@
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Ellipsis } from 'lucide-react';
 import { useUnsavedNavigation } from './useUnsavedNavigation';
 import {ValidatedForm,FormField} from '@/components/ValidatedForm'
 import {AmountInput} from '@/components/AmountInput'
@@ -429,13 +431,13 @@ export function ExhibitorPlanWorkspace({
 
   const [pendingTask, setPendingTask] = useState<string | null>(null);
   const taskLocked = lifecycleWindow.isReadOnly || !!pendingTask;
-  const taskActor = user && { actorUid: user.uid, actorName: user.displayName || 'Workspace member' };
+  const workspaceActor = user && { actorUid: user.uid, actorName: user.displayName || 'Workspace member' };
 
   const addTasks = async (items: Omit<WorkspaceTask, 'id' | 'createdAt' | 'updatedAt'>[]) => {
-    if (taskLocked || !taskActor) return;
+    if (taskLocked || !workspaceActor) return;
     setPendingTask('creating');
     try {
-      await trackSync(createWorkspaceTasks(workspace.id, items, tasks, taskActor));
+      await trackSync(createWorkspaceTasks(workspace.id, items, tasks, workspaceActor));
       if (items.length === 1) setTaskTitle('');
       notify.success(items.length === 1 ? 'Task added' : 'Starter checklist added',
         items.length === 1 ? items[0].title : formatPlural(items.length, 'task'));
@@ -478,14 +480,14 @@ export function ExhibitorPlanWorkspace({
   });
 
   const handleToggleTask = async (t: WorkspaceTask, undo = false) => {
-    if (lifecycleWindow.isReadOnly || pendingTask || !taskActor) return;
+    if (lifecycleWindow.isReadOnly || pendingTask || !workspaceActor) return;
     setPendingTask(t.id);
     const show = (completed: boolean) => setTasks(prev =>
       prev.map(item => item.id === t.id ? { ...item, completed } : item)
     );
     show(!t.completed);
     try {
-      setReadiness(await trackSync(toggleWorkspaceTask(workspace.id, t, tasks, taskActor)));
+      setReadiness(await trackSync(toggleWorkspaceTask(workspace.id, t, tasks, workspaceActor)));
       const version = (revisions.current.get(t.id) ?? 0) + 1;
       revisions.current.set(t.id, version);
       if (undo) notify.success('Task change undone', t.title);
@@ -519,10 +521,10 @@ export function ExhibitorPlanWorkspace({
       confirmLabel: 'Delete task',
       tone: 'danger',
     });
-    if (!result.confirmed || taskLocked || !taskActor) return;
+    if (!result.confirmed || taskLocked || !workspaceActor) return;
     setPendingTask(taskId);
     try {
-      setReadiness(await trackSync(deleteWorkspaceTask(workspace.id, taskId, tasks, taskActor)));
+      setReadiness(await trackSync(deleteWorkspaceTask(workspace.id, taskId, tasks, workspaceActor)));
       setTasks(prev => prev.filter(item => item.id !== taskId));
       notify.success('Task deleted', task?.title);
     } catch (error) {
@@ -553,19 +555,52 @@ export function ExhibitorPlanWorkspace({
     await onWorkspaceMutated();
   };
 
+  const [expenseBusy, setExpenseBusy] = useState(false);
+
   const handleCreateExpense = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (lifecycleWindow.isReadOnly || !expTitle.trim()) return;
-    await createWorkspaceExpense(workspace.id, {
-      title: expTitle.trim(),
-      category: expCat,
-      estimatedAmount: Number(expEstimated) || 0,
-      committedAmount: Number(expCommitted) || 0,
-      actualAmount: Number(expActual) || 0,
-      source: 'manual',
-    });
-    setExpTitle('');
-    await loadAll();
+    if (lifecycleWindow.isReadOnly || expenseBusy || !expTitle.trim() || !workspaceActor) return;
+    setExpenseBusy(true);
+    try {
+      await trackSync(createWorkspaceExpense(workspace.id, {
+        title: expTitle.trim(),
+        category: expCat,
+        estimatedAmount: Number(expEstimated) || 0,
+        committedAmount: Number(expCommitted) || 0,
+        actualAmount: Number(expActual) || 0,
+        source: 'manual',
+      }, workspaceActor));
+      setExpTitle('');
+      notify.success('Expense added');
+      await loadAll();
+    } catch (error) {
+      notify.error(getErrorMessage(error));
+    } finally {
+      setExpenseBusy(false);
+    }
+  };
+
+  const handleRemoveExpense = async (expense: WorkspaceExpense) => {
+    if (lifecycleWindow.isReadOnly || expenseBusy || !workspaceActor) return;
+    setExpenseBusy(true);
+    try {
+      const result = await confirm({
+        title: 'Remove expense',
+        description: 'Remove the expense “' + expense.title + '”? This cannot be undone.',
+        confirmLabel: 'Remove expense',
+        cancelLabel: 'Keep expense',
+        tone: 'danger',
+      });
+      if (!result.confirmed) return;
+      await trackSync(deleteWorkspaceExpense(workspace.id, expense.id, workspaceActor));
+      setExpenses(current => current.filter(item => item.id !== expense.id));
+      notify.success('Expense removed');
+      await loadAll();
+    } catch (error) {
+      notify.error(getErrorMessage(error));
+    } finally {
+      setExpenseBusy(false);
+    }
   };
 
   const handleInviteTeam = async (e: React.FormEvent) => {
@@ -1277,7 +1312,8 @@ export function ExhibitorPlanWorkspace({
                 className="min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
               />
               </FormField>
-              <Button type="submit" variant="primary" size="sm" className="justify-self-end min-h-11">
+              <Button type="submit" variant="primary" size="sm" disabled={expenseBusy || lifecycleWindow.isReadOnly}
+                className="justify-self-end min-h-11">
                 <Wallet className="w-3.5 h-3.5" />
                 Add expense
               </Button>
@@ -1297,7 +1333,7 @@ export function ExhibitorPlanWorkspace({
                       <th role="columnheader" scope="col" className="py-2 pr-4">Item</th>
                       <th role="columnheader" scope="col" className="py-2 px-4">Category</th>
                       <th role="columnheader" scope="col" className="py-2 px-4 text-right">Committed</th>
-                      <th role="columnheader" scope="col" className="py-2 pl-4 text-right">Remove</th>
+                      <th role="columnheader" scope="col" className="py-2 pl-4 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-secondary text-sm">
@@ -1309,24 +1345,21 @@ export function ExhibitorPlanWorkspace({
                           <td role="cell" data-field="Committed" className="py-2 px-4 text-right font-mono text-foreground tabular-nums">
                             {formatMoney(ex.committedAmount)}
                           </td>
-                          <td role="cell" data-field="Remove" className="py-2 pl-4 text-right">
-                            <UiButton variant="ghost" size="icon" aria-label={`Remove expense ${ex.title}`}
-                              type="button"
-                              onClick={async () => {
-                                const result = await confirm({
-                                  title: 'Remove expense',
-                                  description: `Remove the expense “${ex.title}”? This cannot be undone.`,
-                                  confirmLabel: 'Remove expense',
-                                  tone: 'danger',
-                                });
-                                if (!result.confirmed) return;
-                                await deleteWorkspaceExpense(workspace.id, ex.id);
-                                await loadAll();
-                              }}
-                              className="inline-flex size-11 items-center justify-center rounded-lg text-subtle hover:text-danger cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </UiButton>
+                          <td role="cell" data-field="Actions" className="py-2 pl-4 text-right">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <UiButton size="icon" variant="outline" aria-label={'More actions for ' + ex.title}>
+                                  <Ellipsis aria-hidden="true" />
+                                </UiButton>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem variant="destructive" className="min-h-11"
+                                  disabled={expenseBusy || lifecycleWindow.isReadOnly}
+                                  onSelect={() => void handleRemoveExpense(ex)}>
+                                  <Trash2 aria-hidden="true" /> Remove expense
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </td>
                         </tr>
                       </MovingRow>

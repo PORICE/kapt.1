@@ -673,7 +673,7 @@ export async function listAppointmentsForWorkspace(
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => d.data() as Appointment)
-      .filter((a) => a.workspaceId === workspaceId)
+      .filter((a) => a.workspaceId === workspaceId && a.ownerUid === ownerUid)
       .sort((a, b) => `${a.slotDate} ${a.slotTime}`.localeCompare(`${b.slotDate} ${b.slotTime}`));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'appointments');
@@ -1001,7 +1001,7 @@ export async function listEngagementStatsForExhibition(
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => d.data() as EngagementStat)
-      .filter((s) => s.exhibitionId === exhibitionId)
+      .filter((s) => s.exhibitionId === exhibitionId && s.organiserUid === organiserUid)
       .sort((a, b) => b.interactionsCount - a.interactionsCount);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'engagementStats');

@@ -5,7 +5,7 @@ import { Button as TableButton } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { DashboardHeader, pagePurpose } from '@/design-system/components/DashboardHeader'
 import {useSearchSource} from '@/components/WorkspaceSearch'
-import { WorkspaceSkeleton } from '@/components/Skeletons'
+import { ListSkeleton, TableSkeleton, WorkspaceSkeleton } from '@/components/Skeletons'
 import { LoadFailure } from '@/components/LoadFailure'
 import { asDate, monthly } from '@/utils/phase9'
 import { MovingRow } from '@/components/motion/MovingRow'
@@ -107,6 +107,7 @@ function RecordHistory({logs, type, id}: {logs: AuditLog[]; type: AuditLog['targ
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     let cancelled = false
+    setHistory(null)
     setFailed(false)
     listAuditLogsForAdmin({targetId:id, targetType:type}).then(result => {
       if (!cancelled) setHistory(result)
@@ -119,7 +120,7 @@ function RecordHistory({logs, type, id}: {logs: AuditLog[]; type: AuditLog['targ
     <section aria-label="Record history">
       <h3 className="text-sm font-semibold text-foreground">History</h3>
       {failed ? <div role="alert">Could not load full history. <Button size="sm" variant="secondary" onClick={() => setRetry(n => n+1)}>Retry</Button></div>
-        : !history && <p role="status">Loading history…</p>}
+        : !history && !entries.length && <ListSkeleton rows={2} label="Loading history…" />}
       <ul className="mt-2 space-y-2 text-sm text-muted-foreground">
         {entries.map(log => (
           <li key={log.id}>{formatTimestamp(log.createdAt)} — {log.action} · {log.actorName}</li>
@@ -689,6 +690,9 @@ export function SuperAdminPage({
     audit: 'Immutable audit trail',
   };
 
+  const loadingTable = activeTab === 'accounts' || activeTab === 'exhibitions' ||
+    activeTab === 'billing' || activeTab === 'commissions' || activeTab === 'audit';
+
   return (
     <div className="space-y-6">
       <DashboardHeader title={tabTitles[activeTab]} purpose={pagePurpose.admin[activeTab]} />
@@ -696,7 +700,11 @@ export function SuperAdminPage({
       {activeTab === 'marketplace' ? (
         <AdminServiceMarketplace />
       ) : loadError ? <LoadFailure operation="platform records" error={loadError} retry={loadAll} /> : loading ? (
-        <WorkspaceSkeleton label="Loading platform records…" />
+        loadingTable ? (
+          <SurfaceCard>
+            <TableSkeleton columns={5} label={activeTab === 'accounts' ? 'Loading accounts…' : 'Loading ' + tabTitles[activeTab].toLowerCase() + '…'} />
+          </SurfaceCard>
+        ) : <WorkspaceSkeleton label="Loading platform records…" />
       ) : activeTab === 'overview' ? (
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">

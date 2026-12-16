@@ -50,7 +50,7 @@ import {
   listLicenceBatchesForOrganiser,
   publishAnnouncement,
   purchaseLicenceBatch,
-  resendInvitation,
+  recordInvitationReminder,
   sendExhibitorInvitation,
   updateExhibitionBranding,
 } from '../firebase/phase2Service';
@@ -73,7 +73,7 @@ import {
   SemanticStatus,
   SurfaceCard,
 } from '../design-system/components/Primitives';
-import { ListSkeleton, WorkspaceSkeleton } from './Skeletons';
+import { TableSkeleton, WorkspaceSkeleton } from './Skeletons';
 import {
   DotMatrixActivityChart,
   HatchedBreakdownCard,
@@ -114,6 +114,7 @@ export function OrganiserOperationsPanel({
   const [all_announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [all_engagementStats, setEngagementStats] = useState<EngagementStat[]>([]);
   const [loading, setLoading] = useState(true);
+  const [remindingId, setRemindingId] = useState<string>();
   const [feedback, setFeedback] = useState<string | null>(null);
   const [exhibitionStatusFilter, setExhibitionStatusFilter] = useState<string>('All');
   const [exhibitionLocationFilter, setExhibitionLocationFilter] = useState<string>('All');
@@ -191,11 +192,11 @@ export function OrganiserOperationsPanel({
 
 
   const [loadError,setLoadError] = useState('')
-  const loadOperations = async () => {
+  const loadOperations = async (showLoading = true) => {
     if (!user) return;
     const version = ++request.current
     setLoadError('')
-    setLoading(true);
+    if (showLoading) setLoading(true);
     try {
       const [invList, batchList] = await Promise.all([
         listInvitationsForOrganiser(user.uid),
@@ -473,6 +474,23 @@ export function OrganiserOperationsPanel({
   const totalBookedMeetings = engagementStats.reduce((s, st) => s + st.appointmentsCount, 0);
   const totalQrScans = engagementStats.reduce((s, st) => s + st.qrScansCount, 0);
   const topStands = engagementStats.slice(0, 4);
+
+  const logReminder = async (invitation: Invitation) => {
+    if (!user || remindingId) return;
+    setRemindingId(invitation.id);
+    try {
+      await recordInvitationReminder(invitation, {
+        actorUid: user.uid,
+        actorName: user.displayName || 'Organiser',
+      });
+      notify.success('Reminder recorded in KAPT', 'No external email was sent.');
+    } catch (error) {
+      notify.error(getErrorMessage(error));
+    } finally {
+      try { await loadOperations(false); }
+      finally { setRemindingId(undefined); }
+    }
+  };
 
   const showInvitePanel = invitePanelOverride ?? (!loading && invitations.length === 0);
   const tabHeading =
@@ -1035,7 +1053,7 @@ export function OrganiserOperationsPanel({
                 subtitle={`${formatNumber(availableLicences)} of ${formatNumber(totalPurchased)} licences remaining · Log reminders for pending workspaces.`}
               />
               {loading ? (
-                <ListSkeleton rows={4} label="Loading invitations…" />
+                <TableSkeleton label="Loading invitations…" />
               ) : invitations.length === 0 ? (
                 <EmptyState
                   icon={<Mail className="w-6 h-6" aria-hidden="true" />}
@@ -1065,27 +1083,23 @@ export function OrganiserOperationsPanel({
                             <td role="cell" data-field="Stand" className="py-2 px-4 text-muted-foreground">{inv.standNumber || 'TBD'}</td>
                             <td role="cell" data-field="Status" className="py-2 px-4">
                               <SemanticStatus
-                                tone={inv.status === 'accepted' ? 'success' : 'warning'}
-                                label={
-                                  inv.status === 'accepted'
-                                    ? 'Activated'
-                                    : `Logged (${formatNumber(inv.sentCount)}×)`
-                                }
+                                tone={inv.status === 'accepted' ? 'success' : inv.status === 'revoked' ? 'neutral' : 'warning'}
+                                label={inv.status === 'accepted' ? 'Activated' : inv.status === 'revoked' ? 'Revoked' : 'Awaiting acceptance'}
                               />
+                              <p className="text-sm text-muted-foreground">{formatPlural(inv.sentCount, 'message')} recorded</p>
                             </td>
                             <td role="cell" data-field="Action" className="py-2 pl-4 text-right">
                               {inv.status === 'sent' && (
                                 <Button
                                   variant="secondary"
                                   size="sm"
-                                  onClick={async () => {
-                                    await resendInvitation(inv, user.uid);
-                                    setFeedback(`Reminder logged for ${inv.contactEmail}.`);
-                                    await loadOperations();
-                                  }}
+                                  aria-label={'Log reminder for ' + inv.companyName}
+                                  loading={remindingId === inv.id}
+                                  disabled={Boolean(remindingId) || inv.sentCount >= 100}
+                                  onClick={() => void logReminder(inv)}
                                 >
-                                  <RefreshCw className="w-3.5 h-3.5" />
-                                  Resend
+                                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                                  Log reminder
                                 </Button>
                               )}
                             </td>

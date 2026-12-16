@@ -1,7 +1,6 @@
 import { allocate } from '../utils/phase9'
 import {
   collection,
-  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -358,7 +357,7 @@ export async function listLicenceBatchesForOrganiser(organiserUid: string): Prom
       where('organiserUid', '==', organiserUid)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as LicenceBatch);
+    return snap.docs.map((d) => d.data() as LicenceBatch).filter(record => record.organiserUid === organiserUid);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'licenceBatches');
   }
@@ -427,7 +426,7 @@ export async function listInvitationsForOrganiser(organiserUid: string): Promise
       where('organiserUid', '==', organiserUid)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as Invitation);
+    return snap.docs.map((d) => d.data() as Invitation).filter(record => record.organiserUid === organiserUid);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'invitations');
   }
@@ -564,25 +563,45 @@ export async function bulkImportInvitations(params: {
   }
 }
 
-export async function resendInvitation(inv: Invitation, actorUid: string): Promise<void> {
+export async function recordInvitationReminder(
+  invitation: Invitation,
+  actor: { actorUid: string; actorName: string },
+): Promise<void> {
+  const path = 'invitations/' + invitation.id;
+  const ref = doc(db, 'invitations', invitation.id);
   try {
-    await updateDoc(doc(db, 'invitations', inv.id), {
-      sentCount: increment(1),
-      updatedAt: serverTimestamp(),
-    });
-
-    await logCentralEmail({
-      senderIdentity: 'exhibitors@kapt.com',
-      recipientEmail: inv.contactEmail,
-      recipientName: inv.contactName,
-      subject: `Reminder: Activate your ${inv.exhibitionName} exhibitor workspace`,
-      bodyPreview: `Reminder #${inv.sentCount + 1}: Activate ${inv.companyName}'s workspace for ${inv.exhibitionName}.`,
-      triggerEvent: 'Exhibitor invitation reminder',
-      exhibitionName: inv.exhibitionName,
-      actorUid,
+    await runTransaction(db, async transaction => {
+      const snapshot = await transaction.get(ref);
+      const current = snapshot.data() as Invitation | undefined;
+      if (!current || current.organiserUid !== actor.actorUid ||
+        current.exhibitionId !== invitation.exhibitionId || current.status !== 'sent') {
+        throw new Error('This invitation can no longer be reminded. Refresh the list and review its status.');
+      }
+      if (current.sentCount >= 100) throw new Error('This invitation has reached its reminder limit.');
+      const count = current.sentCount + 1;
+      const message = notificationRecord({
+        senderIdentity: 'exhibitors@kapt.com',
+        recipientEmail: current.contactEmail,
+        recipientName: current.contactName,
+        subject: 'Reminder: Activate your ' + current.exhibitionName + ' exhibitor workspace',
+        bodyPreview: 'Activate your exhibitor workspace for ' + current.exhibitionName + '.',
+        triggerEvent: 'Exhibitor invitation reminder',
+        exhibitionName: current.exhibitionName,
+        actorUid: actor.actorUid,
+      });
+      const audit = newAuditEntry({
+        ...actor,
+        action: 'Invitation reminder recorded',
+        targetType: 'invitation',
+        targetId: invitation.id,
+        details: 'Invitations · Recorded messages: ' + current.sentCount + ' → ' + count,
+      });
+      transaction.update(ref, { sentCount: count, updatedAt: serverTimestamp() });
+      transaction.set(doc(db, 'notifications', message.id), message);
+      transaction.set(audit.ref, audit.data);
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `invitations/${inv.id}`);
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
@@ -639,11 +658,11 @@ export async function listWorkspaceTasks(workspaceId: string): Promise<Workspace
   }
 }
 
-type ChecklistActor = { actorUid: string; actorName: string };
+type WorkspaceAuditActor = { actorUid: string; actorName: string };
 
 function addChecklistAudit(
   batch: ReturnType<typeof writeBatch>,
-  actor: ChecklistActor,
+  actor: WorkspaceAuditActor,
   workspaceId: string,
   taskId: string,
   action: string,
@@ -663,7 +682,7 @@ export async function createWorkspaceTasks(
   workspaceId: string,
   additions: Omit<WorkspaceTask, 'id' | 'createdAt' | 'updatedAt'>[],
   currentTasks: WorkspaceTask[],
-  actor: ChecklistActor
+  actor: WorkspaceAuditActor
 ): Promise<void> {
   if (!additions.length) return;
   const path = `workspaces/${workspaceId}/tasks`;
@@ -699,7 +718,7 @@ export async function toggleWorkspaceTask(
   workspaceId: string,
   task: WorkspaceTask,
   allTasks: WorkspaceTask[],
-  actor: ChecklistActor
+  actor: WorkspaceAuditActor
 ): Promise<number> {
   const path = `workspaces/${workspaceId}/tasks/${task.id}`;
   const nextCompleted = !task.completed;
@@ -734,7 +753,7 @@ export async function deleteWorkspaceTask(
   workspaceId: string,
   taskId: string,
   allTasks: WorkspaceTask[],
-  actor: ChecklistActor
+  actor: WorkspaceAuditActor
 ): Promise<number> {
   const path = `workspaces/${workspaceId}/tasks/${taskId}`;
   try {
@@ -767,14 +786,33 @@ export async function listWorkspaceExpenses(workspaceId: string): Promise<Worksp
   }
 }
 
+function addExpenseAudit(
+  batch: ReturnType<typeof writeBatch>,
+  actor: WorkspaceAuditActor,
+  workspaceId: string,
+  expenseId: string,
+  action: string,
+) {
+  const entry = newAuditEntry({
+    ...actor,
+    action,
+    targetType: 'workspace',
+    targetId: workspaceId,
+    details: 'Budget · Expense ID: ' + expenseId,
+  });
+  batch.set(entry.ref, entry.data);
+}
+
 export async function createWorkspaceExpense(
   workspaceId: string,
-  expense: Omit<WorkspaceExpense, 'id' | 'createdAt' | 'updatedAt'>
+  expense: Omit<WorkspaceExpense, 'id' | 'createdAt' | 'updatedAt'>,
+  actor: WorkspaceAuditActor
 ): Promise<void> {
   const id = sanitizeId(`exp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`);
   const path = `workspaces/${workspaceId}/expenses`;
   try {
-    await setDoc(doc(db, path, id), {
+    const batch = writeBatch(db);
+    batch.set(doc(db, path, id), {
       id,
       title: clamp(expense.title, 140),
       category: expense.category,
@@ -785,15 +823,20 @@ export async function createWorkspaceExpense(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    addExpenseAudit(batch, actor, workspaceId, id, 'Budget expense created');
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `${path}/${id}`);
   }
 }
 
-export async function deleteWorkspaceExpense(workspaceId: string, expenseId: string): Promise<void> {
+export async function deleteWorkspaceExpense(workspaceId: string, expenseId: string, actor: WorkspaceAuditActor): Promise<void> {
   const path = `workspaces/${workspaceId}/expenses/${expenseId}`;
   try {
-    await deleteDoc(doc(db, path));
+    const batch = writeBatch(db);
+    batch.delete(doc(db, path));
+    addExpenseAudit(batch, actor, workspaceId, expenseId, 'Budget expense removed');
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

@@ -7,7 +7,7 @@ import {useDraft} from './useDraft'
 import {useSearchSource} from '@/components/WorkspaceSearch'
 import {RecordList} from '@/components/RecordList'
 import { LoadFailure } from '@/components/LoadFailure'
-import { WorkspaceSkeleton } from '@/components/Skeletons'
+import { ListSkeleton, TableSkeleton, WorkspaceSkeleton } from '@/components/Skeletons'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { CountUp } from '@/components/motion/CountUp'
 import { Textarea } from '@/components/ui/textarea';
@@ -142,23 +142,26 @@ export function PartnerDashboardPanel({
     setSelectedBrief(b); onTabChange('enquiries')
   }}))])
 
-  const canExportTab = activeTab === 'projects' || activeTab === 'commissions';
+  const canExportTab = !!user && !loading && !loadError &&
+    (activeTab === 'projects' || activeTab === 'commissions');
   useExportSource(() => {
-    if (!canExportTab) return null;
+    if (!canExportTab || !user) return null;
+    const ownedProjects = projects.filter(project => project.partnerUid === user.uid);
+    const ownedCommissions = commissions.filter(commission => commission.partnerUid === user.uid);
     const partnerLabel = myPartners[0]?.companyName || profile?.organisationName || 'Service Partner';
 
     if (activeTab === 'projects') {
       return {
         title: `Stand Delivery Projects — ${partnerLabel}`,
-        subtitle: formatPlural(projects.length, 'project'),
+        subtitle: formatPlural(ownedProjects.length, 'project'),
         filename: 'kapt-partner-projects',
         summary: [
-          { label: 'Projects', value: formatNumber(projects.length) },
-          { label: 'Contract value', value: formatMoney(projects.reduce((s, p) => s + p.contractValue, 0)) },
-          { label: 'Net proceeds', value: formatMoney(projects.reduce((s, p) => s + p.builderNetProceeds, 0)) },
+          { label: 'Projects', value: formatNumber(ownedProjects.length) },
+          { label: 'Contract value', value: formatMoney(ownedProjects.reduce((s, p) => s + p.contractValue, 0)) },
+          { label: 'Net proceeds', value: formatMoney(ownedProjects.reduce((s, p) => s + p.builderNetProceeds, 0)) },
         ],
         columns: ['Exhibition', 'Exhibitor', 'Contract value', 'KAPT commission', 'Net proceeds', 'Stage'],
-        rows: projects.map((p) => [
+        rows: ownedProjects.map((p) => [
           p.exhibitionName,
           p.exhibitorCompany,
           p.contractValue,
@@ -171,14 +174,14 @@ export function PartnerDashboardPanel({
 
     return {
       title: `Partner Commissions — ${partnerLabel}`,
-      subtitle: formatPlural(commissions.length, 'commission statement'),
+      subtitle: formatPlural(ownedCommissions.length, 'commission statement'),
       filename: 'kapt-partner-commissions',
       summary: [
-        { label: 'Total commission', value: formatMoney(commissions.reduce((s, c) => s + c.commissionAmount, 0)) },
-        { label: 'Open items', value: formatNumber(commissions.filter((c) => c.paymentStatus !== 'Paid').length) },
+        { label: 'Total commission', value: formatMoney(ownedCommissions.reduce((s, c) => s + c.commissionAmount, 0)) },
+        { label: 'Open items', value: formatNumber(ownedCommissions.filter((c) => c.paymentStatus !== 'Paid').length) },
       ],
       columns: ['Invoice', 'Exhibition', 'Contract value', 'Rate %', 'Commission', 'Payment status'],
-      rows: commissions.map((c) => [
+      rows: ownedCommissions.map((c) => [
         c.invoiceNumber,
         c.exhibitionName,
         c.contractValue,
@@ -322,7 +325,11 @@ export function PartnerDashboardPanel({
       )}
 
       {loadError ? <LoadFailure operation="partner records" error={loadError} retry={loadData} /> : loading ? (
-        <WorkspaceSkeleton label="Loading Stand Builder Partner dashboard…" />
+        activeTab === 'projects' || activeTab === 'enquiries' ? (
+          <SurfaceCard><ListSkeleton rows={3} label={activeTab === 'projects' ? 'Loading stand projects…' : 'Loading stand briefs…'} /></SurfaceCard>
+        ) : activeTab === 'quotations' || activeTab === 'commissions' ? (
+          <SurfaceCard><TableSkeleton columns={5} label={activeTab === 'quotations' ? 'Loading quotations…' : 'Loading commissions…'} /></SurfaceCard>
+        ) : <WorkspaceSkeleton label="Loading Stand Builder Partner dashboard…" />
       ) : activeTab === 'overview' ? (
         <div className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
@@ -676,8 +683,8 @@ export function PartnerDashboardPanel({
           {projects.length === 0 ? (
             <EmptyState
               icon={<Hammer className="w-6 h-6" aria-hidden="true" />}
-              title="No active stand builds yet"
-              description="Projects appear here automatically when an exhibitor awards your quotation."
+              title="No stand projects yet"
+              description="A stand project starts when an exhibitor awards one of your quotations. Check your submitted quotes for updates."
               action={
                 <Button size="sm" variant="secondary" onClick={() => onTabChange('quotations')}>
                   Review quotations
@@ -715,15 +722,18 @@ export function PartnerDashboardPanel({
                       onChange={async (e) => {
                         setBusyId(p.id);
                         try {
+                          const stage = e.target.value as ProjectStage;
                           await updateProjectStage({
                             project: p,
-                            stage: e.target.value as ProjectStage,
+                            stage,
                             actorUid: user.uid,
                             actorName: user.displayName || p.partnerName,
                           });
-                          await loadData();
+                          setProjects(current => current.map(project => project.id === p.id ? { ...project, stage } : project));
+                          notify.success('Project stage updated');
                         } catch (err) {
                           notify.error(getErrorMessage(err));
+                          await loadData();
                         } finally {
                           setBusyId(null);
                         }

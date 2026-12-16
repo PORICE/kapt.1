@@ -4,6 +4,7 @@ import {
   getDocs,
   limit,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -13,6 +14,7 @@ import {
 import { db, handleFirestoreError, OperationType } from './config';
 import {
   appendAuditLog,
+  newAuditEntry,
   Exhibition,
   ExhibitorWorkspace,
 } from './kaptService';
@@ -669,7 +671,7 @@ export async function listQuotationsForPartner(partnerUid: string): Promise<Quot
       limit(50)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as Quotation);
+    return snap.docs.map((d) => d.data() as Quotation).filter(record => record.partnerUid === partnerUid);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'quotations');
   }
@@ -859,7 +861,7 @@ export async function listProjectsForPartner(partnerUid: string): Promise<StandP
       limit(30)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as StandProject);
+    return snap.docs.map((d) => d.data() as StandProject).filter(record => record.partnerUid === partnerUid);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'projects');
   }
@@ -881,21 +883,31 @@ export async function updateProjectStage(params: {
   actorUid: string;
   actorName: string;
 }): Promise<void> {
+  const ref = doc(db, 'projects', params.project.id);
   try {
-    await updateDoc(doc(db, 'projects', params.project.id), {
-      stage: params.stage,
-      updatedAt: serverTimestamp(),
-    });
-    await appendAuditLog({
-      actorUid: params.actorUid,
-      actorName: params.actorName,
-      action: `Project stage updated to ${params.stage}`,
-      targetType: 'project',
-      targetId: params.project.id,
-      details: `${params.project.partnerName} for ${params.project.exhibitorCompany}`,
+    await runTransaction(db, async transaction => {
+      const snapshot = await transaction.get(ref);
+      const project = snapshot.data() as StandProject | undefined;
+      if (!project || project.partnerUid !== params.actorUid) {
+        throw new Error('This project is unavailable for this partner.');
+      }
+      if (project.stage !== params.project.stage) {
+        throw new Error('The project stage changed. Review the current stage before trying again.');
+      }
+      if (project.stage === params.stage) return;
+      const audit = newAuditEntry({
+        actorUid: params.actorUid,
+        actorName: params.actorName,
+        action: 'Project stage updated',
+        targetType: 'project',
+        targetId: params.project.id,
+        details: 'Partner Projects · Stage: ' + project.stage + ' → ' + params.stage,
+      });
+      transaction.update(ref, { stage: params.stage, updatedAt: serverTimestamp() });
+      transaction.set(audit.ref, audit.data);
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `projects/${params.project.id}`);
+    handleFirestoreError(error, OperationType.UPDATE, 'projects/' + params.project.id);
   }
 }
 
@@ -907,7 +919,7 @@ export async function listCommissionsForPartner(partnerUid: string): Promise<Com
       limit(40)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as Commission);
+    return snap.docs.map((d) => d.data() as Commission).filter(record => record.partnerUid === partnerUid);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'commissions');
   }
