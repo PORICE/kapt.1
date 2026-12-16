@@ -60,6 +60,8 @@ export function ExhibitorLeadsPanel({
   onMutated: () => Promise<void>;
 }) {
   // All React hooks strictly at top before any return
+  const leadSearch = React.useRef<HTMLInputElement>(null);
+  const addLeadButton = React.useRef<HTMLButtonElement>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [ratingFilter, setRatingFilter] = useState<'All' | LeadRating>('All');
   const [sourceFilter, setSourceFilter] = useState<'All sources' | LeadSource>('All sources');
@@ -147,6 +149,7 @@ export function ExhibitorLeadsPanel({
     }
   }, [selectedLead?.id]);
 
+  const showLeadDetails = selectedLead && filteredLeads.some((lead) => lead.id === selectedLead.id);
   const today = new Date().toISOString().slice(0, 10);
   const sortLabel = SORT_OPTIONS.find((option) => option.value === sortBy)?.label ?? 'Newest first';
 
@@ -206,6 +209,22 @@ export function ExhibitorLeadsPanel({
       ]),
     };
   }, 3);
+
+  function clearLeadFilters() {
+    setSearchQuery('');
+    setRatingFilter('All');
+    setSourceFilter('All sources');
+    leadSearch.current?.focus();
+  }
+
+  function toggleAddLead() {
+    setShowAddForm(!showAddForm);
+    setShowCsvForm(false);
+    requestAnimationFrame(() => {
+      if (showAddForm) addLeadButton.current?.focus();
+      else document.getElementById('manual-lead-1')?.focus();
+    });
+  }
 
   function checkLeadEmail(input: HTMLInputElement) {
     const email = cleanEmail(input.value).toLowerCase();
@@ -431,6 +450,7 @@ export function ExhibitorLeadsPanel({
             <div className="relative w-full sm:w-auto">
               <Search className="w-3.5 h-3.5 text-subtle absolute left-3 top-1/2 -translate-y-1/2" />
               <Input
+                ref={leadSearch}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search contacts or companies..."
@@ -497,18 +517,13 @@ export function ExhibitorLeadsPanel({
               <FileSpreadsheet className="w-3.5 h-3.5" />
               Import
             </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              data-create={showAddForm ? undefined : ""}
-              onClick={() => {
-                setShowAddForm((v) => !v);
-                setShowCsvForm(false);
-              }}
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Add lead
-            </Button>
+            {(leads.length > 0 || showAddForm) && (
+              <Button ref={addLeadButton} variant="primary" size="sm"
+                data-create={showAddForm ? undefined : ""} aria-expanded={showAddForm} onClick={toggleAddLead}>
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                Add lead
+              </Button>
+            )}
           </div>
         </div>
 
@@ -645,7 +660,7 @@ export function ExhibitorLeadsPanel({
 
       {/* Main Split: Lead Table + Qualification Editor */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <SurfaceCard className="lg:col-span-7 space-y-4">
+        <SurfaceCard className={filteredLeads.length ? "lg:col-span-7 space-y-4" : "lg:col-span-12 space-y-4"}>
           <CardHeader
             title={`Captured leads (${formatNumber(filteredLeads.length)})`}
             subtitle="Private company CRM queue. Neither the organiser nor other exhibitors can view these records."
@@ -654,8 +669,15 @@ export function ExhibitorLeadsPanel({
           {filteredLeads.length === 0 ? (
             <EmptyState
               icon={<UserPlus className="w-6 h-6" aria-hidden="true" />}
-              title="No matching leads"
-              description="No leads match your current filter. Share your Stand QR or add a lead above."
+              title={leads.length ? 'No matching leads' : 'No leads captured yet'}
+              description={leads.length
+                ? 'Clear your search and filters to see the full lead list.'
+                : 'Contacts appear here after a Stand QR capture, appointment booking, manual entry or import.'}
+              action={leads.length ? (
+                <Button variant="secondary" size="sm" onClick={clearLeadFilters}>Clear filters</Button>
+              ) : !showAddForm && (
+                <Button ref={addLeadButton} variant="primary" size="sm" data-create="" onClick={toggleAddLead}>Add lead</Button>
+              )}
             />
           ) : (
             <div className="divide-y divide-border/60">
@@ -704,7 +726,7 @@ export function ExhibitorLeadsPanel({
                           }`}
                         >
                           {lead.followUpDate
-                            ? `Follow up ${formatDate(lead.followUpDate)}`
+                            ? `${overdue ? 'Overdue ·' : lead.followUpDate === today ? 'Due today ·' : 'Follow up'} ${formatDate(lead.followUpDate)}`
                             : `Captured ${formatDate(lead.captureDay)}`}
                         </div>
                       </div>
@@ -716,12 +738,12 @@ export function ExhibitorLeadsPanel({
           )}
         </SurfaceCard>
 
-        <SurfaceCard className="lg:col-span-5 space-y-4">
-          {!selectedLead ? (
+        {filteredLeads.length > 0 && <SurfaceCard className="lg:col-span-5 space-y-4">
+          {!selectedLead || !showLeadDetails ? (
             <EmptyState
               icon={<ShieldCheck className="w-6 h-6" aria-hidden="true" />}
-              title={leads.length ? 'Select a lead' : 'No leads captured yet'}
-              description={leads.length ? 'Choose a lead to review consent and qualification.' : 'Add a lead or import a CSV to start tracking follow-up.'}
+              title="Select a lead"
+              description="Choose a lead from the filtered list to review consent and qualification."
             />
           ) : (
             <form onSubmit={handleUpdateDetail} className="space-y-4">
@@ -737,7 +759,7 @@ export function ExhibitorLeadsPanel({
                 </div>
                 <SemanticStatus
                   tone={selectedLead.consentGranted ? 'success' : 'warning'}
-                  label={selectedLead.consentGranted ? 'Consent recorded' : 'Pending'}
+                  label={selectedLead.consentGranted ? 'Consent recorded' : 'Consent pending'}
                 />
               </div>
 
@@ -866,7 +888,7 @@ export function ExhibitorLeadsPanel({
               </Button>
             </form>
           )}
-        </SurfaceCard>
+        </SurfaceCard>}
       </div>
     </div>
   );

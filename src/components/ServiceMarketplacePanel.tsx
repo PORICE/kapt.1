@@ -188,6 +188,8 @@ function QuoteRequestList({
 }) {
   const [hash, setHash] = useState(() => window.location.hash);
   const heading = useRef<HTMLHeadingElement>(null);
+  const labelStatus = ({ status }: ServiceQuoteRequest) =>
+    status === 'Requested' ? 'Awaiting provider quote' : status === 'Quoted' ? (providerView ? 'Quote sent' : 'Quote received') : 'Withdrawn';
   useEffect(() => {
     const synchronize = () => setHash(window.location.hash);
     window.addEventListener('hashchange', synchronize);
@@ -213,7 +215,7 @@ function QuoteRequestList({
       emptyAction={emptyAction} loading={<QuoteRequestsSkeleton />}>
       {(requests) => (
         <RecordList key={selected?.id ?? "all"} preset={providerView ? {label:'Needs a quote',status:'Requested'} : {label:'Quotes received',status:'Quoted'}} label="quote requests" rows={(selected ? [selected] : [...requests]).sort((a,b)=>(b.createdAt?.toMillis()??0)-(a.createdAt?.toMillis()??0))}
-          name={r=>[r.serviceTitle,r.providerName,r.companyName,r.exhibitionName].join(' ')} status={r=>r.status}>
+          name={r=>[r.serviceTitle,r.providerName,r.companyName,r.exhibitionName].join(' ')} status={r=>r.status} statusLabel={labelStatus}>
           {visible=><ul className="grid gap-4">
           {visible.map((request) => (
             <MovingRow as="li" key={request.id}>
@@ -230,7 +232,7 @@ function QuoteRequestList({
                   </div>
                   <SemanticStatus
                     tone={request.status === 'Quoted' ? 'success' : request.status === 'Requested' ? 'warning' : 'neutral'}
-                    label={request.status === 'Requested' ? 'Awaiting provider quote' : request.status === 'Quoted' ? (providerView ? 'Quote sent' : 'Quote received') : 'Withdrawn'}
+                    label={labelStatus(request)}
                   />
                 </div>
                 <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{request.details}</p>

@@ -1,5 +1,5 @@
 import { StatusSummary } from '@/design-system/components/StatusSummary'
-import {useState, type ReactNode} from 'react'
+import {useRef, useState, type ReactNode} from 'react'
 import {Button} from './ui/button'
 import {Input} from './ui/input'
 
@@ -9,28 +9,43 @@ interface Props<T> {
   preset:{label:string;status:string}
   name:(row:T)=>string
   status:(row:T)=>string
+  statusLabel?:(row:T)=>string
   children:(visible:T[])=>ReactNode
 }
 
-export function RecordList<T>({rows,label,name,status,children,preset}:Props<T>) {
+export function RecordList<T>({rows,label,name,status,statusLabel,children,preset}:Props<T>) {
+  const search = useRef<HTMLInputElement>(null)
   const [text,setText]=useState('')
   const [filter,setFilter]=useState('')
   const [order,setOrder]=useState('')
   const [page,setPage]=useState(0)
-  const counts = new Map<string, number>()
+  const counts = new Map<string, {value:string; label:string; count:number}>()
   for (const row of rows) {
     const value = status(row)
-    counts.set(value, (counts.get(value) ?? 0) + 1)
+    const existing = counts.get(value)
+    if (existing) existing.count += 1
+    else counts.set(value, {
+      value,
+      label: statusLabel?.(row) ?? value.charAt(0).toUpperCase() + value.slice(1),
+      count: 1,
+    })
   }
-  const statuses = Array.from(counts, ([value, count]) => ({
-    value, count, label: value === 'sent' ? 'Logged' : value.charAt(0).toUpperCase() + value.slice(1),
-  }))
+  const statuses = Array.from(counts.values())
   const results=rows.filter(row=>(!filter || status(row)===filter) &&
     name(row).toLowerCase().includes(text.trim().toLowerCase()))
   if(order) results.sort((a,b)=>name(a).localeCompare(name(b),undefined,{numeric:true})*(order==='asc'?1:-1))
   const [pageSize,setPageSize]=useState(25)
   const pages=Math.ceil(results.length/pageSize)
   const current=Math.max(0,Math.min(page,pages-1))
+  const noMatches = rows.length > 0 && results.length === 0
+
+  function clearFilters() {
+    setText('')
+    setFilter('')
+    setPage(0)
+    search.current?.focus()
+  }
+
   return <div className="min-w-0 space-y-2">
     <StatusSummary total={rows.length} counts={statuses} label={label} selected={text ? 'search' : filter} onSelect={value => {
       setText('')
@@ -47,7 +62,7 @@ export function RecordList<T>({rows,label,name,status,children,preset}:Props<T>)
           setFilter(reset?'':preset.status)
           setOrder(reset?'':'asc')
         }}>{preset.label}</Button>
-      <Input type="search" className="min-w-0 flex-1 basis-40" aria-label={'Search '+label}
+      <Input ref={search} type="search" className="min-w-0 flex-1 basis-40" aria-label={'Search '+label}
         placeholder={'Search '+label} value={text} onChange={event=>{setText(event.target.value);setPage(0)}}/>
       <select className="min-h-11 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer" aria-label={label+' status'} value={filter} onChange={event=>{setFilter(event.target.value);setPage(0)}}>
         <option value="">All statuses</option>
@@ -57,9 +72,20 @@ export function RecordList<T>({rows,label,name,status,children,preset}:Props<T>)
       <select className="min-h-11 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer" aria-label={'Sort '+label} value={order} onChange={event=>{setOrder(event.target.value);setPage(0)}}>
         <option value="">Default order</option><option value="asc">A–Z</option><option value="desc">Z–A</option>
       </select>
-      {(text || order || filter) && <Button size="sm" variant="ghost" onClick={()=>{setText('');setFilter('');setOrder('');setPage(0)}}>Reset</Button>}
+      {!noMatches && (text || order || filter) && (
+        <Button size="sm" variant="ghost" onClick={() => { setOrder(''); clearFilters() }}>Reset</Button>
+      )}
     </div>
-    <p role="status" className="text-sm text-muted-foreground">{results.length ? results.length+' of '+rows.length+' '+label : 'No matches. Reset the filters to see all records.'}</p>
+    {noMatches ? (
+      <div className="space-y-2 rounded-xl bg-secondary p-4">
+        <p role="status" className="text-sm text-foreground">No matching {label}.</p>
+        <Button size="sm" variant="outline" onClick={clearFilters}>Clear filters</Button>
+      </div>
+    ) : (
+      <p role="status" className="text-sm text-muted-foreground">
+        {rows.length ? results.length+' of '+rows.length+' '+label : 'No '+label+' yet.'}
+      </p>
+    )}
     {results.length>0 && children(results.slice(current*pageSize,(current+1)*pageSize))}
     {results.length>25 && <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
       <label className="flex items-center gap-2">Rows per page

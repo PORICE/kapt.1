@@ -690,8 +690,14 @@ export function SuperAdminPage({
     audit: 'Immutable audit trail',
   };
 
-  const loadingTable = activeTab === 'accounts' || activeTab === 'exhibitions' ||
-    activeTab === 'billing' || activeTab === 'commissions' || activeTab === 'audit';
+  const columnsByTab: Partial<Record<AdminTab, React.ComponentProps<typeof TableSkeleton>['columns']>> = {
+    accounts: 6,
+    exhibitions: 6,
+    billing: 8,
+    commissions: 5,
+    audit: 4,
+  };
+  const loadingColumns = columnsByTab[activeTab];
 
   return (
     <div className="space-y-6">
@@ -700,9 +706,9 @@ export function SuperAdminPage({
       {activeTab === 'marketplace' ? (
         <AdminServiceMarketplace />
       ) : loadError ? <LoadFailure operation="platform records" error={loadError} retry={loadAll} /> : loading ? (
-        loadingTable ? (
+        loadingColumns ? (
           <SurfaceCard>
-            <TableSkeleton columns={5} label={activeTab === 'accounts' ? 'Loading accounts…' : 'Loading ' + tabTitles[activeTab].toLowerCase() + '…'} />
+            <TableSkeleton columns={loadingColumns} label={activeTab === 'accounts' ? 'Loading accounts…' : 'Loading ' + tabTitles[activeTab].toLowerCase() + '…'} />
           </SurfaceCard>
         ) : <WorkspaceSkeleton label="Loading platform records…" />
       ) : activeTab === 'overview' ? (

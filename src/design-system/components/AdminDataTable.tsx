@@ -9,7 +9,7 @@ import { Pagination } from '@/components/ui/pagination'
 import { Input } from '@/components/ui/input';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronsUpDown, ChevronDown, ChevronUp, Download, FileText, Filter, Search, Trash2 } from 'lucide-react';
-import { notify, useConfirm } from './Feedback';
+import { notify, useConfirm, useToast } from './Feedback';
 import { Drawer } from './Primitives';
 import { formatNumber, formatPlural } from '../../utils/format';
 import { exportViewAsCsv, exportViewAsPdf, slugifyExportName, useExportSource, ViewExportPayload } from '../../utils/viewExport';
@@ -180,6 +180,7 @@ export function AdminDataTable<T>({
   const optional = columns.slice(1).filter(column => column.key !== 'actions')
   const visible = useMemo(() => columns.filter(column => !hidden.includes(column.key)), [columns, hidden])
   const [query, setQuery] = useState('');
+  const searchInput = React.useRef<HTMLInputElement>(null);
   const [sortKey, setSortKey] = useState<string | null>(defaultSortKey ?? null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>(defaultSortDirection);
   const [facetValues, setFacetValues] = useState<Record<string, string>>({});
@@ -197,6 +198,7 @@ export function AdminDataTable<T>({
     if (!detailRow) setDetailKey(null)
   }, [detailRow])
   const confirm = useConfirm();
+  const toast = useToast();
 
   useEffect(() => {
     if (!savedViewsStorageKey) return;
@@ -272,6 +274,14 @@ export function AdminDataTable<T>({
     setFacetValues({});
     setPage(1);
     setActiveViewId(null);
+  };
+
+  const hasFilters = query.trim() !== '' || activeFacetCount > 0;
+  const canClearEmptyResults = rows.length > 0 && hasFilters && filteredRows.length === 0;
+
+  const clearAndFocus = () => {
+    clearAll();
+    searchInput.current?.focus();
   };
 
   const toggleSort = (key: string) => {
@@ -373,12 +383,27 @@ export function AdminDataTable<T>({
     setSavingView(false);
   };
 
-  const deleteSavedView = (viewId: string) => {
+  const deleteSavedView = async (view: AdminSavedView) => {
     if (!savedViewsStorageKey) return;
-    const next = savedViews.filter((view) => view.id !== viewId);
-    setSavedViews(next);
-    window.localStorage.setItem(savedViewsStorageKey, JSON.stringify(next));
-    if (activeViewId === viewId) setActiveViewId(null);
+    const result = await confirm({
+      title: 'Delete saved view?',
+      description: `Delete “${view.name}” and its saved table settings?`,
+      confirmLabel: 'Delete view',
+      cancelLabel: 'Keep view',
+      tone: 'danger',
+    });
+    if (!result.confirmed) return;
+
+    try {
+      const next = readSavedViews(savedViewsStorageKey).filter((candidate) => candidate.id !== view.id);
+      window.localStorage.setItem(savedViewsStorageKey, JSON.stringify(next));
+      setSavedViews(next);
+      setActiveViewId(current => current === view.id ? null : current);
+      toast.success('Saved view deleted', { duration: 3000 });
+      requestAnimationFrame(() => searchInput.current?.focus());
+    } catch {
+      notify.error('Could not delete the saved view. Try again.');
+    }
   };
 
   const buildTableExportPayload = (): ViewExportPayload => {
@@ -483,6 +508,7 @@ export function AdminDataTable<T>({
               aria-hidden="true"
             />
             <Input
+              ref={searchInput}
               type="search"
               value={query}
               onChange={(event) => {
@@ -599,10 +625,10 @@ export function AdminDataTable<T>({
             </UiButton>
           )}
 
-          {(query || activeFacetCount > 0) && (
+          {hasFilters && !canClearEmptyResults && (
             <UiButton variant="outline" size="sm"
               type="button"
-              onClick={clearAll}
+              onClick={clearAndFocus}
             >
               Clear all
             </UiButton>
@@ -631,7 +657,7 @@ export function AdminDataTable<T>({
                 </UiButton>
                 <UiButton variant="ghost" size="icon"
                   type="button"
-                  onClick={() => deleteSavedView(view.id)}
+                  onClick={() => void deleteSavedView(view)}
                   aria-label={`Delete saved view ${view.name}`}
                   className="inline-flex h-11 w-11 items-center justify-center rounded-full opacity-70 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
@@ -788,7 +814,14 @@ export function AdminDataTable<T>({
                   colSpan={detailColumns.length + (selectable ? 1 : 0)}
                   className="py-8 text-center text-sm text-muted-foreground"
                 >
-                  {emptyMessage}
+                  <div className="space-y-2">
+                    <p>{emptyMessage}</p>
+                    {canClearEmptyResults && (
+                      <UiButton variant="outline" size="sm" onClick={clearAndFocus}>
+                        Clear filters
+                      </UiButton>
+                    )}
+                  </div>
                 </TableCell>
               </TableRow>
             ) : (

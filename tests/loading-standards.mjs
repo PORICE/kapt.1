@@ -2,7 +2,7 @@ import {chromium} from '@playwright/test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {workspaceBundle} from './workspace-fixture.mjs'
-const seed="records.users=[{id:'u',uid:'u',displayName:'Sample Reviewer',organisationName:'Sample team',role:'organiser',verificationStatus:'pending'}]\nrecords.invitations=[{id:'i1',exhibitionId:'e',exhibitionName:exhibition.name,organiserUid:'sample',companyName:'North Hall',contactEmail:'invite@example.invalid',standNumber:'A4',status:'sent',sentCount:1}]\nmodule.exports.where=field=>field; module.exports.query=(path,...filters)=>path==='invitations'&&filters.includes('contactEmail')?'pendingForMe':path;\nconst initial=module.exports.getDocs\nmodule.exports.getDocs=path=>{\n const params=new URLSearchParams(location.search)\n const hold=params.get('hold')\n if(path==='commissions' && hold===path)records.commissions=[{id:'c1',partnerUid:'sample',exhibitionName:exhibition.name,invoiceNumber:'INV-SAMPLE',contractValue:500,commissionAmount:50,paymentStatus:'Issued'}]\n if(params.get('fail')===path && !window.retryRecords)return Promise.reject(Error('Sample lookup failed'))\n if(hold===path)return new Promise(resolve=>{window.releaseRecords=()=>resolve(snapshot(path))})\n return initial(path)\n}"
+const seed="records.users=[{id:'u',uid:'u',displayName:'Sample Reviewer',organisationName:'Sample team',role:'organiser',verificationStatus:'pending'}]\nrecords.invitations=[{id:'i1',exhibitionId:'e',exhibitionName:exhibition.name,organiserUid:'sample',companyName:'North Hall',contactEmail:'invite@example.invalid',standNumber:'A4',status:'sent',sentCount:1}]\nrecords.licenceBatches=[{id:'b1',invoiceNumber:'INV-LICENCE',organiserUid:'sample',organiserName:'Sample organiser',exhibitionId:'e',exhibitionName:exhibition.name,licenceQuantity:50,assignedCount:0,organiserShareAmount:1000,kaptShareAmount:4000,paymentStatus:'Issued',paymentDeadline:'2030-04-30'}]\nrecords.auditLogs=[{id:'audit1',actorUid:'sample',actorName:'Sample admin',action:'Sample audit action',targetType:'exhibition',targetId:'e',details:'Sample record'}]\nmodule.exports.where=field=>field; module.exports.query=(path,...filters)=>path==='invitations'&&filters.includes('contactEmail')?'pendingForMe':path;\nconst initial=module.exports.getDocs\nmodule.exports.getDocs=path=>{\n const params=new URLSearchParams(location.search)\n const hold=params.get('hold')\n if(path==='commissions' && hold===path)records.commissions=[{id:'c1',partnerUid:'sample',exhibitionName:exhibition.name,invoiceNumber:'INV-SAMPLE',contractValue:500,commissionAmount:50,paymentStatus:'Issued'}]\n if(params.get('fail')===path && !window.retryRecords)return Promise.reject(Error('Sample lookup failed'))\n if(hold===path)return new Promise(resolve=>{const previous=window.releaseRecords;window.releaseRecords=()=>{previous?.();resolve(snapshot(path))}})\n return initial(path)\n}"
 const code=(await workspaceBundle(seed)).outputFiles[0].text
 const css=fs.readFileSync('dist/assets/'+fs.readdirSync('dist/assets').find(x=>x.endsWith('.css')),'utf8')
 
@@ -39,6 +39,23 @@ await expectLoading('Loading accounts…',true)
 await p.getByText('Sample Reviewer',{exact:true}).waitFor()
 assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
 await p.setViewportSize({width:1440,height:960})
+assert.equal(await p.getByRole('columnheader').count(),6)
+for(const [tab, hold, label, columns, record] of [
+  ['Exhibitions','exhibitions','Loading exhibitions & partnerships…',6,'Design preview'],
+  ['Licences','licenceBatches','Loading organiser licence billing…',8,'INV-LICENCE'],
+  ['Audit','auditLogs','Loading immutable audit trail…',4,'Sample audit action'],
+  ['Commissions','commissions','Loading partner 10% commissions…',5,'INV-SAMPLE'],
+]){
+  await open('super_admin?hold='+hold)
+  await nav(tab)
+  const placeholder=p.getByRole('status',{name:label})
+  await placeholder.waitFor({timeout:1000})
+  assert.equal(await placeholder.locator('.hidden > *').count(),columns)
+  await expectLoading(label,true)
+  await p.getByRole('table').getByText(record,{exact:true}).waitFor()
+  assert.equal(await p.getByRole('columnheader').count(),columns)
+}
+
 await open('organiser?hold=invitations')
 await nav('Invitations')
 await expectLoading('Loading invitations…',true)

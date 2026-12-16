@@ -1067,7 +1067,8 @@ export function OrganiserOperationsPanel({
                   description="Add an individual exhibitor or CSV batch above to start tracking activations."
                 />
               ) : (
-                <RecordList preset={{label:"Awaiting acceptance",status:"sent"}} label="invitations" rows={invitations} name={r=>[r.companyName,r.contactEmail,r.standNumber].join(' ')} status={r=>r.status}>
+                <RecordList preset={{label:"Awaiting acceptance",status:"sent"}} label="invitations" rows={invitations} name={r=>[r.companyName,r.contactEmail,r.standNumber].join(' ')} status={r=>r.status}
+                  statusLabel={r=>invitationStatuses[r.status].label}>
                 {visible=><div className="kapt-table max-h-[70dvh] overflow-auto" tabIndex={0} role="region" aria-label="Table results">
                   <table role="table" className="w-full text-left border-collapse">
                     <thead>

@@ -195,8 +195,15 @@ export function CalendarPopoverSkeleton({ label = 'Loading calendar…' }: { lab
   );
 }
 
-export function TableSkeleton({ label, columns = 4 }: { label: string; columns?: 4 | 5 }) {
-  const columnClass = columns === 5 ? 'md:grid-cols-5' : 'md:grid-cols-4';
+const tableSkeletonColumns = {
+  4: 'md:grid-cols-4',
+  5: 'md:grid-cols-5',
+  6: 'md:grid-cols-6',
+  8: 'md:grid-cols-8',
+} as const;
+
+export function TableSkeleton({ label, columns = 4 }: { label: string; columns?: keyof typeof tableSkeletonColumns }) {
+  const columnClass = tableSkeletonColumns[columns];
   const cells = Array.from({ length: columns }, (_, index) => index);
   return (
     <div role="status" aria-label={label} data-loading-layout="table">
