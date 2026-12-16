@@ -6,10 +6,18 @@ import {workspaceBundle} from './workspace-fixture.mjs'
 const bundle=await workspaceBundle(`
 module.exports.serverTimestamp=()=>new Date()
 const leads=records['workspaces/w/leads']=[{id:'existing',email:'hello@example.invalid',fullName:'Test visitor',company:'Sample team',source:'Manual entry',rating:'Warm',captureDay:'2030-01-01',notes:''}]
-module.exports.setDoc=async (key,data)=>{
- if(key!=='workspaces'||data.workspaceId!=='w')throw Error('Unexpected write')
- window.created=data
- leads.push(data)
+module.exports.writeBatch=()=>{
+ const writes=[]
+ return {
+  set:(key,data)=>writes.push([key,data]),
+  commit:async()=>{
+   if(window.rejectLead)throw Error('Sample lead write rejected')
+   if(writes.length!==2 || writes[0][0]!=='workspaces' || writes[1][0]!=='auditLogs')throw Error('Unexpected write')
+   window.created=writes[0][1]
+   window.leadAudit=writes[1][1]
+   leads.push(window.created)
+  }
+ }
 }
 `)
 const browser=await chromium.launch({channel:'chrome'})
@@ -41,10 +49,23 @@ try{
  await email.fill('visitor@example.invalid')
  await p.locator('#manual-lead-2-feedback').waitFor({state:'hidden'})
  await p.locator('#manual-lead-8').fill('Follow up on Friday.')
+ await p.evaluate(()=>window.rejectLead=true)
+ await button('Save lead').click()
+ await p.getByText('Sample lead write rejected',{exact:true}).waitFor()
+ assert.equal(await p.evaluate(()=>window.created),undefined)
+ assert.equal(await p.evaluate(()=>window.leadAudit),undefined)
+ assert.equal(await p.locator('#manual-lead-8').inputValue(),'Follow up on Friday.')
+ await p.evaluate(()=>window.rejectLead=false)
  await button('Save lead').click()
  await p.getByText('Lead saved',{exact:true}).waitFor()
  await p.waitForFunction(()=>document.querySelector('[aria-label="Lead notes"]')?.value==='Follow up on Friday.')
  assert.equal(await p.evaluate(()=>window.created.email),'visitor@example.invalid')
+ const entry=await p.evaluate(()=>window.leadAudit)
+ assert.ok(entry.createdAt)
+ assert.equal(entry.actorUid,'sample')
+ assert.equal(entry.targetId,'w')
+ assert.match(entry.details,/Exhibitor Leads · Manual entry · Lead ID: lead-/)
+ assert.doesNotMatch(JSON.stringify(entry),/visitor@example.invalid|Follow up on Friday|Visitor Sample/)
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
  console.log('PASS mobile duplicate prevention, correction, save and selected lead')
 } finally {await browser.close()}

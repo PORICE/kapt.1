@@ -23,6 +23,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { ExhibitorWorkspace } from '../firebase/kaptService';
+import { useAuth } from '../firebase/authContext';
 import {
   bulkImportLeadsCsv,
   createManualLead,
@@ -59,7 +60,8 @@ export function ExhibitorLeadsPanel({
   leads: WorkspaceLead[];
   onMutated: () => Promise<void>;
 }) {
-  // All React hooks strictly at top before any return
+  const { user } = useAuth();
+  const actor = user && { actorUid: user.uid, actorName: user.displayName || 'Workspace member' };
   const leadSearch = React.useRef<HTMLInputElement>(null);
   const addLeadButton = React.useRef<HTMLButtonElement>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -90,6 +92,7 @@ export function ExhibitorLeadsPanel({
   const [importingCsv, setImportingCsv] = useState(false);
 
   // Detail qualification edit state
+  const originalQualification = React.useRef<WorkspaceLead | null>(null);
   const [editRating, setEditRating] = useState<LeadRating>('Warm');
   const [editCategory, setEditCategory] = useState('');
   const [editValue, setEditValue] = useState('0');
@@ -97,6 +100,7 @@ export function ExhibitorLeadsPanel({
   const [editFollowUp, setEditFollowUp] = useState('');
   const [editNotes, setEditNotes] = useState('');
   const [updatingDetail, setUpdatingDetail] = useState(false);
+  const [savedQualificationVersion, setSavedQualificationVersion] = useState(0);
 
   const filteredLeads = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -140,6 +144,7 @@ export function ExhibitorLeadsPanel({
 
   useEffect(() => {
     if (selectedLead) {
+      originalQualification.current = { ...selectedLead };
       setEditRating(selectedLead.rating);
       setEditCategory(selectedLead.interestCategory ?? '');
       setEditValue(String(selectedLead.estimatedValue ?? 0));
@@ -147,7 +152,7 @@ export function ExhibitorLeadsPanel({
       setEditFollowUp(selectedLead.followUpDate ?? '');
       setEditNotes(selectedLead.notes ?? '');
     }
-  }, [selectedLead?.id]);
+  }, [selectedLead?.id, savedQualificationVersion]);
 
   const showLeadDetails = selectedLead && filteredLeads.some((lead) => lead.id === selectedLead.id);
   const today = new Date().toISOString().slice(0, 10);
@@ -234,13 +239,14 @@ export function ExhibitorLeadsPanel({
 
   const handleCreateManualLead = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!cleanName(manName) || !cleanEmail(manEmail) || !manCompany.trim()) return;
+    if (!actor || !cleanName(manName) || !cleanEmail(manEmail) || !manCompany.trim()) return;
     setErrorMsg('');
     setBannerMsg('');
     setSavingLead(true);
     try {
       const res = await createManualLead({
         workspace,
+        actor,
         existingLeads: leads,
         fullName: cleanName(manName),
         email: cleanEmail(manEmail),
@@ -270,7 +276,7 @@ export function ExhibitorLeadsPanel({
 
   const handleImportCsv = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!csvText.trim()) return;
+    if (!actor || !csvText.trim()) return;
     setErrorMsg('');
     setBannerMsg('');
     setImportingCsv(true);
@@ -317,6 +323,7 @@ export function ExhibitorLeadsPanel({
 
       const result = await bulkImportLeadsCsv({
         workspace,
+        actor,
         existingLeads: leads,
         rows: parsed,
       });
@@ -339,10 +346,18 @@ export function ExhibitorLeadsPanel({
 
   const handleUpdateDetail = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedLead) return;
-    const otherChanges=editRating!==selectedLead.rating || editCategory!==(selectedLead.interestCategory ?? '') ||
-      Number(editValue)!==(selectedLead.estimatedValue ?? 0) || editAssignee!==(selectedLead.assignedTo ?? '') ||
-      editFollowUp!==(selectedLead.followUpDate ?? '')
+    const original = originalQualification.current;
+    if (!actor || !selectedLead || original?.id !== selectedLead.id) return;
+    const changes = {
+      ...(editRating !== original.rating && {rating: editRating}),
+      ...(editCategory !== (original.interestCategory ?? '') && {interestCategory: editCategory}),
+      ...(Number(editValue) !== (original.estimatedValue ?? 0) && {estimatedValue: Number(editValue) || 0}),
+      ...(editAssignee !== (original.assignedTo ?? '') && {assignedTo: editAssignee}),
+      ...(editFollowUp !== (original.followUpDate ?? '') && {followUpDate: editFollowUp}),
+    };
+    const otherChanges = Object.keys(changes).length > 0;
+    const notesChanged = editNotes !== (original.notes ?? '');
+    if (!otherChanges && !notesChanged) return;
     if(!navigator.onLine && otherChanges){
       notify.error('Only notes can sync offline. Reconnect before saving other qualification changes.')
       return
@@ -351,19 +366,18 @@ export function ExhibitorLeadsPanel({
     setBannerMsg('');
     try {
       if(!otherChanges){
-        await trackSync(saveLeadNotes(workspace.id,selectedLead.id,editNotes))
-      }else await updateWorkspaceLead({
-        workspaceId: workspace.id,
-        leadId: selectedLead.id,
-        rating: editRating,
-        interestCategory: editCategory,
-        estimatedValue: Number(editValue) || 0,
-        assignedTo: editAssignee,
-        followUpDate: editFollowUp,
-        notes: editNotes,
-      });
+        await trackSync(saveLeadNotes(workspace.id, selectedLead.id, editNotes, actor));
+      } else {
+        await updateWorkspaceLead({
+          workspaceId: workspace.id,
+          leadId: selectedLead.id,
+          actor,
+          changes: { ...changes, ...(notesChanged && { notes: editNotes }) },
+        });
+      }
       setBannerMsg(`Updated qualification for ${selectedLead.fullName}.`);
       await onMutated();
+      setSavedQualificationVersion(version => version + 1);
     } catch (err) {
       notify.error(getErrorMessage(err));
     } finally {
@@ -689,6 +703,7 @@ export function ExhibitorLeadsPanel({
                     <UiButton variant="plain" size="custom"
                       type="button"
                       aria-pressed={active}
+                      disabled={updatingDetail}
                       onClick={() => setSelectedLeadId(lead.id)}
                       className={`w-full py-4 px-4 -mx-4 rounded-xl border text-left flex items-center justify-between gap-4 cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                         active ? 'bg-secondary border-border' : 'border-transparent hover:bg-secondary/60'
@@ -801,7 +816,7 @@ export function ExhibitorLeadsPanel({
                     <label htmlFor="editRating" className="block text-sm font-medium text-foreground mb-1">
                       Rating
                     </label>
-                    <select id="editRating"
+                    <select id="editRating" disabled={updatingDetail}
                       aria-label="Edit lead rating"
                       value={editRating}
                       onChange={(e) => setEditRating(e.target.value as LeadRating)}
@@ -817,7 +832,7 @@ export function ExhibitorLeadsPanel({
                     <label htmlFor="editValue" className="block text-sm font-medium text-foreground mb-1">
                       Estimated deal value (USD)
                     </label>
-                    <AmountInput id="editValue"
+                    <AmountInput id="editValue" disabled={updatingDetail}
                       type="number"
                       min={0} max={10000000}
                       value={editValue}
@@ -831,7 +846,7 @@ export function ExhibitorLeadsPanel({
                   <label htmlFor="editCategory" className="block text-sm font-medium text-foreground mb-1">
                     Interest category
                   </label>
-                  <Input id="editCategory"
+                  <Input id="editCategory" disabled={updatingDetail}
                     value={editCategory}
                     onChange={(e) => setEditCategory(e.target.value)}
                     className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
@@ -848,7 +863,7 @@ export function ExhibitorLeadsPanel({
                     <label htmlFor="editAssignee" className="block text-sm font-medium text-foreground mb-1">
                       Assigned owner
                     </label>
-                    <Input id="editAssignee"
+                    <Input id="editAssignee" disabled={updatingDetail}
                       value={editAssignee}
                       onChange={(e) => setEditAssignee(e.target.value)}
                       className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
@@ -859,7 +874,7 @@ export function ExhibitorLeadsPanel({
                     <label htmlFor="editFollowUp" className="block text-sm font-medium text-foreground mb-1">
                       Follow-up date
                     </label>
-                    <Input id="editFollowUp"
+                    <Input id="editFollowUp" disabled={updatingDetail}
                       type="date"
                       value={editFollowUp}
                       onChange={(e) => setEditFollowUp(e.target.value)}

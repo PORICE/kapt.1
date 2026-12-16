@@ -16,7 +16,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './config';
-import { appendAuditLog, Exhibition, ExhibitorWorkspace } from './kaptService';
+import { appendAuditLog, Exhibition, ExhibitorWorkspace, newAuditEntry } from './kaptService';
 import { logCentralEmail } from './phase2Service';
 import { formatDate, toIsoDate } from '../utils/format';
 import { emitExportActivity, emitReportExportToast } from '../utils/exportNotification';
@@ -824,8 +824,21 @@ export async function listLeadsForWorkspace(workspaceId: string): Promise<Worksp
   }
 }
 
+type LeadAuditActor = { actorUid: string; actorName: string };
+
+function leadAudit(actor: LeadAuditActor, workspaceId: string, leadId: string, action: string, source: string) {
+  return newAuditEntry({
+    ...actor,
+    action,
+    targetType: 'workspace',
+    targetId: workspaceId,
+    details: `Exhibitor Leads · ${source} · Lead ID: ${leadId}`,
+  });
+}
+
 export async function createManualLead(params: {
   workspace: ExhibitorWorkspace;
+  actor: LeadAuditActor;
   existingLeads: WorkspaceLead[];
   fullName: string;
   email: string;
@@ -849,7 +862,8 @@ export async function createManualLead(params: {
   const todayIso = toIsoDate();
 
   try {
-    await setDoc(doc(db, 'workspaces', wsId, 'leads', leadId), {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'workspaces', wsId, 'leads', leadId), {
       id: leadId,
       workspaceId: wsId,
       exhibitionId: params.workspace.exhibitionId,
@@ -871,6 +885,9 @@ export async function createManualLead(params: {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    const audit = leadAudit(params.actor, wsId, leadId, 'Lead created', 'Manual entry');
+    batch.set(audit.ref, audit.data);
+    await batch.commit();
     return { status: 'created', leadId };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `workspaces/${wsId}/leads/${leadId}`);
@@ -879,6 +896,7 @@ export async function createManualLead(params: {
 
 export async function bulkImportLeadsCsv(params: {
   workspace: ExhibitorWorkspace;
+  actor: LeadAuditActor;
   existingLeads: WorkspaceLead[];
   rows: {
     fullName: string;
@@ -938,6 +956,8 @@ export async function bulkImportLeadsCsv(params: {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    const audit = leadAudit(params.actor, wsId, leadId, 'Lead imported', 'CSV import');
+    batch.set(audit.ref, audit.data);
   }
 
   try {
@@ -949,36 +969,61 @@ export async function bulkImportLeadsCsv(params: {
 }
 
 // A notes-only edit must never overwrite another team member's qualification changes.
-export async function saveLeadNotes(workspaceId:string,leadId:string,notes:string) {
-  const path = ['workspaces',sanitizeId(workspaceId),'leads',sanitizeId(leadId)].join('/')
+export async function saveLeadNotes(workspaceId: string, leadId: string, notes: string, actor: LeadAuditActor) {
+  const wsId = sanitizeId(workspaceId);
+  const id = sanitizeId(leadId);
+  const path = ['workspaces', wsId, 'leads', id].join('/');
   try {
-    await updateDoc(doc(db,path),{notes:clamp(notes,600),updatedAt:serverTimestamp()})
-  } catch(error) {
-    handleFirestoreError(error, OperationType.UPDATE, path)
+    const batch = writeBatch(db);
+    batch.update(doc(db, path), { notes: clamp(notes, 600), updatedAt: serverTimestamp() });
+    const audit = leadAudit(actor, wsId, id, 'Lead notes saved', 'Notes only');
+    batch.set(audit.ref, audit.data);
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
+
+type LeadQualificationPatch = Partial<Pick<WorkspaceLead,
+  'rating' | 'interestCategory' | 'estimatedValue' | 'assignedTo' | 'followUpDate' | 'notes'
+>>;
 
 export async function updateWorkspaceLead(params: {
   workspaceId: string;
   leadId: string;
-  rating: LeadRating;
-  interestCategory: string;
-  estimatedValue: number;
-  assignedTo: string;
-  followUpDate: string;
-  notes: string;
+  actor: LeadAuditActor;
+  changes: LeadQualificationPatch;
 }): Promise<void> {
   const wsId = sanitizeId(params.workspaceId);
   const leadId = sanitizeId(params.leadId);
+  const leadRef = doc(db, 'workspaces', wsId, 'leads', leadId);
+  const { rating, interestCategory, estimatedValue, assignedTo, followUpDate, notes } = params.changes;
+  const patch: LeadQualificationPatch = {};
+  if (rating !== undefined) patch.rating = rating;
+  if (interestCategory !== undefined) patch.interestCategory = clamp(interestCategory, 80);
+  if (estimatedValue !== undefined) patch.estimatedValue = Math.max(0, Math.round(estimatedValue || 0));
+  if (assignedTo !== undefined) patch.assignedTo = clamp(assignedTo, 80);
+  if (followUpDate !== undefined) patch.followUpDate = /^\d{4}-\d{2}-\d{2}$/.test(followUpDate) ? followUpDate : '';
+  if (notes !== undefined) patch.notes = clamp(notes, 600);
+
   try {
-    await updateDoc(doc(db, 'workspaces', wsId, 'leads', leadId), {
-      rating: params.rating,
-      interestCategory: clamp(params.interestCategory, 80),
-      estimatedValue: Math.max(0, Math.round(params.estimatedValue || 0)),
-      assignedTo: clamp(params.assignedTo, 80),
-      followUpDate: /^\d{4}-\d{2}-\d{2}$/.test(params.followUpDate) ? params.followUpDate : '',
-      notes: clamp(params.notes, 600),
-      updatedAt: serverTimestamp(),
+    await runTransaction(db, async transaction => {
+      const snapshot = await transaction.get(leadRef);
+      if (!snapshot.exists()) throw new Error('This lead is no longer available. Refresh Leads to see the current list.');
+      const lead = snapshot.data() as WorkspaceLead;
+      const changes = Object.entries(patch).filter(([key, value]) => value !== lead[key as keyof LeadQualificationPatch]);
+      if (changes.length === 0) return;
+      transaction.update(leadRef, { ...Object.fromEntries(changes), updatedAt: serverTimestamp() });
+
+      if (changes.some(([key]) => key !== 'rating')) {
+        const audit = leadAudit(params.actor, wsId, leadId, 'Lead qualification updated', 'Qualification edit');
+        transaction.set(audit.ref, audit.data);
+      }
+      if (rating !== undefined && rating !== lead.rating) {
+        const previousRating = ['Hot', 'Warm', 'Cold'].includes(lead.rating) ? lead.rating : 'Unspecified';
+        const audit = leadAudit(params.actor, wsId, leadId, 'Lead rating changed', `Rating: ${previousRating} → ${rating}`);
+        transaction.set(audit.ref, audit.data);
+      }
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `workspaces/${wsId}/leads/${leadId}`);

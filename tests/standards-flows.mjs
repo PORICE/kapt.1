@@ -22,11 +22,37 @@ if(location.pathname==='/exhibitor'){
  records['workspaces/w/tasks']=[{id:'a',title:'Check lighting',category:'Stand',dueDate:'2030-01-01',completed:false}]
  records['workspaces/w/leads']=[{id:'l',fullName:'Test visitor',company:'Demo',email:'sample@example.invalid',captureDay:'2030-01-01',source:'Manual entry',rating:'Warm',notes:''}]
  const confirmWrite=()=>new Promise(resolve=>window.addEventListener('online',()=>resolve(),{once:true}))
- module.exports.updateDoc=async (path,data)=>{
-   if(path!=='workspaces/w/leads/l'||Object.keys(data).sort().join(',')!=='notes,updatedAt')throw Error('Unexpected write')
-   await confirmWrite()
+ module.exports.writeBatch=()=>{
+   let notes,audit
+   return {
+     update:(path,data)=>{
+       if(path==='workspaces/w/leads/l'){
+         if(Object.keys(data).sort().join(',')!=='notes,updatedAt')throw Error('Unexpected lead write')
+         notes=data
+       }
+     },
+     set:(path,data)=>{if(path==='auditLogs')audit=data},
+     commit:async()=>{
+       await confirmWrite()
+       if(notes){
+         if(audit?.action!=='Lead notes saved')throw Error('Missing notes audit')
+         Object.assign(records['workspaces/w/leads'][0],notes)
+         window.notesAudit=audit
+       }
+     }
+   }
  }
- module.exports.writeBatch=()=>({update:()=>{},set:()=>{},commit:confirmWrite})
+ const lead=records['workspaces/w/leads'][0]
+ window.updateRatingFromAnotherSession=()=>Object.assign(lead,{rating:'Cold',assignedTo:'Other owner'})
+ module.exports.runTransaction=async (_,run)=>{
+   const writes=[]
+   await run({
+     get:async()=>({exists:()=>true,data:()=>({...lead})}),
+     update:(_,changes)=>writes.push(()=>Object.assign(lead,changes)),
+     set:(_,audit)=>writes.push(()=>{window.ratingAudit=audit})
+   })
+   writes.forEach(write=>write())
+ }
  let fail=true
  module.exports.getDoc=async path=>{
   if(path==='bookingProfiles' && fail){fail=false;throw Error('Connection interrupted. Check your network and retry.')}
@@ -187,6 +213,15 @@ const queue=p.getByText(/Changes queued for sync/)
 await queue.waitFor()
 await p.context().setOffline(false)
 await queue.waitFor({state:'hidden'})
+assert.equal(await p.evaluate(()=>window.notesAudit.action),'Lead notes saved')
+assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(window.notesAudit)),/Sample note/)
+await p.getByLabel('Edit lead rating').selectOption('Hot')
+await p.evaluate(()=>window.updateRatingFromAnotherSession())
+await button('Save qualification').press('Enter')
+await p.waitForFunction(()=>window.ratingAudit?.action==='Lead rating changed')
+await p.waitForFunction(()=>document.getElementById('editAssignee')?.value==='Other owner')
+assert.match(await p.evaluate(()=>window.ratingAudit.details),/Cold → Hot/)
+assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(window.ratingAudit)),/Other owner|Sample note/)
 await p.setViewportSize({width:1440,height:960})
 await nav('Checklist')
 await p.setViewportSize({width:375,height:840})
