@@ -31,7 +31,6 @@ import {
   Palette,
   Megaphone,
   RefreshCw,
-  Check,
   Plus,
   BarChart3,
   ShieldCheck,
@@ -64,7 +63,7 @@ import {
   renewExhibitionNextEdition,
 } from '../firebase/phase5Service';
 import { useAuth } from '../firebase/authContext';
-import { useConfirm } from '../design-system/components/Feedback';
+import { useConfirm, useToast } from '../design-system/components/Feedback';
 import {
   Button,
   CardHeader,
@@ -80,6 +79,12 @@ import {
   HatchedFunnelChart,
   SteppedAreaChart,
 } from '../design-system/components/DataViz';
+
+const invitationStatuses = {
+  sent: { tone: 'warning', label: 'Awaiting acceptance' },
+  accepted: { tone: 'success', label: 'Activated' },
+  revoked: { tone: 'neutral', label: 'Revoked' },
+} as const satisfies Record<Invitation['status'], React.ComponentProps<typeof SemanticStatus>>;
 
 export type OrganiserTab =
   | 'overview'
@@ -107,6 +112,9 @@ export function OrganiserOperationsPanel({
 }) {
   const { user, profile, isSuperAdmin } = useAuth();
   const confirm = useConfirm();
+  const toast = useToast();
+  const showSuccess = (message: string, description?: string) =>
+    toast.success(message, { description, duration: 3000 });
   const [stage, setStage] = useState('')
   const [selectedExId, setSelectedExId] = useSelection(user?.uid,'organiserEvent',exhibitions.map(e=>e.id));
   const [all_invitations, setInvitations] = useState<Invitation[]>([]);
@@ -115,7 +123,6 @@ export function OrganiserOperationsPanel({
   const [all_engagementStats, setEngagementStats] = useState<EngagementStat[]>([]);
   const [loading, setLoading] = useState(true);
   const [remindingId, setRemindingId] = useState<string>();
-  const [feedback, setFeedback] = useState<string | null>(null);
   const [exhibitionStatusFilter, setExhibitionStatusFilter] = useState<string>('All');
   const [exhibitionLocationFilter, setExhibitionLocationFilter] = useState<string>('All');
 
@@ -231,7 +238,6 @@ export function OrganiserOperationsPanel({
     setShowBatchForm(false)
     setShowAnnouncementForm(false)
     setStage('')
-    setFeedback(null)
     loadOperations();
     return () => { request.current++ }
   }, [user?.uid, selectedEx?.id]);
@@ -358,7 +364,6 @@ export function OrganiserOperationsPanel({
   const handleSendSingleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEx || !companyName.trim() || !contactEmail.trim()) return;
-    setFeedback(null);
     if(sending || loading) return
     setSending(true)
     try { await sendExhibitorInvitation({
@@ -373,7 +378,7 @@ export function OrganiserOperationsPanel({
     }) } catch (err) { notify.error(getErrorMessage(err)); return } finally {setSending(false)}
     inviteDraft.clear()
     setInvitePanelOverride(false)
-    setFeedback('Invitation recorded in KAPT. No external email was sent.');
+    showSuccess('Invitation recorded in KAPT. No external email was sent.');
     await loadOperations();
   };
 
@@ -385,7 +390,6 @@ export function OrganiserOperationsPanel({
       confirmLabel: 'Record invitations',
     });
     if (!result.confirmed) return;
-    setFeedback(null);
     if(sending || loading) return
     setSending(true)
     let count: number
@@ -399,7 +403,7 @@ export function OrganiserOperationsPanel({
     setCsvText('');
     setInviteMode('single');
     setInvitePanelOverride(false);
-    setFeedback(`Logged ${formatPlural(count, 'exhibitor invitation')} in KAPT. No external email was sent.`);
+    showSuccess(`Logged ${formatPlural(count, 'exhibitor invitation')} in KAPT. No external email was sent.`);
     await loadOperations();
   };
 
@@ -417,7 +421,6 @@ export function OrganiserOperationsPanel({
 
   const handlePurchaseBatch = async () => {
     if (!selectedEx) return;
-    setFeedback(null);
     const gross = batchCount * 5000;
     const result = await confirm({
       title: 'Issue licence invoice',
@@ -433,14 +436,13 @@ export function OrganiserOperationsPanel({
       batchCount,
     });
     setShowBatchForm(false);
-    setFeedback(`Issued invoice for ${formatNumber(batchCount * 50)} exhibitor licences via billing@kapt.com.`);
+    showSuccess(`Issued invoice for ${formatNumber(batchCount * 50)} exhibitor licences via billing@kapt.com.`);
     await loadOperations();
   };
 
   const handleSaveBranding = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEx) return;
-    setFeedback(null);
     await updateExhibitionBranding({
       exhibitionId: selectedEx.id,
       primaryColor: brandColor,
@@ -450,13 +452,12 @@ export function OrganiserOperationsPanel({
     });
     await onExhibitionUpdated();
     brandDraft.clear()
-    setFeedback('White-label exhibition branding updated across exhibitor workspaces.');
+    showSuccess('White-label exhibition branding updated across exhibitor workspaces.');
   };
 
   const handlePublishAnnouncement = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEx || !annTitle.trim() || !annBody.trim()) return;
-    setFeedback(null);
     await publishAnnouncement({
       exhibitionId: selectedEx.id,
       organiserUid: user.uid,
@@ -465,7 +466,7 @@ export function OrganiserOperationsPanel({
     });
     announcementDraft.clear()
     setShowAnnouncementForm(false);
-    setFeedback('Announcement published to exhibitor workspaces.');
+    showSuccess('Announcement published to exhibitor workspaces.');
     await loadOperations();
   };
 
@@ -483,7 +484,7 @@ export function OrganiserOperationsPanel({
         actorUid: user.uid,
         actorName: user.displayName || 'Organiser',
       });
-      notify.success('Reminder recorded in KAPT', 'No external email was sent.');
+      showSuccess('Reminder recorded in KAPT', 'No external email was sent.');
     } catch (error) {
       notify.error(getErrorMessage(error));
     } finally {
@@ -535,13 +536,6 @@ export function OrganiserOperationsPanel({
           </Button>
         )}
       </DashboardHeader>
-
-      {feedback && (
-        <div className="p-4 rounded-lg bg-success-soft border border-success-soft text-sm text-success flex items-center gap-2">
-          <Check className="w-4 h-4 shrink-0" />
-          <span>{feedback}</span>
-        </div>
-      )}
 
       {/* TAB 0: Bento Overview Dashboard */}
       {activeTab === 'overview' && (
@@ -778,10 +772,7 @@ export function OrganiserOperationsPanel({
                           {inv.contactEmail} · Stand {inv.standNumber || 'TBD'}
                         </div>
                       </div>
-                      <SemanticStatus
-                        tone={inv.status === 'accepted' ? 'success' : 'warning'}
-                        label={inv.status === 'accepted' ? 'Activated' : 'Invited'}
-                      />
+                      <SemanticStatus {...invitationStatuses[inv.status]} />
                     </div>
                   </MovingRow>
                 ))}
@@ -892,7 +883,6 @@ export function OrganiserOperationsPanel({
                       variant="secondary"
                       size="sm"
                       onClick={async () => {
-                        setFeedback(null);
                         const newId = await renewExhibitionNextEdition({
                           exhibition: ex,
                           organiserUid: user.uid,
@@ -900,7 +890,7 @@ export function OrganiserOperationsPanel({
                           asAdmin: isSuperAdmin,
                         });
                         setSelectedExId(newId);
-                        setFeedback(`Created next-year edition for ${ex.name} preserving branding and venue.`);
+                        showSuccess(`Created next-year edition for ${ex.name} preserving branding and venue.`);
                         await onExhibitionUpdated();
                       }}
                     >
@@ -1082,10 +1072,7 @@ export function OrganiserOperationsPanel({
                             </td>
                             <td role="cell" data-field="Stand" className="py-2 px-4 text-muted-foreground">{inv.standNumber || 'TBD'}</td>
                             <td role="cell" data-field="Status" className="py-2 px-4">
-                              <SemanticStatus
-                                tone={inv.status === 'accepted' ? 'success' : inv.status === 'revoked' ? 'neutral' : 'warning'}
-                                label={inv.status === 'accepted' ? 'Activated' : inv.status === 'revoked' ? 'Revoked' : 'Awaiting acceptance'}
-                              />
+                              <SemanticStatus {...invitationStatuses[inv.status]} />
                               <p className="text-sm text-muted-foreground">{formatPlural(inv.sentCount, 'message')} recorded</p>
                             </td>
                             <td role="cell" data-field="Action" className="py-2 pl-4 text-right">
@@ -1484,7 +1471,7 @@ export function OrganiserOperationsPanel({
                         batches,
                         engagementStats,
                       });
-                      setFeedback(`Exported non-PII CSV report for ${selectedEx.name}.`);
+                      showSuccess(`Exported non-PII CSV report for ${selectedEx.name}.`);
                     }}
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -1500,7 +1487,7 @@ export function OrganiserOperationsPanel({
                         batches,
                         engagementStats,
                       });
-                      setFeedback(`Downloaded aggregate HTML report for ${selectedEx.name}.`);
+                      showSuccess(`Downloaded aggregate HTML report for ${selectedEx.name}.`);
                     }}
                   >
                     <FileText className="w-3.5 h-3.5" />

@@ -1,6 +1,6 @@
 import { ValidatedForm, FormField } from './ValidatedForm'
 import {useDraft} from './useDraft'
-import { ListSkeleton } from './Skeletons'
+import { CardGridSkeleton, ListSkeleton } from './Skeletons'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
@@ -596,7 +596,11 @@ export function StandMarketplacePanel({
           title="Verified stand builders"
           subtitle="Builders available for KAPT exhibition stand projects."
         />
-        {partners.length === 0 ? (
+        {loading ? (
+          <CardGridSkeleton count={3} label="Loading verified stand builders…" className="lg:grid-cols-2 xl:grid-cols-3" />
+        ) : partners.length === 0 && loadError ? (
+          <p className="text-sm text-muted-foreground">Builder availability could not be checked. Use Try again under Briefs and quotations.</p>
+        ) : partners.length === 0 ? (
           <div className="kapt-panel p-6 text-center">
             <div className="text-sm font-medium text-foreground">No verified stand builders listed yet</div>
             <p className="mt-2 text-sm text-muted-foreground">Builders appear here once they are verified by KAPT. You can still publish a brief now.</p>

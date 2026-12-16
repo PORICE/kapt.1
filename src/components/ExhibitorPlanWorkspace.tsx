@@ -133,6 +133,34 @@ const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   'Other expenses',
 ];
 
+function ChecklistTaskMenu({ taskTitle, disabled, onDelete }: {
+  taskTitle: string;
+  disabled: boolean;
+  onDelete: () => void;
+}) {
+  const deleteSelected = React.useRef(false);
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <UiButton size="icon" variant="ghost" disabled={disabled} aria-label={`More actions for ${taskTitle}`}>
+          <Ellipsis aria-hidden="true" />
+        </UiButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" onCloseAutoFocus={() => {
+        if (!deleteSelected.current) return;
+        deleteSelected.current = false;
+        // Let the menu return focus to its trigger before the confirmation opens.
+        queueMicrotask(onDelete);
+      }}>
+        <DropdownMenuItem variant="destructive" className="min-h-11" onSelect={() => { deleteSelected.current = true; }}>
+          <Trash2 aria-hidden="true" /> Delete task
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export function ExhibitorPlanWorkspace({
   workspace,
   allWorkspaces,
@@ -512,13 +540,14 @@ export function ExhibitorPlanWorkspace({
     catch { notify.error('Task saved. Refresh to update workspace totals.'); }
   };
 
-  const handleDeleteTask = async (taskId: string) => {
-    if (lifecycleWindow.isReadOnly) return;
-    const task = tasks.find((t) => t.id === taskId);
+  const handleDeleteTask = async (task: WorkspaceTask) => {
+    if (taskLocked || !workspaceActor) return;
+    const taskId = task.id;
     const result = await confirm({
       title: 'Delete task',
-      description: `Delete the task “${task?.title ?? taskId}”? This cannot be undone.`,
+      description: `Delete the task “${task.title}”? This cannot be undone.`,
       confirmLabel: 'Delete task',
+      cancelLabel: 'Keep task',
       tone: 'danger',
     });
     if (!result.confirmed || taskLocked || !workspaceActor) return;
@@ -526,7 +555,7 @@ export function ExhibitorPlanWorkspace({
     try {
       setReadiness(await trackSync(deleteWorkspaceTask(workspace.id, taskId, tasks, workspaceActor)));
       setTasks(prev => prev.filter(item => item.id !== taskId));
-      notify.success('Task deleted', task?.title);
+      notify.success('Task deleted', task.title);
     } catch (error) {
       notify.error(getErrorMessage(error));
       return;
@@ -1074,14 +1103,7 @@ export function ExhibitorPlanWorkspace({
                             </div>
                           </UiButton>
 
-                          <UiButton variant="ghost" size="icon"
-                            type="button"
-                            disabled={taskLocked} aria-label={`Delete task ${t.title}`}
-                            onClick={() => handleDeleteTask(t.id)}
-                            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-subtle hover:bg-danger-soft hover:text-danger cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </UiButton>
+                          <ChecklistTaskMenu taskTitle={t.title} disabled={taskLocked} onDelete={() => void handleDeleteTask(t)} />
                         </div>
                       </MovingRow>
                     ))}</AnimatePresence>
@@ -1124,14 +1146,7 @@ export function ExhibitorPlanWorkspace({
                                 </div>
                               </UiButton>
 
-                              <UiButton variant="ghost" size="icon"
-                                type="button"
-                                disabled={taskLocked} aria-label={`Delete task ${t.title}`}
-                                onClick={() => handleDeleteTask(t.id)}
-                                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-subtle hover:bg-danger-soft hover:text-danger cursor-pointer"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </UiButton>
+                              <ChecklistTaskMenu taskTitle={t.title} disabled={taskLocked} onDelete={() => void handleDeleteTask(t)} />
                             </div>
                           </MovingRow>
                         ))}
@@ -1396,9 +1411,9 @@ export function ExhibitorPlanWorkspace({
               <form
                 data-reveal=""
                 onSubmit={handleInviteTeam}
-                className="mb-6 p-4 rounded-xl border border-border bg-background grid grid-cols-1 sm:grid-cols-12 gap-4 items-end"
+                className="mb-6 max-w-2xl space-y-4 rounded-xl border border-border bg-background p-4"
               >
-                <div className="sm:col-span-4">
+                <div>
                   <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="tm-name">
                     Full name
                   </label>
@@ -1412,7 +1427,7 @@ export function ExhibitorPlanWorkspace({
                     className="w-full h-10 px-4 rounded-lg border border-border bg-card text-sm"
                   />
                 </div>
-                <div className="sm:col-span-4">
+                <div>
                   <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="tm-email">
                     Email address
                   </label>
@@ -1426,7 +1441,7 @@ export function ExhibitorPlanWorkspace({
                     className="w-full h-10 px-4 rounded-lg border border-border bg-card text-sm"
                   />
                 </div>
-                <div className="sm:col-span-2">
+                <div>
                   <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="tm-role">
                     Exhibition role
                   </label>
@@ -1438,7 +1453,7 @@ export function ExhibitorPlanWorkspace({
                     className="w-full h-10 px-4 rounded-lg border border-border bg-card text-sm"
                   />
                 </div>
-                <div className="sm:col-span-2">
+                <div>
                   <Button type="submit" variant="primary" className="w-full h-10">
                     <Users className="w-4 h-4" />
                     Send invite
@@ -1559,9 +1574,9 @@ export function ExhibitorPlanWorkspace({
               <form
                 data-reveal=""
                 onSubmit={handleAddDocument}
-                className="mb-6 p-4 rounded-xl border border-border bg-background grid grid-cols-1 sm:grid-cols-12 gap-4 items-end"
+                className="mb-6 max-w-2xl space-y-4 rounded-xl border border-border bg-background p-4"
               >
-                <div className="sm:col-span-4">
+                <div>
                   <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="doc-title">
                     Document title
                   </label>
@@ -1575,7 +1590,7 @@ export function ExhibitorPlanWorkspace({
                     className="w-full h-10 px-4 rounded-lg border border-border bg-card text-sm"
                   />
                 </div>
-                <div className="sm:col-span-3">
+                <div>
                   <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="doc-cat">
                     Category
                   </label>
@@ -1592,7 +1607,7 @@ export function ExhibitorPlanWorkspace({
                     <option value="Other">Other</option>
                   </select>
                 </div>
-                <div className="sm:col-span-3">
+                <div>
                   <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="doc-url">
                     Document URL / Reference
                   </label>
@@ -1605,7 +1620,7 @@ export function ExhibitorPlanWorkspace({
                     className="w-full min-h-11 px-4 rounded-lg border border-border bg-card text-sm"
                   />
                 </div>
-                <div className="sm:col-span-2">
+                <div>
                   <Button type="submit" variant="primary" className="w-full min-h-11">
                     <FileText className="w-4 h-4" />
                     Save

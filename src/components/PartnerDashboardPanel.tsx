@@ -328,7 +328,7 @@ export function PartnerDashboardPanel({
         activeTab === 'projects' || activeTab === 'enquiries' ? (
           <SurfaceCard><ListSkeleton rows={3} label={activeTab === 'projects' ? 'Loading stand projects…' : 'Loading stand briefs…'} /></SurfaceCard>
         ) : activeTab === 'quotations' || activeTab === 'commissions' ? (
-          <SurfaceCard><TableSkeleton columns={5} label={activeTab === 'quotations' ? 'Loading quotations…' : 'Loading commissions…'} /></SurfaceCard>
+          <SurfaceCard><TableSkeleton columns={activeTab === 'quotations' ? 5 : 4} label={activeTab === 'quotations' ? 'Loading quotations…' : 'Loading commissions…'} /></SurfaceCard>
         ) : <WorkspaceSkeleton label="Loading Stand Builder Partner dashboard…" />
       ) : activeTab === 'overview' ? (
         <div className="space-y-4">
@@ -764,6 +764,11 @@ export function PartnerDashboardPanel({
               icon={<Receipt className="w-6 h-6" aria-hidden="true" />}
               title="No commission statements yet"
               description="Statements appear automatically after an exhibitor awards a stand contract."
+              action={
+                <Button size="sm" variant="secondary" onClick={() => onTabChange('projects')}>
+                  View stand projects
+                </Button>
+              }
             />
           ) : (
             <RecordList preset={{label:"Overdue commissions",status:"Overdue"}} label="commissions" rows={commissions} name={r=>r.invoiceNumber} status={r=>r.paymentStatus}>

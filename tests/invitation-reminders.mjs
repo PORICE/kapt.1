@@ -24,6 +24,8 @@ async function open(role){
 }
 
 await open('organiser')
+await p.getByText('North Hall',{exact:true}).locator('../..').getByText('Awaiting acceptance',{exact:true}).waitFor()
+await p.getByText('West Hall',{exact:true}).locator('../..').getByText('Revoked',{exact:true}).waitFor()
 await nav('Invitations')
 await p.setViewportSize({width:375,height:840})
 const pending=p.getByRole('row').filter({hasText:'North Hall'})

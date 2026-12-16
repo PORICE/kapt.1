@@ -221,6 +221,7 @@ function KaptAppShell() {
     if (page !== activePage) navigateWithUnsavedCheck(() => setPage(page));
   };
   const [supportOpen, setSupportOpen] = useState(false);
+  const publicSupportTrigger = useRef<HTMLButtonElement>(null);
   const [supportTicket, setSupportTicket] = useState<string>();
   const openSupport = (ticketId?: string) => {
     setSupportTicket(ticketId);
@@ -695,8 +696,8 @@ function KaptAppShell() {
             {(!inRoleDashboard || !desktopView) && (<UiButton variant="ghost" size="icon" aria-label="Use dark theme" aria-pressed={night} onClick={()=>setNight(!night)}>
               {night ? <Moon size={20}/> : <Sun size={20}/>}
             </UiButton>)}
-            {!inRoleDashboard && <UiButton variant="ghost" size="icon" aria-label="Help & Support"
-              aria-haspopup="dialog" onClick={() => openSupport()}><HelpCircle size={20} /></UiButton>}
+            {!inRoleDashboard && <UiButton ref={publicSupportTrigger} variant="ghost" size="icon" aria-label="Help & Support"
+              aria-haspopup="dialog" aria-expanded={supportOpen} onClick={() => openSupport()}><HelpCircle size={20} /></UiButton>}
             <ViewExportMenu />
             {workspaceSearch}
             {!authReady ? (
@@ -759,7 +760,11 @@ function KaptAppShell() {
         <ConnectionNotice />
         {activePage !== 'workspace' && (
           <Dialog open={supportOpen} onOpenChange={setSupportOpen}>
-            <DialogContent>
+            <DialogContent onCloseAutoFocus={(event) => {
+              if (!publicSupportTrigger.current) return;
+              event.preventDefault();
+              publicSupportTrigger.current.focus();
+            }}>
               <DialogTitle>Help & Support</DialogTitle>
               <DialogDescription>
                 {activePage === 'admin'

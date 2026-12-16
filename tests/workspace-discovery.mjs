@@ -55,7 +55,7 @@ await p.getByRole('dialog').getByRole('combobox').fill('Example Ltd')
 await p.getByRole('option',{name:/Exhibitors.*Example Ltd.*Stand A4/}).click()
 await p.waitForURL(url => url.searchParams.get('organiserEvent')==='e')
 
-for (const role of ['organiser','partner']) {
+for (const role of ['organiser','exhibitor','partner']) {
   await open(role)
   await button('Help & Support').click()
   await p.getByText('KAPT Help Centre & Customer Support',{exact:true}).waitFor()

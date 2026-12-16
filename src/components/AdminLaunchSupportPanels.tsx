@@ -2,7 +2,7 @@ import { MovingRow } from '@/components/motion/MovingRow'
 import { Button as UiButton } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
-import { notify } from '../design-system/components/Feedback';
+import { notify, useConfirm, useToast } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -44,7 +44,6 @@ import {
   SemanticStatus,
   SurfaceCard,
 } from '../design-system/components/Primitives';
-import { useConfirm } from '../design-system/components/Feedback';
 import {
   SupportComposer,
   SupportSlaBadge,
@@ -442,8 +441,9 @@ export function AdminLaunchReadinessPanel({
   onMutated: () => Promise<void>;
 }) {
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const toast = useToast();
   const confirm = useConfirm();
+  const showSuccess = (message: string) => toast.success(message, { duration: 3000 });
 
   const audit = useMemo(
     () =>
@@ -525,12 +525,6 @@ export function AdminLaunchReadinessPanel({
 
   return (
     <div className="space-y-6">
-      {feedback && (
-        <div className="p-4 rounded-lg bg-success-soft border border-success-soft text-sm text-success">
-          {feedback}
-        </div>
-      )}
-
       {/* Row 1: Payment Reconciliation & Ledger Export (§18.2 ADM-14, §19.4) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <SurfaceCard className="lg:col-span-6 space-y-4">
@@ -547,7 +541,7 @@ export function AdminLaunchReadinessPanel({
                     rentalOrders,
                     commissions,
                   });
-                  setFeedback('Exported consolidated 3-pillar company financial ledger CSV.');
+                  showSuccess('Exported consolidated 3-pillar company financial ledger CSV.');
                 }}
               >
                 <Download className="w-3.5 h-3.5" />
@@ -587,7 +581,7 @@ export function AdminLaunchReadinessPanel({
                             actorUid,
                             actorName,
                           });
-                          setFeedback(`Sent billing@kapt.com payment reminder for ${b.invoiceNumber}.`);
+                          showSuccess(`Sent billing@kapt.com payment reminder for ${b.invoiceNumber}.`);
                           await onMutated();
                         } catch (err) {
                           notify.error(getErrorMessage(err));
@@ -661,7 +655,7 @@ export function AdminLaunchReadinessPanel({
                                 actorUid,
                                 actorName,
                               });
-                              setFeedback(
+                              showSuccess(
                                 `Transitioned ${ex.name} to 5-day Reporting and notified exhibitors.`
                               );
                               await onMutated();
@@ -702,7 +696,7 @@ export function AdminLaunchReadinessPanel({
                                 actorName,
                                 reason: result.reason,
                               });
-                              setFeedback(
+                              showSuccess(
                                 `Closed ${ex.name} and locked ${formatPlural(count, 'workspace')} to read-only archive while preserving financial & rental records.`
                               );
                               await onMutated();

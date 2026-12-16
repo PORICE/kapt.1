@@ -1,4 +1,5 @@
 import React from 'react';
+import { cn } from '@/lib/utils';
 import { Skeleton, SurfaceCard } from '../design-system/components/Primitives';
 
 export function WorkspaceSkeleton({
@@ -128,16 +129,18 @@ export function ListSkeleton({
 export function CardGridSkeleton({
   count = 6,
   label = 'Loading items…',
+  className,
 }: {
   count?: number;
   label?: string;
+  className?: string;
 }) {
   return (
     <div
       role="status"
       aria-live="polite"
       aria-label={label}
-      className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+      className={cn('grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4', className)}
     >
       <span className="sr-only">{label}</span>
       {Array.from({ length: count }, (_, n) => (

@@ -2,7 +2,7 @@ import {chromium} from '@playwright/test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {workspaceBundle} from './workspace-fixture.mjs'
-const seed="records.users=[{id:'u',uid:'u',displayName:'Sample Reviewer',organisationName:'Sample team',role:'organiser',verificationStatus:'pending'}]\nrecords.invitations=[{id:'i1',exhibitionId:'e',exhibitionName:exhibition.name,organiserUid:'sample',companyName:'North Hall',contactEmail:'invite@example.invalid',standNumber:'A4',status:'sent',sentCount:1}]\nmodule.exports.where=field=>field; module.exports.query=(path,...filters)=>path==='invitations'&&filters.includes('contactEmail')?'pendingForMe':path;\nconst initial=module.exports.getDocs\nmodule.exports.getDocs=path=>{\n const hold=new URLSearchParams(location.search).get('hold')\n if(hold===path)return new Promise(resolve=>{window.releaseRecords=()=>resolve(snapshot(path))})\n return initial(path)\n}"
+const seed="records.users=[{id:'u',uid:'u',displayName:'Sample Reviewer',organisationName:'Sample team',role:'organiser',verificationStatus:'pending'}]\nrecords.invitations=[{id:'i1',exhibitionId:'e',exhibitionName:exhibition.name,organiserUid:'sample',companyName:'North Hall',contactEmail:'invite@example.invalid',standNumber:'A4',status:'sent',sentCount:1}]\nmodule.exports.where=field=>field; module.exports.query=(path,...filters)=>path==='invitations'&&filters.includes('contactEmail')?'pendingForMe':path;\nconst initial=module.exports.getDocs\nmodule.exports.getDocs=path=>{\n const params=new URLSearchParams(location.search)\n const hold=params.get('hold')\n if(path==='commissions' && hold===path)records.commissions=[{id:'c1',partnerUid:'sample',exhibitionName:exhibition.name,invoiceNumber:'INV-SAMPLE',contractValue:500,commissionAmount:50,paymentStatus:'Issued'}]\n if(params.get('fail')===path && !window.retryRecords)return Promise.reject(Error('Sample lookup failed'))\n if(hold===path)return new Promise(resolve=>{window.releaseRecords=()=>resolve(snapshot(path))})\n return initial(path)\n}"
 const code=(await workspaceBundle(seed)).outputFiles[0].text
 const css=fs.readFileSync('dist/assets/'+fs.readdirSync('dist/assets').find(x=>x.endsWith('.css')),'utf8')
 
@@ -50,5 +50,34 @@ await p.getByRole('heading',{name:'No stand projects yet'}).waitFor()
 assert.equal(await p.getByRole('button',{name:'Review quotations',exact:true}).count(),1)
 await button('Review quotations').press('Enter')
 await p.waitForURL(url=>url.hash==='#partner/quotations')
-console.log('PASS immediate loading feedback, mobile table placeholders, loaded rows and partner empty-state action')
+await nav('Commissions')
+await p.getByRole('heading',{name:'No commission statements yet'}).waitFor()
+assert.equal(await p.getByRole('button',{name:'View stand projects',exact:true}).count(),1)
+await button('View stand projects').press('Enter')
+await p.waitForURL(url=>url.hash==='#partner/projects')
+
+await open('partner?hold=commissions')
+await nav('Commissions')
+const commissions=p.getByRole('status',{name:'Loading commissions…'})
+await commissions.waitFor()
+assert.equal(await commissions.locator('.hidden > *').count(),4)
+await expectLoading('Loading commissions…',true)
+await p.getByText('INV-SAMPLE',{exact:true}).waitFor()
+assert.equal(await p.getByRole('columnheader').count(),4)
+
+await open('exhibitor?hold=partners')
+await nav('Stand builders')
+assert.equal(await p.getByText('No verified stand builders listed yet',{exact:true}).count(),0)
+await expectLoading('Loading verified stand builders…',false)
+await p.getByText('Example partner',{exact:true}).waitFor()
+
+await open('exhibitor?fail=partners')
+await nav('Stand builders')
+await p.getByText(/Builder availability could not be checked/).waitFor()
+assert.equal(await p.getByText('No verified stand builders listed yet',{exact:true}).count(),0)
+await p.evaluate(()=>window.retryRecords=true)
+await button('Try again').press('Enter')
+await p.getByText('Example partner',{exact:true}).waitFor()
+
+console.log('PASS loading placeholders, successful retry, loaded rows and partner empty-state actions')
 }finally{await browser.close()}
