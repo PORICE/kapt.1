@@ -1,7 +1,20 @@
+import { GlassInput } from '../../../vendor/liquid-glass/glass-input'
+import { useGlass } from '@/design-system/Glass'
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+  const glass = useGlass()
+  // Keep browser-specific pickers, embedded fields and uncontrolled values native.
+  if (glass && typeof props.value === 'string' && !props.size && !props.role &&
+      !className?.match(/transparent|hidden|absolute|pl-|pr-/) &&
+      ['text','search','email','url','tel','password'].includes(type ?? 'text')) {
+    const {size, value, defaultValue, ...field} = props
+    return <GlassInput {...field} data-slot="input" type={type} value={value as string}
+      size="lg" clearable={false} shake={false}
+      className={cn('w-full min-w-0 border border-border focus-within:border-primary has-[:invalid]:border-danger',className)}
+      inputClassName="text-sm text-foreground" />
+  }
   return (
     <input
       type={type}

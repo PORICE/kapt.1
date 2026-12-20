@@ -1,12 +1,12 @@
 import {timing} from './timing'
-import { usePointerEffects } from './usePointerEffects'
+
 import { useEffect, type PropsWithChildren } from 'react'
 import { LazyMotion, MotionConfig } from 'motion/react'
 
 const loadFeatures = () => import('./features').then(module => module.default)
 
 export function MotionProvider({ children }: PropsWithChildren) {
-  usePointerEffects()
+
   useEffect(() => {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)')
     const events = new AbortController()

@@ -1,19 +1,19 @@
 :root{
  --space:16px;--pad:clamp(16px,1.5vw,24px);--radius:24px;--nested:16px;--round:999px;
  --soft:0 3px 16px rgb(0 0 0/.03);--gradient:linear-gradient(170deg,var(--sunrise),var(--sunset) 92%);
- --solid:linear-gradient(175deg,#363531 0%,#1c1b17 70%);
+ --solid:linear-gradient(175deg,#173963,#081425);
  --ring:var(--accent);
  --foreground:var(--ink);--background:var(--canvas);--border:var(--line);
 }
-html[data-warm=dark]{color-scheme:dark}
+
 body{background:var(--canvas);color:var(--ink);font:400 14px/1.45 var(--font-body)}
-*{box-sizing:border-box;min-width:0}
+*:where(:not(#glass *)){box-sizing:border-box;min-width:0}
 ::selection{background:var(--sunrise);color:#141410}
-button,a,input,select{font:inherit;color:inherit}
+:is(button,a,input,select):where(:not(#glass *)){font:inherit;color:inherit}
 button,select{cursor:pointer}
 button:disabled{opacity:.4;cursor:default}
-button,.paper,.panel,.capsule,body,.wallet-grid button,td{transition:background-color .2s ease,color .2s ease,filter .15s ease-out,transform .1s ease-out,box-shadow .15s ease-out}
-button:active:enabled{transform:scale(.98);scale:1}
+button:where(:not(#glass *)),.paper,.panel,.capsule,body,.wallet-grid button,td{transition:background-color .2s ease,color .2s ease,filter .15s ease-out,transform .1s ease-out,box-shadow .15s ease-out}
+button:active:enabled:where(:not(#glass *)){transform:scale(.98);scale:1}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible,.pill[data-example=Focus]{outline:2px solid var(--accent)!important;outline-offset:2px;box-shadow:none!important}
 svg.lucide{stroke-width:1.5;flex-shrink:0}
 button svg.lucide,.search svg,.stat svg,.warm-menu svg{width:18px;height:18px}
@@ -51,7 +51,7 @@ aside .capsule{flex-direction:column}
 .greeting{font-size:40px;font-weight:600;letter-spacing:-.05em;line-height:1.2}
 .welcome p{font-size:16px;margin-top:6px;letter-spacing:-.015em}
 .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space)}
-.paper{background:var(--surface);border-radius:var(--radius);box-shadow:var(--soft);padding:var(--pad)}
+.paper{background:var(--glass-fill);border-radius:var(--radius);box-shadow:var(--soft);padding:var(--pad)}
 .panel{background:var(--panel);border-radius:var(--nested);padding:16px}
 .figure{display:block;font-size:clamp(28px,2.55vw,36px);font-weight:500;line-height:1.18;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
 .funds,.income,.cards,.activity,.stat{display:flex;flex-direction:column}
@@ -100,7 +100,7 @@ aside .capsule{flex-direction:column}
 .graph .row{padding:0 8px 12px}
 .graph small{display:flex;align-items:center;gap:5px;color:var(--ink)}
 .graph small i{width:9px;height:9px;border-radius:3px;background:var(--accent)}
-.graph small i+i{background:var(--primary);margin-left:6px}
+.graph small i+i{background:var(--ink);margin-left:6px}
 .plot{flex:1;min-height:210px;position:relative}
 .plot>.recharts-responsive-container{position:absolute;inset:0}
 .stack{display:grid;gap:16px;grid-template-rows:auto 1fr}
@@ -122,7 +122,7 @@ aside .capsule{flex-direction:column}
 .activity{grid-column:span 2}
 .tools{flex-wrap:wrap;margin-bottom:16px}
 .tools h2{margin-right:auto}
-.search,input:not([type=checkbox]),select{background:var(--surface);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px}
+.search,input:not([type=checkbox],:where(#glass *)),select{background:var(--surface);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px}
 .review form :is(input,select):enabled,.warm-modal form input:enabled,.comparison select:enabled{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}
 .search{width:230px;max-width:100%}
 .search input[type=search]{width:100%;border:none;padding:0;min-height:40px;outline:0!important;box-shadow:none!important}

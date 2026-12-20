@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { AnimatePresence } from 'motion/react'
 import { Plus, X } from 'lucide-react'
 import { toast, Toaster } from 'sonner'
+import { usePointerEffects } from '@/components/motion/usePointerEffects'
 import { MotionProvider } from '@/components/motion/MotionProvider'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { CountUp } from '@/components/motion/CountUp'
@@ -135,6 +136,8 @@ function Review({item,id,checked,toggle}: {item:string[];id:number;checked:boole
   </article>
 }
 function Guide() {
+  // Historical comparison only. Workspace glass owns pointer feedback.
+  usePointerEffects()
   const [done,set]=useState<number[]>(()=>JSON.parse(localStorage.getItem('kapt-motion-review')||'[]'))
   const reduced=useMotionPreference()
   return <MotionProvider><main>

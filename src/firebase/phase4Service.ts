@@ -1,7 +1,6 @@
 import { bookingInstant } from '../utils/venueTime'
 import {
   collection,
-  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -472,27 +471,68 @@ export async function getOrInitBookingProfile(
   }
 }
 
-export async function saveBookingProfile(profile: BookingProfile): Promise<void> {
-  const wsId = sanitizeId(profile.workspaceId);
+function bookingSettings(profile: BookingProfile) {
+  return {
+    companyName: clamp(profile.companyName, 120),
+    standNumber: clamp(profile.standNumber || 'TBD', 32),
+    tagline: clamp(profile.tagline ?? '', 160),
+    meetingLocation: clamp(profile.meetingLocation, 120),
+    durationMinutes: profile.durationMinutes,
+    bufferMinutes: Math.max(0, Math.min(60, Math.round(profile.bufferMinutes))),
+    maxDailyBookings: Math.max(1, Math.min(100, Math.round(profile.maxDailyBookings))),
+    availableDates: profile.availableDates.slice(0, 60),
+    timeSlots: profile.timeSlots.slice(0, 40),
+    representatives: profile.representatives.length > 0 ? profile.representatives.slice(0, 20) : ['Stand Lead'],
+    bookingEnabled: profile.bookingEnabled,
+    qrEnabled: profile.qrEnabled,
+    cancellationPolicy: clamp(profile.cancellationPolicy ?? '', 200),
+  };
+}
+
+export async function saveBookingProfile(original: BookingProfile, draft: BookingProfile, actor: WorkspaceAuditActor) {
+  const wsId = sanitizeId(original.workspaceId);
+  const ref = doc(db, 'bookingProfiles', wsId);
+  const before = bookingSettings(original);
+  const next = bookingSettings(draft);
+  type Setting = keyof typeof next;
+  const keys = Object.keys(next) as Setting[];
+  const edited = keys.filter(key => JSON.stringify(before[key]) !== JSON.stringify(next[key]));
   try {
-    await updateDoc(doc(db, 'bookingProfiles', wsId), {
-      companyName: clamp(profile.companyName, 120),
-      standNumber: clamp(profile.standNumber || 'TBD', 32),
-      tagline: clamp(profile.tagline ?? '', 160),
-      meetingLocation: clamp(profile.meetingLocation, 120),
-      durationMinutes: profile.durationMinutes,
-      bufferMinutes: Math.max(0, Math.min(60, Math.round(profile.bufferMinutes))),
-      maxDailyBookings: Math.max(1, Math.min(100, Math.round(profile.maxDailyBookings))),
-      availableDates: profile.availableDates.slice(0, 60),
-      timeSlots: profile.timeSlots.slice(0, 40),
-      representatives: profile.representatives.length > 0 ? profile.representatives.slice(0, 20) : ['Stand Lead'],
-      bookingEnabled: profile.bookingEnabled,
-      qrEnabled: profile.qrEnabled,
-      cancellationPolicy: clamp(profile.cancellationPolicy ?? '', 200),
-      updatedAt: serverTimestamp(),
+    return await runTransaction(db, async transaction => {
+      const snapshot = await transaction.get(ref);
+      if (!snapshot.exists()) throw new Error('The booking profile no longer exists.');
+      const current = snapshot.data() as BookingProfile;
+      if (current.workspaceId !== wsId || current.ownerUid !== original.ownerUid ||
+          current.exhibitionId !== original.exhibitionId) {
+        throw new Error('Workspace access changed. Refresh Connect before saving.');
+      }
+      const stored = bookingSettings(current);
+      const changed = edited.filter(key => JSON.stringify(stored[key]) !== JSON.stringify(next[key]));
+      if (!changed.length) return current;
+      if (changed.some(key => JSON.stringify(stored[key]) !== JSON.stringify(before[key]))) {
+        throw new Error('These settings changed in another session. Refresh Connect and review them.');
+      }
+      const patch = Object.fromEntries(changed.map(key => [key, next[key]]));
+      transaction.update(ref, { ...patch, updatedAt: serverTimestamp() });
+      const log = (action: string, detail: string) => {
+        const entry = newAuditEntry({
+          ...actor, action, targetType: 'workspace', targetId: wsId,
+          details: 'Exhibitor Connect · Booking profile · ' + detail,
+        });
+        transaction.set(entry.ref, entry.data);
+      };
+      const settings = changed.filter(key => key !== 'bookingEnabled' && key !== 'qrEnabled');
+      if (settings.length) log('Booking settings updated', settings.join(', '));
+      for (const key of ['bookingEnabled', 'qrEnabled'] as const) {
+        if (!changed.includes(key)) continue;
+        const action = key === 'bookingEnabled' ? 'Public booking changed' : 'QR check-in changed';
+        log(action, next[key] ? 'Paused → Active' : 'Active → Paused');
+      }
+      return { ...current, ...patch };
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `bookingProfiles/${wsId}`);
+    handleFirestoreError(error, OperationType.UPDATE, 'bookingProfiles/' + wsId);
+    throw error;
   }
 }
 
@@ -542,6 +582,7 @@ export async function bookAppointment(params: {
   source: 'public_link' | 'exhibitor_manual';
   isNewVisitorForStand?: boolean;
   actorUid?: string | null;
+  actorName?: string;
 }): Promise<Appointment> {
   const wsId = sanitizeId(params.profile.workspaceId);
   const slotKey = makeSlotKey(params.slotDate, params.slotTime);
@@ -625,6 +666,14 @@ export async function bookAppointment(params: {
       updatedAt: serverTimestamp(),
     });
 
+    if (params.source === 'exhibitor_manual') {
+      if (!params.actorUid) throw new Error('Sign in again to book this meeting.');
+      const actor = { actorUid: params.actorUid, actorName: params.actorName || 'Workspace member' };
+      const meeting = appointmentAudit(actor, wsId, aptId, 'Appointment created', 'Scheduled');
+      const lead = appointmentAudit(actor, wsId, aptId, 'Lead created', 'Lead ID: ' + leadId);
+      batch.set(meeting.ref, meeting.data);
+      batch.set(lead.ref, lead.data);
+    }
     await batch.commit();
 
     // Update aggregate stand engagement stat (best-effort; never blocks confirmation)
@@ -680,7 +729,18 @@ export async function listAppointmentsForWorkspace(
   }
 }
 
+function appointmentAudit(actor: WorkspaceAuditActor, workspaceId: string, id: string, action: string, detail: string) {
+  return newAuditEntry({
+    ...actor,
+    action,
+    targetType: 'workspace',
+    targetId: workspaceId,
+    details: 'Exhibitor Connect · Appointment ID: ' + id + ' · ' + detail,
+  });
+}
+
 export async function updateAppointmentDetails(params: {
+  actor: WorkspaceAuditActor;
   timeZone?: string;
   appointment: Appointment;
   status?: AppointmentStatus;
@@ -697,53 +757,70 @@ export async function updateAppointmentDetails(params: {
 
   try {
     const appointmentRef = doc(db, 'appointments', apt.id);
-    if (nextStatus === 'Cancelled') {
-      await runTransaction(db, async transaction => {
-        const snapshot = await transaction.get(appointmentRef);
-        if (!snapshot.exists()) throw new Error('This appointment no longer exists.');
-        const current = snapshot.data() as Appointment;
-        if (current.status === 'Cancelled') return;
-        if (current.slotDate !== apt.slotDate || current.slotTime !== apt.slotTime) {
-          throw new Error('The appointment time changed. Refresh the calendar before cancelling.');
-        }
-        transaction.update(appointmentRef, { status: 'Cancelled', updatedAt: serverTimestamp() });
-        transaction.delete(doc(db, 'bookingProfiles', current.workspaceId, 'bookedSlots',
-          makeSlotKey(current.slotDate, current.slotTime)));
-      });
-      return;
-    }
-
-    await updateDoc(appointmentRef, {
-      status: nextStatus,
-      slotDate: nextDate,
-      slotTime: nextTime,
-      ...(slotChanged ? {timeZone: params.timeZone || apt.timeZone, startsAt: bookingInstant(nextDate,nextTime,params.timeZone || apt.timeZone || '')} : {}),
-      assignedRep: clamp(params.assignedRep ?? apt.assignedRep, 80),
-      notes: clamp(params.notes ?? apt.notes ?? '', 500),
-      updatedAt: serverTimestamp(),
-    });
-
-    const oldSlotKey = makeSlotKey(apt.slotDate, apt.slotTime);
-    if (slotChanged) {
-      try {
-        await deleteDoc(doc(db, 'bookingProfiles', apt.workspaceId, 'bookedSlots', oldSlotKey));
-      } catch {
-        // slot may already be cleared
+    await runTransaction(db, async transaction => {
+      const snapshot = await transaction.get(appointmentRef);
+      if (!snapshot.exists()) throw new Error('This appointment no longer exists.');
+      const current = snapshot.data() as Appointment;
+      if (current.workspaceId !== apt.workspaceId || current.status !== apt.status ||
+          current.slotDate !== apt.slotDate || current.slotTime !== apt.slotTime) {
+        throw new Error('This appointment changed. Refresh the calendar and try again.');
       }
-    }
-    if (slotChanged) {
-      const newSlotKey = makeSlotKey(nextDate, nextTime);
-      await setDoc(doc(db, 'bookingProfiles', apt.workspaceId, 'bookedSlots', newSlotKey), {
-        id: newSlotKey,
-        workspaceId: apt.workspaceId,
-        exhibitionId: apt.exhibitionId,
-        slotDate: nextDate,
-        slotTime: nextTime,
-        durationMinutes: apt.durationMinutes,
-        status: 'Booked',
-        createdAt: serverTimestamp(),
+      const notes = clamp(params.notes ?? '', 500);
+      const notesChanged = params.notes !== undefined && notes !== (apt.notes ?? '');
+      if (notesChanged && (current.notes ?? '') !== (apt.notes ?? '')) {
+        throw new Error('The meeting notes changed. Refresh the calendar before editing.');
+      }
+      const repChanged = params.assignedRep !== undefined && params.assignedRep !== current.assignedRep;
+      const statusChanged = current.status !== nextStatus;
+      if (!slotChanged && !notesChanged && !repChanged && !statusChanged) return;
+      if (current.status === 'Cancelled' && (slotChanged || statusChanged)) {
+        throw new Error('This appointment has already been cancelled.');
+      }
+
+      const slotRef = (key: string) => doc(db, 'bookingProfiles', current.workspaceId, 'bookedSlots', key);
+      const timeZone = params.timeZone || current.timeZone || '';
+      if (slotChanged) {
+        const key = makeSlotKey(nextDate, nextTime);
+        const destination = slotRef(key);
+        if ((await transaction.get(destination)).exists()) {
+          throw new Error('That time was just reserved. Choose another slot.');
+        }
+        transaction.set(destination, {
+          id: key,
+          workspaceId: current.workspaceId,
+          exhibitionId: current.exhibitionId,
+          slotDate: nextDate,
+          slotTime: nextTime,
+          durationMinutes: current.durationMinutes,
+          status: 'Booked',
+          createdAt: serverTimestamp(),
+        });
+      }
+      if (slotChanged || (statusChanged && nextStatus === 'Cancelled')) {
+        transaction.delete(slotRef(makeSlotKey(current.slotDate, current.slotTime)));
+      }
+      transaction.update(appointmentRef, {
+        ...(statusChanged && { status: nextStatus }),
+        ...(notesChanged && { notes }),
+        ...(repChanged && { assignedRep: clamp(params.assignedRep ?? '', 80) }),
+        ...(slotChanged && {
+          slotDate: nextDate, slotTime: nextTime, timeZone,
+          startsAt: bookingInstant(nextDate, nextTime, timeZone),
+        }),
+        updatedAt: serverTimestamp(),
       });
-    }
+      if (statusChanged) {
+        const entry = appointmentAudit(params.actor, current.workspaceId, apt.id,
+          'Appointment status changed', current.status + ' → ' + nextStatus);
+        transaction.set(entry.ref, entry.data);
+      }
+      if (slotChanged || notesChanged || repChanged) {
+        const fields = [slotChanged && 'Time slot', notesChanged && 'Notes', repChanged && 'Representative'];
+        const entry = appointmentAudit(params.actor, current.workspaceId, apt.id,
+          'Appointment updated', fields.filter(Boolean).join(', '));
+        transaction.set(entry.ref, entry.data);
+      }
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `appointments/${apt.id}`);
   }
@@ -824,9 +901,9 @@ export async function listLeadsForWorkspace(workspaceId: string): Promise<Worksp
   }
 }
 
-type LeadAuditActor = { actorUid: string; actorName: string };
+type WorkspaceAuditActor = { actorUid: string; actorName: string };
 
-function leadAudit(actor: LeadAuditActor, workspaceId: string, leadId: string, action: string, source: string) {
+function leadAudit(actor: WorkspaceAuditActor, workspaceId: string, leadId: string, action: string, source: string) {
   return newAuditEntry({
     ...actor,
     action,
@@ -838,7 +915,7 @@ function leadAudit(actor: LeadAuditActor, workspaceId: string, leadId: string, a
 
 export async function createManualLead(params: {
   workspace: ExhibitorWorkspace;
-  actor: LeadAuditActor;
+  actor: WorkspaceAuditActor;
   existingLeads: WorkspaceLead[];
   fullName: string;
   email: string;
@@ -896,7 +973,7 @@ export async function createManualLead(params: {
 
 export async function bulkImportLeadsCsv(params: {
   workspace: ExhibitorWorkspace;
-  actor: LeadAuditActor;
+  actor: WorkspaceAuditActor;
   existingLeads: WorkspaceLead[];
   rows: {
     fullName: string;
@@ -969,7 +1046,7 @@ export async function bulkImportLeadsCsv(params: {
 }
 
 // A notes-only edit must never overwrite another team member's qualification changes.
-export async function saveLeadNotes(workspaceId: string, leadId: string, notes: string, actor: LeadAuditActor) {
+export async function saveLeadNotes(workspaceId: string, leadId: string, notes: string, actor: WorkspaceAuditActor) {
   const wsId = sanitizeId(workspaceId);
   const id = sanitizeId(leadId);
   const path = ['workspaces', wsId, 'leads', id].join('/');
@@ -991,7 +1068,7 @@ type LeadQualificationPatch = Partial<Pick<WorkspaceLead,
 export async function updateWorkspaceLead(params: {
   workspaceId: string;
   leadId: string;
-  actor: LeadAuditActor;
+  actor: WorkspaceAuditActor;
   changes: LeadQualificationPatch;
 }): Promise<void> {
   const wsId = sanitizeId(params.workspaceId);

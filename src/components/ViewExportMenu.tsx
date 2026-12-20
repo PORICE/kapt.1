@@ -1,3 +1,6 @@
+import { GlassPopover, GlassPopoverTrigger, GlassPopoverContent, GlassPopoverTitle, GlassPopoverDescription } from '../../vendor/liquid-glass/glass-popover'
+import { GlassActionButton } from '../../vendor/liquid-glass/glass-action-button'
+import { useGlass } from '@/design-system/Glass'
 import React, { useState } from 'react';
 import { Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { Button as UiButton } from '@/components/ui/button';
@@ -13,6 +16,7 @@ import {
 import { formatPlural } from '../utils/format';
 
 export function ViewExportMenu() {
+  const glass = useGlass()
   const hasExport = useHasCurrentViewExport();
   const [open, setOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<ViewExportPayload | null>(null);
@@ -34,17 +38,39 @@ export function ViewExportMenu() {
 
   const handleExportCsv = () => {
     const payload = getCurrentViewExport();
-    if (!payload) return;
+    if (!payload) throw new Error('Export unavailable');
     exportViewAsCsv(payload);
-    setOpen(false);
+    if (!glass) setOpen(false);
   };
 
   const handleExportPdf = () => {
     const payload = getCurrentViewExport();
-    if (!payload) return;
+    if (!payload) throw new Error('Export unavailable');
     exportViewAsPdf(payload);
-    setOpen(false);
+    if (!glass) setOpen(false);
   };
+
+  if (glass) return (
+    <GlassPopover open={open} onOpenChange={handleOpenChange}>
+      <GlassPopoverTrigger aria-label="Export current view">
+        <Download size={18} aria-hidden="true" /><span className="hidden sm:inline">Export</span>
+      </GlassPopoverTrigger>
+      <GlassPopoverContent over="edge" className="max-w-[92vw]">
+        <GlassPopoverTitle>{activePayload.title}</GlassPopoverTitle>
+        <GlassPopoverDescription>
+          {formatPlural(rowCount, 'row')}
+          {summaryCount > 0 ? ` · ${formatPlural(summaryCount, 'metric')}` : ''}
+          {activePayload.subtitle ? ` · ${activePayload.subtitle}` : ''}
+        </GlassPopoverDescription>
+        <div className="flex flex-col items-start gap-2 pt-2">
+          <GlassActionButton icon={<FileSpreadsheet size={16}/>} onAction={handleExportCsv}
+            pendingLabel="Preparing CSV" successLabel="CSV exported" errorLabel="Retry CSV" resetAfter={1600}>Export as CSV</GlassActionButton>
+          <GlassActionButton icon={<FileText size={16}/>} onAction={handleExportPdf}
+            pendingLabel="Preparing PDF" successLabel="PDF prepared" errorLabel="Retry PDF" resetAfter={1600}>Export PDF report</GlassActionButton>
+        </div>
+      </GlassPopoverContent>
+    </GlassPopover>
+  )
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>

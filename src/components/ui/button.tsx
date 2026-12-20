@@ -1,3 +1,5 @@
+import { GlassButton } from '../../../vendor/liquid-glass/glass-button'
+import { useGlass } from '../../design-system/Glass'
 import * as React from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip'
 import { Slot } from 'radix-ui'
@@ -40,13 +42,18 @@ type Props = React.ComponentProps<'button'> & VariantProps<typeof buttonVariants
 
 export function Button({ asChild, className, variant, size, loading, children, disabled, type, ...props }: Props) {
   const Comp = asChild ? Slot.Root : 'button'
-  const control = (
+  const glass = useGlass(!variant || variant === 'default' || variant === 'accent')
+  const primary = !variant || variant === 'default' || variant === 'accent' || variant === 'destructive'
+  const native = (
     <Comp data-slot="button" data-variant={variant ?? "default"} type={asChild ? undefined : type ?? 'button'}
       disabled={disabled || loading} aria-busy={loading || undefined}
       className={variant === 'plain' ? className : cn(buttonVariants({ variant, size }), loading && "relative cursor-wait", className)} {...props}>
       {loading && !asChild ? <><span className="opacity-0 min-w-0 inline-flex items-center gap-2">{children}</span><Spinner className="absolute size-4" aria-hidden /></> : children}
     </Comp>
   )
+  const control = glass && !asChild && !size?.startsWith('icon') && (primary || variant === 'secondary' || variant === 'outline')
+    ? <GlassButton asChild pull={false} material={primary ? 'tinted' : 'clear'}>{native}</GlassButton>
+    : native
   if (size !== 'icon' || !props['aria-label'] || asChild) return control
   return <Tooltip><TooltipTrigger asChild>{control}</TooltipTrigger>
     <TooltipContent>{props['aria-label']}</TooltipContent>

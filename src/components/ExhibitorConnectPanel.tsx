@@ -1,3 +1,6 @@
+import { GlassActionButton } from '../../vendor/liquid-glass/glass-action-button'
+import { useGlass } from '@/design-system/Glass'
+import { Switch as GlassSwitch } from '../../vendor/liquid-glass/controls/Switch'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { FormField, ValidatedForm } from '@/components/ValidatedForm';
 import {Confirmation} from './motion/feedback'
@@ -53,6 +56,30 @@ import {
 } from '../design-system/components/Primitives';
 import { QrCodeSvg } from './QrCodeSvg';
 
+function splitSettings(value: string) {
+  return value.split(',').map(item => item.trim());
+}
+
+function validateAvailability(input: HTMLInputElement) {
+  const values = splitSettings(input.value);
+  let message = '';
+  if (input.id === 'availability-datesCsv') {
+    const valid = values.every(value => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+      const date = new Date(value + 'T00:00:00Z');
+      return Number.isFinite(date.getTime()) && date.toISOString().startsWith(value);
+    });
+    if (!valid || values.length > 60) message = 'Enter 1 to 60 valid dates in YYYY-MM-DD format, separated by commas.';
+  } else if (input.id === 'availability-slotsCsv') {
+    if (values.length > 40 || values.some(value => !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value))) {
+      message = 'Enter 1 to 40 times from 00:00 to 23:59, separated by commas.';
+    }
+  } else if (values.length > 20 || values.some(value => !value)) {
+    message = 'Enter 1 to 20 names. Remove empty entries between commas.';
+  }
+  input.setCustomValidity(message);
+}
+
 export function ExhibitorConnectPanel({
   workspace,
   exhibition,
@@ -67,13 +94,13 @@ export function ExhibitorConnectPanel({
   onOpenVisitorPreview?: (url: string) => void;
 }) {
   const { user } = useAuth();
+  const actor = user && { actorUid: user.uid, actorName: user.displayName || 'Workspace member' };
 
   // All React hooks strictly before any conditional return
   const [profile, setProfile] = useState<BookingProfile | null>(null);
   const [bookedSlots, setBookedSlots] = useState<BookedSlot[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingSettings, setSavingSettings] = useState(false);
-  const [savedBanner, setSavedBanner] = useState('');
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'All' | AppointmentStatus>('All');
   const [dateFilter, setDateFilter] = useState('All dates');
@@ -85,6 +112,7 @@ export function ExhibitorConnectPanel({
   const [showManualForm, setShowManualForm] = useState(false);
 
   // Editable settings form fields
+  const glass = useGlass()
   const [bookingEnabled, setBookingEnabled] = useState(true);
   const [qrEnabled, setQrEnabled] = useState(true);
   const [standNumber, setStandNumber] = useState(workspace.standNumber || 'TBD');
@@ -248,23 +276,9 @@ export function ExhibitorConnectPanel({
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!profile) return;
+    if (!profile || !actor || savingSettings) return;
     setSavingSettings(true);
-    setSavedBanner('');
     try {
-      const parsedDates = datesCsv
-        .split(',')
-        .map((d) => d.trim())
-        .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
-      const parsedSlots = slotsCsv
-        .split(',')
-        .map((s) => s.trim())
-        .filter((s) => s.length >= 4 && s.length <= 10);
-      const parsedReps = repsCsv
-        .split(',')
-        .map((r) => r.trim())
-        .filter(Boolean);
-
       const updated: BookingProfile = {
         ...profile,
         standNumber: standNumber.trim() || 'TBD',
@@ -273,16 +287,17 @@ export function ExhibitorConnectPanel({
         durationMinutes,
         bufferMinutes,
         maxDailyBookings,
-        availableDates: parsedDates.length > 0 ? parsedDates : profile.availableDates,
-        timeSlots: parsedSlots.length > 0 ? parsedSlots : profile.timeSlots,
-        representatives: parsedReps.length > 0 ? parsedReps : ['Stand Lead'],
+        availableDates: splitSettings(datesCsv),
+        timeSlots: splitSettings(slotsCsv),
+        representatives: splitSettings(repsCsv),
         bookingEnabled,
         qrEnabled,
         cancellationPolicy: cancellationPolicy.trim(),
       };
-      await saveBookingProfile(updated);
-      setProfile(updated);
-      setSavedBanner('Booking and QR settings updated.');
+      const saved = await saveBookingProfile(profile, updated, actor);
+      setProfile(saved);
+      hydrateForm(saved);
+      notify.success('Booking and QR settings updated.');
       setShowSettingsForm(false);
     } catch (err) {
       notify.error(getErrorMessage(err));
@@ -316,6 +331,7 @@ export function ExhibitorConnectPanel({
         source: 'exhibitor_manual',
         isNewVisitorForStand: true,
         actorUid: user?.uid ?? null,
+        actorName: actor?.actorName,
       });
       setManName('');
       setManEmail('');
@@ -334,7 +350,7 @@ export function ExhibitorConnectPanel({
   };
 
   const handleStatusChange = async (apt: Appointment, nextStatus: AppointmentStatus) => {
-    if (updatingId) return;
+    if (!actor || updatingId) return;
     setUpdatingId(apt.id);
     try {
       if (nextStatus === 'Cancelled') {
@@ -347,7 +363,7 @@ export function ExhibitorConnectPanel({
         });
         if (!result.confirmed) return;
       }
-      await updateAppointmentDetails({ appointment: apt, status: nextStatus });
+      await updateAppointmentDetails({ actor, appointment: apt, status: nextStatus });
       notify.success(nextStatus === 'Cancelled' ? 'Appointment cancelled' :
         nextStatus === 'Completed' ? 'Appointment completed' : 'Visitor checked in', apt.visitorName);
       await loadConnect();
@@ -361,7 +377,7 @@ export function ExhibitorConnectPanel({
 
   const handleSaveAppointmentChanges = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedAppointment) return;
+    if (!actor || !selectedAppointment) return;
     const slotChanged =
       rescheduleDate !== selectedAppointment.slotDate ||
       rescheduleTime !== selectedAppointment.slotTime;
@@ -378,6 +394,7 @@ export function ExhibitorConnectPanel({
     }
     try {
       await updateAppointmentDetails({
+        actor,
         appointment: selectedAppointment,
         timeZone: venueZone(exhibition),
         notes: editNotes,
@@ -452,19 +469,6 @@ export function ExhibitorConnectPanel({
         </SurfaceCard>
       </div>
 
-      {savedBanner && (
-        <div className="p-4 rounded-lg bg-success-soft text-success text-sm font-medium flex items-center justify-between">
-          <span>{savedBanner}</span>
-          <UiButton variant="plain" size="custom"
-            type="button"
-            onClick={() => setSavedBanner('')}
-            className="text-sm underline cursor-pointer"
-          >
-            Dismiss
-          </UiButton>
-        </div>
-      )}
-
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left Column: Stand QR Card + Settings */}
         <div className="lg:col-span-5 space-y-4">
@@ -510,9 +514,14 @@ export function ExhibitorConnectPanel({
                   {publicUrl}
                 </div>
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <Button variant="secondary" size="sm" onClick={handleCopyUrl} disabled={copying || copiedUrl}>
+                  {glass ? <GlassActionButton icon={<Copy size={16}/>} resetAfter={1800}
+                    pendingLabel="Copying…" successLabel="Copied link" errorLabel="Retry copy"
+                    onAction={()=>navigator.clipboard.writeText(publicUrl)}
+                    onActionError={()=>notify.error('Copy failed. Select the link above and copy it manually.')}>
+                    Copy link
+                  </GlassActionButton> : <Button variant="secondary" size="sm" onClick={handleCopyUrl} disabled={copying || copiedUrl}>
                     <Confirmation done={copiedUrl} icon={Copy} success="Copied link">{copying ? "Copying…" : "Copy link"}</Confirmation>
-                  </Button>
+                  </Button>}
                   {onOpenVisitorPreview && (
                     <Button variant="primary" size="sm" onClick={() => onOpenVisitorPreview(publicUrl)}>
                       <QrCode className="w-3.5 h-3.5" />
@@ -569,9 +578,9 @@ export function ExhibitorConnectPanel({
             </div>
 
             {showSettingsForm && (
-              <form data-reveal="" onSubmit={handleSaveSettings} className="pt-4 border-t border-secondary space-y-4">
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
+              <ValidatedForm data-reveal="" onSubmit={handleSaveSettings} className="pt-4 border-t border-secondary space-y-4">
+                <div className="grid grid-cols-1 gap-2">
+                  {glass ? <GlassSwitch label="Public booking active" checked={bookingEnabled} onChange={setBookingEnabled} knobBounce={0} lensScale={1.05} /> : <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
                     <input
                       type="checkbox"
                       checked={bookingEnabled}
@@ -579,8 +588,8 @@ export function ExhibitorConnectPanel({
                       className="rounded border-border"
                     />
                     Public booking active
-                  </label>
-                  <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
+                  </label>}
+                  {glass ? <GlassSwitch label="Stand QR check-in active" checked={qrEnabled} onChange={setQrEnabled} knobBounce={0} lensScale={1.05} /> : <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
                     <input
                       type="checkbox"
                       checked={qrEnabled}
@@ -588,139 +597,115 @@ export function ExhibitorConnectPanel({
                       className="rounded border-border"
                     />
                     Stand QR check-in active
-                  </label>
+                  </label>}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-sm font-medium text-muted-foreground mb-1">
-                      Stand number
-                    </label>
-                    <Input
+                <div className="grid grid-cols-1 gap-2">
+                  <FormField label="Stand number">
+                    <Input id="availability-standNumber" maxLength={32}
                       required
                       value={standNumber}
                       onChange={(e) => setStandNumber(e.target.value)}
-                      className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
+                      className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-muted-foreground mb-1">
-                      Meeting duration
-                    </label>
-                    <select
+                  </FormField>
+                  <FormField label="Meeting duration">
+                    <select id="availability-durationMinutes"
                       value={durationMinutes}
                       onChange={(e) => setDurationMinutes(Number(e.target.value) as 15 | 30 | 45 | 60)}
-                      className="w-full h-9 px-2 rounded-lg border border-border bg-card text-sm"
+                      className="w-full min-h-11 px-2 rounded-lg border border-border bg-card text-sm"
                     >
                       <option value={15}>15 minutes</option>
                       <option value={30}>30 minutes</option>
                       <option value={45}>45 minutes</option>
                       <option value={60}>60 minutes</option>
                     </select>
-                  </div>
+                  </FormField>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-sm font-medium text-muted-foreground mb-1">
-                      Buffer (mins)
-                    </label>
-                    <Input
+                <div className="grid grid-cols-1 gap-2">
+                  <FormField label="Buffer (mins)">
+                    <Input id="availability-bufferMinutes"
                       type="number"
                       min={0}
                       max={60}
                       value={bufferMinutes}
                       onChange={(e) => setBufferMinutes(Number(e.target.value) || 0)}
-                      className="w-full h-9 px-4 rounded-lg border border-border bg-background font-mono text-sm"
+                      className="w-full min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-muted-foreground mb-1">
-                      Max daily bookings
-                    </label>
-                    <Input
+                  </FormField>
+                  <FormField label="Max daily bookings">
+                    <Input id="availability-maxDailyBookings"
                       type="number"
                       min={1}
                       max={100}
                       value={maxDailyBookings}
                       onChange={(e) => setMaxDailyBookings(Number(e.target.value) || 1)}
-                      className="w-full h-9 px-4 rounded-lg border border-border bg-background font-mono text-sm"
+                      className="w-full min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm"
                     />
-                  </div>
+                  </FormField>
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-muted-foreground mb-1">
-                    Meeting location
-                  </label>
-                  <Input
+                <FormField label="Meeting location">
+                  <Input id="availability-meetingLocation" minLength={2} maxLength={120}
                     required
                     value={meetingLocation}
                     onChange={(e) => setMeetingLocation(e.target.value)}
-                    className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
+                    className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
                   />
-                </div>
+                </FormField>
 
-                <div>
-                  <label className="block text-sm font-medium text-muted-foreground mb-1">
-                    Available dates (comma-separated YYYY-MM-DD)
-                  </label>
-                  <Input
+                <FormField label="Available dates" hint="Separate dates with commas, for example 2027-04-14, 2027-04-15. Enter up to 60 dates.">
+                  <Input id="availability-datesCsv" required
+                    ref={field => { if (field) validateAvailability(field); }}
+                    onInput={event => validateAvailability(event.currentTarget)}
                     value={datesCsv}
                     onChange={(e) => setDatesCsv(e.target.value)}
-                    className="w-full h-9 px-4 rounded-lg border border-border bg-background font-mono text-sm"
+                    className="w-full min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm"
                   />
-                </div>
+                </FormField>
 
-                <div>
-                  <label className="block text-sm font-medium text-muted-foreground mb-1">
-                    Time slots (comma-separated HH:MM)
-                  </label>
-                  <Input
+                <FormField label="Time slots" hint={'Use 24-hour time in ' + venueZone(exhibition) + ', for example 09:00, 14:30. Enter up to 40 slots.'}>
+                  <Input id="availability-slotsCsv" required
+                    ref={field => { if (field) validateAvailability(field); }}
+                    onInput={event => validateAvailability(event.currentTarget)}
                     value={slotsCsv}
                     onChange={(e) => setSlotsCsv(e.target.value)}
-                    className="w-full h-9 px-4 rounded-lg border border-border bg-background font-mono text-sm"
+                    className="w-full min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm"
                   />
-                </div>
+                </FormField>
 
-                <div>
-                  <label className="block text-sm font-medium text-muted-foreground mb-1">
-                    Assigned representatives (comma-separated)
-                  </label>
-                  <Input
+                <FormField label="Assigned representatives" hint="Separate up to 20 names with commas.">
+                  <Input id="availability-repsCsv" required
+                    ref={field => { if (field) validateAvailability(field); }}
+                    onInput={event => validateAvailability(event.currentTarget)}
                     value={repsCsv}
                     onChange={(e) => setRepsCsv(e.target.value)}
-                    className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
+                    className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
                   />
-                </div>
+                </FormField>
 
-                <div>
-                  <label className="block text-sm font-medium text-muted-foreground mb-1">
-                    Public booking headline
-                  </label>
-                  <Input
+                <FormField label="Public booking headline">
+                  <Input id="availability-tagline" maxLength={160}
                     value={tagline}
                     onChange={(e) => setTagline(e.target.value)}
-                    className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
+                    className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
                   />
-                </div>
+                </FormField>
 
-                <div>
-                  <label className="block text-sm font-medium text-muted-foreground mb-1">
-                    Cancellation policy note
-                  </label>
-                  <Input
+                <FormField label="Cancellation policy note">
+                  <Input id="availability-cancellationPolicy" maxLength={200}
                     value={cancellationPolicy}
                     onChange={(e) => setCancellationPolicy(e.target.value)}
-                    className="w-full h-9 px-4 rounded-lg border border-border bg-background text-sm"
+                    className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
                   />
-                </div>
+                </FormField>
 
-                <Button type="submit" variant="primary" size="sm" loading={savingSettings} className="w-full">
+                <Button type="submit" variant="primary" loading={savingSettings} className="w-full">
                   <Save className="w-3.5 h-3.5" />
                   {savingSettings ? 'Saving settings...' : 'Save availability & QR settings'}
                 </Button>
-              </form>
+              </ValidatedForm>
             )}
 
             {showManualForm && (
@@ -974,7 +959,7 @@ export function ExhibitorConnectPanel({
                                 <select
                                   value={rescheduleDate}
                                   onChange={(e) => setRescheduleDate(e.target.value)}
-                                  className="w-full h-9 px-2 rounded-lg border border-border bg-card font-mono text-sm"
+                                  className="w-full min-h-11 px-2 rounded-lg border border-border bg-card font-mono text-sm"
                                 >
                                   {profile.availableDates.map((d) => (
                                     <option key={d} value={d}>
@@ -990,7 +975,7 @@ export function ExhibitorConnectPanel({
                                 <select
                                   value={rescheduleTime}
                                   onChange={(e) => setRescheduleTime(e.target.value)}
-                                  className="w-full h-9 px-2 rounded-lg border border-border bg-card font-mono text-sm"
+                                  className="w-full min-h-11 px-2 rounded-lg border border-border bg-card font-mono text-sm"
                                 >
                                   {profile.timeSlots.map((t) => (
                                     <option key={t} value={t}>

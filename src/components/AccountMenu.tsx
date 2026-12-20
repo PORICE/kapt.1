@@ -4,7 +4,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, DropdownMenuIte
 import React from 'react';
 import {
   BookOpen,
-  CalendarDays,
   ChevronDown,
   Database,
   LayoutDashboard,
@@ -30,7 +29,6 @@ interface AccountMenuProps {
   onSeedDemo: () => void;
   seeding: boolean;
   seedDone: boolean;
-  onOpenCalendar: () => void;
   onOpenDashboard: () => void;
   onOpenDesignSystem: () => void;
   onSignOut: () => void;
@@ -58,7 +56,6 @@ export function AccountMenu({
   onSeedDemo,
   seeding,
   seedDone,
-  onOpenCalendar,
   onOpenDashboard,
   onOpenDesignSystem,
   onSignOut,
@@ -86,7 +83,6 @@ export function AccountMenu({
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem className={item} onSelect={onOpenCalendar}><CalendarDays />Exhibition calendar</DropdownMenuItem>
         <DropdownMenuItem className={item} onSelect={onOpenDashboard}><LayoutDashboard />My dashboard</DropdownMenuItem>
         {onReviewTerms && <DropdownMenuItem className={item} onSelect={onReviewTerms}><BookOpen />Review terms & privacy</DropdownMenuItem>}
         <DropdownMenuItem className={item} aria-expanded={more} onSelect={event => {

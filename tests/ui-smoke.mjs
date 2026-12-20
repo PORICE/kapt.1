@@ -25,6 +25,7 @@ function Example(){
 createRoot(document.body.appendChild(document.createElement('div'))).render(<Example/>);
 `;
 const fake = `
+export const useAuth = () => ({user:{uid:'sample'},isSuperAdmin:false});
 const items = [{id:'one',title:'Test photography',providerName:'Fixture',providerUid:'seller',category:'photo',location:'Nairobi',description:'Stand photos'}];
 const requests = [], observers = new Set();
 const publish = () => observers.forEach(update => update());
@@ -39,7 +40,7 @@ export const providerServiceRequestsQuery = ()=>requests;
 let rejectOnce=true;
 export function createServiceQuoteRequest(listing,workspace,user,details) {
   if (rejectOnce) { rejectOnce=false; throw new Error('Simulated request failure') }
-  requests.push({id:'r', serviceTitle:listing.title,providerName:'Fixture',companyName:'Test',exhibitionName:'Expo',status:'Requested',details});
+  requests.push({id:'r', requesterUid:user, workspaceId:workspace.id, providerUid:listing.providerUid, serviceTitle:listing.title,providerName:'Fixture',companyName:'Test',exhibitionName:'Expo',status:'Requested',details});
   publish();
 }
 export function submitServiceQuote(id,quote) {
@@ -50,34 +51,44 @@ export const withdrawServiceQuoteRequest = ()=>{}, saveServiceListing = ()=>{}, 
 const bundle = await build({
   stdin:{contents:fixture, loader:'tsx', resolveDir:process.cwd()}, bundle:true, write:false, jsx:'automatic',
   plugins:[{name:'fixtures',setup(builder){
-    builder.onResolve({filter:/firebase\/(firestore|marketplaceService)$/},()=>({path:'store',namespace:'fixture'}));
+    builder.onResolve({filter:/firebase\/(firestore|marketplaceService|authContext)$/},()=>({path:'store',namespace:'fixture'}));
     builder.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:fake}));
   }}]
 });
 const browser = await chromium.launch({channel:process.env.CHROME_CHANNEL || 'chrome'});
 try {
-  const page = await browser.newPage({reducedMotion:'reduce'});
-  page.setDefaultTimeout(6000);
+  const full = process.env.KAPT_GLASS === 'full'
+  const page = await browser.newPage({reducedMotion:full?'no-preference':'reduce'});
+  page.setDefaultTimeout(full ? 60000 : 6000);
   const errors = [];
   page.on('pageerror', error=>errors.push(error.message));
   const widths = [1920,1440,1280,1024,768,430,390,320];
   async function checkWidths(label) {
     for (const width of widths) {
       await page.setViewportSize({width,height:850});
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
       const overflow = await page.evaluate(()=>document.documentElement.scrollWidth - innerWidth);
       assert.ok(overflow <= 1, label+' overflow '+overflow+'px at '+width);
     }
     console.log(label, widths.join(', '));
   }
   await page.goto('http://localhost:3000/',{waitUntil:'domcontentloaded'});
+  const launch = page.locator('#launch [role=slider]')
+  await launch.waitFor({timeout:60000})
+  await launch.press('End')
+  await page.locator('#launch').waitFor({state:'detached',timeout:12000})
   await page.locator('main h1').first().waitFor();
   await checkWidths('Public page');
-  await page.goto('about:blank');
+  if (full) {
+    await page.route('**/quote-test?glass=full', route=>route.fulfill({contentType:'text/html',body:'<body></body>'}))
+    await page.goto('http://localhost:3000/quote-test?glass=full')
+  } else await page.goto('about:blank');
   await page.setContent('<!doctype html><html><body></body></html>');
   const css = readdirSync('dist/assets').find(file=>file.endsWith('.css'));
   await page.addStyleTag({path:'dist/assets/'+css});
   await page.addScriptTag({content:bundle.outputFiles[0].text});
   const click = name=>page.getByRole('button',{name,exact:true}).click();
+  if (full) await page.locator('[data-glass-ready]').first().waitFor({state:'attached'})
   await click('View details');
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({state:'hidden'});
@@ -113,10 +124,10 @@ try {
   await page.fill('[name=terms]','Delivery within two days.');
   await checkWidths('Provider editor');
   await click('Send quote');
-  await page.getByText('Quote received',{exact:true}).waitFor();
+  await page.getByText('Quote received',{exact:true}).filter({visible:true}).waitFor();
   assert.equal(await page.getByText('Delivery within two days.',{exact:true}).count(),2);
   await checkWidths('Submitted quote');
-  await page.getByText('Quote sent',{exact:true}).waitFor();
+  await page.getByText('Quote sent',{exact:true}).filter({visible:true}).waitFor();
   assert.ok((await page.getByText(/45,000/).count()) >= 2);
   assert.deepEqual(errors,[]);
   console.log('PASS — local fixtures, both quote panels, mobile calendar and drawer');

@@ -15,7 +15,6 @@ import {
   formatMonthBadge,
   formatNumber,
   formatPlural,
-  toMonthKey,
 } from '../utils/format';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -61,7 +60,6 @@ import {
 } from '../firebase/phase4Service';
 import { useAuth } from '../firebase/authContext';
 import { QrCodeSvg } from '../components/QrCodeSvg';
-import { MonthGridCalendar, MonthGridCalendarSkeleton } from '../components/MonthGridCalendar';
 import {
   Button,
   Drawer,
@@ -157,7 +155,6 @@ export function PublicCalendarPage({
   const [countryFilter, setCountryFilter] = useState(() => readInitialFilterParam('country', 'All countries'));
   const [industryFilter, setIndustryFilter] = useState(() => readInitialFilterParam('industry', 'All industries'));
   const [monthFilter, setMonthFilter] = useState(() => readInitialFilterParam('month', 'All dates'));
-  const [viewMode, setViewMode] = useState<'list' | 'calendar'>(() => (readInitialFilterParam('view', 'list') === 'calendar' ? 'calendar' : 'list'));
   const [sortBy, setSortBy] = useState<'date' | 'name' | 'country'>(() => {
     const saved = readInitialFilterParam('sort', 'date');
     return saved === 'name' || saved === 'country' ? saved : 'date';
@@ -224,10 +221,10 @@ export function PublicCalendarPage({
     if (countryFilter !== 'All countries') url.searchParams.set('country', countryFilter);
     if (industryFilter !== 'All industries') url.searchParams.set('industry', industryFilter);
     if (monthFilter !== 'All dates') url.searchParams.set('month', monthFilter);
-    if (viewMode !== 'list') url.searchParams.set('view', viewMode);
+    url.searchParams.delete('calendarMonth');
     if (sortBy !== 'date') url.searchParams.set('sort', sortBy);
     window.history.replaceState(null, '', url.toString());
-  }, [searchQuery, countryFilter, industryFilter, monthFilter, viewMode, sortBy]);
+  }, [searchQuery, countryFilter, industryFilter, monthFilter, sortBy]);
 
   const [loadError,setLoadError] = useState('')
   const loadExhibitions = async () => {
@@ -419,47 +416,8 @@ export function PublicCalendarPage({
     industryFilter !== 'All industries' ||
     monthFilter !== 'All dates';
 
-  /** Month currently displayed in the month-grid calendar (`YYYY-MM`). */
-  const [calendarMonthKey, setCalendarMonthKey] = useState(() => {
-    const saved = readInitialFilterParam('calendarMonth', '');
-    return /^\d{4}-\d{2}$/.test(saved) ? saved : '';
-  });
-
-  const effectiveCalendarMonthKey =
-    monthFilter !== 'All dates' && /^\d{4}-\d{2}$/.test(monthFilter)
-      ? monthFilter
-      : calendarMonthKey || toMonthKey();
-
-  // Initialise the calendar month from the first matching exhibition.
-  useEffect(() => {
-    if (loading || loadError || calendarMonthKey) return;
-    if (monthFilter !== 'All dates' && /^\d{4}-\d{2}$/.test(monthFilter)) return;
-    const firstMonth = filteredExhibitions[0]?.startDate.slice(0, 7);
-    setCalendarMonthKey(firstMonth ?? toMonthKey());
-  }, [calendarMonthKey, filteredExhibitions, monthFilter, loading, loadError]);
-
-  /** Month-grid events: all public filters *except* the month restriction;
-      the grid itself chooses which month to render. */
-  const calendarPool = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return exhibitions.filter((ex) => {
-      const matchesSearch =
-        !q ||
-        ex.name.toLowerCase().includes(q) ||
-        ex.city.toLowerCase().includes(q) ||
-        ex.venue.toLowerCase().includes(q) ||
-        ex.industry.toLowerCase().includes(q);
-      const matchesCountry = countryFilter === 'All countries' || ex.country === countryFilter;
-      const matchesIndustry = industryFilter === 'All industries' || ex.industry === industryFilter;
-      return matchesSearch && matchesCountry && matchesIndustry;
-    });
-  }, [exhibitions, searchQuery, countryFilter, industryFilter]);
-
-  const noMatchingExhibitions = (viewMode === 'calendar' ? calendarPool : filteredExhibitions).length === 0;
-  const visibleCount = viewMode === 'list' ? filteredExhibitions.length : calendarPool.filter(ex =>
-    ex.startDate.slice(0, 7) <= effectiveCalendarMonthKey &&
-    (ex.endDate || ex.startDate).slice(0, 7) >= effectiveCalendarMonthKey
-  ).length;
+  const visibleCount = filteredExhibitions.length;
+  const noMatchingExhibitions = visibleCount === 0;
 
   function clearExhibitionFilters() {
     setSearchQuery('');
@@ -468,11 +426,6 @@ export function PublicCalendarPage({
     setMonthFilter('All dates');
     exhibitionSearch.current?.focus();
   }
-
-  const handleCalendarMonthChange = (key: string) => {
-    setCalendarMonthKey(key);
-    if (monthFilter !== 'All dates') setMonthFilter(key);
-  };
 
   const bookedTimesForSelectedDate = useMemo(() => {
     return new Set(
@@ -869,7 +822,7 @@ export function PublicCalendarPage({
             className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back to exhibition calendar
+            Back to exhibitions
           </UiButton>
 
           <Button
@@ -1173,7 +1126,7 @@ export function PublicCalendarPage({
                                       aria-current={active ? 'step' : undefined}
                                       className={`inline-flex h-6 w-6 items-center justify-center rounded-full border text-xs font-semibold ${
                                         active
-                                          ? 'border-foreground bg-foreground text-inverse'
+                                          ? 'border-primary bg-primary text-primary-foreground'
                                           : complete
                                           ? 'border-foreground text-foreground'
                                           : 'border-border'
@@ -1247,7 +1200,7 @@ export function PublicCalendarPage({
                                       }}
                                       className={`min-h-11 px-4 rounded-lg border font-mono text-sm font-medium transition-colors cursor-pointer ${
                                         selectedDate === d
-                                          ? 'bg-foreground text-inverse border-foreground'
+                                          ? 'bg-primary text-primary-foreground border-foreground'
                                           : 'bg-card text-foreground border-border hover:border-foreground/40'
                                       }`}
                                     >
@@ -1295,7 +1248,7 @@ export function PublicCalendarPage({
                                             isBooked
                                               ? 'bg-secondary text-subtle border-border line-through cursor-not-allowed'
                                               : isSelected
-                                              ? 'bg-foreground text-inverse border-brand cursor-pointer'
+                                              ? 'bg-primary text-primary-foreground border-brand cursor-pointer'
                                               : 'bg-card text-foreground border-border hover:border-foreground cursor-pointer'
                                           }`}
                                         >
@@ -2049,23 +2002,13 @@ export function PublicCalendarPage({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end kapt-card bg-card p-4 sm:p-6">
         <div className="lg:col-span-8">
           <h1 className="kapt-reveal font-display text-4xl sm:text-4xl font-semibold tracking-[-0.03em] leading-[1.1] text-foreground [text-wrap:balance]">
-            Exhibition calendar
+            Explore exhibitions
           </h1>
           <p className="text-sm sm:text-base leading-relaxed text-muted-foreground mt-2 max-w-2xl">
             Browse upcoming exhibitions, book exhibitor meetings, or launch your exhibitor workspace.
           </p>
         </div>
 
-        <div className="lg:col-span-4 flex lg:justify-end">
-          <SegmentedTabs
-            value={viewMode}
-            onChange={setViewMode}
-            options={[
-              { value: 'list', label: 'List view' },
-              { value: 'calendar', label: 'By month' },
-            ]}
-          />
-        </div>
       </div>
 
       {/* Consolidated Search & Filter Bar */}
@@ -2145,10 +2088,8 @@ export function PublicCalendarPage({
       )}
 
       {/* Loading State */}
-      {loadError ? <LoadFailure operation="the exhibition calendar" error={loadError} retry={loadExhibitions} /> : loading ? (
-        viewMode === 'calendar'
-          ? <MonthGridCalendarSkeleton monthKey={effectiveCalendarMonthKey} />
-          : <CardGridSkeleton count={getSkeletonCount()} label="Loading exhibitions…" />
+      {loadError ? <LoadFailure operation="exhibitions" error={loadError} retry={loadExhibitions} /> : loading ? (
+        <CardGridSkeleton count={getSkeletonCount()} label="Loading exhibitions…" />
       ) : noMatchingExhibitions ? (
         <SurfaceCard className="py-6 text-center space-y-4">
           <CalendarIcon className="w-8 h-8 text-subtle mx-auto" />
@@ -2180,7 +2121,7 @@ export function PublicCalendarPage({
             )}
           </div>
         </SurfaceCard>
-      ) : viewMode === 'list' ? (
+      ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredExhibitions.map((ex) => {
             const fmt = formatMonthBadge(ex.startDate);
@@ -2242,14 +2183,6 @@ export function PublicCalendarPage({
             );
           })}
         </div>
-      ) : (
-        /* True month-grid calendar view */
-        <MonthGridCalendar
-          exhibitions={calendarPool}
-          monthKey={effectiveCalendarMonthKey}
-          onMonthKeyChange={handleCalendarMonthChange}
-          onOpenExhibition={openExhibition}
-        />
       )}
     </div>
   );

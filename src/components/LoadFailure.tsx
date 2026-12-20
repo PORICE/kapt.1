@@ -39,7 +39,7 @@ export function LoadFailure({operation,error,retry}:{operation:string;error:stri
   },[reference,operation,denied,network])
   const message = denied ? 'Check your workspace access or contact support.'
     : network ? 'Check your connection, then retry.' : 'Retry or contact support if the problem continues.'
-  return <div role="alert" className="my-4 rounded-xl border border-border bg-card p-4 text-sm">
+  return <div data-load-failure="" role="alert" className="my-4 rounded-xl border border-border bg-card p-4 text-sm">
     <strong>Could not load {operation}</strong>
     <p className="my-2">{message} Drafts saved in this tab are kept when you retry.</p>
     <div className="flex flex-wrap items-center gap-4">

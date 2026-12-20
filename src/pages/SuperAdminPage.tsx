@@ -1047,7 +1047,7 @@ export function SuperAdminPage({
                             ? `Verify ${ex.name} as a KAPT partner?`
                             : `Remove verified-partner status from ${ex.name}?`,
                           description: nextVerified
-                            ? 'The verified-partner badge becomes visible on the public exhibition calendar and the organiser can activate commercial features.'
+                            ? 'The verified-partner badge becomes visible on the public exhibition directory and the organiser can activate commercial features.'
                             : 'The public verified-partner badge is removed and partnership claims are no longer verified. The audit log keeps the reason.',
                           confirmLabel: nextVerified ? 'Verify partner' : 'Remove verification',
                           tone: nextVerified ? 'primary' : 'danger',

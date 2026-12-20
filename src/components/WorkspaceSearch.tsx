@@ -1,5 +1,7 @@
+import {GlassSearch} from '../../vendor/liquid-glass/glass-search'
+import {useGlass} from '@/design-system/Glass'
 import React, {useRef, useEffect, useState} from 'react'
-import {Search} from 'lucide-react'
+import {Search, Command as CommandIcon} from 'lucide-react'
 import {Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList} from './ui/command'
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from './ui/dialog'
 import {Button} from './ui/button'
@@ -25,6 +27,7 @@ export function useSearchSource(source:()=>Choice[]) {
 }
 
 export function WorkspaceSearch({items,help,expanded}:{expanded?:boolean;items:{label:string;onClick:()=>void}[];help?:()=>void}) {
+  const glass = useGlass()
   const [open,setOpen]=useState(false)
   const [guide,setGuide]=useState(false)
   const [shortcuts,setShortcuts]=useState(()=>{
@@ -116,7 +119,12 @@ export function WorkspaceSearch({items,help,expanded}:{expanded?:boolean;items:{
     requestAnimationFrame(run)
   }}>{label}</CommandItem>
   return <>
-    <Button size={expanded ? "default" : "icon"} className={expanded ? "w-full justify-start gap-2 text-muted-foreground" : undefined} variant="ghost" aria-label="Search workspace" aria-keyshortcuts={shortcuts?'Control+k Meta+k /':'Control+k Meta+k'} onClick={()=>setOpen(true)}><Search size={20}/>{expanded && "Search workspace"}</Button>
+    {glass && !expanded && <div className="hidden xl:block">
+      <GlassSearch label="Go to page" placeholder="Go to page" className="w-64" limit={5}
+        layers={[{value:'pages',label:'Pages',icon:<Search/>,items:items.map(({label},index)=>({value:String(index),label}))}]}
+        onAction={page=>items[Number(page.value)]?.onClick()}/>
+    </div>}
+    <Button size={expanded ? "default" : "icon"} className={expanded ? "w-full justify-start gap-2 text-muted-foreground" : undefined} variant="ghost" aria-label="Search workspace" aria-keyshortcuts={shortcuts?'Control+k Meta+k /':'Control+k Meta+k'} onClick={()=>setOpen(true)}>{glass && !expanded ? <><CommandIcon className="hidden xl:block" size={20}/><Search className="xl:hidden" size={20}/></> : <Search size={20}/>}{expanded && "Search workspace"}</Button>
     <Dialog open={guide} onOpenChange={setGuide}>
       <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogTitle>Keyboard shortcuts</DialogTitle>

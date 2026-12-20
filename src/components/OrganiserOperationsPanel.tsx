@@ -1333,7 +1333,7 @@ export function OrganiserOperationsPanel({
                   className="w-5 h-5 rounded-full border border-white/20"
                   aria-hidden="true"
                 />
-                <span className="text-sm font-mono text-white/60">KAPT</span>
+                <span className="text-sm font-mono text-background">KAPT</span>
               </div>
 
               <div className="min-w-0 flex-1 space-y-4">

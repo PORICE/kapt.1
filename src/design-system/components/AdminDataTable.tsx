@@ -644,7 +644,7 @@ export function AdminDataTable<T>({
                 key={view.id}
                 className={`inline-flex min-h-11 items-center gap-2 rounded-full border pl-3 pr-1 ${
                   activeViewId === view.id
-                    ? 'border-foreground bg-foreground text-inverse'
+                    ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-border bg-card text-foreground'
                 }`}
               >
@@ -682,7 +682,7 @@ export function AdminDataTable<T>({
                 <UiButton variant="plain" size="custom"
                   type="button"
                   onClick={saveCurrentView}
-                  className="min-h-11 rounded-md bg-foreground px-3 text-sm font-medium text-inverse focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-h-11 rounded-full bg-primary px-3 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Save view
                 </UiButton>

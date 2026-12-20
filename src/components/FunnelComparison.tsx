@@ -1,3 +1,5 @@
+import { GlassAccordion, GlassAccordionItem, GlassAccordionTrigger, GlassAccordionContent } from '../../vendor/liquid-glass/glass-accordion'
+import { useGlass } from '@/design-system/Glass'
 import { Bar, BarChart, XAxis, YAxis, CartesianGrid } from 'recharts'
 import { useReducedMotion } from 'motion/react'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
@@ -5,6 +7,12 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/
 export default function FunnelComparison({ stages }: {stages: {label:string, valueLabel:string}[]}) {
   const reduced = useReducedMotion()
   const data = stages.map(stage => ({stage:stage.label, count:Number(stage.valueLabel.replaceAll(',', ''))}))
+  const glass = useGlass()
+  const counts = (
+        <div className="kapt-table"><table role="table" className="w-full text-left"><thead><tr><th>Stage</th><th>Exhibitors</th></tr></thead>
+          <tbody>{data.map(row => <tr key={row.stage}><th scope="row">{row.stage}</th><td data-field="Exhibitors">{row.count.toLocaleString('en-GB')}</td></tr>)}</tbody>
+        </table></div>
+  )
   return (
     <figure className="kapt-card bg-card kapt-pad">
       <figcaption className="mb-4 font-display text-base font-semibold">Exhibitor counts by stage</figcaption>
@@ -17,12 +25,15 @@ export default function FunnelComparison({ stages }: {stages: {label:string, val
           <Bar dataKey="count" fill="var(--color-count)" radius={[0,6,6,0]} isAnimationActive={!reduced} animationDuration={260} />
         </BarChart>
       </ChartContainer>
-      <details className="mt-4 text-sm">
+      {glass ? <GlassAccordion variant="tiles">
+        <GlassAccordionItem value="counts">
+          <GlassAccordionTrigger>View exact counts</GlassAccordionTrigger>
+          <GlassAccordionContent>{counts}</GlassAccordionContent>
+        </GlassAccordionItem>
+      </GlassAccordion> : <details className="mt-4 text-sm">
         <summary className="cursor-pointer py-4 font-medium">View exact counts</summary>
-        <div className="kapt-table"><table role="table" className="w-full text-left"><thead><tr><th>Stage</th><th>Exhibitors</th></tr></thead>
-          <tbody>{data.map(row => <tr key={row.stage}><th scope="row">{row.stage}</th><td data-field="Exhibitors">{row.count.toLocaleString('en-GB')}</td></tr>)}</tbody>
-        </table></div>
-      </details>
+        {counts}
+      </details>}
     </figure>
   )
 }

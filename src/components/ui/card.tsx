@@ -1,3 +1,4 @@
+import { Pane } from "../../design-system/Glass"
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
@@ -7,7 +8,7 @@ function Card({
   ...props
 }: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
   return (
-    <div
+    <Pane
       data-slot="card"
       data-size={size}
       className={cn(

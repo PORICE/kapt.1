@@ -1,3 +1,4 @@
+import { ChromeGlass } from '@/design-system/Glass'
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { Popover as PopoverPrimitive } from "radix-ui"
@@ -23,7 +24,7 @@ function PopoverContent({
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content
-        data-slot="popover-content"
+        data-glass-host="" data-slot="popover-content"
         align={align}
         sideOffset={sideOffset}
         className={cn(
@@ -31,7 +32,10 @@ function PopoverContent({
           className
         )}
         {...props}
-      />
+      >
+        <ChromeGlass popup />
+        {props.children}
+      </PopoverPrimitive.Content>
     </PopoverPrimitive.Portal>
   )
 }

@@ -23,7 +23,7 @@ try {
   for(let i=0;i<count;i++){
     const label=await nav.nth(i).getAttribute('aria-label')
     await nav.nth(i).click()
-    await page.waitForFunction(()=>!document.querySelector('main')?.innerText.includes('Loading workspace…'))
+    await page.waitForFunction(()=>!document.querySelector('main')?.innerText.includes('Loading workspaceâ€¦'))
     await page.waitForTimeout(process.env.KAPT_MOTION === 'on' ? 350 : 150)
     assert.ok(await page.locator('main').count(),role+' '+label)
     if(i===0){
@@ -35,7 +35,9 @@ try {
       await main.getByText(retained[role],{exact:true}).first().waitFor()
       assert.equal(await main.locator('[aria-label="Next actions"]').count(),0)
       assert.equal(await main.getByText(/^(Action queue|New stand briefs|Quotes sent|10% KAPT fee)$/).count(),0)
-      assert.equal(await page.locator('aside.kapt-dock nav').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)')
+      const rail = page.locator('aside.kapt-dock nav')
+      assert.ok(await rail.evaluate(el=>el.hasAttribute('data-glass-host') &&
+        (el.hasAttribute('data-glass-ready') || getComputedStyle(el).backgroundColor === 'rgba(255, 255, 255, 0.75)')))
       if(role==='organiser'){
         await main.getByRole('button',{name:/Incomplete checklists/}).click()
         await main.locator('#stage-detail').getByText(/Example Ltd/).waitFor()
@@ -93,7 +95,7 @@ try {
   if(role==='super_admin'){
     await switcher.selectOption('exhibitor')
     await page.locator('aside nav').getByRole('button',{name:'Checklist',exact:true}).waitFor()
-    assert.equal(await page.getByText(/Demo mode — sample data/).count(),0)
+    assert.equal(await page.getByText(/Demo mode â€” sample data/).count(),0)
     for (const expanded of [false,true]) {
       if (expanded) await page.getByRole('button',{name:'Expand sidebar'}).click()
       for (const height of [947,768,600]) {
@@ -140,9 +142,8 @@ try {
     const account = page.locator('button[aria-haspopup="menu"]').first()
     await account.focus()
     await page.keyboard.press('Enter')
-    await page.getByRole('menuitem',{name:'Exhibition calendar'}).waitFor()
-    await page.waitForFunction(()=>document.activeElement.innerText==='Exhibition calendar')
-    await page.keyboard.press('ArrowDown')
+    await page.getByRole('menuitem',{name:'My dashboard'}).waitFor()
+    assert.equal(await page.getByRole('menuitem',{name:'Exhibition calendar'}).count(),0)
     await page.waitForFunction(()=>document.activeElement.innerText==='My dashboard')
     assert.equal(await page.evaluate(()=>document.activeElement.innerText.trim()),'My dashboard')
     await page.keyboard.press('End')

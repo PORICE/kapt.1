@@ -1,3 +1,5 @@
+import { GlassTabs } from "../../../vendor/liquid-glass/glass-tabs"
+import { useGlass } from "../Glass"
 import { Indicator } from '@/components/motion/Indicator'
 import { Button as UiButton } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -5,6 +7,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Alert } from '@/components/ui/alert'
 import { Skeleton as Placeholder } from '@/components/ui/skeleton'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { GlassSelect } from '../../../vendor/liquid-glass/glass-select'
 import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '@/components/ui/select'
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
 import { Command, CommandInput, CommandList, CommandItem, CommandEmpty } from '@/components/ui/command'
@@ -97,7 +100,7 @@ export function KaptTopBar({
                 onClick={() => onSelect(item.id)}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   isActive
-                    ? 'bg-foreground text-inverse'
+                    ? 'bg-primary text-primary-foreground'
                     : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
                 }`}
               >
@@ -186,6 +189,11 @@ export function SegmentedTabs<T extends string>({
   className?: string;
 }) {
   const group = React.useId()
+  const glass = useGlass()
+  if (glass && options.length <= 4 && options.reduce((sum, option) => sum + option.label.length, 0) <= 24) {
+    return <GlassTabs options={options} value={value} aria-label={ariaLabel} onValueChange={onChange}
+      size="lg" highlightClassName="bg-primary" className={`kapt-tabs max-w-full overflow-x-auto ${className}`} />
+  }
   return (
     <ToggleGroup type="single" value={value} aria-label={ariaLabel} spacing={2}
       onValueChange={next => { if (next) onChange(next as T) }}
@@ -193,7 +201,7 @@ export function SegmentedTabs<T extends string>({
       {options.map(opt => (
         <ToggleGroupItem key={opt.value} value={opt.value}
           className="h-auto min-h-11 whitespace-normal rounded-lg px-4 text-sm font-medium text-muted-foreground hover:text-foreground relative isolate data-[state=on]:bg-transparent data-[state=on]:text-inverse">
-          {value === opt.value && <Indicator group={group} className="bg-foreground" />}
+          {value === opt.value && <Indicator group={group} className="bg-primary" />}
           {opt.label}
         </ToggleGroupItem>
       ))}
@@ -218,6 +226,11 @@ export function ToolbarDropdown({
   const name = label ?? 'Filter option'
   const trigger = 'inline-flex min-h-11 max-w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring'
   const choices = Array.from(new Set(options.filter(Boolean)))
+  const glass = useGlass()
+  if (glass && !icon && choices.length > 0 && choices.length <= 8 && !name.toLowerCase().includes('country')) {
+    return <GlassSelect label={name} options={choices.map(label => ({value:label,label}))} value={value}
+      onValueChange={next => { if (next !== null) onChange(next) }} className="max-w-full" />
+  }
   if (choices.length > 8 || name.toLowerCase().includes('country')) {
     return (
       <Popover open={open} onOpenChange={setOpen}>

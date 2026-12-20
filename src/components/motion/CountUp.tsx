@@ -5,7 +5,7 @@ import { useInView } from 'motion/react'
 
 export function CountUp({children}: {children: ReactNode}) {
   const output = useRef<HTMLSpanElement>(null)
-  const previous = useRef(0)
+  const previous = useRef<number | undefined>(undefined)
   const visible = useInView(output, { once: true, amount: .3 })
   const reduce = useMotionPreference()
   const label = typeof children === 'number' || typeof children === 'string' ? String(children) : ''
@@ -17,7 +17,7 @@ export function CountUp({children}: {children: ReactNode}) {
     const [, prefix, digits, suffix] = parts
     const target = Number(digits.replaceAll(',', ''))
     const start = previous.current
-    if (reduce || target === start || !Number.isFinite(target)) {
+    if (reduce || start === undefined || target === start || !Number.isFinite(target)) {
       el.textContent = label
       previous.current = target
       return

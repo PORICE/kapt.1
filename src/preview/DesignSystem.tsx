@@ -1,6 +1,7 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react'
+import {ChromeGlass,useGlass} from '../design-system/Glass'
+import {variables,light} from '../design-system/tokens'
+import {lazy,Suspense,useEffect,useRef,useState,type ReactNode} from 'react'
 import {Dialog,DropdownMenu as Menu,Tabs,Tooltip} from 'radix-ui'
-import {ThemeProvider,useTheme} from 'next-themes'
 import {motion,MotionConfig,useReducedMotion} from 'motion/react'
 import {useCountUp} from 'react-countup'
 import {Toaster,toast} from 'sonner'
@@ -10,6 +11,18 @@ import {Button} from '../components/ui/button'
 import {Activity} from './Activity'
 import styles from './preview.css?inline'
 
+const GlassControls=lazy(()=>import('./GlassControls'))
+function GlassExamples(){
+  const glass=useGlass(true)
+  const [visible,setVisible]=useState(false)
+  return <section className="paper space-y-4" id="glass">
+    <h2>Liquid Glass</h2>
+    <p>{glass?'Shared WebGL2 renderer · Quick motion':'Lightweight mode · Glass surfaces use the static fallback on this device.'}</p>
+    {!glass && !location.search.includes('glass=full') && <a href="?glass=full#glass">Check full rendering on this device</a>}
+    {glass && <button className="outline-pill justify-self-start" aria-expanded={visible} onClick={()=>setVisible(!visible)}>{visible?'Hide':'Try'} interactive examples</button>}
+    {glass && visible && <Suspense fallback={<p>Loading controls…</p>}><GlassControls/></Suspense>}
+  </section>
+}
 const pages=['Overview','Activity','Foundations','Controls','Forms','References']
 const rail=[LayoutGrid,CalendarDays,Layers,FileText,Mail,Users]
 const references=[
@@ -19,7 +32,6 @@ const references=[
 ]
 const source=(i:number)=>'/preview-sources/'+references[i][0]+'.jpeg'
 const inspirations=[
-  ['Dribbble · Fintech dashboard','https://dribbble.com/shots/15928195-Fintech-Dashboard-UI-dark-theme','Proposed dark mode uses separate surface levels to keep the hierarchy clear.'],
   ['Behance · Mobile banking','https://www.behance.net/gallery/244212941/Fintech-Mobile-Banking-UXUI','Proposed mobile layout keeps balances first and puts navigation within thumb reach.'],
   ['Mobbin · Bank app patterns','https://mobbin.com/explore/mobile/screens/bank-app','Proposed empty states pair one short explanation with a recovery action.'],
   ['shadcn/ui · Dashboard blocks','https://ui.shadcn.com/blocks/dashboard','Proposed table interactions keep sorting in the header and row actions in a menu.']
@@ -30,9 +42,9 @@ const currency={USD:['$','US',28400],EUR:['€','EU',13650],GBP:['£','GB',8900]
 type Currency=keyof typeof currency
 const currencies=Object.keys(currency) as Currency[]
 const chart=[['Jan',19,15],['Feb',14,27],['Mar',10,24],['Apr',17,20],['May',14,28],['Jun',24,24],['Jul',18,20],['Aug',11,19]].map(([month,costs,income])=>({month,costs,income}))
-import { palette, nightPalette as dark } from '../design-system/tokens'
+import { palette } from '../design-system/tokens'
 const vars=(tokens:typeof palette)=>Object.entries(tokens).map(([name,color])=>'--'+name+':'+color).join(';')
-const themeCSS=':root{'+vars(palette)+'}html[data-warm=dark]{'+vars(dark)+'}'
+const themeCSS=':root{'+vars(palette)+'}'
 function Money({value,prefix=''}:{value:number,prefix?:string}){
   const reduce=useReducedMotion()
   const ref=useRef<HTMLSpanElement>(null!)
@@ -46,7 +58,7 @@ function Delta({amount}:{amount:number}){
   return <div className="delta"><span data-negative={amount<0}>{amount<0?<ArrowDown/>:<ArrowUp/>}{Math.abs(amount)}%</span> this month</div>
 }
 function Income(){
-  return <article className="paper income"><h2>Exhibition revenue</h2><p>Monthly sales and operating costs</p>
+  return <article className="paper income" data-glass-host=""><ChromeGlass/><h2>Exhibition revenue</h2><p>Monthly sales and operating costs</p>
     <div className="panel graph">
       <div className="row"><b>Event totals</b><small><i/>Sales <i/>Costs</small></div>
       <div className="plot">
@@ -59,7 +71,7 @@ function Income(){
           <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{fontSize:12,fill:'var(--muted)'}} interval={0}/>
           <YAxis width={34} axisLine={false} tickLine={false} tickFormatter={v=>v+'k'} domain={[0,50]} ticks={[0,10,20,30,40,50]} tick={{fontSize:12,fill:'var(--muted)'}}/>
           <ChartTooltip cursor={false} contentStyle={{background:'var(--surface)',border:'1px solid var(--line)',borderRadius:12}} itemStyle={{color:'var(--ink)'}} formatter={v=>'$'+v+'k'}/>
-          <Bar name="Costs" dataKey="costs" stackId="a" radius={5} fill="var(--primary)" stroke="var(--panel)" strokeWidth={2} isAnimationActive={false}/>
+          <Bar name="Costs" dataKey="costs" stackId="a" radius={5} fill="var(--ink)" stroke="var(--panel)" strokeWidth={2} isAnimationActive={false}/>
           <Bar name="Sales" dataKey="income" stackId="a" radius={5} fill="url(#hatch)" stroke="var(--panel)" strokeWidth={2} isAnimationActive={false}/>
         </BarChart>
       </ResponsiveContainer>
@@ -70,7 +82,7 @@ function Income(){
 function Funds({open}:{open:(s:string)=>void}){
   const [unit,setUnit]=useState<Currency>('USD')
   const [sign,flag,total]=currency[unit]
-  return <article className="paper funds">
+  return <article className="paper funds" data-glass-host=""><ChromeGlass/>
     <div className="row"><span>Available balance</span><Menu.Root>
       <Menu.Trigger className="currency" aria-label={'Currency '+unit}><i className={'flag '+flag}/> {unit}<ChevronDown/></Menu.Trigger>
       <Menu.Portal><Menu.Content className="warm-menu" align="end">{currencies.map(key=><Menu.Item key={key} onSelect={()=>setUnit(key)}><i className={'flag '+currency[key][1]}/> {key}{unit===key&&<Check/>}</Menu.Item>)}</Menu.Content></Menu.Portal>
@@ -91,11 +103,11 @@ function Funds({open}:{open:(s:string)=>void}){
 function Cards({add}:{add:()=>void}){
   const [chosen,choose]=useState(0)
   return <div className="stack">
-    <article className="paper spending"><h2>Event spending limit</h2>
+    <article className="paper spending" data-glass-host=""><ChromeGlass/><h2>Event spending limit</h2>
       <div className="track" role="progressbar" aria-label="Budget used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={37}><div/></div>
       <div className="row"><span><b>$7,400</b> spent out of</span>$20,000</div>
     </article>
-    <article className="paper cards"><div className="row"><h2><WalletCards/>My cards</h2><button className="outline-pill" onClick={add}><Plus/>Add new</button></div>
+    <article className="paper cards" data-glass-host=""><ChromeGlass/><div className="row"><h2><WalletCards/>My cards</h2><button className="outline-pill" onClick={add}><Plus/>Add new</button></div>
       <div className="plastic-row">{['4021','9358'].map((last,i)=><button className="plastic" key={last} aria-pressed={chosen===i} onClick={e=>{choose(i);e.currentTarget.scrollIntoView({block:'nearest',inline:'nearest'})}}>
         <span className="row"><Nfc/><small>{chosen===i?'Active':'Reserve'}</small><i/></span>
         <span className="row"><span><small>Card number</small>•••• •••• {last}</span><span><small>EXP</small>08/29</span><span><small>CVV</small>•••</span></span>
@@ -111,13 +123,13 @@ function DemoForm({submit}:{submit:()=>void}){
   </form>
 }
 
-function Library({night,open,compare}:{night:boolean,open:(s:string)=>void,compare:(i:number)=>void}){
+function Library({open,compare}:{open:(s:string)=>void,compare:(i:number)=>void}){
   const [loading,setLoading]=useState(false)
   return <div className="library">
     <section id="foundations" className="paper">
       <div className="row"><h2>Foundations</h2><button className="outline-pill" onClick={()=>compare(0)}><PanelRight/>Compare reference</button></div>
-      <p>{night?'Dark palette · proposed':'Light palette · sampled estimates'} · The detail view has a lighter orange highlight and a softer charcoal than the written estimates.</p>
-      <div className="swatches">{Object.entries(night?dark:palette).map(([name,value])=><div key={name}><div style={{background:value}}/>{name}<small>{value}</small></div>)}</div>
+      <p>Light palette · Liquid Glass controls use #065ECB for actions and #3291FF for highlights.</p>
+      <div className="swatches">{Object.entries(palette).map(([name,value])=><div key={name}><div style={{background:value}}/>{name}<small>{value}</small></div>)}</div>
       <div className="pair specimens"><div>
         <h2>Geist Sans</h2>
         {['Good morning, Amina','$28,400.00','Exhibition revenue','Wallet balance','Table header','Monthly limit'].map((line,i)=><div key={line}>
@@ -155,20 +167,24 @@ function Library({night,open,compare}:{night:boolean,open:(s:string)=>void,compa
       <div className="examples"><button className="outline-pill" onClick={()=>open('New expense')}>Open dialog</button><button className="outline-pill" onClick={()=>toast.success('Sample order saved')}>Show toast</button>
       <button disabled={loading} className="outline-pill" onClick={()=>{setLoading(true);setTimeout(()=>setLoading(false),1500)}}>{loading?<span className="busy"/>:'Test loading'}</button></div>
     </section>
+    <GlassExamples/>
     <section className="paper" id="references"><h2>References</h2>
+      <p><a href="https://liquidglass.onemorethink.dev/docs/introduction">Liquid Glass UI ↗</a> · Current renderer and controls</p>
+      <h3>Earlier layout studies</h3>
       <p>Supplied screenshots · Select an image to compare it with the live preview.</p>
       <div className="refs">{references.map(([,title,note],i)=><button key={title} onClick={()=>compare(i)}>
         <img src={source(i)} loading="lazy" alt={title}/><b>{title}</b><p>{note}</p>
       </button>)}</div>
-      <h3>Proposed additions for approval</h3>
+      <h3>Earlier component studies</h3>
       {inspirations.map(([title,url,note])=><p key={url}><a target="_blank" rel="noreferrer" href={url}>{title} ↗</a> · {note}</p>)}
       <p><a href="https://pageflows.com/" target="_blank" rel="noreferrer">Page Flows ↗</a> was unavailable during research. The dialog and toast examples are KAPT proposals.</p>
     </section>
   </div>
 }
 function Showcase(){
-  const {theme,setTheme}=useTheme()
-  const night=theme==='dark'
+  useEffect(()=>{
+    if(location.hash==='#glass') document.getElementById('glass')?.scrollIntoView()
+  },[])
   const [current,select]=useState(0)
   const [dialog,open]=useState('')
   const [comparison,compare]=useState<number|null>(null)
@@ -187,14 +203,14 @@ function Showcase(){
     window.addEventListener('scroll',sync)
     return ()=>window.removeEventListener('scroll',sync)
   },[])
-  const themeButtons=<div className="capsule modes">{[Sun,Moon].map((Icon,i)=><button key={i} aria-label={i?'Dark mode':'Light mode'} className="icon" aria-pressed={night===!!i} onClick={()=>setTheme(i?'dark':'light')}><Icon/></button>)}</div>
   const compareSource=(i:number)=>{compare(i);go(0)}
   return <div className={'review '+(comparison!==null?'split':'')}>
-    <style>{themeCSS+styles}</style>
+    <style>{themeCSS+styles+':root{'+Object.entries(variables(light)).map(([k,v])=>k+':'+v).join(';')+'}'}</style>
+    <div className="kapt-sky" aria-hidden="true"/>
     <div className="stage">
       <header>
         <button className="capsule logo" onClick={()=>go(0)}><span>K</span>KAPT</button>
-        <nav className="capsule">{pages.map((name,i)=><button key={name} aria-current={current===i?'page':undefined} onClick={()=>go(i)}>{name}</button>)}</nav>
+        <nav className="capsule" data-glass-host=""><ChromeGlass/>{pages.map((name,i)=><button key={name} aria-current={current===i?'page':undefined} onClick={()=>go(i)}>{name}</button>)}</nav>
         <div className="right">
           <div className="capsule">
             <Tip label="Search activity"><button className="icon" aria-label="Find an order" onClick={()=>{go(1);document.getElementById('order-search')?.focus()}}><Search/></button></Tip>
@@ -205,7 +221,6 @@ function Showcase(){
             <Menu.Trigger className="capsule profile" aria-label="Preview menu"><span>AK</span><span>Amina Kariuki<small>amina@example.com</small></span><ChevronDown/><MenuIcon/></Menu.Trigger>
             <Menu.Portal><Menu.Content className="warm-menu" align="end">
               {pages.map((page,i)=><Menu.Item key={page} onSelect={()=>go(i)}>{page}</Menu.Item>)}
-              <Menu.Item onSelect={()=>setTheme(night?'light':'dark')}>Use {night?'light':'dark'} mode</Menu.Item>
               <Menu.Item onSelect={()=>compareSource(0)}>Compare references</Menu.Item>
               <Menu.Item onSelect={()=>location.assign('/')}>Exit preview</Menu.Item>
             </Menu.Content></Menu.Portal>
@@ -214,10 +229,8 @@ function Showcase(){
       </header>
       <div className="workspace">
         <aside>
-          {themeButtons}
-          <div className="capsule rail">
+          <div className="capsule rail" data-glass-host=""><ChromeGlass/>
             {rail.map((Icon,i)=><Tip key={pages[i]} label={pages[i]}><button className="icon" aria-label={pages[i]} aria-current={current===i?'page':undefined} onClick={()=>go(i)}><Icon/></button></Tip>)}
-            <Tip label="Appearance"><button className="icon" aria-label="Appearance" onClick={()=>setTheme(night?'light':'dark')}><Settings/></button></Tip>
           </div>
           <div className="capsule end">
             <Tip label="Preview help"><button className="icon" aria-label="Preview help" onClick={()=>open('Preview help')}><CircleHelp/></button></Tip>
@@ -238,7 +251,7 @@ function Showcase(){
             })}</article>
             <Income/><Cards add={()=>open('Add a card')}/><Activity/>
           </motion.div>
-          <Library night={night} open={open} compare={compareSource}/>
+          <Library open={open} compare={compareSource}/>
         </main>
       </div>
     </div>
@@ -258,11 +271,9 @@ function Showcase(){
         </form>}
       </Dialog.Content></Dialog.Portal>
     </Dialog.Root>
-    <Toaster theme={night?'dark':'light'}/>
+    <Toaster theme="light"/>
   </div>
 }
 export default function DesignSystem(){
-  return <ThemeProvider attribute="data-warm" storageKey="kapt-design-preview" defaultTheme="light" enableSystem={false}>
-    <MotionConfig reducedMotion="user"><Tooltip.Provider delayDuration={250}><Showcase/></Tooltip.Provider></MotionConfig>
-  </ThemeProvider>
+  return <MotionConfig reducedMotion="user"><Tooltip.Provider delayDuration={250}><Showcase/></Tooltip.Provider></MotionConfig>
 }

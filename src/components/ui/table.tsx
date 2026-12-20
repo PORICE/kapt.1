@@ -1,5 +1,6 @@
 "use client"
 
+import { DenseGlassRegion } from "@/design-system/Glass"
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
@@ -9,11 +10,13 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
       data-slot="table-container"
       className="relative w-full overflow-x-auto"
     >
-      <table
-        data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
-        {...props}
-      />
+      <DenseGlassRegion.Provider value={true}>
+        <table
+          data-slot="table"
+          className={cn("w-full caption-bottom text-sm", className)}
+          {...props}
+        />
+      </DenseGlassRegion.Provider>
     </div>
   )
 }

@@ -1,9 +1,12 @@
 @import "@fontsource-variable/geist";
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./design-system/glass.css";
+@source "../vendor/liquid-glass";
+@source not "../build";
 
-/* Theme follows the explicit selection in the header. */
-@custom-variant dark (&:where(.dark, .dark *));
+/* Vendor night variants never match KAPT. */
+@custom-variant dark (&:not(*));
 
 /* Tailwind spacing tokens. Numeric utility names retain their standard meaning. */
 @theme static {
@@ -16,7 +19,6 @@
 }
 
 :root {
-  color-scheme:light;
   --font-body:"Geist Variable",system-ui,sans-serif;
   --font-display:var(--font-body);
   --font-mono:var(--font-body);
@@ -32,7 +34,7 @@
   --kapt-ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
 
 }
-.dark {color-scheme:dark}
+:root {color-scheme:only light}
 
 @layer base {
   body {
@@ -82,7 +84,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .kapt-skeleton {
-    animation: kapt-shimmer 1.6s ease-in-out infinite;
+    animation: kapt-shimmer 180ms ease-out;
   }
 }
 
@@ -99,7 +101,7 @@
   border-color: var(--ds-line);
 }
 input::placeholder, textarea::placeholder { color: var(--ds-subtle); opacity: 1; }
-::selection { background: var(--ds-sunrise); color: var(--ds-black); }
+::selection { background: var(--ds-primary); color: white; }
 
 main[data-dashboard] :has(> div > h1):where(.flex) { flex-wrap: wrap; }
 
@@ -260,7 +262,7 @@ main[data-dashboard] .grid > * { min-width: 0; }
   --border:var(--ds-line);
   --ring:var(--ds-accent);
   --chart-1:var(--ds-fill);
-  --chart-2:var(--ds-primary);
+  --chart-2:var(--ds-link);
   --chart-3:var(--ds-ink);
   --chart-4:var(--ds-sunrise);
   --chart-5:var(--ds-subtle);
@@ -647,10 +649,10 @@ td .kapt-status {font-size:var(--ds-sizeHeader)}
   [data-variant=default]:enabled:hover{filter:brightness(1.06)}
 }
 @media(prefers-reduced-motion:no-preference) {
-  button:enabled:active:not(.ds-ref button),button[data-press]:not(.ds-ref button) {scale:.98}
+  button:enabled:active:not(.ds-ref button,[data-glass-host]),button[data-press]:not(.ds-ref button,[data-glass-host]) {scale:.98}
 }
 @media(hover:hover) and (prefers-reduced-motion:no-preference) {
-  [data-variant=default]:enabled:hover,.kapt-card:not(:has(.kapt-card:hover)):hover {translate:0 -1px}
+  [data-variant=default]:enabled:hover:not([data-glass-host]) {translate:0 -1px}
 }
 
 .kapt-featured {
@@ -671,12 +673,10 @@ aside.kapt-dock > * {background:var(--card);border-radius:var(--ds-rcard)}
 .dock-compact aside.kapt-dock > * {border-radius:var(--ds-rpill)}
 aside.kapt-dock nav {flex:0 1 auto}
 .rail-head,.rail-foot {flex:none;padding-block:8px}
-.rail-theme,.workspace-shortcuts {display:flex;align-items:center;justify-content:center}
-.dock-compact .rail-theme {flex-direction:column}
-.rail-theme [aria-pressed=true],.workspace-shortcuts button:hover {background:var(--secondary)}
+.workspace-shortcuts {display:flex;align-items:center;justify-content:center}
+.workspace-shortcuts button:hover {background:var(--secondary)}
 @media(max-height:800px) {
   .rail-head,.rail-foot {padding-block:0}
-  .rail-theme button[aria-pressed=true] {display:none}
   aside.kapt-dock .rail-head {display:flex;flex-direction:column;max-height:none}
 }
 

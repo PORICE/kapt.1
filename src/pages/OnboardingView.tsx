@@ -345,7 +345,7 @@ export function OnboardingView({
                   aria-current={active ? 'step' : undefined}
                   className={`inline-flex h-6 w-6 items-center justify-center rounded-full border text-xs font-semibold ${
                     active
-                      ? 'border-foreground bg-foreground text-inverse'
+                      ? 'border-primary bg-primary text-primary-foreground'
                       : complete
                       ? 'border-foreground text-foreground'
                       : 'border-border'

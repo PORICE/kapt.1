@@ -1,3 +1,5 @@
+import { useGlass } from '@/design-system/Glass'
+import { Checkbox as GlassCheckbox } from '../../vendor/liquid-glass/controls/Checkbox'
 import { useAuth } from '../firebase/authContext';
 import { FormField, ValidatedForm } from './ValidatedForm';
 import { useSearchSource } from './WorkspaceSearch';
@@ -263,6 +265,7 @@ function RequestEditor({ listing, initial, onDraft, onSend, busy, onCancel }: {
   busy: boolean
   onCancel: () => void
 }) {
+  const glass = useGlass()
   const id = useId()
   const {options} = serviceProfile(listing)
   const [draft,setDraft] = useState(()=>{
@@ -299,7 +302,9 @@ function RequestEditor({ listing, initial, onDraft, onSend, busy, onCancel }: {
         <legend className="text-sm font-semibold">What do you need?</legend>
         <p id={id} className="text-sm text-muted-foreground">Select one or more services.</p>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          {options.map(option=><label key={option} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm has-[:checked]:border-primary">
+          {options.map(option=>glass ? <GlassCheckbox key={option} label={option} checked={selected.includes(option)}
+            disabled={pending} onChange={checked=>save(checked ? [...selected,option] : selected.filter(s=>s!==option),notes)} />
+            : <label key={option} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm has-[:checked]:border-primary">
             <Checkbox checked={selected.includes(option)} onCheckedChange={checked=>
               save(checked ? [...selected,option] : selected.filter(s=>s!==option),notes)}/>
             {option}
