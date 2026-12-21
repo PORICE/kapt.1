@@ -576,10 +576,11 @@ service cloud.firestore {
       ]) &&
       data.keys().hasOnly([
         'id', 'workspaceId', 'exhibitionId', 'exhibitionName', 'organiserUid', 'ownerUid',
-        'companyName', 'standNumber', 'tagline', 'meetingLocation', 'durationMinutes', 'bufferMinutes',
+        'companyName', 'standNumber', 'tagline', 'brochure', 'meetingLocation', 'durationMinutes', 'bufferMinutes',
         'maxDailyBookings', 'availableDates', 'timeSlots', 'representatives',
         'bookingEnabled', 'qrEnabled', 'cancellationPolicy', 'createdAt', 'updatedAt'
       ]) &&
+      (!('brochure' in data) || (data.brochure is string && data.brochure.size() <= 500 && data.brochure.matches('https://.+'))) &&
       data.id is string && data.id == profileId && isValidId(data.id) &&
       data.workspaceId is string && data.workspaceId == profileId && isValidId(data.workspaceId) &&
       data.exhibitionId is string && isValidId(data.exhibitionId) &&
@@ -1861,6 +1862,12 @@ service cloud.firestore {
             ))
         );
       allow delete: if false;
+    }
+
+    // A version signal only. Sales records require the authenticated callable.
+    match /salesSignals/updates {
+      allow get: if isVerifiedUser() && (isAdmin() ||
+        get(/databases/$(database)/documents/salesAgents/$(request.auth.token.email.lower())).data.active == true);
     }
 
     // Care content is accessible only through the authenticated callable.

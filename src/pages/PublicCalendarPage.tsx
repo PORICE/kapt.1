@@ -1075,6 +1075,7 @@ export function PublicCalendarPage({
                         <p className="text-sm text-muted-foreground mt-1">
                           {activeBookingProfile.tagline || activeBookingProfile.meetingLocation}
                         </p>
+                        {activeBookingProfile.brochure?.startsWith('https://') && <a className="inline-flex min-h-11 items-center underline" href={activeBookingProfile.brochure} target="_blank" rel="noopener noreferrer">View exhibitor brochure ↗</a>}
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <Button

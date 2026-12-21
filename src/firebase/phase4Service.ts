@@ -45,6 +45,7 @@ export interface BookingProfile {
   ownerUid: string;
   companyName: string;
   standNumber: string;
+  brochure?: string;
   tagline?: string;
   meetingLocation: string;
   durationMinutes: 15 | 30 | 45 | 60;

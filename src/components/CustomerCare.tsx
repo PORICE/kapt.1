@@ -1,13 +1,14 @@
+import {localRole,localCareEnabled,previewLink,previewRoles} from '../localCare'
 import React, {useEffect, useState, useRef} from 'react'
 import {doc, onSnapshot} from 'firebase/firestore'
 import {getFunctions, httpsCallable} from 'firebase/functions'
 import {adminPages,careLink} from './careNavigation'
 import {auth, db} from '../firebase/config'
 import {useAuth} from '../firebase/authContext'
-import {Button, SurfaceCard, CardHeader, EmptyState, ErrorState, Skeleton, KaptLogo} from '../design-system/components/Primitives'
+import {Button, SurfaceCard, CardHeader, EmptyState, ErrorState, Skeleton} from '../design-system/components/Primitives'
 import {Input} from './ui/input'
 import {Textarea} from './ui/textarea'
-import {DotSpotlightBackground} from './ui/dot-spotlight-background'
+import {StaffShell,StaffNavigation} from './StaffShell'
 import {Bell, Inbox, ArrowLeft, Headphones, Plus, Send, Search, Clock, CheckCircle, Users, BookOpen, Calendar, Settings, ChartColumn, ShieldAlert, Menu, Lock, LayoutDashboard, MessagesSquare, TicketCheck, Timer, CircleAlert, MessageSquareText, ListChecks, Star, Workflow, Building2, ScrollText} from 'lucide-react'
 
 type Context={page:string;workspaceId?:string;eventId?:string;exhibitionName?:string}
@@ -305,22 +306,23 @@ function Desk({context}:{context?:Context}){
     </button>)}
  </>
 
- return <div className={customer?'space-y-4':'grid items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)]'}>
+ return <div className='space-y-4'>
    {customer?nav:<>
-     <Button variant="secondary" className="lg:hidden" aria-expanded={menu} onClick={()=>setMenu(!menu)}><Menu/>Customer Care</Button>
-     <aside className={(menu?'':'hidden ')+'lg:block kapt-card bg-card p-4 lg:sticky lg:top-4 max-h-[90dvh] overflow-auto'}>
+     <StaffNavigation pages={pages} current={view} go={go} icon={page=>icons[page]||Inbox}/>
+     <Button variant="secondary" className="md:hidden" aria-expanded={menu} onClick={()=>setMenu(!menu)}><Menu/>Customer Care</Button>
+     <aside className={(menu?'':'hidden ')+'md:hidden kapt-card bg-card p-4 max-h-[90dvh] overflow-auto'}>
        <div className="mb-4 flex items-center gap-2"><Headphones/>Customer Care</div>
        {nav}
      </aside>
    </>}
    <div className="min-w-0 space-y-4">
      <div className="flex flex-wrap items-center justify-between gap-2">
-       <h2 className="font-display text-2xl font-semibold">{selected?'Conversation':view==='Overview'&&me&&!me.admin?'Welcome, '+me.name.split(' ')[0]:view}</h2>
+       {customer?<h2 className="font-display text-2xl font-semibold">{selected?'Conversation':view}</h2>:<h1 className="text-2xl font-semibold">{selected?'Conversation':view==='Overview'&&me&&!me.admin?'Welcome, '+me.name.split(' ')[0]:view}</h1>}
        {customer?view!=='New request'&&!selected&&<Button onClick={()=>go('New request')}><Plus/>New request</Button>:
         <div className="flex flex-wrap items-center gap-2">
           <span>{me?.name}</span>
           {!me?.admin&&<Select aria-label="Availability" value={me?.presence} options={availability} onChange={e=>void act('presence',{value:e.target.value})}/>}
-          <Button variant="outline" onClick={()=>void signOutUser()}>Sign out</Button>
+          {localRole?<a className="underline" href="/">Exit preview</a>:<Button variant="outline" onClick={()=>void signOutUser()}>Sign out</Button>}
         </div>}
      </div>
      {notice&&<p role="alert">{notice}</p>}
@@ -408,11 +410,12 @@ export function CustomerDesk({context}:{context:Context}){
 }
 export default function CustomerCare(){
  const {user}=useAuth()
- return <div className="kapt-shell min-h-screen">
-   <DotSpotlightBackground fixed/>
-   <main className="mx-auto max-w-[1380px] space-y-4 p-4 sm:p-6">
-     <div className="flex items-center justify-between gap-4"><KaptLogo/><a className="inline-flex items-center gap-2" href="#top"><ArrowLeft size={16}/>Back to KAPT</a></div>
-     <Desk key={user?.uid}/>
-   </main>
- </div>
+ return <StaffShell role="care" standalone={localRole==='customer'} preview={localCareEnabled&&<nav aria-label="Local Customer Care preview" className="flex flex-wrap items-center gap-2 text-sm">
+       {localRole?<><strong className="mr-2">Test data only</strong>
+         {previewRoles.map(role=><a key={role} href={previewLink(role)} aria-current={role===localRole?'page':undefined}
+           className="rounded-full px-3 py-2 capitalize hover:underline aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground">{role}</a>)}</>
+         :<a className="underline" href={previewLink('admin')}>Open local Customer Care preview</a>}
+     </nav>}>
+     {localRole==='customer'?<SurfaceCard><CustomerDesk context={{page:'overview',workspaceId:'care-preview-workspace',exhibitionName:'KAPT Preview Expo'}}/></SurfaceCard>:<Desk key={user?.uid}/>}
+ </StaffShell>
 }

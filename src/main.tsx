@@ -1,9 +1,12 @@
+import {localRole,salesRole} from './localCare'
 import {createRoot} from 'react-dom/client';
 import './index.css';
 
 const launch = document.getElementById('launch')
 const boot = launch ? import('./Launch').then(({prepare})=>prepare(launch)) : null
-const entry = /^\/design-system\/corbel\/?$/.test(location.pathname)
+const entry = import.meta.env.DEV && (localRole || salesRole)
+  ? import('./preview/LocalCare').then(module=>module.start().catch(()=>({default:module.Offline})))
+  : /^\/design-system\/corbel\/?$/.test(location.pathname)
   ? import('./preview/Corbel')
   : /^\/design-system\/?$/.test(location.pathname)
   ? import('./preview/DesignSystem')

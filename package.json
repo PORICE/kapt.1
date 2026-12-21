@@ -4,6 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "sales:local": "node scripts/care-local.mjs",
+    "care:local": "node scripts/care-local.mjs",
     "dev": "vite --port=3000 --host=localhost",
     "build": "vite build",
     "preview": "vite preview",
@@ -19,6 +21,7 @@
     "@hookform/resolvers": "^7.0.16",
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/react-table": "^8.21.3",
+    "@tesseract.js-data/eng": "^1.0.0",
     "@ui-sdk/core": "0.1.0-beta.13",
     "@ui-sdk/react": "0.1.0-beta.13",
     "@vitejs/plugin-react": "^6.1.1",
@@ -34,6 +37,7 @@
     "jspdf-autotable": "^5.0.9",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
+    "qrcode.react": "^4.2.0",
     "radix-ui": "^1.8.4",
     "react": "^19.0.1",
     "react-countup": "^6.5.3",
@@ -44,6 +48,7 @@
     "recharts": "3.8.0",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
+    "tesseract.js": "^7.0.0",
     "tw-animate-css": "^1.4.0",
     "vite": "^8.3.0",
     "zod": "^4.6.7"

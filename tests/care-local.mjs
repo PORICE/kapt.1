@@ -41,7 +41,7 @@ async function page(role,path){
    const modulePath=name=>source.match(new RegExp('from "([^"]*firebase_'+name+'.js[^"]*)"'))[1]
    const functionsPath=modulePath('auth').replace('firebase_auth','firebase_functions')
    const body=source.replace('initializeApp(firebaseConfig)',"initializeApp({projectId:'demo-kapt-local',apiKey:'demo',appId:'demo-local'})")
-    .replace('testConnection();',`
+    .replace('if (!localRole && !salesRole) testConnection();',`
       import {connectAuthEmulator,signInWithEmailAndPassword} from "${modulePath('auth')}";
       import {connectFirestoreEmulator} from "${modulePath('firestore')}";
       import {getFunctions,connectFunctionsEmulator} from "${functionsPath}";

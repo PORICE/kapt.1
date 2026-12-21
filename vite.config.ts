@@ -4,11 +4,33 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
+const scanAssets = [
+  '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz',
+  'tesseract.js/dist/worker.min.js',
+  'tesseract.js-core/tesseract-core-lstm.wasm.js',
+].map(asset => ({
+  fileName: 'ocr/' + path.basename(asset),
+  source: path.resolve(__dirname, 'node_modules', asset),
+}))
+
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
+      // Tesseract requests the exact filename on demand. Keep scans on this device.
+      {
+        name: 'sales-card-language',
+        configureServer(server) {
+          for (const {fileName,source} of scanAssets) server.middlewares.use('/'+fileName, (_req, res) => {
+            res.setHeader('Content-Type', fileName.endsWith('.js') ? 'application/javascript' : 'application/octet-stream')
+            fs.createReadStream(source).pipe(res)
+          })
+        },
+        generateBundle() {
+          for (const {fileName,source} of scanAssets) this.emitFile({type:'asset', fileName, source:fs.readFileSync(source)})
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

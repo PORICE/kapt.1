@@ -2,6 +2,12 @@
 
 Support covers KAPT software, accounts and platform billing. A failed lead export during an exhibition can be urgent. Building stands, supplying equipment, transport, power and fixing physical installations belong with organisers and suppliers. An event affects urgency and access, not the scope of support.
 
+## Interactive localhost preview
+
+- [x] Added explicit development-only preview links for [Customer](http://localhost:3000/?careLocal=customer#care/overview), [Agent](http://localhost:3000/?careLocal=agent#care/overview), [Manager](http://localhost:3000/?careLocal=manager#care/overview) and [Admin](http://localhost:3000/?careLocal=admin#care/overview). Regular KAPT sessions keep the connected project.
+- [x] Added `npm run care:local` to start the emulators or reuse them and prepare four test accounts. Run alongside `npm run dev`. Leave both terminals open. Local data is temporary and mail stays in the emulator.
+- [x] Verified four simultaneous tabs in one browser using `node tests/care-preview.mjs`. The agent becomes available on opening the preview. Verified request assignment, live reply, manager and admin visibility, resolution and rating with no off-device requests.
+
 ## Local implementation
 
 - [x] Offer only platform categories when opening requests. Preserve historical support records. Restrict new categories on the server and in Firestore rules. Free text still needs human review.
@@ -62,3 +68,5 @@ firebase.cmd emulators:start --config firebase.care.json --project demo-kapt-loc
 ```
 
 Once the emulators are ready, run `node tests/care-local.mjs` in another terminal. The test isolates Firebase connections inside its own Chrome contexts. The initial staff access request is expected to return HTTP 400 before activation. The browser outside the test still points to the connected Firebase project. The scheduled clock is not emulated in this run.
+
+- [x] Customer Care is accessible from the shared role switcher. Staff use the dashboard rail and shortcuts. Embedded customer support retains its customer-only controls.

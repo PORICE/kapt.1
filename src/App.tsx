@@ -1,3 +1,4 @@
+import {salesPages,salesPath} from './components/salesNav'
 import DotSpotlightBackground from "@/components/ui/dot-spotlight-background"
 import { appendAuditLog } from './firebase/kaptService';
 import { registerExportAuditHandler } from './utils/exportNotification';
@@ -9,8 +10,7 @@ import { light, variables } from './design-system/tokens'
 
 import {adminPages,careLink} from './components/careNavigation'
 import { DropdownMenu as RoleMenu } from 'radix-ui'
-import { useMotionPreference } from './components/motion/useMotionPreference'
-import { Check as RoleCheck, ChevronsUpDown, UserRoundCog } from 'lucide-react'
+import { ROLE_SWITCHER_OPTIONS, RolePicker, switchWorkspace } from './components/RolePicker'
 import {WorkspaceSearch} from './components/WorkspaceSearch'
 import { ViewExportMenu } from './components/ViewExportMenu'
 import { MorphIcon } from './components/motion/MorphIcon'
@@ -47,16 +47,6 @@ const OnboardingView = React.lazy(() => import('./pages/OnboardingView').then(m 
 const DesignSystemReference = React.lazy(() => import('./sections/DesignSystemSections'))
 
 type AppPage = 'discovery' | 'workspace' | 'onboarding' | 'admin' | 'design-system';
-
-const ROLE_SWITCHER_OPTIONS: { id: DemoRole | 'design-system'; label: string }[] = [
-  { id: 'super_admin', label: 'Super Admin' },
-  { id: 'organiser', label: 'Organiser demo' },
-  { id: 'exhibitor', label: 'Exhibitor demo' },
-  { id: 'partner', label: 'Partner demo' },
-  { id: 'visitor', label: 'Visitor' },
-  { id: 'default', label: 'My account' },
-  { id: 'design-system', label: 'Design system reference' },
-];
 
 const ORGANISER_NAV: { id: OrganiserTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
@@ -359,6 +349,10 @@ function KaptAppShell() {
       return;
     }
     if (!isSuperAdmin || !ROLE_SWITCHER_OPTIONS.some(option => option.id === value)) return;
+    if (value === 'sales' || value === 'care') {
+      switchWorkspace(value)
+      return
+    }
     const nextRole = value as DemoRole;
     // Selecting a demo role switches to demo mode so the product chrome
     // that is demo-only is visible; returning to My account exits it.
@@ -376,6 +370,14 @@ function KaptAppShell() {
       setActivePage('workspace');
     }
   });
+
+  useEffect(()=>{
+    if(!authReady||!isSuperAdmin||!location.hash.startsWith('#switch/'))return
+    const target=location.hash.slice(8)
+    if(!ROLE_SWITCHER_OPTIONS.some(option=>option.id===target))return
+    history.replaceState(history.state,'',location.pathname+location.search+'#top')
+    handleRoleSelectChange(target)
+  },[authReady,isSuperAdmin])
 
   const handleToggleDemoMode = () => {
     if (demoMode) {
@@ -534,6 +536,26 @@ function KaptAppShell() {
       </GlassRail>
       <div className="rail-foot flex flex-col" data-glass-host="">
         <ChromeGlass />
+      {isSuperAdmin && effectiveRole === 'super_admin' && (mobile ?
+        <select aria-label="Sales Management" defaultValue="" className="mx-2 min-h-11 rounded-xl bg-card px-3 text-foreground"
+          onChange={event=>{if(event.target.value)location.hash=event.target.value}}>
+          <option value="" disabled>Sales Management</option>
+          {salesPages.map(page=><option key={page} value={salesPath(page)}>{page}</option>)}
+        </select> :
+        <RoleMenu.Root>
+          <RoleMenu.Trigger aria-label="Sales Management" title="Sales Management" className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-3 hover:bg-secondary">
+            <Users size={20}/>{!compact && 'Sales Management'}
+          </RoleMenu.Trigger>
+          <RoleMenu.Portal>
+            <RoleMenu.Content side="right" align="end" sideOffset={8} className="z-[150] max-h-[80dvh] min-w-52 overflow-auto rounded-2xl border border-border bg-card p-2 text-foreground shadow-lg">
+              <RoleMenu.Label className="p-3 text-sm font-semibold">Sales Management</RoleMenu.Label>
+              {salesPages.map(page=><RoleMenu.Item key={page} asChild>
+                <a className="flex min-h-11 items-center rounded-xl px-3 text-sm outline-none data-[highlighted]:bg-secondary" href={salesPath(page)}>{page}</a>
+              </RoleMenu.Item>)}
+            </RoleMenu.Content>
+          </RoleMenu.Portal>
+        </RoleMenu.Root>
+      )}
       {isSuperAdmin && effectiveRole === 'super_admin' && (mobile ?
         <select aria-label="Customer Care" defaultValue="" className="mx-2 min-h-11 rounded-xl bg-card px-3 text-foreground"
           onChange={event=>{if(event.target.value)location.hash=event.target.value}}>
@@ -908,15 +930,17 @@ function KaptAppShell() {
   );
 }
 
+const Sales = React.lazy(() => import('./components/Sales'))
 const Care = React.lazy(() => import('./components/CustomerCare'))
 function WorkspaceRoute() {
-  const [care,setCare] = useState(location.hash.startsWith('#care/'))
+  const [section,setSection] = useState(location.hash.split('/')[0])
   useEffect(() => {
-    const sync = () => setCare(location.hash.startsWith('#care/'))
+    const sync = () => setSection(location.hash.split('/')[0])
     window.addEventListener('hashchange',sync)
     return () => window.removeEventListener('hashchange',sync)
   },[])
-  return care ? <React.Suspense fallback={<p role="status">Loading Customer Care…</p>}><Care/></React.Suspense> : <KaptAppShell/>
+  if(section==='#sales')return <React.Suspense fallback={<p role="status">Loading sales…</p>}><Sales/></React.Suspense>
+  return section==='#care' ? <React.Suspense fallback={<p role="status">Loading Customer Care…</p>}><Care/></React.Suspense> : <KaptAppShell/>
 }
 
 export default function App() {
@@ -934,41 +958,4 @@ export default function App() {
       </AuthProvider>
     </ErrorBoundary>
   );
-}
-
-
-function RolePicker({value,onChange,compact=false,mobile=false}:{
-  value:string;onChange:(value:string)=>void;compact?:boolean;mobile?:boolean
-}) {
-  const reduced=useMotionPreference()
-  const label=ROLE_SWITCHER_OPTIONS.find(option=>option.id===value)?.label
-  const control=compact ? <UserRoundCog size={20} aria-hidden/> :
-    <><span className="truncate">{label}</span><ChevronsUpDown size={16} aria-hidden/></>
-  // Native dialog drawers live above body portals. Keep their OS picker accessible.
-  if(mobile || reduced) return <label className="kapt-role" title={label}>
-    {control}
-    <select className="absolute inset-0 h-full w-full cursor-pointer opacity-0" aria-label="Switch role view"
-      value={value} onChange={e=>onChange(e.target.value)}>
-      {ROLE_SWITCHER_OPTIONS.map(option=><option key={option.id} value={option.id}>{option.label}</option>)}
-    </select>
-  </label>
-  // Paint the choices immediately, independently of the glass renderer.
-  return <RoleMenu.Root>
-    <RoleMenu.Trigger asChild>
-      <button type="button" className="kapt-role" aria-label="Switch role view" title={label}>{control}</button>
-    </RoleMenu.Trigger>
-    <RoleMenu.Portal>
-      <RoleMenu.Content aria-label="Role views" side="right" align="start" sideOffset={12}
-        collisionPadding={12} className="kapt-role-list">
-        <RoleMenu.RadioGroup value={value} onValueChange={onChange}>
-          {ROLE_SWITCHER_OPTIONS.map(option=>
-            <RoleMenu.RadioItem key={option.id} value={option.id}>
-              {option.label}
-              <RoleMenu.ItemIndicator><RoleCheck size={16} aria-hidden/></RoleMenu.ItemIndicator>
-            </RoleMenu.RadioItem>
-          )}
-        </RoleMenu.RadioGroup>
-      </RoleMenu.Content>
-    </RoleMenu.Portal>
-  </RoleMenu.Root>
 }

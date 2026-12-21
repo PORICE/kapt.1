@@ -1,3 +1,4 @@
+import {salesService,expireSales} from './sales.mjs'
 import {randomUUID} from 'node:crypto'
 import {getAuth} from 'firebase-admin/auth'
 import {onDocumentCreated} from 'firebase-functions/v2/firestore'
@@ -10,6 +11,8 @@ import {active,canHandle,canRead,closed,prioritize,route,targets,weights} from '
 initializeApp()
 const database='ai-studio-kaptdesignsystem-f057036c-ff17-4f30-9637-b44b58a18c61'
 export const db=getFirestore(database)
+export const directSales=salesService(db)
+export const salesExpiry=onSchedule('every 5 minutes',()=>expireSales(db))
 const col=name=>db.collection('care'+name)
 const check=(ok,message='Access denied')=>{if(!ok)throw new HttpsError('failed-precondition',message)}
 const str=(s,max=120)=>{check(typeof s==='string'&&s.trim()&&s.length<=max,'Check the required fields and length');return s.trim()}
