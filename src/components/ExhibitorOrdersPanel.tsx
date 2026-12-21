@@ -46,7 +46,7 @@ export function ExhibitorOrdersPanel({
         <SurfaceCard className="kapt-featured" padding="p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm text-muted-foreground">Rental orders</span>
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground"><Package className="h-4 w-4" aria-hidden="true" /></span>
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-foreground"><Package className="h-4 w-4" aria-hidden="true" /></span>
           </div>
           <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground"><CountUp>{formatNumber(activeRentals.length)}</CountUp></div>
           <div className="mt-1 text-sm text-subtle">{formatNumber(delivered)} delivered/in use</div>
@@ -54,7 +54,7 @@ export function ExhibitorOrdersPanel({
         <SurfaceCard padding="p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm text-muted-foreground">Builder quotes</span>
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground"><Hammer className="h-4 w-4" aria-hidden="true" /></span>
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-foreground"><Hammer className="h-4 w-4" aria-hidden="true" /></span>
           </div>
           <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground"><CountUp>{formatNumber(quotes.length)}</CountUp></div>
           <div className="mt-1 text-sm text-subtle">{formatNumber(openQuotes)} open · {formatNumber(briefs.length)} briefs</div>
@@ -62,7 +62,7 @@ export function ExhibitorOrdersPanel({
         <SurfaceCard padding="p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm text-muted-foreground">Active stand project</span>
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground"><ShoppingBag className="h-4 w-4" aria-hidden="true" /></span>
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-foreground"><ShoppingBag className="h-4 w-4" aria-hidden="true" /></span>
           </div>
           <div className="mt-2 font-display text-xl font-semibold text-foreground [overflow-wrap:anywhere]">{activeProject ? activeProject.stage : 'No active project'}</div>
           <div className="mt-1 text-sm text-subtle">{activeProject ? activeProject.partnerName : 'Compare quotes to appoint a builder'}</div>
