@@ -5,6 +5,7 @@ import { ValidatedForm, FormField } from './ValidatedForm'
 import {cleanName, cleanEmail, cleanPhone} from '@/utils/contact'
 import {useDraft} from './useDraft'
 import { MovingRow } from '@/components/motion/MovingRow'
+import { CountUp } from '@/components/motion/CountUp'
 import { Button as UiButton } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
@@ -15,13 +16,16 @@ import { useExportSource } from '../utils/viewExport';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpDown,
+  CalendarClock,
   Download,
   FileSpreadsheet,
+  Flame,
   Plus,
   Save,
   Search,
   ShieldCheck,
   UserPlus,
+  Wallet,
 } from 'lucide-react';
 import { ExhibitorWorkspace } from '../firebase/kaptService';
 import { useAuth } from '../firebase/authContext';
@@ -399,56 +403,71 @@ export function ExhibitorLeadsPanel({
 
   return (
     <div className="space-y-6">
-      {/* Summary strip: the four numbers that decide the stand's next move */}
+      {/* KPI strip — same metric-card language as the dashboard */}
       {leads.length > 0 && (
-        <SurfaceCard padding="p-4">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <div className="space-y-2">
-              <div className="text-sm text-muted-foreground">Leads captured</div>
-              <div className="font-display text-2xl font-semibold tabular-nums text-foreground">
-                {formatNumber(stats.total)}
-              </div>
-              <div className="text-sm text-subtle tabular-nums">
-                {formatNumber(stats.qrCount)} QR · {formatNumber(stats.bookedCount)} booked ·{' '}
-                {formatNumber(stats.manualCount)} manual
-              </div>
+        <div className="kapt-tiles kapt-metrics grid gap-4">
+          <SurfaceCard className="kapt-featured" padding="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm text-muted-foreground">Leads captured</span>
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+                <UserPlus className="h-4 w-4" aria-hidden="true" />
+              </span>
             </div>
-            <div className="space-y-2">
-              <div className="text-sm text-muted-foreground">Hot leads</div>
-              <div className="font-display text-2xl font-semibold tabular-nums text-foreground">
-                {formatNumber(stats.hotCount)}
-              </div>
-              <div className="text-sm text-subtle tabular-nums">
-                {formatMoney(stats.hotValue)} hot pipeline
-              </div>
+            <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
+              <CountUp>{formatNumber(stats.total)}</CountUp>
             </div>
-            <div className="space-y-2">
-              <div className="text-sm text-muted-foreground">Pipeline value</div>
-              <div className="font-display text-2xl font-semibold tabular-nums text-foreground">
-                {formatMoney(stats.pipeline)}
-              </div>
-              <div className="text-sm text-subtle tabular-nums">
-                {formatNumber(stats.warmCount)} warm · {formatNumber(stats.coldCount)} cold
-              </div>
+            <div className="mt-1 text-sm text-subtle tabular-nums">
+              {formatNumber(stats.qrCount)} QR · {formatNumber(stats.bookedCount)} booked · {formatNumber(stats.manualCount)} manual
             </div>
-            <div className="space-y-2">
-              <div className="text-sm text-muted-foreground">Follow-ups due</div>
-              <div
-                className={`font-display text-2xl font-semibold tabular-nums ${
-                  stats.overdueCount > 0 ? 'text-danger' : 'text-foreground'
-                }`}
-              >
-                {formatNumber(stats.dueCount)}
-              </div>
-              <div className="text-sm text-subtle tabular-nums">
-                {stats.overdueCount > 0
-                  ? `${formatNumber(stats.overdueCount)} overdue`
-                  : 'none overdue'}{' '}
-                · {formatNumber(stats.unscheduledCount)} unscheduled
-              </div>
+          </SurfaceCard>
+
+          <SurfaceCard padding="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm text-muted-foreground">Hot leads</span>
+              <span className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${stats.hotCount > 0 ? 'bg-danger/10 text-danger' : 'bg-secondary text-muted-foreground'}`}>
+                <Flame className="h-4 w-4" aria-hidden="true" />
+              </span>
             </div>
-          </div>
-        </SurfaceCard>
+            <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
+              <CountUp>{formatNumber(stats.hotCount)}</CountUp>
+            </div>
+            <div className="mt-1 text-sm text-subtle tabular-nums">
+              {stats.hotCount > 0 ? `${formatMoney(stats.hotValue)} hot pipeline` : 'No hot leads yet'}
+            </div>
+          </SurfaceCard>
+
+          <SurfaceCard padding="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm text-muted-foreground">Pipeline value</span>
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+                <Wallet className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </div>
+            <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground [overflow-wrap:anywhere]">
+              {formatMoney(stats.pipeline)}
+            </div>
+            <div className="mt-1 text-sm text-subtle tabular-nums">
+              {formatNumber(stats.warmCount)} warm · {formatNumber(stats.coldCount)} cold
+            </div>
+          </SurfaceCard>
+
+          <SurfaceCard padding="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm text-muted-foreground">Follow-ups due</span>
+              <span className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${stats.overdueCount > 0 ? 'bg-danger/10 text-danger' : 'bg-secondary text-muted-foreground'}`}>
+                <CalendarClock className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </div>
+            <div className={`mt-2 font-display text-3xl font-semibold tabular-nums ${stats.overdueCount > 0 ? 'text-danger' : 'text-foreground'}`}>
+              <CountUp>{formatNumber(stats.dueCount)}</CountUp>
+            </div>
+            <div className={`mt-1 text-sm tabular-nums ${stats.overdueCount > 0 ? 'text-danger' : 'text-subtle'}`}>
+              {stats.overdueCount > 0
+                ? `${formatNumber(stats.overdueCount)} overdue`
+                : 'Nothing overdue'}{' · '}{formatNumber(stats.unscheduledCount)} unscheduled
+            </div>
+          </SurfaceCard>
+        </div>
       )}
 
       {bannerMsg && (
@@ -684,12 +703,12 @@ export function ExhibitorLeadsPanel({
         )}
       </SurfaceCard>
 
-      {/* Main Split: Lead Table + Qualification Editor */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      {/* Main Split: Lead list + qualification editor */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <SurfaceCard className={filteredLeads.length ? "lg:col-span-7 space-y-4" : "lg:col-span-12 space-y-4"}>
           <CardHeader
-            title={`Captured leads (${formatNumber(filteredLeads.length)})`}
-            subtitle="Private company CRM queue. Neither the organiser nor other exhibitors can view these records."
+            title="Lead pipeline"
+            subtitle={`Showing ${formatNumber(filteredLeads.length)} of ${formatNumber(stats.total)} leads · private to ${workspace.companyName}.`}
           />
 
           {filteredLeads.length === 0 ? (
@@ -770,31 +789,31 @@ export function ExhibitorLeadsPanel({
             <EmptyState
               icon={<ShieldCheck className="w-6 h-6" aria-hidden="true" />}
               title="Select a lead"
-              description="Choose a lead from the filtered list to review consent and qualification."
+              description="Choose a lead from the list to review contact details, consent, and next follow-up."
             />
           ) : (
             <form id="lead-details" data-reveal="" tabIndex={-1} onSubmit={handleUpdateDetail} className="space-y-4">
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="font-display text-xl font-semibold text-foreground">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Lead details</div>
+                  <h3 className="mt-1 font-display text-xl font-semibold text-foreground break-words">
                     {selectedLead.fullName}
                   </h3>
-                  <div className="text-sm text-muted-foreground">
+                  <div className="text-sm text-muted-foreground break-words">
                     {selectedLead.company}
                     {selectedLead.jobTitle ? ` · ${selectedLead.jobTitle}` : ''}
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center justify-end gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+                  <SemanticStatus
+                    tone={selectedLead.rating === 'Hot' ? 'danger' : selectedLead.rating === 'Warm' ? 'warning' : 'neutral'}
+                    label={selectedLead.rating}
+                  />
                   <SemanticStatus
                     tone={selectedLead.consentGranted ? 'success' : 'warning'}
                     label={selectedLead.consentGranted ? 'Consent recorded' : 'Consent pending'}
                   />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setSelectedLeadId(null)}
-                  >
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedLeadId(null)}>
                     Close
                   </Button>
                 </div>
