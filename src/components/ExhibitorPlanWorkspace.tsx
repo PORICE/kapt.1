@@ -780,7 +780,7 @@ export function ExhibitorPlanWorkspace({
             <SurfaceCard className="kapt-featured" padding="p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm text-muted-foreground">Checklist readiness</span>
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-foreground">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
                   <CheckSquare className="h-4 w-4" aria-hidden="true" />
                 </span>
               </div>
@@ -793,7 +793,7 @@ export function ExhibitorPlanWorkspace({
             <SurfaceCard padding="p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm text-muted-foreground">Leads captured</span>
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-foreground">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
                   <Contact2 className="h-4 w-4" aria-hidden="true" />
                 </span>
               </div>
@@ -806,7 +806,7 @@ export function ExhibitorPlanWorkspace({
             <SurfaceCard padding="p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm text-muted-foreground">Meetings scheduled</span>
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-foreground">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
                   <CalendarClock className="h-4 w-4" aria-hidden="true" />
                 </span>
               </div>
@@ -819,7 +819,7 @@ export function ExhibitorPlanWorkspace({
             <SurfaceCard padding="p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm text-muted-foreground">Budget remaining</span>
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-foreground">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
                   <Wallet className="h-4 w-4" aria-hidden="true" />
                 </span>
               </div>
