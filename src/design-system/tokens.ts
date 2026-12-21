@@ -1,14 +1,16 @@
 export const palette={
- canvas:'#EFF6FF',surface:'#FFFFFF',panel:'#E6F0FC',ink:'#102039',muted:'#425570',line:'#C9DAEE',primary:'#065ECB',inverse:'#FFFFFF',accent:'#3291FF',sunrise:'#1161BC',sunset:'#064599',success:'#197B4B',positive:'#EAF9EF',danger:'#A13A40',negative:'#FDEEEF',warning:'#93670B',inactive:'#52667E'
+ canvas:'#EFEFED',surface:'#FCFCFB',panel:'#EAEAE7',ink:'#121212',muted:'#4F4F4C',line:'#DADAD7',
+ primary:'#121212',inverse:'#FFFFFF',accent:'#2455EE',sunrise:'#292929',sunset:'#111111',
+ success:'#30302F',positive:'#E8E8E5',danger:'#862E31',negative:'#F7EDED',warning:'#565650',inactive:'#636360'
 }
 
 export const brand = {black:'#000000',white:'#FFFFFF'}
 function surface(p:typeof palette) {
   return {
     ...p, page:p.canvas, active:p.primary, contrast:p.inverse, hover:p.line,
-    subtle:p.muted, fill:p.accent, link:'#005EBE',
+    subtle:p.muted, fill:p.accent, link:p.accent,
     successSoft:p.positive, dangerSoft:p.negative,
-    warningSoft:'#FFF4D8',info:p.muted,infoSoft:p.panel
+    warningSoft:p.panel,info:p.muted,infoSoft:p.panel
   }
 }
 export const light=surface(palette)
@@ -17,11 +19,11 @@ export const scale = {
   Greeting: [36,600,1.2], Heading: [18,500,1.3], Stat: [32,500,1.18],
   Body: [16,400,1.5], Label: [14,400,1.45], Header: [13,500,1.4], Caption: [12,400,1.4],
 }
-export const radii = {card:24,panel:16,input:12,pill:999}
+export const radii = {card:22,panel:16,input:14,pill:999}
 export const spaces = [4,8,12,16,24,32]
 export const gradients = {
   featured:'linear-gradient(170deg,var(--ds-sunrise),var(--ds-sunset) 92%)',
-  graphite:'linear-gradient(175deg,#165CA9,#092D61 70%)'
+  graphite:'linear-gradient(175deg,#292929,#121212 70%)'
 }
 export function variables(mode:typeof light) {
   const values: Record<string,string> = {...brand,...mode,...gradients}

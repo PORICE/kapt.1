@@ -74,10 +74,10 @@ import {
 } from '../design-system/components/Primitives';
 import { TableSkeleton, WorkspaceSkeleton } from './Skeletons';
 import {
-  DotMatrixActivityChart,
-  HatchedBreakdownCard,
-  HatchedFunnelChart,
-  SteppedAreaChart,
+  PulseActivityChart,
+  PulseBreakdownCard,
+  PulseFunnelChart,
+  PulsePeriodChart,
 } from '../design-system/components/DataViz';
 
 const invitationStatuses = {
@@ -357,11 +357,9 @@ export function OrganiserOperationsPanel({
   const acceptedInvites = invitations.filter((i) => i.status === 'accepted').length;
 
   const target = selectedEx?.expectedExhibitors ?? 0
-  const bar = (count:number) => count * 100 / Math.max(1,target,totalPurchased,invitations.length,orgWorkspaces.length)
   const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((label,i)=>({
     label, count: invitations.filter(inv=>asDate(inv.createdAt)?.getUTCDay() === i).length
   }))
-  const peak = Math.max(...days.map(d=>d.count),1)
   const incomplete = orgWorkspaces.filter(w=>w.readinessPercent<100)
   const openInvoices = batches.filter(b=>b.paymentStatus!=='Paid').length
   const activations = monthly(orgWorkspaces.map(w=>({createdAt:w.createdAt,amount:1})),6)
@@ -549,7 +547,7 @@ export function OrganiserOperationsPanel({
         <div className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <div className="lg:col-span-8">
-              <HatchedFunnelChart
+              <PulseFunnelChart
                 title="Exhibitor onboarding funnel"
                 initialActiveId="workspaces"
                 key={currentId}
@@ -623,7 +621,7 @@ export function OrganiserOperationsPanel({
                     label: 'Target Booths',
                     compactLabel: 'Target',
                     valueLabel: String(target),
-                    percentHeight: bar(target),
+                    value: target,
                     metricDetail: `${formatNumber(target)} expected`,
                     conversionLabel: 'Show capacity',
                     deltaLabel: selectedEx?.city || 'Global',
@@ -633,7 +631,7 @@ export function OrganiserOperationsPanel({
                     label: 'Licences Held',
                     compactLabel: 'Held',
                     valueLabel: formatNumber(totalPurchased),
-                    percentHeight: bar(totalPurchased),
+                    value: totalPurchased,
                     metricDetail: formatPlural(totalPurchased, 'licence'),
                     conversionLabel: formatPlural(batches.length, 'batch'),
                     deltaLabel: `${formatNumber(availableLicences)} remaining`,
@@ -643,7 +641,7 @@ export function OrganiserOperationsPanel({
                     label: 'Invited',
                     compactLabel: 'Invited',
                     valueLabel: formatNumber(invitations.length),
-                    percentHeight: bar(invitations.length),
+                    value: invitations.length,
                     metricDetail: `${formatNumber(invitations.length)} invited`,
                     conversionLabel: `${formatNumber(totalAssigned)} assigned`,
                     deltaLabel: 'exhibitors@kapt.com',
@@ -653,7 +651,7 @@ export function OrganiserOperationsPanel({
                     label: 'Active Portals',
                     compactLabel: 'Active',
                     valueLabel: formatNumber(orgWorkspaces.length),
-                    percentHeight: bar(orgWorkspaces.length),
+                    value: orgWorkspaces.length,
                     metricDetail: `${formatNumber(orgWorkspaces.length)} live`,
                     conversionLabel: `${formatNumber(acceptedInvites)} via invite`,
                     deltaLabel: 'Active workspaces',
@@ -663,7 +661,7 @@ export function OrganiserOperationsPanel({
                     label: 'Checklist complete',
                     compactLabel: 'Ready',
                     valueLabel: formatNumber(orgWorkspaces.filter((w) => w.readinessPercent >= 100).length),
-                    percentHeight: bar(orgWorkspaces.filter((w) => w.readinessPercent >= 100).length),
+                    value: orgWorkspaces.filter((w) => w.readinessPercent >= 100).length,
                     metricDetail: `${formatNumber(orgWorkspaces.filter((w) => w.readinessPercent >= 100).length)} complete`,
                     conversionLabel: '100% checklist',
                     deltaLabel: 'Checklist progress',
@@ -673,7 +671,7 @@ export function OrganiserOperationsPanel({
             </div>
 
             <div className="lg:col-span-4">
-              <HatchedBreakdownCard
+              <PulseBreakdownCard
                 title="Organiser 20% licence share"
                 action={openInvoices > 0 && <Button variant="link" size="sm" onClick={()=>onTabChange('licences')}>
                   Open invoices ({openInvoices})
@@ -685,13 +683,11 @@ export function OrganiserOperationsPanel({
                     label: 'Assigned licences',
                     amountLabel: `${formatNumber(totalAssigned)} / ${formatNumber(totalPurchased)}`,
                     percent: totalPurchased ? (totalAssigned / totalPurchased) * 100 : 0,
-                    hatchClass: 'kapt-hatch-emerald',
                   },
                   {
                     label: 'Available pool',
                     amountLabel: `${formatNumber(availableLicences)} licences`,
                     percent: totalPurchased ? (availableLicences / totalPurchased) * 100 : 0,
-                    hatchClass: 'kapt-hatch-cobalt',
                   },
                   {
                     label: 'Verified exhibitions · all shows',
@@ -699,7 +695,6 @@ export function OrganiserOperationsPanel({
                     percent: exhibitions.length
                       ? (exhibitions.filter((e) => e.partnershipVerified).length / exhibitions.length) * 100
                       : 0,
-                    hatchClass: 'kapt-hatch-amber',
                   },
                 ]}
               />
@@ -709,7 +704,7 @@ export function OrganiserOperationsPanel({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <div className="lg:col-span-6">
               {activations.some(point=>point.value>0) ? (
-                <SteppedAreaChart
+                <PulsePeriodChart
                   title="Workspace activations · 6 months"
                   highlightValue={formatNumber(activations.reduce((sum,point)=>sum+point.value,0))}
                   points={activations}
@@ -723,13 +718,12 @@ export function OrganiserOperationsPanel({
             </div>
 
             <div className="lg:col-span-6">
-              <DotMatrixActivityChart
+              <PulseActivityChart
                 title="Exhibitor invitations"
                 heroValue={`${formatNumber(invitations.length)}`}
                 comparisonText={`${formatNumber(acceptedInvites)} accepted · ${formatNumber(invitations.filter((i) => i.status === 'sent').length)} pending`}
                 peakLabel="By creation day · UTC"
-                accent="emerald"
-                columns={days.map(d=>({...d,dots: Math.ceil(6*d.count/peak),isPeak:d.count===peak}))}
+                columns={days}
               />
             </div>
 
@@ -1528,7 +1522,7 @@ export function OrganiserOperationsPanel({
             <>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
                 <div className="lg:col-span-6">
-                  <HatchedBreakdownCard
+                  <PulseBreakdownCard
                     title="Most engaged exhibition stands"
                     heroAmount={`${formatNumber(totalInteractions)}`}
                     deltaLabel={`${formatNumber(engagementStats.length)} active stands`}
@@ -1536,39 +1530,21 @@ export function OrganiserOperationsPanel({
                       label: `Stand ${st.standNumber} · ${st.companyName}`,
                       amountLabel: `${formatNumber(st.interactionsCount)} interactions`,
                       percent: totalInteractions ? (st.interactionsCount / totalInteractions) * 100 : 0,
-                      hatchClass:
-                        idx === 0
-                          ? 'kapt-hatch-emerald'
-                          : idx === 1
-                          ? 'kapt-hatch-cobalt'
-                          : idx === 2
-                          ? 'kapt-hatch-amber'
-                          : 'kapt-hatch-rose',
                     }))}
                   />
                 </div>
 
                 <div className="lg:col-span-6">
-                  <DotMatrixActivityChart
+                  <PulseActivityChart
                     title="Channel engagement mix"
                     heroValue={`${formatNumber(totalUniqueVisitors)}`}
                     comparisonText={`${formatNumber(totalQrScans)} QR scans · ${formatNumber(totalBookedMeetings)} appointments`}
                     peakLabel={topStands[0] ? `Top: Stand ${topStands[0].standNumber}` : 'Active stands'}
-                    accent="cobalt"
-                    columns={(() => {
-                      const channels = [
+                    columns={[
                         { label: 'QR', count: totalQrScans },
                         { label: 'Bookings', count: totalBookedMeetings },
                         { label: 'Unique', count: totalUniqueVisitors },
-                      ];
-                      const maxVal = Math.max(...channels.map((c) => c.count), 1);
-                      return channels.map((c) => ({
-                        label: c.label,
-                        count: c.count,
-                        dots: Math.max(1, Math.min(6, Math.round((c.count / maxVal) * 6))),
-                        isPeak: c.count > 0 && c.count === maxVal,
-                      }));
-                    })()}
+                      ]}
                   />
                 </div>
               </div>

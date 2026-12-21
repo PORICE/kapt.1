@@ -566,6 +566,9 @@ function KaptAppShell() {
   const roleLabel = effectiveRole ? ROLE_LABELS[effectiveRole] ?? effectiveRole : 'My account';
 
   const currentNavId = roleNavItems.find(item => item.active)?.id;
+  const shortcutItems = roleNavItems.slice(0,4);
+  const activeItem = roleNavItems.find(item=>item.active);
+  if (activeItem && !shortcutItems.includes(activeItem)) shortcutItems[3] = activeItem;
   const currentNavLabel = roleNavItems.find(item => item.active)?.label;
   useEffect(() => {
     if (!inRoleDashboard || !currentNavLabel || !user || !user.emailVerified) return;
@@ -648,6 +651,16 @@ function KaptAppShell() {
             />
           </a>}
 
+          {inRoleDashboard && desktopView && (
+            <nav className="workspace-pills hidden xl:flex" aria-label="Workspace shortcuts">
+              {shortcutItems.map(item=>(
+                <button key={item.id} type="button" aria-label={'Go to '+item.label}
+                  aria-current={item.active ? 'page' : undefined} onClick={item.onClick}>
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+          )}
           {!inRoleDashboard && <nav
             data-glass-host="" aria-label="Primary navigation"
             className="hidden md:flex items-center gap-2 overflow-x-auto"

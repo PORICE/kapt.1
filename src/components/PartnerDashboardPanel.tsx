@@ -44,8 +44,8 @@ import {
   SurfaceCard,
 } from '../design-system/components/Primitives';
 import {
-  DotMatrixActivityChart,
-  HatchedBreakdownCard,
+  PulseActivityChart,
+  PulseBreakdownCard,
 } from '../design-system/components/DataViz';
 
 import { ProviderServiceQuotes } from './ServiceMarketplacePanel';
@@ -362,13 +362,12 @@ export function PartnerDashboardPanel({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <div className="lg:col-span-7">
               {peak ? (
-                <DotMatrixActivityChart
+                <PulseActivityChart
                   title="Quotation activity · UTC"
                   heroValue={formatPlural(quotations.length, 'quote')}
                   comparisonText={formatNumber(revised)+' revised'+(undated ? ' · '+undated+' undated' : '')}
                   peakLabel={weekdays.filter(day=>day.count===peak).map(day=>day.label).join(', ')}
-                  accent="cobalt"
-                  columns={weekdays.map(day=>({...day,dots:Math.ceil(6*day.count/peak),isPeak:day.count===peak}))}
+                  columns={weekdays}
                 />
               ) : (
                 <SurfaceCard className="h-full space-y-4">
@@ -381,7 +380,7 @@ export function PartnerDashboardPanel({
             </div>
 
             <div className="lg:col-span-5 flex flex-col gap-4">
-              <HatchedBreakdownCard
+              <PulseBreakdownCard
                 title="Partner revenue split (90 / 10)"
                 action={openCommissions > 0 && <Button size="sm" variant="link" onClick={()=>onTabChange('commissions')}>
                   {openCommissions} unpaid
@@ -393,13 +392,11 @@ export function PartnerDashboardPanel({
                     label: 'Builder net proceeds (90%)',
                     amountLabel: formatMoney(netBuilderRevenue),
                     percent: totalContractValue ? (netBuilderRevenue / totalContractValue) * 100 : 0,
-                    hatchClass: 'kapt-hatch-emerald',
                   },
                   {
                     label: 'KAPT commission (10%)',
                     amountLabel: formatMoney(totalCommissionDue),
                     percent: totalContractValue ? (totalCommissionDue / totalContractValue) * 100 : 0,
-                    hatchClass: 'kapt-hatch-cobalt',
                   },
                 ]}
               />

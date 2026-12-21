@@ -5,7 +5,7 @@ import {Dialog,DropdownMenu as Menu,Tabs,Tooltip} from 'radix-ui'
 import {motion,MotionConfig,useReducedMotion} from 'motion/react'
 import {useCountUp} from 'react-countup'
 import {Toaster,toast} from 'sonner'
-import {Bar,BarChart,CartesianGrid,ResponsiveContainer,Tooltip as ChartTooltip,XAxis,YAxis} from 'recharts'
+import {PulsePlot} from '@/components/ui/pulse-metric-stats'
 import {ArrowDown,ArrowLeftRight,ArrowUp,Bell,CalendarDays,Check,ChevronDown,CircleHelp,CircleUserRound,Coins,Ellipsis,FileText,Info,Layers,LayoutGrid,LogOut,Mail,Menu as MenuIcon,Moon,Nfc,PanelRight,Plus,Search,Settings,Sun,Ticket,Users,Wallet,WalletCards,X} from 'lucide-react'
 import {Button} from '../components/ui/button'
 import {Activity} from './Activity'
@@ -16,7 +16,7 @@ function GlassExamples(){
   const glass=useGlass(true)
   const [visible,setVisible]=useState(false)
   return <section className="paper space-y-4" id="glass">
-    <h2>Liquid Glass</h2>
+    <h2>Liquid Glass archive</h2>
     <p>{glass?'Shared WebGL2 renderer · Quick motion':'Lightweight mode · Glass surfaces use the static fallback on this device.'}</p>
     {!glass && !location.search.includes('glass=full') && <a href="?glass=full#glass">Check full rendering on this device</a>}
     {glass && <button className="outline-pill justify-self-start" aria-expanded={visible} onClick={()=>setVisible(!visible)}>{visible?'Hide':'Try'} interactive examples</button>}
@@ -60,22 +60,9 @@ function Delta({amount}:{amount:number}){
 function Income(){
   return <article className="paper income" data-glass-host=""><ChromeGlass/><h2>Exhibition revenue</h2><p>Monthly sales and operating costs</p>
     <div className="panel graph">
-      <div className="row"><b>Event totals</b><small><i/>Sales <i/>Costs</small></div>
-      <div className="plot">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={chart} barCategoryGap="15%" margin={{top:8,right:0,left:0,bottom:0}}>
-          <defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(40)">
-            <rect width="5" height="5" fill="var(--accent)"/><path d="M0 0V5" stroke="white" strokeOpacity=".42" strokeWidth="1.6"/>
-          </pattern></defs>
-          <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="4 4"/>
-          <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{fontSize:12,fill:'var(--muted)'}} interval={0}/>
-          <YAxis width={34} axisLine={false} tickLine={false} tickFormatter={v=>v+'k'} domain={[0,50]} ticks={[0,10,20,30,40,50]} tick={{fontSize:12,fill:'var(--muted)'}}/>
-          <ChartTooltip cursor={false} contentStyle={{background:'var(--surface)',border:'1px solid var(--line)',borderRadius:12}} itemStyle={{color:'var(--ink)'}} formatter={v=>'$'+v+'k'}/>
-          <Bar name="Costs" dataKey="costs" stackId="a" radius={5} fill="var(--ink)" stroke="var(--panel)" strokeWidth={2} isAnimationActive={false}/>
-          <Bar name="Sales" dataKey="income" stackId="a" radius={5} fill="url(#hatch)" stroke="var(--panel)" strokeWidth={2} isAnimationActive={false}/>
-        </BarChart>
-      </ResponsiveContainer>
-      </div>
+      {(['income','costs'] as const).map(key=><PulsePlot key={key} compact
+        title={key==='income'?'Sales':'Costs'} labels={key==='costs'}
+        points={chart.map(row=>({label:(key==='income'?'Sales ':'Costs ')+row.month,value:Number(row[key]),display:'$'+row[key]+'k'}))}/>)}
     </div>
   </article>
 }
@@ -128,17 +115,17 @@ function Library({open,compare}:{open:(s:string)=>void,compare:(i:number)=>void}
   return <div className="library">
     <section id="foundations" className="paper">
       <div className="row"><h2>Foundations</h2><button className="outline-pill" onClick={()=>compare(0)}><PanelRight/>Compare reference</button></div>
-      <p>Light palette · Liquid Glass controls use #065ECB for actions and #3291FF for highlights.</p>
+      <p>Corbel mono · Charcoal actions with {palette.accent} for active navigation, links and chart highlights.</p>
       <div className="swatches">{Object.entries(palette).map(([name,value])=><div key={name}><div style={{background:value}}/>{name}<small>{value}</small></div>)}</div>
       <div className="pair specimens"><div>
-        <h2>Geist Sans</h2>
+        <h2>Urbanist</h2><a href="/design-system/corbel" target="_blank" rel="noreferrer">Explore the Corbel sample dashboard ↗</a>
         {['Good morning, Amina','$28,400.00','Exhibition revenue','Wallet balance','Table header','Monthly limit'].map((line,i)=><div key={line}>
           <span className={['greeting','figure','title','label','column','caption'][i]}>{line}</span>
           <small>{['Greeting · 40 / 600','Stat · 36 / 500','Card title · 20 / 500','Label · 14 / 400','Header · 13 / 500','Caption · 12 / 400'][i]}</small>
         </div>)}
       </div><div>
         <h2>Shape & spacing</h2>
-        <div className="paper example">Card · 24px radius and padding<div className="panel">Nested tile · 16px radius</div></div>
+        <div className="paper example">Card · 22px radius, 24px padding<div className="panel">Nested tile · 16px radius</div></div>
         <p>16px card gaps · 1.5px icon strokes · soft shadow at 3% opacity</p>
         <div className="row">{[4,8,12,16,24,32].map(n=><div key={n}><div className="ruler" style={{width:n}}/>{n}px</div>)}</div>
         <div className="row">{icons.map(Icon=><Icon key={Icon.displayName} size={20}/>)}</div>
@@ -152,7 +139,7 @@ function Library({open,compare}:{open:(s:string)=>void,compare:(i:number)=>void}
           </button>
         </div>)}
       </div></div>)}
-      <p>Proposed motion · 150ms hover, 100ms press, 200ms theme change. Reduced motion skips movement.</p>
+      <p>Motion · 150ms hover, 100ms press, 200ms switches. Reduced motion skips movement.</p>
     </section>
     <section id="forms" className="paper">
       <h2>Forms & feedback</h2><p>Proposed additions · Try the controls with sample data. Nothing is sent.</p>
@@ -169,7 +156,7 @@ function Library({open,compare}:{open:(s:string)=>void,compare:(i:number)=>void}
     </section>
     <GlassExamples/>
     <section className="paper" id="references"><h2>References</h2>
-      <p><a href="https://liquidglass.onemorethink.dev/docs/introduction">Liquid Glass UI ↗</a> · Current renderer and controls</p>
+      <p><a href="https://liquidglass.onemorethink.dev/docs/introduction">Liquid Glass UI ↗</a> · Archived controls</p>
       <h3>Earlier layout studies</h3>
       <p>Supplied screenshots · Select an image to compare it with the live preview.</p>
       <div className="refs">{references.map(([,title,note],i)=><button key={title} onClick={()=>compare(i)}>

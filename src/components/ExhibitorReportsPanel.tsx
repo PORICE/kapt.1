@@ -39,8 +39,8 @@ import {
   SurfaceCard,
 } from '../design-system/components/Primitives';
 import {
-  DotMatrixActivityChart,
-  HatchedBreakdownCard,
+  PulseActivityChart,
+  PulseBreakdownCard,
 } from '../design-system/components/DataViz';
 import { formatMoney, formatNumber, formatPercent, formatPlural } from '../utils/format';
 import { exportViewAsCsv, exportViewAsPdf, useExportSource, ViewExportPayload } from '../utils/viewExport';
@@ -98,22 +98,7 @@ export function ExhibitorReportsPanel({
     [exhibition?.startDate, exhibition?.endDate, exhibition?.status, workspace.licenceStatus]
   );
 
-  const dotColumns = useMemo(() => {
-    if (metrics.dailySeries.length === 0) {
-      return [
-        { label: 'Day 1', count: 0, dots: 1 },
-        { label: 'Day 2', count: 0, dots: 1 },
-        { label: 'Day 3', count: 0, dots: 1 },
-      ];
-    }
-    const maxCount = Math.max(...metrics.dailySeries.map((d) => d.count), 1);
-    return metrics.dailySeries.map((d, idx) => ({
-      label: d.day.slice(5),
-      count: d.count,
-      dots: Math.max(1, Math.min(6, Math.round((d.count / maxCount) * 6))),
-      isPeak: d.count === maxCount && (idx === 0 || metrics.dailySeries.length > 0),
-    }));
-  }, [metrics.dailySeries]);
+  const dailyPoints = metrics.dailySeries.map(d=>({label:d.day.slice(5),count:d.count}));
 
   const slug = `${workspace.companyName}-${workspace.exhibitionName}`
     .toLowerCase()
@@ -340,7 +325,7 @@ export function ExhibitorReportsPanel({
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           <div className="lg:col-span-6">
-            <DotMatrixActivityChart
+            <PulseActivityChart
               title="Daily lead generation"
               heroValue={`${formatNumber(metrics.totalLeads)}`}
               comparisonText={`${formatPlural(metrics.dailySeries.length, 'active capture day')}`}
@@ -351,13 +336,12 @@ export function ExhibitorReportsPanel({
                     }`
                   : 'No leads yet'
               }
-              accent="emerald"
-              columns={dotColumns}
+              columns={dailyPoints}
             />
           </div>
 
           <div className="lg:col-span-6">
-            <HatchedBreakdownCard
+            <PulseBreakdownCard
               title="Lead qualification breakdown"
               heroAmount={formatPercent(metrics.qualificationRate)}
               deltaLabel={`${formatNumber(metrics.qualifiedLeads)} of ${formatNumber(metrics.totalLeads)} qualified`}
@@ -366,19 +350,16 @@ export function ExhibitorReportsPanel({
                   label: 'Hot leads',
                   amountLabel: `${formatNumber(metrics.hotLeads)}`,
                   percent: metrics.totalLeads ? (metrics.hotLeads / metrics.totalLeads) * 100 : 0,
-                  hatchClass: 'kapt-hatch-emerald',
                 },
                 {
                   label: 'Warm leads',
                   amountLabel: `${formatNumber(metrics.warmLeads)}`,
                   percent: metrics.totalLeads ? (metrics.warmLeads / metrics.totalLeads) * 100 : 0,
-                  hatchClass: 'kapt-hatch-amber',
                 },
                 {
                   label: 'Cold leads',
                   amountLabel: `${formatNumber(metrics.coldLeads)}`,
                   percent: metrics.totalLeads ? (metrics.coldLeads / metrics.totalLeads) * 100 : 0,
-                  hatchClass: 'kapt-hatch-cobalt',
                 },
               ]}
             />

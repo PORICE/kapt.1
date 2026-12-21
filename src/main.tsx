@@ -3,7 +3,9 @@ import './index.css';
 
 const launch = document.getElementById('launch')
 const boot = launch ? import('./Launch').then(({prepare})=>prepare(launch)) : null
-const entry = /^\/design-system\/?$/.test(location.pathname)
+const entry = /^\/design-system\/corbel\/?$/.test(location.pathname)
+  ? import('./preview/Corbel')
+  : /^\/design-system\/?$/.test(location.pathname)
   ? import('./preview/DesignSystem')
   : import('./App.tsx')
 

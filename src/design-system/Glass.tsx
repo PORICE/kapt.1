@@ -5,7 +5,8 @@ import { useMotionPreference } from '../components/motion/useMotionPreference'
 
 setGlassTempo('quick')
 export const DenseGlassRegion = createContext(false)
-const limited = typeof window === 'undefined' || !window.WebGL2RenderingContext ||
+// The WebGL kit remains available in the design lab. Corbel surfaces use CSS.
+const limited = typeof window === 'undefined' || !/^\/design-system\/?$/.test(location.pathname) || !window.WebGL2RenderingContext ||
   navigator.hardwareConcurrency <= 2 ||
   matchMedia('(prefers-reduced-transparency: reduce), (forced-colors: active)').matches
 

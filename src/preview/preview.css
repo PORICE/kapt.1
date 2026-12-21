@@ -1,14 +1,14 @@
 :root{
- --space:16px;--pad:clamp(16px,1.5vw,24px);--radius:24px;--nested:16px;--round:999px;
+ --space:16px;--pad:clamp(16px,1.5vw,24px);--radius:22px;--nested:16px;--round:999px;
  --soft:0 3px 16px rgb(0 0 0/.03);--gradient:linear-gradient(170deg,var(--sunrise),var(--sunset) 92%);
- --solid:linear-gradient(175deg,#173963,#081425);
+ --solid:linear-gradient(175deg,#292929,#121212);
  --ring:var(--accent);
  --foreground:var(--ink);--background:var(--canvas);--border:var(--line);
 }
 
 body{background:var(--canvas);color:var(--ink);font:400 14px/1.45 var(--font-body)}
 *:where(:not(#glass *)){box-sizing:border-box;min-width:0}
-::selection{background:var(--sunrise);color:#141410}
+::selection{background:var(--accent);color:white}
 :is(button,a,input,select):where(:not(#glass *)){font:inherit;color:inherit}
 button,select{cursor:pointer}
 button:disabled{opacity:.4;cursor:default}

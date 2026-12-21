@@ -1,8 +1,9 @@
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/urbanist";
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "./design-system/glass.css";
 @source "../vendor/liquid-glass";
+@source "../vendor/corbel";
 @source not "../build";
 
 /* Vendor night variants never match KAPT. */
@@ -19,7 +20,7 @@
 }
 
 :root {
-  --font-body:"Geist Variable",system-ui,sans-serif;
+  --font-body:"Urbanist Variable",system-ui,sans-serif;
   --font-display:var(--font-body);
   --font-mono:var(--font-body);
   --ui-fast:150ms ease-out;
@@ -65,11 +66,6 @@
 }
 
 /* Chart series share the approved palette. */
-.kapt-hatch-cobalt {background:repeating-linear-gradient(135deg,transparent 0 3px,#fff4 3px 5px),var(--ds-accent)}
-.kapt-hatch-emerald {background:var(--ds-primary)}
-.kapt-hatch-rose {background:var(--ds-muted)}
-.kapt-hatch-amber {background:var(--ds-sunrise)}
-.kapt-hatch-subtle {background:var(--ds-line)}
 .kapt-insight-surface {background:var(--ds-graphite);color:var(--ds-white)}
 .kapt-skeleton {
   background-color: var(--ds-line);
@@ -262,9 +258,9 @@ main[data-dashboard] .grid > * { min-width: 0; }
   --border:var(--ds-line);
   --ring:var(--ds-accent);
   --chart-1:var(--ds-fill);
-  --chart-2:var(--ds-link);
+  --chart-2:#b4b4af;
   --chart-3:var(--ds-ink);
-  --chart-4:var(--ds-sunrise);
+  --chart-4:#8e8e89;
   --chart-5:var(--ds-subtle);
 }
 
@@ -580,23 +576,28 @@ button.kapt-card:enabled:hover {box-shadow:0 4px 16px rgb(0 0 0 / .08)}
 .kapt-heading > :last-child:not(:first-child) {display:flex;flex-wrap:wrap;gap:var(--ds-s8)}
 .kapt-status {font:var(--ds-Label)}
 td .kapt-status {font-size:var(--ds-sizeHeader)}
-.kapt-trend {
-  margin-inline:var(--ds-s32);
-  container-type:inline-size;
-}
-.kapt-trend span {position:absolute;translate:-50% 0;white-space:nowrap}
-.kapt-trend .kapt-peak {
-  width:10px;height:10px;translate:-50% -50%;
-  border-radius:50%;background:var(--ds-fill);border:2px solid var(--card);
-}
+.pulse-chart {min-width:0;container-type:inline-size}
+.pulse-plot {position:relative;height:clamp(92px,26cqi,144px);color:var(--ds-accent);margin-inline:16px}
+.pulse-plot.pulse-compact {height:80px}
+.pulse-plot svg {display:block;width:100%;height:100%;overflow:visible}
+.pulse-point {position:absolute;top:0;bottom:0;translate:-50% 0;cursor:pointer;border-radius:8px;background:transparent}
+.pulse-point:first-of-type:not(:last-of-type) {translate:0;--dot-x:0%}
+.pulse-point:last-of-type:not(:first-of-type) {translate:-100% 0;--dot-x:100%}
+.pulse-point::after {content:'';position:absolute;left:var(--dot-x,50%);top:var(--point-y);translate:-50% -50%;width:7px;height:7px;border-radius:50%;background:currentColor;border:1px solid var(--ds-surface)}
+.pulse-point[data-active]::after,.pulse-point:focus-visible::after {width:11px;height:11px;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 15%,transparent)}
+.pulse-readout {margin-top:12px;color:var(--ds-muted);font-size:14px;font-variant-numeric:tabular-nums}
+.pulse-axis span {position:absolute;translate:-50% 0;white-space:nowrap}
+.pulse-axis .endpoint:first-child:not(:last-child) {translate:0}
+.pulse-axis .endpoint:last-child:not(:first-child) {translate:-100% 0}
+.pulse-delta {display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:4px 8px;color:var(--ds-accent);background:color-mix(in srgb,currentColor 9%,transparent);font-weight:600}
+.kapt-breakdown .pulse-plot {color:#83a4ff}
+.pulse-axis:has(> span:nth-child(13)) span:not(.endpoint,.major) {display:none}
 @container (width < 680px) {
-  .kapt-trend div:has(> span:nth-child(7)) span:not(.endpoint,.major) {display:none}
+  .pulse-axis:has(> span:nth-child(7)) span:not(.endpoint,.major) {display:none}
 }
-@container (width < 320px) {
-  .kapt-trend div:has(> .endpoint) span:not(.endpoint) {display:none}
+@container (width < 390px) {
+  .pulse-axis span:not(.endpoint) {display:none}
 }
-.kapt-track {background:repeating-linear-gradient(120deg,var(--secondary) 0 3px,var(--border) 3px 5px)}
-.kapt-track > div {border-radius:var(--ds-rpill)}
 .kapt-shell main h1 {
   font:var(--ds-Greeting);
   font-size:clamp(26px, 3vw, var(--ds-sizeGreeting));

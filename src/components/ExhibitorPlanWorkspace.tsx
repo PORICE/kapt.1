@@ -97,7 +97,7 @@ import {
 } from '../design-system/components/Primitives';
 import {
   AtmosphericInsightCard,
-  HatchedBreakdownCard,
+  PulseBreakdownCard,
 } from '../design-system/components/DataViz';
 import { ExclusivesCatalogPanel } from './ExclusivesCatalogPanel';
 import { ExclusivesWidget } from './ExclusivesWidget';
@@ -889,7 +889,7 @@ export function ExhibitorPlanWorkspace({
             </div>
 
             <div className="lg:col-span-5">
-              <HatchedBreakdownCard
+              <PulseBreakdownCard
                 title="Committed expenditure"
                 action={follow('budget', 'budget breakdown')}
                 heroAmount={formatMoney(totalCommitted)}
@@ -901,7 +901,6 @@ export function ExhibitorPlanWorkspace({
                     percent: plannedBudget
                       ? ((categoryTotals.get('Exhibition space') ?? 0) / plannedBudget) * 100
                       : 0,
-                    hatchClass: 'kapt-hatch-amber',
                   },
                   {
                     label: 'Stand construction',
@@ -909,7 +908,6 @@ export function ExhibitorPlanWorkspace({
                     percent: plannedBudget
                       ? ((categoryTotals.get('Stand construction') ?? 0) / plannedBudget) * 100
                       : 0,
-                    hatchClass: 'kapt-hatch-cobalt',
                   },
                   {
                     label: 'Equipment rentals & other',
@@ -925,7 +923,6 @@ export function ExhibitorPlanWorkspace({
                           plannedBudget) *
                         100
                       : 0,
-                    hatchClass: 'kapt-hatch-emerald',
                   },
                 ]}
               />
@@ -1192,7 +1189,7 @@ export function ExhibitorPlanWorkspace({
       ) : activeTab === 'budget' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-5">
-            <HatchedBreakdownCard
+            <PulseBreakdownCard
               title="Committed expenditure"
               heroAmount={formatMoney(totalCommitted)}
               deltaLabel={`${formatPercent(committedPct)} of ${formatMoney(plannedBudget)}`}
@@ -1213,7 +1210,6 @@ export function ExhibitorPlanWorkspace({
                   percent: plannedBudget
                     ? ((categoryTotals.get('Exhibition space') ?? 0) / plannedBudget) * 100
                     : 0,
-                  hatchClass: 'kapt-hatch-amber',
                 },
                 {
                   label: 'Stand construction',
@@ -1221,7 +1217,6 @@ export function ExhibitorPlanWorkspace({
                   percent: plannedBudget
                     ? ((categoryTotals.get('Stand construction') ?? 0) / plannedBudget) * 100
                     : 0,
-                  hatchClass: 'kapt-hatch-cobalt',
                 },
                 {
                   label: 'Equipment rentals & other',
@@ -1237,7 +1232,6 @@ export function ExhibitorPlanWorkspace({
                         plannedBudget) *
                       100
                     : 0,
-                  hatchClass: 'kapt-hatch-emerald',
                 },
               ]}
               footer={

@@ -93,8 +93,8 @@ import {
   SurfaceCard,
 } from '../design-system/components/Primitives';
 import {
-  HatchedBreakdownCard,
-  SteppedAreaChart,
+  PulseBreakdownCard,
+  PulsePeriodChart,
 } from '../design-system/components/DataViz';
 import { AdminDataTable } from '../design-system/components/AdminDataTable';
 import { ensureLegalDocumentsPublished } from '../firebase/legalService';
@@ -737,13 +737,13 @@ export function SuperAdminPage({
                 </SurfaceCard>
               </div>
 
-              <div className="grid flex-1 grid-rows-[auto_1fr_auto] gap-2">
+              <div className="grid flex-1 grid-rows-[auto_1fr] gap-2">
                 <label className="flex flex-wrap gap-2 items-center text-sm">Commercial volume · UTC
                   <select className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer" value={months} onChange={e=>setMonths(Number(e.target.value))}>
                     {[3,6,12].map(n=><option key={n} value={n}>Last {n} months</option>)}
                   </select>
                 </label>
-                {periodTotal ? <SteppedAreaChart
+                {periodTotal ? <PulsePeriodChart
                   title="Volume by month created"
                   highlightValue={formatMoney(periodTotal)}
                   points={steppedTrendPoints}
@@ -754,7 +754,7 @@ export function SuperAdminPage({
             </div>
 
             <div className="lg:col-span-5">
-              <HatchedBreakdownCard
+              <PulseBreakdownCard
                 title="All-time commercial volume"
                 heroAmount={formatMoney(totalCommercialRevenue)}
                 deltaLabel={formatPlural(batches.filter(b=>b.paymentStatus!=='Cancelled').length,'licence batch','licence batches')+' · '+formatPlural(commissions.length,'commission')}
@@ -765,7 +765,6 @@ export function SuperAdminPage({
                     percent: totalCommercialRevenue
                       ? (totalLicenceKapt / totalCommercialRevenue) * 100
                       : 0,
-                    hatchClass: 'kapt-hatch-emerald',
                   },
                   {
                     label: 'KAPT Exclusives Rentals',
@@ -773,7 +772,6 @@ export function SuperAdminPage({
                     percent: totalCommercialRevenue
                       ? (totalRentalsGross / totalCommercialRevenue) * 100
                       : 0,
-                    hatchClass: 'kapt-hatch-cobalt',
                   },
                   {
                     label: 'Stand Builder Commissions (10%)',
@@ -781,7 +779,6 @@ export function SuperAdminPage({
                     percent: totalCommercialRevenue
                       ? (totalCommissionKapt / totalCommercialRevenue) * 100
                       : 0,
-                    hatchClass: 'kapt-hatch-amber',
                   },
                 ]}
               />

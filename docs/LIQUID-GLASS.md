@@ -2,6 +2,12 @@
 
 [Documentation](https://liquidglass.onemorethink.dev/docs/introduction) · [MIT source](https://github.com/bilalgursen/liquid-glass/tree/eb79ea775ff7f099145a2731c4468dc756337fbf/src/components/liquid-glass)
 
+## Corbel and Pulse update
+
+- KAPT uses Urbanist, monochrome surfaces, charcoal navigation and electric blue. The Corbel sales example is a separate preview at /design-system/corbel. Its sample records never populate a workspace.
+- KAPT graphs share the Pulse SVG line, gradient, selectable points and visible value readout. Period comparisons use the final two periods only when the previous value is positive.
+- Check Organiser overview for stage selection, Super Admin overview for the 12-month view, Exhibitor reports for daily leads and Partner overview for weekday activity. Use Tab to inspect values and Show data table to verify them. The previous implementation notes below are historical.
+
 ## Role picker and dashboard performance
 
 - Moved desktop role choices to a solid, keyboard-accessible radio menu beside the rail. Labels render independently of the WebGL animation. Chrome checked all seven visible choices, Escape, Enter, switching to organiser, the checked state on reopening, touch hold, mouse drags and keyboard navigation.

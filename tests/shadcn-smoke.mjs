@@ -36,8 +36,8 @@ try {
       assert.equal(await main.locator('[aria-label="Next actions"]').count(),0)
       assert.equal(await main.getByText(/^(Action queue|New stand briefs|Quotes sent|10% KAPT fee)$/).count(),0)
       const rail = page.locator('aside.kapt-dock nav')
-      assert.ok(await rail.evaluate(el=>el.hasAttribute('data-glass-host') &&
-        (el.hasAttribute('data-glass-ready') || getComputedStyle(el).backgroundColor === 'rgba(255, 255, 255, 0.75)')))
+      assert.equal(await rail.evaluate(el=>getComputedStyle(el.closest('aside')).backgroundColor),'rgb(18, 18, 18)')
+      assert.equal(await rail.locator('.kapt-lens').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(36, 85, 238)')
       if(role==='organiser'){
         await main.getByRole('button',{name:/Incomplete checklists/}).click()
         await main.locator('#stage-detail').getByText(/Example Ltd/).waitFor()
@@ -100,7 +100,10 @@ try {
       if (expanded) await page.getByRole('button',{name:'Expand sidebar'}).click()
       for (const height of [947,768,600]) {
         await page.setViewportSize({width:1458,height})
-        await page.waitForFunction(h=>document.querySelector('aside').offsetHeight===h-32,height)
+        await page.waitForFunction(h=>{
+          const box=document.querySelector('aside').getBoundingClientRect()
+          return box.top>=15 && box.bottom<=h-15 && Math.abs(box.top+box.bottom-h)<2
+        },height)
         assert.equal(await nav.count(),10)
         assert.ok(await page.locator('aside nav').evaluate(n=>n.scrollHeight<=n.clientHeight))
       }

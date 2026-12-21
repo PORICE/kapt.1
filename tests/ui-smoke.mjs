@@ -73,9 +73,6 @@ try {
     console.log(label, widths.join(', '));
   }
   await page.goto('http://localhost:3000/',{waitUntil:'domcontentloaded'});
-  const launch = page.locator('#launch [role=slider]')
-  await launch.waitFor({timeout:60000})
-  await launch.press('End')
   await page.locator('#launch').waitFor({state:'detached',timeout:12000})
   await page.locator('main h1').first().waitFor();
   await checkWidths('Public page');
@@ -88,7 +85,7 @@ try {
   await page.addStyleTag({path:'dist/assets/'+css});
   await page.addScriptTag({content:bundle.outputFiles[0].text});
   const click = name=>page.getByRole('button',{name,exact:true}).click();
-  if (full) await page.locator('[data-glass-ready]').first().waitFor({state:'attached'})
+  if (full) assert.equal(await page.locator('[data-glass-ready]').count(),0)
   await click('View details');
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({state:'hidden'});

@@ -4,21 +4,28 @@
     <meta charset="UTF-8" />
     <meta name="color-scheme" content="only light" />
     <style>
-      html{color-scheme:only light;background:#f4f9ff}
+      html{color-scheme:only light;background:#efefed}
       html:has(#launch){overflow:hidden}
       #launch{position:fixed;inset:0;z-index:2147482000;display:grid;place-items:center;text-align:center;isolation:isolate;
-        background:radial-gradient(ellipse at 10% 5%,#acd8ff 0,transparent 56%),radial-gradient(ellipse at 92% 90%,#bfddff,transparent 54%),linear-gradient(145deg,#eff8ff,white 58%,#e9f4ff);
-        color:#0d2546;font-family:"Geist Variable",system-ui,sans-serif}
-      #launch-progress{font-size:clamp(68px,11vw,144px);font-weight:500;line-height:1.1;letter-spacing:-.065em;font-variant-numeric:tabular-nums}
-      #launch-copy{font-size:clamp(16px,1.5vw,21px);margin-top:16px;color:#405876}
-      #launch-slider{position:absolute;width:min(452px,100%);padding:0 12px;visibility:hidden}
-      #launch-slider h1{font-size:clamp(28px,5vw,44px);letter-spacing:-.055em;font-weight:550;line-height:1.2;margin:0 0 18px}
-      #launch-slider [data-sweep-keep]{padding:16px clamp(8px,4vw,32px) 64px;border-radius:80px}
-      #launch-slider [role=slider]{font-size:clamp(13px,3.6vw,16px);color:#234364;background-color:#ffffffa6;box-shadow:inset 0 1px white,0 10px 30px #357ccc25}
-      #launch[data-welcome] #launch-slider{visibility:visible}
-      #launch[data-welcome] #launch-meter{visibility:hidden}
-      #launch-retry{padding:12px 24px;border-radius:30px;color:white;background:#065ecb;margin-top:20px;cursor:pointer}
-      @media(prefers-reduced-motion:no-preference){#launch[data-welcome] h1{animation:welcome-in .18s ease-out}@keyframes welcome-in{from{opacity:0;transform:translateY(5px)}}}
+        background:linear-gradient(180deg,#fcfcfb 0%,#efefed 100%);
+        color:#121212;font-family:"Urbanist Variable",system-ui,sans-serif;
+        transition:opacity .22s ease,visibility .22s ease}
+      #launch[data-leaving]{opacity:0;visibility:hidden;pointer-events:none}
+      #launch-meter{display:flex;flex-direction:column;align-items:center;gap:16px;padding:24px}
+      #launch-mark{font-size:28px;font-weight:650;letter-spacing:-.04em;color:#2455ee;line-height:1}
+      #launch-track{width:min(180px,60vw);height:3px;border-radius:999px;background:#dbeafe;overflow:hidden;position:relative}
+      #launch-bar{height:100%;width:38%;border-radius:999px;background:#2455ee;animation:launch-slide 1.1s ease-in-out infinite}
+      #launch-copy{font-size:14px;line-height:1.4;color:#4f4f4c;margin:0}
+      #launch-progress{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+      #launch-slider{display:none}
+      #launch-retry{min-height:44px;padding:10px 20px;border-radius:999px;color:#fff;background:#2455ee;border:0;margin-top:4px;cursor:pointer;font:inherit;font-size:14px;font-weight:500}
+      #launch-retry:hover{background:#0553b3}
+      #launch-retry:focus-visible{outline:2px solid #2455ee;outline-offset:3px}
+      @keyframes launch-slide{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}
+      @media(prefers-reduced-motion:reduce){
+        #launch{transition:none}
+        #launch-bar{animation:none;width:45%;opacity:.7}
+      }
     </style>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>KAPT — Everything exhibition. One place.</title>
@@ -37,15 +44,18 @@
   </head>
   <body class="antialiased">
     <div id="launch" role="dialog" aria-modal="true" aria-label="Open KAPT">
-      <div id="launch-meter"><div id="launch-progress" aria-hidden="true">0%</div>
-        <div id="launch-copy" role="status">Your space is loading</div>
-        <button id="launch-retry" hidden onclick="location.reload()">Try again</button>
+      <div id="launch-meter">
+        <div id="launch-mark" aria-hidden="true">kapt.</div>
+        <div id="launch-track" aria-hidden="true"><div id="launch-bar"></div></div>
+        <p id="launch-copy" role="status">Loading your workspace</p>
+        <div id="launch-progress" aria-hidden="true">0%</div>
+        <button id="launch-retry" type="button" hidden onclick="location.reload()">Try again</button>
       </div>
       <div id="launch-slider" inert></div>
     </div>
     <div id="root" inert></div>
     <script>
-      if (/^\/design-system\/?$/.test(location.pathname)) {
+      if (/^\/design-system(?:\/corbel)?\/?$/.test(location.pathname)) {
         document.getElementById('launch').remove()
         document.getElementById('root').inert=false
       } else {

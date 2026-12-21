@@ -1,3 +1,4 @@
+import { PulseMetric, PulsePlot } from '@/components/ui/pulse-metric-stats'
 import { useSlide } from '@/components/motion/useSlide'
 import { CountUp } from '@/components/motion/CountUp'
 import { Button as UiButton } from '@/components/ui/button'
@@ -98,13 +99,13 @@ export interface FunnelStage {
   id: string;
   label: string;
   valueLabel: string;
-  percentHeight: number; // 18 - 92
+  value: number;
   metricDetail: string;
   conversionLabel: string;
   deltaLabel: string;
 }
 
-export function HatchedFunnelChart({
+export function PulseFunnelChart({
   title,
   stages,
   initialActiveId,
@@ -185,63 +186,10 @@ export function HatchedFunnelChart({
             })}
           </div>
 
-          {/* Continuous shared plot grid & bars */}
-          <div className="relative h-[184px] sm:h-[212px] border-b border-border">
-            <div className="pointer-events-none absolute inset-0 flex flex-col justify-between" aria-hidden="true">
-              {[0, 1, 2].map((line) => (
-                <div key={line} className="w-full border-t border-dashed border-border" />
-              ))}
-              <div className="w-full" />
-            </div>
-
-            <div className="relative h-full grid grid-cols-5 gap-2 items-end">
-              {stages.map((stage) => {
-                const isActive = stage.id === activeStage.id;
-                const isZero = stage.percentHeight <= 0;
-                const barHeight = isZero ? 0 : Math.min(100, Math.max(8, stage.percentHeight));
-
-                return (
-                  <button
-                    key={stage.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveId(stage.id);
-                      onStageSelect?.(stage.id);
-                    }}
-                    aria-label={stageSummary(stage)}
-                    aria-describedby={detailId}
-                    className="relative h-full flex items-end group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-t-lg"
-                  >
-                    {isActive && (
-                      <div
-                        className="pointer-events-none absolute inset-x-0 top-0 bottom-0 bg-gradient-to-b from-orange/10 to-transparent rounded-t-lg"
-                        aria-hidden="true"
-                      />
-                    )}
-
-                    {isZero ? (
-                      <div
-                        className={`relative h-[3px] w-full rounded-t-sm transition-colors duration-150 ${
-                          isActive ? 'bg-brand' : 'bg-border group-hover:bg-subtle'
-                        }`}
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <div
-                        style={{ height: `${barHeight}%` }}
-                        className={`relative w-full rounded-md transition-all duration-200 ${
-                          isActive
-                            ? 'bg-primary'
-                            : 'kapt-hatch-cobalt opacity-80 group-hover:opacity-100'
-                        }`}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <PulsePlot title={title} baseline={0} labels={false}
+            points={stages.map(stage=>({label:stage.label,value:stage.value,display:stage.valueLabel}))}
+            selected={stages.indexOf(activeStage)}
+            onSelect={i=>{setActiveId(stages[i].id);onStageSelect?.(stages[i].id)}}/>
         </div>
 
         {/* Clean borderless readout line */}
@@ -289,10 +237,9 @@ export interface BreakdownRow {
   label: string;
   amountLabel: string;
   percent: number;
-  hatchClass: 'kapt-hatch-emerald' | 'kapt-hatch-cobalt' | 'kapt-hatch-rose' | 'kapt-hatch-amber';
 }
 
-export function HatchedBreakdownCard({
+export function PulseBreakdownCard({
   action,
   title,
   heroAmount,
@@ -310,7 +257,7 @@ export function HatchedBreakdownCard({
   const headingId = useId();
 
   return (
-    <SurfaceCard className="flex flex-col justify-between h-full">
+    <SurfaceCard className="kapt-breakdown flex flex-col justify-between h-full">
       <div>
         <div className="flex items-center justify-between mb-3">
           <h3 id={headingId} className="font-display text-base font-semibold tracking-[-0.015em] text-foreground">
@@ -330,32 +277,14 @@ export function HatchedBreakdownCard({
         </div>
       </div>
 
-      <div className="space-y-4">
-        {rows.map((row) => (
-          <div key={row.label} className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span className="text-muted-foreground">{row.label}</span>
-              <span className="flex items-center gap-2 font-medium text-foreground tabular-nums">
-                {row.amountLabel}
-                <span className="text-sm font-normal text-subtle tabular-nums">
-                  {formatPercent(row.percent)}
-                </span>
-              </span>
-            </div>
-            <div
-              className="kapt-track h-[10px] w-full rounded-full overflow-hidden"
-              role="img"
-              aria-label={`${row.label}: ${row.amountLabel}, ${formatPercent(row.percent)} of total`}
-            >
-              <div
-                style={{ width: `${Math.min(100, Math.max(0, row.percent))}%` }}
-                className={`h-full rounded-md ${row.hatchClass} transition-all duration-200`}
-                aria-hidden="true"
-              />
-            </div>
-          </div>
-        ))}
-      </div>
+      <PulsePlot compact labels={false} baseline={0} title={title}
+        points={rows.map(row=>({label:row.label,value:row.percent,display:row.amountLabel+' · '+formatPercent(row.percent)}))}/>
+      <dl className="space-y-2">
+        {rows.map(row=><div key={row.label} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <dt className="text-muted-foreground">{row.label}</dt>
+          <dd className="tabular-nums font-semibold">{row.amountLabel} <span className="text-subtle">{formatPercent(row.percent)}</span></dd>
+        </div>)}
+      </dl>
 
       <ChartDataTable
         id={headingId}
@@ -379,107 +308,35 @@ export function HatchedBreakdownCard({
   );
 }
 
-export interface DotColumn {
+export interface ActivityPoint {
   label: string;
   count: number;
-  dots: number; // 1..6
-  isPeak?: boolean;
 }
 
-export function DotMatrixActivityChart({
+export function PulseActivityChart({
   title,
   heroValue,
   comparisonText,
   peakLabel,
   columns,
-  accent = 'emerald',
   formatValue = formatNumber,
 }: {
   title: string;
   heroValue: string;
   comparisonText: string;
   peakLabel: string;
-  columns: DotColumn[];
-  accent?: 'emerald' | 'cobalt';
+  columns: ActivityPoint[];
   formatValue?: (value: number) => string;
 }) {
-  const [activeLabel, setActiveLabel] = useState<string | null>(null);
-  const maxDots = 6;
-  const activeColor = accent === 'emerald' ? 'bg-success' : 'bg-brand';
-  const softColor = 'bg-muted-foreground/55';
-  const midColor = 'bg-muted-foreground/80';
-
-  const activeColumn = columns.find((c) => c.label === activeLabel);
   const headingId = useId();
-  const summaryId = `${headingId}-summary`;
-
   return (
     <SurfaceCard className="flex flex-col justify-between h-full">
-      <div className="flex items-center justify-between mb-2">
-        <h3 id={headingId} className="font-display text-base font-semibold tracking-[-0.015em] text-foreground">
-          {title}
-        </h3>
-        <span className="text-sm font-medium text-muted-foreground tabular-nums">
-          {activeColumn ? `${activeColumn.label}: ${formatValue(activeColumn.count)}` : peakLabel}
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id={headingId} className="font-display text-base font-semibold text-foreground">{title}</h3>
+        <span className="text-sm text-muted-foreground">{peakLabel}</span>
       </div>
-
-      <div className="flex flex-wrap items-end justify-between gap-4 mt-2">
-        <div>
-          <div className="font-display text-4xl font-semibold tracking-[-0.03em] text-foreground tabular-nums leading-none">
-            <CountUp>{heroValue}</CountUp>
-          </div>
-          <div className="text-sm text-muted-foreground mt-2 tabular-nums">{comparisonText}</div>
-        </div>
-
-        <div className="flex min-w-0 max-w-full items-end gap-2 overflow-x-auto pt-2 sm:gap-2" role="group" aria-labelledby={headingId}>
-          {columns.map((col) => {
-            const isHighlighted = activeLabel ? activeLabel === col.label : col.isPeak;
-            return (
-              <button
-                key={col.label}
-                type="button"
-                onMouseEnter={() => setActiveLabel(col.label)}
-                onMouseLeave={() => setActiveLabel(null)}
-                onFocus={() => setActiveLabel(col.label)}
-                onBlur={() => setActiveLabel(null)}
-                aria-label={`${col.label}: ${col.count}`}
-                aria-describedby={summaryId}
-                className="flex flex-col items-center gap-2 cursor-pointer rounded-md px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                {Array.from({ length: maxDots }).map((_, idx) => {
-                  const rowFromBottom = maxDots - idx;
-                  const filled = rowFromBottom <= col.dots;
-                  if (!filled) {
-                    return <span key={idx} className="w-[8px] h-[8px] rounded-full bg-transparent" aria-hidden="true" />;
-                  }
-                  const dotClass = isHighlighted
-                    ? activeColor
-                    : col.dots >= 4
-                    ? midColor
-                    : softColor;
-                  return (
-                    <span
-                      key={idx}
-                      className={`w-[8px] h-[8px] rounded-full transition-colors duration-150 ${dotClass}`}
-                      aria-hidden="true"
-                    />
-                  );
-                })}
-                <span className="text-sm text-subtle mt-1">{col.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <p id={summaryId} aria-live="polite" className="mt-3 text-sm text-muted-foreground">
-        <span className="font-medium text-foreground">{title}</span>: {heroValue}. {comparisonText}.{' '}
-        {activeColumn
-          ? `Selected ${activeColumn.label}: ${formatValue(activeColumn.count)}.`
-          : `Peak ${peakLabel}.`}
-      </p>
-
+      <PulseMetric value={heroValue} context={comparisonText}/>
+      <PulsePlot title={title} points={columns.map(col=>({label:col.label,value:col.count,display:formatValue(col.count)}))}/>
       <ChartDataTable
         id={headingId}
         caption={`${title} — activity by period`}
@@ -493,7 +350,7 @@ export function DotMatrixActivityChart({
   );
 }
 
-export function SteppedAreaChart({
+export function PulsePeriodChart({
   title,
   highlightValue,
   points,
@@ -504,80 +361,17 @@ export function SteppedAreaChart({
   points: { label: string; value: number }[];
   formatValue?: (value: number) => string;
 }) {
-  const width = 260;
-  const height = 128;
-  const maxVal = Math.max(...points.map((p) => p.value), 1);
-  const stepX = width / Math.max(points.length - 1, 1);
   const headingId = useId();
-
-  // Build crisp SVG step path
-  const coords = points.map((p, i) => ({
-    label: p.label,
-    x: i * stepX,
-    y: height - (p.value / maxVal) * (height - 24) - 8,
-  }));
-
-  let linePath = `M ${coords[0].x} ${coords[0].y}`;
-  for (let i = 1; i < coords.length; i++) {
-    const midX = (coords[i - 1].x + coords[i].x) / 2;
-    linePath += ` L ${midX} ${coords[i - 1].y} L ${midX} ${coords[i].y} L ${coords[i].x} ${coords[i].y}`;
-  }
-
-  const areaPath = `${linePath} L ${coords[coords.length - 1].x} ${height} L ${coords[0].x} ${height} Z`;
-  const peakIndex = points.reduce(
-    (best, point, index) => (point.value > points[best].value ? index : best),
-    0
-  );
-  const peakPoint = coords[peakIndex];
-  const peak = points[peakIndex];
-
+  const last=points.at(-1)
+  const prior=points.at(-2)
+  const trend=last && prior && prior.value>0 ? (last.value-prior.value)*100/prior.value : undefined
+  const peak=points.reduce<typeof last>((best,p)=>!best || p.value>best.value?p:best,undefined)
   return (
-    <SurfaceCard className="flex flex-col justify-between h-full">
-      <div className="flex flex-wrap gap-2 items-center justify-between mb-3">
-        <h3 id={headingId} className="font-display text-base font-semibold tracking-[-0.015em] text-foreground">
-          {title}
-        </h3>
-        <span className="text-sm font-semibold text-foreground tabular-nums">{highlightValue}</span>
-      </div>
-
-      <div className="kapt-trend">
-        <div className="relative">
-        <svg preserveAspectRatio="none"
-          viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-[140px] overflow-visible"
-          role="img"
-          aria-labelledby={`${headingId}-chart-label`}
-        >
-          <title id={`${headingId}-chart-label`}>
-            {title}. {points.map((point) => `${point.label}: ${formatValue(point.value)}`).join('. ')}. Peak{' '}
-            {peak.label} at {formatValue(peak.value)}.
-          </title>
-          <defs>
-            <pattern id={headingId + "-stripes"} patternTransform="rotate(35)" width="6" height="6" patternUnits="userSpaceOnUse">
-              <line x1="0" y1="0" x2="0" y2="6" stroke="var(--ds-fill)" strokeOpacity="0.18" strokeWidth="1.5" />
-            </pattern>
-          </defs>
-          <path d={areaPath} fill={"url(#" + headingId + "-stripes)"} aria-hidden="true" />
-          <path d={linePath} vectorEffect="non-scaling-stroke" fill="none" stroke="var(--ds-fill)" strokeWidth="2" strokeLinejoin="round" aria-hidden="true" />
-        </svg>
-        <span aria-hidden="true" className="kapt-peak"
-          style={{left: (peakPoint.x / width * 100) + '%', top: (peakPoint.y / height * 100) + '%'}} />
-        </div>
-        <div className="relative mt-2 h-6 text-sm text-subtle" aria-hidden="true">
-          {coords.map((point, i) => (
-            <span key={point.label} style={{left: (point.x / width * 100) + '%'}}
-              className={i === 0 || i === coords.length - 1 ? 'endpoint' : i % 3 === 0 ? 'major' : undefined}>
-              {point.label}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      <p aria-live="polite" className="mt-2 text-sm text-muted-foreground">
-        <span className="font-medium text-foreground">{title}</span>: {highlightValue}. Peak {peak.label} at{' '}
-        {formatValue(peak.value)}.
-      </p>
-
+    <SurfaceCard className="flex flex-col justify-between">
+      <h3 id={headingId} className="font-display text-base font-semibold text-foreground">{title}</h3>
+      <PulseMetric value={highlightValue} trend={trend}
+        context={trend!==undefined ? last!.label+' vs '+prior!.label : peak && 'Peak '+peak.label+' · '+formatValue(peak.value)}/>
+      <PulsePlot title={title} points={points.map(point=>({...point,display:formatValue(point.value)}))}/>
       <ChartDataTable
         id={headingId}
         caption={`${title} — values by period`}
