@@ -1,0 +1,38 @@
+.kapt-filters { container: toolbar / inline-size; min-width: 0; width: 100%; }
+.kapt-filter-options { display: flex; max-width: 100%; }
+.kapt-filter-options select { min-width: 0; max-width: 100%; }
+.kapt-filters .kapt-filter-trigger, .kapt-filter-summary { display: none; }
+.kapt-filter-rail {
+  display: flex;
+  overflow-x: auto;
+  padding: 4px;
+  gap: 8px;
+  scrollbar-width: none;
+  scroll-padding-inline: 4px;
+}
+.kapt-filter-rail > button { flex-shrink: 0; }
+.kapt-filter-rail::-webkit-scrollbar { display: none; }
+
+@container toolbar (width < 760px) {
+  .kapt-filters .kapt-filter-trigger { display: inline-flex; }
+  .kapt-filter-options { flex-basis: 100%; order: 1; }
+  .kapt-filter-options[data-open=false] { display: none; }
+  .kapt-filter-options[data-open=false] ~ .kapt-filter-summary { display: block; }
+}
+@container toolbar (width >= 760px) {
+  .kapt-filters[data-dense] .kapt-filter-trigger { display: inline-flex; }
+  .kapt-filters[data-dense] .kapt-filter-options { flex-basis: 100%; order: 1; }
+  .kapt-filters[data-dense] .kapt-filter-options[data-open=false] { display: none; }
+  .kapt-filters[data-dense] .kapt-filter-options[data-open=false] ~ .kapt-filter-summary { display: block; }
+}
+
+@container toolbar (width >= 760px) {
+  .kapt-filters .kapt-filter-primary { min-width: 180px; }
+}
+@container toolbar (width < 480px) {
+  .kapt-filter-options > * { max-width: 100%; }
+  .kapt-filter-options select { flex: 1 1 144px; }
+  .kapt-filter-options > div:has(select) { flex: 1 1 100%; }
+  .kapt-filter-options > div:has(select) select { width: 100%; }
+  .kapt-filters .kapt-filter-summary { flex-basis: calc(100% - 90px); }
+}

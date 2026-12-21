@@ -277,8 +277,8 @@ export function PulseBreakdownCard({
         </div>
       </div>
 
-      <PulsePlot compact labels={false} baseline={0} title={title}
-        points={rows.map(row=>({label:row.label,value:row.percent,display:row.amountLabel+' · '+formatPercent(row.percent)}))}/>
+      {rows.some(row => row.percent !== 0) && <PulsePlot compact labels={false} baseline={0} title={title}
+        points={rows.map(row=>({label:row.label,value:row.percent,display:row.amountLabel+' · '+formatPercent(row.percent)}))}/>}
       <dl className="space-y-2">
         {rows.map(row=><div key={row.label} className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <dt className="text-muted-foreground">{row.label}</dt>

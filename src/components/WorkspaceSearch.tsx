@@ -1,3 +1,4 @@
+import { Switch } from '@/components/ui/switch'
 import {GlassSearch} from '../../vendor/liquid-glass/glass-search'
 import {useGlass} from '@/design-system/Glass'
 import React, {useRef, useEffect, useState} from 'react'
@@ -136,9 +137,9 @@ export function WorkspaceSearch({items,help,expanded}:{expanded?:boolean;items:{
           {jumps.map(item=><React.Fragment key={item.letter}><dt>{item.label}</dt><dd>G then {item.letter.toUpperCase()}</dd></React.Fragment>)}
         </dl>
         <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" checked={shortcuts} onChange={event=>{
-            setShortcuts(event.target.checked)
-            try {localStorage.setItem('kapt.shortcuts',event.target.checked?'on':'off')} catch { /* Tab only */ }
+          <Switch checked={shortcuts} onCheckedChange={enabled=>{
+            setShortcuts(enabled)
+            try {localStorage.setItem('kapt.shortcuts',enabled?'on':'off')} catch { /* Tab only */ }
           }}/> Enable single-key shortcuts
         </label>
       </DialogContent>

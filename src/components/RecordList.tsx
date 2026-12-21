@@ -1,3 +1,4 @@
+import { FilterToolbar } from '@/components/FilterToolbar'
 import { StatusSummary } from '@/design-system/components/StatusSummary'
 import {useRef, useState, type ReactNode} from 'react'
 import {Button} from './ui/button'
@@ -53,31 +54,34 @@ export function RecordList<T>({rows,label,name,status,statusLabel,children,prese
       setPage(0)
     }} />
     <div className="flex flex-wrap items-center justify-start gap-2" onChange={()=>setPage(0)}>
-      <Button size="sm" variant={filter===preset.status && order==='asc' && !text ? 'default':'outline'}
-        aria-pressed={filter===preset.status && order==='asc' && !text}
-        onClick={()=>{
-          const reset=filter===preset.status && order==='asc' && !text
-          setPage(0)
-          setText('')
-          setFilter(reset?'':preset.status)
-          setOrder(reset?'':'asc')
-        }}>{preset.label}</Button>
-      <Input ref={search} type="search" className="min-w-0 flex-1 basis-40" aria-label={'Search '+label}
-        placeholder={'Search '+label} value={text} onChange={event=>{setText(event.target.value);setPage(0)}}/>
-      <select className="min-h-11 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer" aria-label={label+' status'} value={filter} onChange={event=>{setFilter(event.target.value);setPage(0)}}>
-        <option value="">All statuses</option>
-        {!counts.has(preset.status) && <option value={preset.status}>{preset.label}</option>}
-        {statuses.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
-      </select>
-      <select className="min-h-11 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer" aria-label={'Sort '+label} value={order} onChange={event=>{setOrder(event.target.value);setPage(0)}}>
-        <option value="">Default order</option><option value="asc">A–Z</option><option value="desc">Z–A</option>
-      </select>
-      {!noMatches && (text || order || filter) && (
-        <Button size="sm" variant="ghost" onClick={() => { setOrder(''); clearFilters() }}>Reset</Button>
-      )}
+      <FilterToolbar label="Filters"
+        active={[filter && (counts.get(filter)?.label ?? preset.label), order && (order === 'asc' ? 'A–Z' : 'Z–A')]}
+        searched={Boolean(text)} reset={noMatches ? undefined : () => { setOrder(''); clearFilters() }}
+        primary={
+          <Input ref={search} type="search" className="min-w-0 w-full" aria-label={'Search '+label}
+            placeholder={'Search '+label} value={text} onChange={event=>{setText(event.target.value);setPage(0)}}/>
+        }>
+        <Button size="sm" variant={filter===preset.status && order==='asc' && !text ? 'default':'outline'}
+          aria-pressed={filter===preset.status && order==='asc' && !text}
+          onClick={()=>{
+            const reset=filter===preset.status && order==='asc' && !text
+            setPage(0)
+            setText('')
+            setFilter(reset?'':preset.status)
+            setOrder(reset?'':'asc')
+          }}>{preset.label}</Button>
+        <select className="min-h-11 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer" aria-label={label+' status'} value={filter} onChange={event=>{setFilter(event.target.value);setPage(0)}}>
+          <option value="">All statuses</option>
+          {!counts.has(preset.status) && <option value={preset.status}>{preset.label}</option>}
+          {statuses.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
+        </select>
+        <select className="min-h-11 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer" aria-label={'Sort '+label} value={order} onChange={event=>{setOrder(event.target.value);setPage(0)}}>
+          <option value="">Default order</option><option value="asc">A–Z</option><option value="desc">Z–A</option>
+        </select>
+      </FilterToolbar>
     </div>
     {noMatches ? (
-      <div className="space-y-2 rounded-xl bg-secondary p-4">
+      <div className="flex flex-wrap items-center gap-2 py-2">
         <p role="status" className="text-sm text-foreground">No matching {label}.</p>
         <Button size="sm" variant="outline" onClick={clearFilters}>Clear filters</Button>
       </div>

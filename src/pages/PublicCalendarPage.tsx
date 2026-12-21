@@ -1,3 +1,4 @@
+import { FilterToolbar } from '@/components/FilterToolbar'
 import {Confirmation, sharedCard, sharedDetail} from '@/components/motion/feedback'
 import {cleanName, cleanEmail, cleanPhone} from '@/utils/contact'
 import { LoadFailure } from '@/components/LoadFailure'
@@ -2013,21 +2014,25 @@ export function PublicCalendarPage({
 
       {/* Consolidated Search & Filter Bar */}
       <SurfaceCard padding="p-4">
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-subtle absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <Input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search exhibitions by name, city, venue, or industry..."
-              ref={exhibitionSearch}
-              aria-label="Search exhibitions"
-              className="w-full h-11 pl-8 pr-4 rounded-lg border border-border bg-background text-sm text-foreground placeholder:text-subtle focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+        <FilterToolbar
+          active={[countryFilter !== 'All countries' && countryFilter, industryFilter !== 'All industries' && industryFilter,
+            monthFilter !== 'All dates' && monthFilter, sortBy !== 'date' && (sortBy === 'name' ? 'Name' : 'Country')]}
+          searched={hasActiveFilters}
+          reset={loading || loadError || !noMatchingExhibitions ? () => { clearExhibitionFilters(); setSortBy('date') } : undefined}
+          primary={
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-subtle absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search exhibitions by name, city, venue, or industry..."
+                ref={exhibitionSearch}
+                aria-label="Search exhibitions"
+                className="w-full h-11 pl-8 pr-4 rounded-lg border border-border bg-background text-sm text-foreground placeholder:text-subtle focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+          }>
             <ToolbarDropdown
               icon={<MapPin className="w-3.5 h-3.5" />}
               label="Filter by country"
@@ -2059,23 +2064,12 @@ export function PublicCalendarPage({
               <option value="name">Sort: Name</option>
               <option value="country">Sort: Country</option>
             </select>
+        </FilterToolbar>
             {!loading && !loadError && (
-              <span className="text-sm text-muted-foreground px-2">
+              <span className="text-sm text-muted-foreground block mt-2">
                 <CountUp>{formatPlural(visibleCount, 'exhibition')}</CountUp>
               </span>
             )}
-            {hasActiveFilters && (loading || loadError || !noMatchingExhibitions) && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={clearExhibitionFilters}
-              >
-                Reset
-              </Button>
-            )}
-          </div>
-        </div>
       </SurfaceCard>
 
       {copyNotice && (

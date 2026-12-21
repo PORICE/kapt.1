@@ -263,7 +263,7 @@ export function ExclusivesCatalogPanel({
               <span className="flex-1 text-sm text-muted-foreground">{pkg.subtitle}</span>
               <span className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
                 <span className="text-sm font-semibold">{preview && 'Demo · '}{loading ? 'Checking stock…' : complete ? formatMoney(bundlePrice)+' / event' : 'Limited availability'}</span>
-                <span className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm text-primary-foreground"><Package size={16}/>Customize</span>
+                <span className="inline-flex min-h-11 items-center gap-2 rounded-full kapt-main-action px-4 text-sm text-primary-foreground"><Package size={16}/>Customize</span>
               </span>
             </button>
           })}

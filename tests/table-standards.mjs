@@ -43,6 +43,10 @@ try {
   const search = page.locator('main input[type=search]').first()
   await filters.waitFor()
   const button=name=>page.getByRole('button',{name,exact:true}).first()
+  const tools = page.getByRole('button',{name:/^Filters & tools/})
+  assert.equal(await tools.getAttribute('aria-expanded'),'false')
+  await tools.press('Enter')
+  assert.equal(await tools.getAttribute('aria-expanded'),'true')
   const box=page.locator('.kapt-table')
   if(process.env.KAPT_LARGE){
     await page.getByLabel(/rows per page/).selectOption('100')

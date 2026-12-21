@@ -411,15 +411,15 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div
-      className={`flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-secondary px-6 py-8 text-center ${className}`}
-    >
-      {icon && <div className="text-muted-foreground">{icon}</div>}
-      <h3 className="font-display text-xl font-medium text-foreground">{title}</h3>
-      {description && (
-        <p className="max-w-md text-sm leading-relaxed text-muted-foreground">{description}</p>
-      )}
-      {action && <div className="pt-2">{action}</div>}
+    <div data-empty-state="" className={`flex flex-wrap items-center gap-4 py-2 text-left ${className}`}>
+      {icon && <div className="shrink-0 text-muted-foreground [&_svg]:size-5">{icon}</div>}
+      <div className="min-w-0 flex-[1_1_14rem]">
+        <h3 className="font-display text-base font-semibold text-foreground">{title}</h3>
+        {description && (
+          <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted-foreground">{description}</p>
+        )}
+      </div>
+      {action && <div className="flex max-w-full flex-wrap gap-2">{action}</div>}
     </div>
   );
 }

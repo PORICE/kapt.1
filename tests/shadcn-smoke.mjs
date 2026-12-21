@@ -21,6 +21,7 @@ try {
   await nav.first().waitFor()
   assert.equal(await nav.count(),count)
   for(let i=0;i<count;i++){
+    assert.equal(await page.locator('nav.workspace-pills button').count(),6)
     const label=await nav.nth(i).getAttribute('aria-label')
     await nav.nth(i).click()
     await page.waitForFunction(()=>!document.querySelector('main')?.innerText.includes('Loading workspaceâ€¦'))
@@ -30,7 +31,7 @@ try {
       const main=page.locator('main')
       const retained={
         organiser:'Exhibitor onboarding funnel',partner:'Partner revenue split (90 / 10)',
-        super_admin:'Operations requiring attention',exhibitor:'Preparation milestones'
+        super_admin:'Operations requiring attention',exhibitor:'Priority contacts'
       }
       await main.getByText(retained[role],{exact:true}).first().waitFor()
       assert.equal(await main.locator('[aria-label="Next actions"]').count(),0)
@@ -77,16 +78,15 @@ try {
     const metrics = main.locator('.kapt-metrics')
     assert.equal(await metrics.getByText(/^(Checklist|Committed)$/).count(),0)
     await main.getByRole('progressbar',{name:'Exhibition readiness'}).waitFor()
-    for(const [name,destination,slide=0] of [
-      ['Open checklist','Checklist'],
-      ['Open Exclusives','Exclusives'],['Open stand builders','Stand builders'],
-      [/Order furniture/,'Exclusives'],[/Find builder/,'Stand builders'],[/Connect & QR/,'Connect'],
-      [/Leads CRM/,'Leads'],['Open budget breakdown','Budget'],['Open ROI report','Reports'],
-      ['Open checklist','Checklist',1],['Open leads','Leads',2],['Open budget','Budget',3]
+    assert.equal(await main.getByText('Quick workspace actions').count(),0)
+    await main.getByText('Priority contacts').waitFor()
+    for(const [name,destination] of [
+      ['Open checklist','Checklist'],['Browse Exclusives','Exclusives'],
+      [/Stand builders/,'Stand builders'],[/Connect & QR/,'Connect'],
+      ['All leads','Leads'],[/Budget/,'Budget'],['Open ROI report','Reports'],['Add lead','Leads']
     ]){
-      if(slide) await main.getByRole('button',{name:new RegExp('View insight '+slide+' of')}).click()
-      const buttons=main.getByRole('button',{name,exact:true})
-      await (slide?buttons.last():buttons.first()).click()
+      await main.getByRole('button',{name,exact:true}).first().click()
+      if(name==='Add lead') await main.locator('#manual-lead-1').waitFor()
       await page.locator('aside nav button[aria-current="page"][aria-label="'+destination+'"]').waitFor()
       await overview.click()
       await main.getByText('Open ROI report').waitFor()

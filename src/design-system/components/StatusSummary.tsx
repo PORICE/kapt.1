@@ -30,7 +30,7 @@ export function StatusSummary({counts, label, total, selected, onSelect}: Props)
   const summary = remaining.slice(0, 4 - urgent.length)
   if (!urgent.length && remaining.length < 2) return null
   return (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label={label + ' summary'}>
+    <div className="kapt-filter-rail items-center" role="group" aria-label={label + ' summary'}>
       {urgent.map(control)}
       {control({label: 'All', value: '', count: total})}
       {summary.map(control)}

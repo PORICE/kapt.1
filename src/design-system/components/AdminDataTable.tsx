@@ -1,3 +1,5 @@
+import { FilterToolbar } from '@/components/FilterToolbar'
+import { Switch } from '@/components/ui/switch'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu'
 import { Columns3, Rows3 } from 'lucide-react'
 import { StatusSummary } from './StatusSummary'
@@ -501,27 +503,29 @@ export function AdminDataTable<T>({
       )}
       {/* Toolbar */}
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-0 flex-1 basis-56">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle"
-              aria-hidden="true"
-            />
-            <Input
-              ref={searchInput}
-              type="search"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setPage(1);
-                setActiveViewId(null);
-              }}
-              placeholder={searchPlaceholder}
-              aria-label={`${caption}: search`}
-              className="min-h-11 w-full rounded-lg border border-border bg-card pl-8 pr-3 text-sm text-foreground placeholder:text-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </div>
-
+        <FilterToolbar dense label="Filters & tools"
+          active={facets.map(facet => facet.options.find(option => option.value === facetValues[facet.key])?.label)}
+          primary={
+            <div className="relative min-w-0 w-full">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle"
+                aria-hidden="true"
+              />
+              <Input
+                ref={searchInput}
+                type="search"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setPage(1);
+                  setActiveViewId(null);
+                }}
+                placeholder={searchPlaceholder}
+                aria-label={`${caption}: search`}
+                className="min-h-11 w-full rounded-lg border border-border bg-card pl-8 pr-3 text-sm text-foreground placeholder:text-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            </div>
+          }>
           {facets.map((facet) => (
             <div key={facet.key} className="relative inline-flex min-w-0 max-w-full items-center">
               <Filter
@@ -625,6 +629,7 @@ export function AdminDataTable<T>({
             </UiButton>
           )}
 
+        </FilterToolbar>
           {hasFilters && !canClearEmptyResults && (
             <UiButton variant="outline" size="sm"
               type="button"
@@ -633,7 +638,7 @@ export function AdminDataTable<T>({
               Clear all
             </UiButton>
           )}
-        </div>
+
 
         {/* Saved views */}
         {savedViewsStorageKey && (savedViews.length > 0 || savingView) && (
@@ -682,7 +687,7 @@ export function AdminDataTable<T>({
                 <UiButton variant="plain" size="custom"
                   type="button"
                   onClick={saveCurrentView}
-                  className="min-h-11 rounded-full bg-primary px-3 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-h-11 rounded-full kapt-main-action px-3 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Save view
                 </UiButton>
@@ -747,7 +752,7 @@ export function AdminDataTable<T>({
 
       {/* Table */}
       {large && <label className="inline-flex min-h-11 items-center gap-2 text-sm">
-        <input type="checkbox" checked={fullPage} onChange={event=>setFullPage(event.target.checked)} />
+        <Switch size="sm" checked={fullPage} onCheckedChange={setFullPage} />
         Render all rows on this page
       </label>}
       <div ref={tableRef} onKeyDownCapture={event=>{
@@ -812,9 +817,9 @@ export function AdminDataTable<T>({
               <TableRow role="row" key="empty">
                 <TableCell role="cell"
                   colSpan={detailColumns.length + (selectable ? 1 : 0)}
-                  className="py-8 text-center text-sm text-muted-foreground"
+                  className="py-3 text-left text-sm text-muted-foreground"
                 >
-                  <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <p>{emptyMessage}</p>
                     {canClearEmptyResults && (
                       <UiButton variant="outline" size="sm" onClick={clearAndFocus}>

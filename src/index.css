@@ -2,6 +2,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "./design-system/glass.css";
+@import "./components/filter-toolbar.css";
 @source "../vendor/liquid-glass";
 @source "../vendor/corbel";
 @source not "../build";

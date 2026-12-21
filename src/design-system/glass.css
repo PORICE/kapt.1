@@ -22,9 +22,8 @@ body .kapt-shell, body .kapt-shell > .kapt-topbar {background:transparent}
 .corbel-example {--background:#efefed;--foreground:#121212}
 .corbel-example .cb[data-theme=light] {background:transparent}
 .corbel-example .cb[data-theme=light] .cb-mesh {display:none}
-body :is(.kapt-dock > .rail-head,.kapt-dock > nav,.kapt-dock > .rail-foot,.workspace-shortcuts,.kapt-tiles),
+body :is(.kapt-dock > .rail-head,.kapt-dock > nav,.kapt-dock > .rail-foot,.workspace-shortcuts),
 body .kapt-topbar > div > :is(a,span.inline-flex,nav,div),
-body [data-slot=card]:not(.kapt-featured),
 body [data-slot$="-content"]:not([data-slot=tooltip-content]),
 body [data-sonner-toast] {
   background-color:var(--glass-fill);
@@ -32,14 +31,20 @@ body [data-sonner-toast] {
   border-color:var(--glass-edge);
   backdrop-filter:blur(12px);
 }
-body [data-slot=card][data-glass-panel] {backdrop-filter:none}
+/* Keep the dot grid behind the page, never behind card content. */
+body :is([data-slot=card],.kapt-card,.kapt-tiles):not(.kapt-featured) {
+  background-color:var(--ds-surface);
+  box-shadow:var(--glass-depth);
+  border-color:var(--glass-edge);
+  backdrop-filter:none;
+}
 body .kapt-shell main :is(section,article,div).bg-card:not([data-slot]):not(.kapt-featured) {
-  background-color:var(--glass-fill);
+  background-color:var(--ds-surface);
   border-color:var(--glass-edge);
 }
 body .kapt-shell main :is(article,section,div).bg-card.rounded-2xl {box-shadow:var(--glass-depth)}
-body .kapt-shell .kapt-card .kapt-card, body .kapt-shell .kapt-tiles > .kapt-card:not(.kapt-featured) {
-  background:color-mix(in srgb,var(--ds-panel) 70%,transparent);
+body .kapt-shell .kapt-card .kapt-card:not(.kapt-featured), body .kapt-shell .kapt-tiles > .kapt-card:not(.kapt-featured) {
+  background:var(--ds-panel);
   box-shadow:none;
   backdrop-filter:none;
 }
@@ -154,16 +159,27 @@ body .kapt-shell main thead th {background:rgb(17 17 17 / 5%)}
 body .kapt-shell [data-slot=card]:not(.kapt-featured) {border-radius:var(--ds-rcard)}
 body .kapt-shell [data-slot=button][data-variant=outline] {background:#ffffffc7;border-color:#11111129}
 body .kapt-shell [data-slot=button][data-variant=outline]:hover {background:var(--ds-surface)}
-body .kapt-shell [data-slot=button][data-variant=accent] {background:var(--ds-accent);color:white}
+/* Main actions use the Corbel accent without recolouring navigation or selection. */
+body [data-slot=button]:is([data-variant=default],[data-variant=accent]),
+body .kapt-main-action {
+  --glass-tint:var(--ds-accent);
+  background-color:var(--ds-accent);
+  color:var(--ds-inverse);
+}
+body [data-slot=button]:is([data-variant=default],[data-variant=accent]):enabled:active,
+body button.kapt-main-action:enabled:active {
+  background-color:color-mix(in srgb,var(--ds-accent) 88%,var(--ds-black));
+}
 
 .kapt-topbar .workspace-pills {
   align-items:center;min-width:0;padding:4px;gap:4px;border-radius:999px;
 }
 .workspace-pills button {
-  cursor:pointer;min-height:40px;min-width:0;padding:8px 16px;white-space:nowrap;
+  cursor:pointer;flex:none;min-height:44px;padding:8px 12px;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;font-size:14px;color:var(--ds-muted)
 }
-.workspace-pills button:hover {background:var(--ds-panel)}
+.workspace-pills button:focus-visible {outline-offset:-3px}
+.workspace-pills button:not([aria-current=page]):hover {background:var(--ds-panel)}
 .workspace-pills [aria-current=page] {color:white;background:var(--ds-ink)}
 body .kapt-shell main [data-slot=card].kapt-breakdown {
   background:#121212;color:#f6f6f4;box-shadow:none;border-color:transparent;
@@ -176,7 +192,7 @@ body .kapt-shell .kapt-breakdown button[data-variant=outline] {color:#fff;backgr
 body .kapt-shell .kapt-breakdown button[data-variant=outline]:hover {background:#ffffff30}
 body .kapt-shell .kapt-breakdown button:not([data-variant=outline]) {color:white}
 body .kapt-shell .kapt-breakdown button:focus-visible {outline-color:white}
-body .kapt-shell .kapt-breakdown button:not([data-variant=outline]):hover {background:#ffffff21}
+body .kapt-shell .kapt-breakdown button:not([data-variant=outline],[data-variant=default],[data-variant=accent]):hover {background:#ffffff21}
 body .kapt-shell .kapt-breakdown .kapt-table :is(th,td,tr) {color:#fff;background:#242424}
 
 @media (max-height:679px) {
@@ -189,3 +205,28 @@ body .kapt-shell .kapt-breakdown .kapt-table :is(th,td,tr) {color:#fff;backgroun
   --cb-up:#343432;--cb-up-soft:#e4e4e1;
 }
 .corbel-example .cb[data-palette="mono"] .cb-dock-btn[aria-current=page] {background:#2455ee}
+
+/* MC² glass toggle adapted to the single Corbel accent. */
+.glass-switch-track {
+  display:flex;align-items:center;border-radius:999px;padding:2px;
+  background:#888884;box-shadow:inset 0 1px 3px #0002;
+  transition:background-color .2s ease-out;
+}
+[data-slot=switch][aria-checked=true] .glass-switch-track {background:var(--ds-accent)}
+.glass-switch-knob {display:block;pointer-events:none}
+.glass-switch-lens {
+  display:block;position:relative;overflow:hidden;border-radius:999px;
+  background:linear-gradient(145deg,#fff,#ffffffd9);backdrop-filter:blur(12px);
+  box-shadow:0 2px 4px #0002,inset 0 1px 1px white;transition:scale .1s ease-out;
+}
+.glass-switch-sweep {position:absolute;inset:0;background:linear-gradient(90deg,transparent,#fff,transparent)}
+@media(prefers-reduced-motion:no-preference) {
+  [data-slot=switch]:active .glass-switch-lens {scale:1.08}
+}
+@media(prefers-reduced-motion:reduce) {
+  .glass-switch-track,.glass-switch-lens {transition:none}
+}
+@media(forced-colors:active) {
+  .glass-switch-track {border:1px solid ButtonText}
+  .glass-switch-lens {background:ButtonText}
+}
