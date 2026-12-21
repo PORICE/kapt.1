@@ -168,8 +168,10 @@ export function ExhibitorConnectPanel({
     setLoadError('')
     setLoading(true);
     try {
-      const bp = await getOrInitBookingProfile(workspace, exhibition, user?.displayName || 'Stand Lead');
-      const slots = await listBookedSlotsForWorkspace(workspace.id);
+      const [bp, slots] = await Promise.all([
+        getOrInitBookingProfile(workspace, exhibition, user?.displayName || 'Stand Lead'),
+        listBookedSlotsForWorkspace(workspace.id),
+      ]);
       setProfile(bp);
       setBookedSlots(slots);
       hydrateForm(bp);
@@ -181,7 +183,7 @@ export function ExhibitorConnectPanel({
   };
 
   useEffect(() => {
-    loadConnect();
+    void loadConnect();
   }, [workspace.id]);
 
   const bookedKeySet = useMemo(() => new Set(bookedSlots.map((s) => s.id)), [bookedSlots]);
@@ -341,8 +343,7 @@ export function ExhibitorConnectPanel({
       setManNotes('');
       setShowManualForm(false);
       notify.success('Meeting booked', manName.trim());
-      await loadConnect();
-      await onMutated();
+      await Promise.all([loadConnect(), onMutated()]);
     } catch (err) {
       setBookingError(err instanceof Error ? err.message : 'Unable to book slot.');
       notify.error(getErrorMessage(err));
@@ -368,8 +369,7 @@ export function ExhibitorConnectPanel({
       await updateAppointmentDetails({ actor, appointment: apt, status: nextStatus });
       notify.success(nextStatus === 'Cancelled' ? 'Appointment cancelled' :
         nextStatus === 'Completed' ? 'Appointment completed' : 'Visitor checked in', apt.visitorName);
-      await loadConnect();
-      await onMutated();
+      await Promise.all([loadConnect(), onMutated()]);
     } catch (error) {
       notify.error(getErrorMessage(error));
     } finally {
@@ -404,8 +404,7 @@ export function ExhibitorConnectPanel({
         slotTime: rescheduleTime,
         status: slotChanged ? 'Rescheduled' : selectedAppointment.status,
       });
-      await loadConnect();
-      await onMutated();
+      await Promise.all([loadConnect(), onMutated()]);
     } catch (err) {
       notify.error(getErrorMessage(err));
     }
@@ -429,44 +428,92 @@ export function ExhibitorConnectPanel({
   if (loadError) return <LoadFailure operation="Connect meetings and availability" error={loadError} retry={loadConnect} />
   if (loading || !profile) {
     return (
-      <SurfaceCard className="py-6 text-center text-sm text-muted-foreground">
-        Loading Stand Connect & booking engine...
-      </SurfaceCard>
+      <div className="space-y-4" aria-busy="true" aria-label="Loading Connect">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <SurfaceCard key={i} padding="p-4" className="space-y-4">
+              <div className="h-4 w-28 rounded bg-secondary animate-pulse" />
+              <div className="h-8 w-16 rounded bg-secondary animate-pulse" />
+              <div className="h-3 w-36 rounded bg-secondary animate-pulse" />
+            </SurfaceCard>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <SurfaceCard className="lg:col-span-5 space-y-4">
+            <div className="h-5 w-48 rounded bg-secondary animate-pulse" />
+            <div className="h-40 rounded-xl bg-secondary animate-pulse" />
+          </SurfaceCard>
+          <SurfaceCard className="lg:col-span-7 space-y-4">
+            <div className="h-5 w-40 rounded bg-secondary animate-pulse" />
+            <div className="h-10 rounded-lg bg-secondary animate-pulse" />
+            <div className="h-24 rounded-lg bg-secondary animate-pulse" />
+          </SurfaceCard>
+        </div>
+      </div>
     );
   }
 
   return (
     <div className="space-y-4">
-      {/* Live Meeting Counters */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <SurfaceCard padding="p-4">
-          <div className="text-sm text-muted-foreground">Upcoming meetings</div>
-          <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
+      {/* KPI strip — same metric-card language as the dashboard */}
+      <div className="kapt-tiles kapt-metrics grid gap-4">
+        <SurfaceCard className="kapt-featured" padding="p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm text-muted-foreground">Upcoming meetings</span>
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+              <Calendar className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
             <CountUp>{scheduledCount}</CountUp>
           </div>
           <div className="mt-1 text-sm text-subtle">
-            {nextUpcoming ? (
-              <div className="space-y-1">
-                <div className="font-medium text-muted-foreground">Next scheduled meeting</div>
-                <div className="truncate">
-                  <span className="font-mono tabular-nums text-foreground">{formatDate(nextUpcoming.slotDate)} · {nextUpcoming.slotTime}</span>
-                  <span className="text-subtle"> · {nextUpcoming.visitorName}</span>
-                </div>
-                <div className="truncate text-subtle">{nextUpcoming.visitorCompany}{nextUpcoming.assignedRep ? ` · Rep: ${nextUpcoming.assignedRep}` : ''}</div>
-              </div>
-            ) : (
-              <span>No scheduled meetings</span>
-            )}
+            {nextUpcoming
+              ? `Next: ${formatDate(nextUpcoming.slotDate)} · ${nextUpcoming.slotTime}`
+              : 'No scheduled meetings'}
           </div>
         </SurfaceCard>
 
         <SurfaceCard padding="p-4">
-          <div className="text-sm text-muted-foreground">Checked in & completed</div>
-          <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm text-muted-foreground">Checked in / completed</span>
+            <span className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${checkedInCount > 0 ? 'bg-success-soft text-success' : 'bg-secondary text-muted-foreground'}`}>
+              <UserCheck className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
             <CountUp>{checkedInCount}</CountUp>
           </div>
-          <div className="text-sm text-subtle mt-1">
-            Recorded on stand
+          <div className="mt-1 text-sm text-subtle">Recorded on stand</div>
+        </SurfaceCard>
+
+        <SurfaceCard padding="p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm text-muted-foreground">Booking link</span>
+            <span className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${profile.bookingEnabled ? 'bg-success-soft text-success' : 'bg-secondary text-muted-foreground'}`}>
+              <QrCode className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="mt-2 font-display text-xl font-semibold text-foreground">
+            {profile.bookingEnabled ? 'Active' : 'Paused'}
+          </div>
+          <div className="mt-1 text-sm text-subtle truncate">
+            Stand {profile.standNumber} · {profile.qrEnabled ? 'QR on' : 'QR paused'}
+          </div>
+        </SurfaceCard>
+
+        <SurfaceCard padding="p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm text-muted-foreground">Next visitor</span>
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+              <Calendar className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="mt-2 font-display text-lg font-semibold text-foreground truncate">
+            {nextUpcoming ? nextUpcoming.visitorName : 'No one scheduled'}
+          </div>
+          <div className="mt-1 text-sm text-subtle truncate">
+            {nextUpcoming ? `${nextUpcoming.visitorCompany}${nextUpcoming.assignedRep ? ` · ${nextUpcoming.assignedRep}` : ''}` : 'Share your booking link to fill slots'}
           </div>
         </SurfaceCard>
       </div>
