@@ -534,17 +534,17 @@ function KaptAppShell() {
           </React.Fragment>;
         })}
       </GlassRail>
-      <div className="rail-foot flex flex-col" data-glass-host="">
+      <div className="rail-foot flex flex-col gap-0 p-2" data-glass-host="">
         <ChromeGlass />
       {isSuperAdmin && effectiveRole === 'super_admin' && (mobile ?
-        <select aria-label="Sales Management" defaultValue="" className="mx-2 min-h-11 rounded-xl bg-card px-3 text-foreground"
+        <select aria-label="Sales Management" defaultValue="" className="min-h-11 w-full rounded-xl bg-card px-3 text-foreground"
           onChange={event=>{if(event.target.value)location.hash=event.target.value}}>
           <option value="" disabled>Sales Management</option>
           {salesPages.map(page=><option key={page} value={salesPath(page)}>{page}</option>)}
         </select> :
         <RoleMenu.Root>
-          <RoleMenu.Trigger aria-label="Sales Management" title="Sales Management" className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-3 hover:bg-secondary">
-            <Users size={20}/>{!compact && 'Sales Management'}
+          <RoleMenu.Trigger aria-label="Sales Management" title="Sales Management" className={`flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-full px-3 hover:bg-secondary ${compact ? 'justify-center' : 'justify-start'}`}>
+            <Users size={20} aria-hidden="true" />{!compact && 'Sales Management'}
           </RoleMenu.Trigger>
           <RoleMenu.Portal>
             <RoleMenu.Content side="right" align="end" sideOffset={8} className="z-[150] max-h-[80dvh] min-w-52 overflow-auto rounded-2xl border border-border bg-card p-2 text-foreground shadow-lg">
@@ -557,14 +557,14 @@ function KaptAppShell() {
         </RoleMenu.Root>
       )}
       {isSuperAdmin && effectiveRole === 'super_admin' && (mobile ?
-        <select aria-label="Customer Care" defaultValue="" className="mx-2 min-h-11 rounded-xl bg-card px-3 text-foreground"
+        <select aria-label="Customer Care" defaultValue="" className="min-h-11 w-full rounded-xl bg-card px-3 text-foreground"
           onChange={event=>{if(event.target.value)location.hash=event.target.value}}>
           <option value="" disabled>Customer Care</option>
           {adminPages.map(page=><option key={page} value={careLink(page)}>{page}</option>)}
         </select> :
         <RoleMenu.Root>
-          <RoleMenu.Trigger aria-label="Customer Care" title="Customer Care" className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-3 hover:bg-secondary">
-            <Contact size={20}/>{!compact && 'Customer Care'}
+          <RoleMenu.Trigger aria-label="Customer Care" title="Customer Care" className={`flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-full px-3 hover:bg-secondary ${compact ? 'justify-center' : 'justify-start'}`}>
+            <Contact size={20} aria-hidden="true" />{!compact && 'Customer Care'}
           </RoleMenu.Trigger>
           <RoleMenu.Portal>
             <RoleMenu.Content side="right" align="end" sideOffset={8} className="z-[150] max-h-[80dvh] min-w-52 overflow-auto rounded-2xl border border-border bg-card p-2 text-foreground shadow-lg">
@@ -577,27 +577,25 @@ function KaptAppShell() {
         </RoleMenu.Root>
       )}
       {(activePage === 'workspace' || activePage === 'admin') && (
-        <div className="shrink-0 px-2 pt-1">
-          <UiButton variant="plain" size="custom"
-            type="button"
-            aria-label="Help & Support"
-            data-compact-label={compact ? "Help & Support" : undefined}
-            aria-haspopup="dialog"
-            aria-expanded={supportOpen}
-            onClick={() => {
-              if (mobile) drawer.current?.close();
-              openSupport();
-            }}
-            className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-medium text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${compact ? 'justify-center' : 'justify-start'}`}
-          >
-            <HelpCircle size={20} aria-hidden="true" />
-            {!compact && 'Help & Support'}
-          </UiButton>
-        </div>
+        <UiButton variant="plain" size="custom"
+          type="button"
+          aria-label="Help & Support"
+          data-compact-label={compact ? "Help & Support" : undefined}
+          aria-haspopup="dialog"
+          aria-expanded={supportOpen}
+          onClick={() => {
+            if (mobile) drawer.current?.close();
+            openSupport();
+          }}
+          className={`flex min-h-11 w-full items-center gap-2 rounded-full px-3 text-sm font-medium text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${compact ? 'justify-center' : 'justify-start'}`}
+        >
+          <HelpCircle size={20} aria-hidden="true" />
+          {!compact && 'Help & Support'}
+        </UiButton>
       )}
 
       {!mobile && <UiButton variant="plain" size="custom" data-compact-label={compact ? "Expand sidebar" : undefined} aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => tablet ? setTabletExpanded(compact) : setCollapsed(!compact)}
-        className="mx-2 flex min-h-11 items-center justify-center gap-2 rounded-full text-xs text-foreground hover:bg-secondary">
+        className={`flex min-h-11 w-full items-center gap-2 rounded-full px-3 text-xs text-foreground hover:bg-secondary ${compact ? 'justify-center' : 'justify-start'}`}>
         <MorphIcon active={compact} first={PanelLeftClose} second={PanelLeftOpen} />{!compact && "Collapse sidebar"}
       </UiButton>}
       </div>

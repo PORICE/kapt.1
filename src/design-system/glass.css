@@ -80,6 +80,10 @@ body .kapt-shell .kapt-skeleton {background-color:var(--ds-panel)}
 .kapt-lens {
   position:absolute;top:0;pointer-events:none;border-radius:var(--ds-rpill);z-index:1;
   background:var(--ds-accent);box-shadow:none;
+  transition:left 220ms cubic-bezier(.2,.8,.2,1), width 220ms cubic-bezier(.2,.8,.2,1), height 220ms cubic-bezier(.2,.8,.2,1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .kapt-lens { transition:none; }
 }
 .kapt-rail button {position:relative;z-index:2}
 body .kapt-rail button:is([aria-current=page],[data-target]) {color:var(--ds-inverse)!important;background:transparent!important}
