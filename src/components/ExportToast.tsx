@@ -1,5 +1,5 @@
 import React from 'react';
-import { Archive, CheckCircle2, FileSpreadsheet, FileText, X } from 'lucide-react';
+import { Archive, CheckCircle2, FileJson, FileSpreadsheet, FileText, X } from 'lucide-react';
 import {
   ExportFormat,
   formatExportToastMeta,
@@ -10,6 +10,9 @@ import {
 function ExportFormatIcon({ format }: { format: ExportFormat }) {
   if (format === 'csv') {
     return <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />;
+  }
+  if (format === 'json') {
+    return <FileJson className="h-4 w-4" aria-hidden="true" />;
   }
   if (format === 'zip') {
     return <Archive className="h-4 w-4" aria-hidden="true" />;

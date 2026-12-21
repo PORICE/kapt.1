@@ -6,6 +6,7 @@ import {
   doc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
@@ -14,7 +15,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from './config';
+import { auth, db, handleFirestoreError, OperationType } from './config';
 import {
   appendAuditLog,
   AuditLog,
@@ -1005,6 +1006,101 @@ export async function listAllSupportTicketsForAdmin(): Promise<SupportTicket[]> 
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'supportTickets');
   }
+}
+
+function supportTimestampMs(value: unknown): number {
+  if (!value) return 0;
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  if (
+    typeof value === 'object' &&
+    'toMillis' in value &&
+    typeof (value as { toMillis?: unknown }).toMillis === 'function'
+  ) {
+    return (value as { toMillis: () => number }).toMillis();
+  }
+  return 0;
+}
+
+export function subscribeMySupportTickets(params: {
+  requesterUid: string;
+  onData: (rows: SupportTicket[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser || !params.requesterUid) {
+    params.onData([]);
+    return () => {};
+  }
+
+  const q = query(
+    collection(db, 'supportTickets'),
+    where('requesterUid', '==', params.requesterUid),
+    limit(30)
+  );
+
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows = snap.docs
+        .map((d) => d.data() as SupportTicket)
+        .filter((t) => t.requesterUid === params.requesterUid)
+        .sort(
+          (a, b) =>
+            (supportTimestampMs(b.updatedAt) || supportTimestampMs(b.createdAt)) -
+            (supportTimestampMs(a.updatedAt) || supportTimestampMs(a.createdAt))
+        );
+      params.onData(rows);
+    },
+    (error) => {
+      const errInfo = {
+        error: error instanceof Error ? error.message : String(error),
+        operationType: OperationType.LIST,
+        path: 'supportTickets',
+        authInfo: {
+          userId: auth.currentUser?.uid,
+          email: auth.currentUser?.email,
+          emailVerified: auth.currentUser?.emailVerified,
+        },
+      };
+      console.error('Support tickets listener error:', JSON.stringify(errInfo));
+      params.onError?.(error);
+    }
+  );
+}
+
+export function subscribeAllSupportTicketsForAdmin(params: {
+  onData: (rows: SupportTicket[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser) {
+    params.onData([]);
+    return () => {};
+  }
+
+  const q = query(collection(db, 'supportTickets'), orderBy('createdAt', 'desc'), limit(80));
+  return onSnapshot(
+    q,
+    (snap) => {
+      params.onData(snap.docs.map((d) => d.data() as SupportTicket));
+    },
+    (error) => {
+      const errInfo = {
+        error: error instanceof Error ? error.message : String(error),
+        operationType: OperationType.LIST,
+        path: 'supportTickets',
+        authInfo: {
+          userId: auth.currentUser?.uid,
+          email: auth.currentUser?.email,
+          emailVerified: auth.currentUser?.emailVerified,
+        },
+      };
+      console.error('Admin support tickets listener error:', JSON.stringify(errInfo));
+      params.onError?.(error);
+    }
+  );
 }
 
 export async function updateSupportTicketAdmin(params: {

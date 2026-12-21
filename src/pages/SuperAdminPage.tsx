@@ -4,11 +4,13 @@ import { Ellipsis } from 'lucide-react'
 import { Button as TableButton } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { DashboardHeader, pagePurpose } from '@/design-system/components/DashboardHeader'
+import { AvatarPresenceGroup } from '@/components/ui/avatar-presence-group'
 import {useSearchSource} from '@/components/WorkspaceSearch'
 import { ListSkeleton, TableSkeleton, WorkspaceSkeleton } from '@/components/Skeletons'
 import { LoadFailure } from '@/components/LoadFailure'
 import { asDate, monthly } from '@/utils/phase9'
 import { MovingRow } from '@/components/motion/MovingRow'
+import { StaggerGroup } from '@/components/motion/CardReveal'
 import { CountUp } from '@/components/motion/CountUp'
 import { Button as UiButton } from '@/components/ui/button'
 import { Input } from '@/components/ui/input';
@@ -78,6 +80,7 @@ import {
   listAdminLaunchSignals,
   listAllSupportTicketsForAdmin,
   sendLicencePaymentReminderAdmin,
+  subscribeAllSupportTicketsForAdmin,
   SupportTicket,
 } from '../firebase/phase5Service';
 import {
@@ -210,12 +213,19 @@ export function SuperAdminPage({
   activeTab,
   onTabChange,
   refreshNonce = 0,
+  notificationTarget = null,
 }: {
   activeTab: AdminTab;
   onTabChange: (tab: AdminTab) => void;
   refreshNonce?: number;
+  notificationTarget?: { nonce: number; exhibitionId?: string; announcementId?: string } | null;
 }) {
   const { user, isSuperAdmin } = useAuth();
+  const [focusedExhibitionId, setFocusedExhibitionId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!notificationTarget?.exhibitionId || activeTab !== 'exhibitions') return;
+    setFocusedExhibitionId(notificationTarget.exhibitionId);
+  }, [notificationTarget?.nonce, notificationTarget?.exhibitionId, activeTab]);
   const confirm = useConfirm();
   const [exhibitions, setExhibitions] = useState<Exhibition[]>([]);
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -353,6 +363,13 @@ export function SuperAdminPage({
       loadAll();
     }
   }, [isSuperAdmin, refreshNonce]);
+
+  useEffect(() => {
+    if (!isSuperAdmin || !user) return;
+    return subscribeAllSupportTicketsForAdmin({
+      onData: setTickets,
+    });
+  }, [isSuperAdmin, user?.uid]);
 
   const pendingAccounts = useMemo(
     () => users.filter((u) => u.verificationStatus === 'pending'),
@@ -736,7 +753,7 @@ export function SuperAdminPage({
           </SurfaceCard>
         ) : <WorkspaceSkeleton label="Loading platform records…" />
       ) : activeTab === 'overview' ? (
-        <div className="space-y-6">
+        <StaggerGroup className="space-y-6">
           <SurfaceCard className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-2">
               <h2 className="font-display text-lg font-semibold text-foreground">Legal documents</h2>
@@ -922,9 +939,24 @@ export function SuperAdminPage({
               </div>
             </div>
           </SurfaceCard>
-        </div>
+        </StaggerGroup>
       ) : activeTab === 'exhibitions' ? (
         <SurfaceCard className="space-y-4">
+          {focusedExhibitionId && (() => {
+            const focused = exhibitions.find((ex) => ex.id === focusedExhibitionId);
+            if (!focused) return null;
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-secondary/50 p-3">
+                <div className="text-sm">
+                  <span className="font-semibold text-foreground">{focused.name}</span>
+                  <span className="text-muted-foreground"> · {focused.city}, {focused.country} · {focused.status}</span>
+                </div>
+                <Button variant="ghost" size="sm" onClick={() => setFocusedExhibitionId(null)}>
+                  Dismiss
+                </Button>
+              </div>
+            );
+          })()}
           {exhibitions.length === 0 ? (
             <EmptyState
               icon={<Calendar className="w-6 h-6" aria-hidden="true" />}
@@ -1169,7 +1201,21 @@ export function SuperAdminPage({
               description="Accounts appear here automatically when organisers, exhibitors, and builders finish onboarding."
             />
           ) : (
-            <AdminDataTable
+            <>
+              <AvatarPresenceGroup
+                size="sm"
+                max={6}
+                ringClassName="ring-card"
+                className="mb-2 items-start"
+                summaryLabel={`${users.filter((u) => u.verificationStatus === 'verified').length} verified · ${users.length} accounts`}
+                people={users.slice(0, 12).map((u) => ({
+                  name: u.displayName || u.organisationName || 'Account',
+                  role: u.role.replace('_', ' '),
+                  status: u.verificationStatus === 'verified' ? 'online' : u.verificationStatus === 'pending' ? 'away' : 'busy',
+                  statusLabel: u.verificationStatus,
+                }))}
+              />
+              <AdminDataTable
               id="admin-accounts"
               preset={{ name: 'Needs verification', facets: {status:'pending'}, sortKey:'name' }}
               caption="Organiser, exhibitor & partner verification"
@@ -1442,6 +1488,7 @@ export function SuperAdminPage({
                 </div>
               )}
             />
+            </>
           )}
         </SurfaceCard>
       ) : activeTab === 'billing' ? (
@@ -2298,6 +2345,23 @@ export function SuperAdminPage({
                   { columnKey: 'target', header: 'Target id', value: (log) => log.targetId },
                   { columnKey: 'action', header: 'Details', value: (log) => log.details },
                 ],
+              }}
+              json={{
+                filename: 'kapt-admin-audit-log.json',
+                mapRow: (log) => {
+                  const timestampMs = toTimestampMillis(log.createdAt);
+                  return {
+                    id: log.id,
+                    recordedAt: formatTimestamp(log.createdAt),
+                    recordedAtIso: timestampMs ? new Date(timestampMs).toISOString() : null,
+                    action: log.action,
+                    actorUid: log.actorUid,
+                    actorName: log.actorName,
+                    targetType: log.targetType,
+                    targetId: log.targetId,
+                    details: log.details,
+                  };
+                },
               }}
               columns={[
                 {

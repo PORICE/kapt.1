@@ -10,11 +10,11 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@
 import { Pagination } from '@/components/ui/pagination'
 import { Input } from '@/components/ui/input';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronsUpDown, ChevronDown, ChevronUp, Download, FileText, Filter, Search, Trash2 } from 'lucide-react';
+import { ChevronsUpDown, ChevronDown, ChevronUp, Download, FileJson, FileText, Filter, Search, Trash2 } from 'lucide-react';
 import { notify, useConfirm, useToast } from './Feedback';
 import { Drawer } from './Primitives';
 import { formatNumber, formatPlural } from '../../utils/format';
-import { exportViewAsCsv, exportViewAsPdf, slugifyExportName, useExportSource, ViewExportPayload } from '../../utils/viewExport';
+import { exportViewAsCsv, exportViewAsJson, exportViewAsPdf, slugifyExportName, useExportSource, ViewExportPayload } from '../../utils/viewExport';
 
 /**
  * Reusable admin data table.
@@ -142,6 +142,7 @@ export function AdminDataTable<T>({
   selectable = false,
   bulkActions = [],
   csv,
+  json,
   savedViewsStorageKey,
   preset,
   defaultPageSize = 25,
@@ -164,6 +165,7 @@ export function AdminDataTable<T>({
   selectable?: boolean;
   bulkActions?: AdminTableBulkAction<T>[];
   csv?: { filename: string; columns: AdminTableCsvColumn<T>[] };
+  json?: boolean | { filename?: string; mapRow?: (row: T) => Record<string, unknown> };
   savedViewsStorageKey?: string;
   preset?: { name: string; facets: Record<string, string>; sortKey: string; direction?: 'asc' | 'desc' };
   defaultPageSize?: number;
@@ -425,27 +427,47 @@ export function AdminDataTable<T>({
         value: (row: T) => (col.sortValue ? col.sortValue(row) : ''),
       }));
 
+    const jsonConfig = typeof json === 'object' ? json : undefined;
+    const baseFilename =
+      csv?.filename.replace(/\.csv$/i, '') ||
+      jsonConfig?.filename?.replace(/\.json$/i, '') ||
+      slugifyExportName(caption);
+
     return {
       title: caption,
       subtitle:
         activeFilters.length > 0
           ? `${activeFilters.join(' · ')} (${formatPlural(sortedRows.length, 'matching record')})`
           : `${formatPlural(sortedRows.length, 'record')}`,
-      filename: csv?.filename.replace(/\.csv$/i, '') || slugifyExportName(caption),
+      filename: baseFilename,
       summary: [
         { label: 'Visible records', value: formatNumber(sortedRows.length) },
         { label: 'Total records', value: formatNumber(rows.length) },
       ],
       columns: exportCols.map((col) => col.header),
       rows: sortedRows.map((row) => exportCols.map((col) => col.value(row))),
+      ...(json
+        ? {
+            jsonRecords: sortedRows.map((row) =>
+              jsonConfig?.mapRow
+                ? jsonConfig.mapRow(row)
+                : Object.fromEntries(exportCols.map((col) => [col.header, col.value(row)]))
+            ),
+          }
+        : {}),
     };
   };
 
-  useExportSource(buildTableExportPayload, 3, Boolean(csv));
+  useExportSource(buildTableExportPayload, 3, Boolean(csv || json));
 
   const exportCsv = () => {
     if (!csv) return;
     exportViewAsCsv(buildTableExportPayload());
+  };
+
+  const exportJson = () => {
+    if (!json) return;
+    exportViewAsJson(buildTableExportPayload());
   };
 
   const exportPdf = () => {
@@ -596,17 +618,30 @@ export function AdminDataTable<T>({
             onClick={() => { setCompact(value => !value); setActiveViewId(null) }}>
             <Rows3 aria-hidden="true" /> Compact
           </UiButton>
-          {csv && (
+          {(csv || json) && (
             <>
-              <UiButton variant="outline" size="sm"
-                type="button"
-                disabled={sortedRows.length === 0}
-                onClick={exportCsv}
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                Export CSV
-              </UiButton>
+              {csv && (
+                <UiButton variant="outline" size="sm"
+                  type="button"
+                  disabled={sortedRows.length === 0}
+                  onClick={exportCsv}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  Export CSV
+                </UiButton>
+              )}
+              {json && (
+                <UiButton variant="outline" size="sm"
+                  type="button"
+                  disabled={sortedRows.length === 0}
+                  onClick={exportJson}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <FileJson className="h-3.5 w-3.5" aria-hidden="true" />
+                  Export JSON
+                </UiButton>
+              )}
               <UiButton variant="outline" size="sm"
                 type="button"
                 disabled={sortedRows.length === 0}

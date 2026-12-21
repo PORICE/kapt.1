@@ -22,7 +22,8 @@ export interface ViewExportPayload {
   columns?: string[];
   rows?: (string | number)[][];
   sections?: ViewExportSection[];
-  onDownload?: (format: 'csv' | 'pdf', rowCount: number) => void;
+  jsonRecords?: Record<string, unknown>[];
+  onDownload?: (format: 'csv' | 'json' | 'pdf', rowCount: number) => void;
 }
 
 interface ExportSourceEntry {
@@ -242,6 +243,41 @@ export function exportViewAsCsv(payload: ViewExportPayload): {
   emitReportExportToast({
     format: 'csv',
     title: 'CSV report downloaded',
+    filename,
+    rowCount,
+  });
+  return { filename, rowCount };
+}
+
+export function exportViewAsJson(payload: ViewExportPayload): {
+  filename: string;
+  rowCount: number;
+} {
+  const records: Record<string, unknown>[] =
+    payload.jsonRecords ??
+    (payload.columns && payload.rows
+      ? payload.rows.map((row) =>
+          Object.fromEntries(payload.columns!.map((col, idx) => [col, row[idx] ?? null]))
+        )
+      : []);
+  const rowCount = payload.jsonRecords ? payload.jsonRecords.length : countExportRows(payload);
+  const archive = {
+    title: payload.title,
+    ...(payload.subtitle ? { scope: payload.subtitle } : {}),
+    exportedAt: new Date().toISOString(),
+    ...(payload.summary && payload.summary.length > 0 ? { summary: payload.summary } : {}),
+    totalRecords: rowCount,
+    records,
+  };
+  const filename = `${slugifyExportName(payload.filename || payload.title)}.json`;
+  const blob = new Blob([JSON.stringify(archive, null, 2)], {
+    type: 'application/json;charset=utf-8;',
+  });
+  triggerBlobDownload(filename, blob);
+  payload.onDownload?.('json', rowCount);
+  emitReportExportToast({
+    format: 'json',
+    title: 'JSON archive downloaded',
     filename,
     rowCount,
   });

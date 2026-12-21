@@ -1,6 +1,7 @@
 import { FilterToolbar } from '@/components/FilterToolbar'
 import { ValidatedForm, FormField } from './ValidatedForm'
 import { DashboardHeader, pagePurpose } from '@/design-system/components/DashboardHeader'
+import { AvatarPresenceGroup } from '@/components/ui/avatar-presence-group'
 import {defaultExhibitionColor} from '../design-system/tokens'
 import {useDraft} from './useDraft'
 import {useSearchSource} from '@/components/WorkspaceSearch'
@@ -10,6 +11,7 @@ import { LoadFailure } from '@/components/LoadFailure'
 import { zones, venueZone } from '../utils/venueTime'
 import { monthly, asDate } from '@/utils/phase9'
 import { MovingRow } from '@/components/motion/MovingRow'
+import { StaggerGroup } from '@/components/motion/CardReveal'
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { notify } from '../design-system/components/Feedback';
@@ -38,7 +40,9 @@ import {
   Download,
   FileText,
   CalendarPlus,
+  CalendarDays,
 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Exhibition, ExhibitorWorkspace } from '../firebase/kaptService';
 import {
   Announcement,
@@ -52,6 +56,7 @@ import {
   purchaseLicenceBatch,
   recordInvitationReminder,
   sendExhibitorInvitation,
+  subscribeAnnouncements,
   updateExhibitionBranding,
 } from '../firebase/phase2Service';
 import {
@@ -103,6 +108,7 @@ export function OrganiserOperationsPanel({
   activeTab,
   onTabChange,
   onNewExhibition,
+  notificationTarget = null,
 }: {
   exhibitions: Exhibition[];
   orgWorkspaces: ExhibitorWorkspace[];
@@ -110,6 +116,7 @@ export function OrganiserOperationsPanel({
   activeTab: OrganiserTab;
   onTabChange: (tab: OrganiserTab) => void;
   onNewExhibition: () => void;
+  notificationTarget?: { nonce: number; exhibitionId?: string; announcementId?: string } | null;
 }) {
   const { user, profile, isSuperAdmin } = useAuth();
   const confirm = useConfirm();
@@ -118,6 +125,8 @@ export function OrganiserOperationsPanel({
     toast.success(message, { description, duration: 3000 });
   const [stage, setStage] = useState('')
   const [selectedExId, setSelectedExId] = useSelection(user?.uid,'organiserEvent',exhibitions.map(e=>e.id));
+  const [announcementExFilter, setAnnouncementExFilter] = useState<string>('all');
+  const [highlightedAnnouncementId, setHighlightedAnnouncementId] = useState<string | null>(null);
   const [all_invitations, setInvitations] = useState<Invitation[]>([]);
   const [all_batches, setBatches] = useState<LicenceBatch[]>([]);
   const [all_announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -175,7 +184,31 @@ export function OrganiserOperationsPanel({
   const invitations = all_invitations.filter(matchesEvent)
   const batchHistory = all_batches.filter(matchesEvent)
   const batches = batchHistory.filter(b => b.paymentStatus !== "Cancelled" && b.organiserUid === user?.uid)
-  const announcements = all_announcements.filter(matchesEvent)
+  const exhibitionIds = useMemo(() => exhibitions.map((e) => e.id), [exhibitions]);
+  const exhibitionIdsKey = exhibitionIds.join(',');
+  const exhibitionNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const ex of exhibitions) map.set(ex.id, ex.name);
+    return map;
+  }, [exhibitions]);
+  const announcementCountByExhibition = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const a of all_announcements) {
+      if (a.exhibitionId) counts.set(a.exhibitionId, (counts.get(a.exhibitionId) ?? 0) + 1);
+    }
+    return counts;
+  }, [all_announcements]);
+  const filteredAnnouncements = useMemo(() => {
+    if (announcementExFilter === 'all') return all_announcements;
+    return all_announcements.filter((a) => a.exhibitionId === announcementExFilter);
+  }, [all_announcements, announcementExFilter]);
+  const announcementTargetEx = useMemo(
+    () =>
+      (announcementExFilter !== 'all'
+        ? exhibitions.find((e) => e.id === announcementExFilter)
+        : undefined) ?? selectedEx,
+    [announcementExFilter, exhibitions, selectedEx]
+  );
   const engagementStats = all_engagementStats.filter(matchesEvent)
   const orgWorkspaces = portfolio.filter(matchesEvent)
   const request = React.useRef(0)
@@ -221,7 +254,11 @@ export function OrganiserOperationsPanel({
           listEngagementStatsForExhibition(selectedEx.id, user.uid),
         ]);
         if (version !== request.current) return
-        setAnnouncements(annList);
+        setAnnouncements((prev) => {
+          const byId = new Map(prev.map((item) => [item.id, item]));
+          for (const item of annList) byId.set(item.id, item);
+          return Array.from(byId.values());
+        });
         setEngagementStats(statsList);
       } else {
         setEngagementStats([]);
@@ -243,6 +280,52 @@ export function OrganiserOperationsPanel({
     loadOperations();
     return () => { request.current++ }
   }, [user?.uid, selectedEx?.id]);
+
+  useEffect(() => {
+    if (!user?.uid || exhibitionIds.length === 0) {
+      setAnnouncements([]);
+      return;
+    }
+    return subscribeAnnouncements({
+      exhibitionIds,
+      onData: setAnnouncements,
+    });
+  }, [user?.uid, exhibitionIdsKey]);
+
+  useEffect(() => {
+    if (announcementExFilter !== 'all' && !exhibitions.some((e) => e.id === announcementExFilter)) {
+      setAnnouncementExFilter('all');
+    }
+  }, [announcementExFilter, exhibitions]);
+
+  useEffect(() => {
+    if (!notificationTarget?.exhibitionId) return;
+    if (exhibitions.some((e) => e.id === notificationTarget.exhibitionId)) {
+      setSelectedExId(notificationTarget.exhibitionId);
+    }
+  }, [notificationTarget?.nonce, notificationTarget?.exhibitionId, exhibitions, setSelectedExId]);
+
+  useEffect(() => {
+    if (!notificationTarget?.announcementId || activeTab !== 'announcements') return;
+    const targetId = notificationTarget.announcementId;
+    if (
+      notificationTarget.exhibitionId &&
+      exhibitions.some((e) => e.id === notificationTarget.exhibitionId)
+    ) {
+      setAnnouncementExFilter(notificationTarget.exhibitionId);
+    } else {
+      setAnnouncementExFilter('all');
+    }
+    setHighlightedAnnouncementId(targetId);
+    const scrollTimer = window.setTimeout(() => {
+      document.getElementById(`announcement-${targetId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 120);
+    const clearTimer = window.setTimeout(() => setHighlightedAnnouncementId(null), 3500);
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [notificationTarget?.nonce, notificationTarget?.announcementId, notificationTarget?.exhibitionId, exhibitions, activeTab, all_announcements]);
 
   useSearchSource(()=>[
     {label:'New exhibition',run:onNewExhibition},
@@ -459,9 +542,9 @@ export function OrganiserOperationsPanel({
 
   const handlePublishAnnouncement = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedEx || !annTitle.trim() || !annBody.trim()) return;
+    if (!announcementTargetEx || !annTitle.trim() || !annBody.trim()) return;
     await publishAnnouncement({
-      exhibitionId: selectedEx.id,
+      exhibitionId: announcementTargetEx.id,
       organiserUid: user.uid,
       title: annTitle.trim(),
       body: annBody.trim(),
@@ -544,7 +627,7 @@ export function OrganiserOperationsPanel({
         loading ? (
           <WorkspaceSkeleton label="Loading exhibition overview…" />
         ) : (
-        <div className="space-y-4">
+        <StaggerGroup className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <div className="lg:col-span-8">
               <PulseFunnelChart
@@ -779,7 +862,7 @@ export function OrganiserOperationsPanel({
               </div>
             )}
           </SurfaceCard>
-        </div>
+        </StaggerGroup>
         )
       )}
 
@@ -1052,7 +1135,21 @@ export function OrganiserOperationsPanel({
                   description="Add an individual exhibitor or CSV batch above to start tracking activations."
                 />
               ) : (
-                <RecordList preset={{label:"Awaiting acceptance",status:"sent"}} label="invitations" rows={invitations} name={r=>[r.companyName,r.contactEmail,r.standNumber].join(' ')} status={r=>r.status}
+                <>
+                  <AvatarPresenceGroup
+                    size="sm"
+                    max={6}
+                    ringClassName="ring-card"
+                    className="mb-4 items-start"
+                    summaryLabel={`${invitations.filter((i) => i.status === 'accepted').length} accepted · ${invitations.length} invited`}
+                    people={invitations.slice(0, 12).map((inv) => ({
+                      name: inv.contactName || inv.companyName,
+                      role: inv.companyName,
+                      status: inv.status === 'accepted' ? 'online' : inv.status === 'revoked' ? 'busy' : 'away',
+                      statusLabel: inv.status,
+                    }))}
+                  />
+                  <RecordList preset={{label:"Awaiting acceptance",status:"sent"}} label="invitations" rows={invitations} name={r=>[r.companyName,r.contactEmail,r.standNumber].join(' ')} status={r=>r.status}
                   statusLabel={r=>invitationStatuses[r.status].label}>
                 {visible=><div className="kapt-table max-h-[70dvh] overflow-auto" tabIndex={0} role="region" aria-label="Table results">
                   <table role="table" className="w-full text-left border-collapse">
@@ -1099,6 +1196,7 @@ export function OrganiserOperationsPanel({
                   </table>
                 </div>}
               </RecordList>
+                </>
               )}
             </SurfaceCard>
           </div>
@@ -1395,7 +1493,11 @@ export function OrganiserOperationsPanel({
             <SurfaceCard>
               <CardHeader
                 title="Publish announcement"
-                subtitle="Broadcast operational deadlines and shipping updates to all exhibitors."
+                subtitle={
+                  announcementTargetEx
+                    ? `Broadcast operational deadlines and shipping updates for ${announcementTargetEx.name}.`
+                    : 'Broadcast operational deadlines and shipping updates to all exhibitors.'
+                }
                 action={
                   <Button variant="ghost" size="sm" onClick={() => setShowAnnouncementForm(false)}>
                     Close
@@ -1441,25 +1543,78 @@ export function OrganiserOperationsPanel({
             <CardHeader
               title="Published announcements"
               subtitle="Displayed inside every linked exhibitor workspace."
+              action={
+                <select
+                  aria-label="Filter announcements by exhibition"
+                  value={announcementExFilter}
+                  onChange={(e) => setAnnouncementExFilter(e.target.value)}
+                  className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+                >
+                  <option value="all">
+                    All exhibitions ({formatNumber(all_announcements.length)})
+                  </option>
+                  {exhibitions.map((ex) => (
+                    <option key={ex.id} value={ex.id}>
+                      {ex.name} ({formatNumber(announcementCountByExhibition.get(ex.id) ?? 0)})
+                    </option>
+                  ))}
+                </select>
+              }
             />
-            {announcements.length === 0 ? (
+            {filteredAnnouncements.length === 0 ? (
               <EmptyState
                 icon={<Megaphone className="w-6 h-6" aria-hidden="true" />}
-                title="No announcements published"
-                description="Post logistics or deadline updates for exhibitors."
+                title={
+                  announcementExFilter !== 'all'
+                    ? 'No announcements for this exhibition'
+                    : 'No announcements published'
+                }
+                description={
+                  announcementExFilter !== 'all'
+                    ? 'Select All exhibitions to view announcements from other events.'
+                    : 'Post logistics or deadline updates for exhibitors.'
+                }
+                action={
+                  announcementExFilter !== 'all' ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setAnnouncementExFilter('all')}
+                    >
+                      Show all exhibitions
+                    </Button>
+                  ) : undefined
+                }
               />
             ) : (
               <div className="divide-y divide-secondary">
-                {announcements.map((a) => (
-                  <MovingRow as="div" key={a.id}>
-                    <div className="py-4">
-                      <div className="font-display text-base font-semibold text-foreground">
-                        {a.title}
+                {filteredAnnouncements.map((a) => {
+                  const isHighlighted = highlightedAnnouncementId === a.id;
+                  const exName = exhibitionNameById.get(a.exhibitionId) || 'Exhibition update';
+                  return (
+                    <MovingRow as="div" key={a.id}>
+                      <div
+                        id={`announcement-${a.id}`}
+                        className={`py-4 transition-colors ${isHighlighted ? 'rounded-xl bg-secondary/50 px-3 ring-2 ring-foreground/30' : ''}`}
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-display text-base font-semibold text-foreground">
+                            {a.title}
+                          </span>
+                          <Badge
+                            variant="secondary"
+                            className="h-auto max-w-full border-border bg-secondary/80 text-foreground"
+                          >
+                            <CalendarDays aria-hidden="true" />
+                            <span className="truncate">{exName}</span>
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground mt-1">{a.body}</p>
                       </div>
-                      <p className="text-sm text-muted-foreground mt-1">{a.body}</p>
-                    </div>
-                  </MovingRow>
-                ))}
+                    </MovingRow>
+                  );
+                })}
               </div>
             )}
           </SurfaceCard>

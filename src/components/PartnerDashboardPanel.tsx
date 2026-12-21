@@ -1,6 +1,7 @@
 import {AmountInput} from '@/components/AmountInput'
 import { ValidatedForm, FormField } from './ValidatedForm'
 import { DashboardHeader, pagePurpose } from '@/design-system/components/DashboardHeader'
+import { AvatarPresenceGroup } from '@/components/ui/avatar-presence-group'
 import { asDate } from '@/utils/phase9'
 import {Confirmation} from './motion/feedback'
 import {useDraft} from './useDraft'
@@ -9,6 +10,7 @@ import {RecordList} from '@/components/RecordList'
 import { LoadFailure } from '@/components/LoadFailure'
 import { ListSkeleton, TableSkeleton, WorkspaceSkeleton } from '@/components/Skeletons'
 import { MovingRow } from '@/components/motion/MovingRow'
+import { StaggerGroup } from '@/components/motion/CardReveal'
 import { CountUp } from '@/components/motion/CountUp'
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
@@ -34,9 +36,13 @@ import {
   StandBrief,
   StandProject,
   submitOrReviseQuotation,
+  subscribeOpenStandBriefsForPartners,
+  subscribeQuotationsForPartner,
   updateProjectStage,
   upsertPartnerProfile,
 } from '../firebase/phase3Service';
+import type { NotificationTarget, SyncedAnnouncement } from '../hooks/useSyncedNotifications';
+import { AnnouncementsInbox } from './AnnouncementsInbox';
 import {
   Button,
   CardHeader,
@@ -50,7 +56,7 @@ import {
 
 import { ProviderServiceQuotes } from './ServiceMarketplacePanel';
 
-export type PartnerTab = 'overview' | 'enquiries' | 'quotations' | 'service_quotes' | 'projects' | 'commissions' | 'profile';
+export type PartnerTab = 'overview' | 'enquiries' | 'quotations' | 'service_quotes' | 'projects' | 'commissions' | 'announcements' | 'profile';
 
 const PROJECT_STAGES: ProjectStage[] = [
   'Contract confirmed',
@@ -65,11 +71,25 @@ export function PartnerDashboardPanel({
   activeTab,
   onTabChange,
   refreshNonce = 0,
+  syncedAnnouncements = [],
+  availableExhibitions = [],
+  unreadAnnouncementsCount = 0,
+  onMarkAnnouncementsRead,
+  onToggleAnnouncementRead,
+  onMarkAllAnnouncementsRead,
+  notificationTarget = null,
 }: {
   isDemoMode?: boolean;
   activeTab: PartnerTab;
   onTabChange: (tab: PartnerTab) => void;
   refreshNonce?: number;
+  syncedAnnouncements?: SyncedAnnouncement[];
+  availableExhibitions?: { id: string; name: string }[];
+  unreadAnnouncementsCount?: number;
+  onMarkAnnouncementsRead?: (ids: string[]) => void;
+  onToggleAnnouncementRead?: (id: string) => void;
+  onMarkAllAnnouncementsRead?: (ids?: string[]) => void;
+  notificationTarget?: NotificationTarget | null;
 }) {
   const { user, profile, isSuperAdmin } = useAuth();
   const toast = useToast();
@@ -152,6 +172,21 @@ export function PartnerDashboardPanel({
   useEffect(() => {
     if (!isServiceQuotesTab) loadData();
   }, [user?.uid, refreshNonce, isServiceQuotesTab]);
+
+  useEffect(() => {
+    if (!user?.uid || isServiceQuotesTab) return;
+    const unsubBriefs = subscribeOpenStandBriefsForPartners({
+      onData: setBriefs,
+    });
+    const unsubQuotes = subscribeQuotationsForPartner({
+      partnerUid: user.uid,
+      onData: setQuotations,
+    });
+    return () => {
+      unsubBriefs();
+      unsubQuotes();
+    };
+  }, [user?.uid, isServiceQuotesTab]);
 
   useSearchSource(()=>[...quotations.map(q=>({label:"Quotes · "+q.scopeSummary+" · "+q.status,run:()=>onTabChange("quotations")})), ...briefs.map(b=>({label:'Stand brief · '+b.companyName+' · '+b.exhibitionName,run:()=>{
     setSelectedBrief(b); onTabChange('enquiries')
@@ -320,7 +355,7 @@ export function PartnerDashboardPanel({
   return (
     <div className="space-y-6">
       <DashboardHeader
-        title={{ overview: 'Overview', enquiries: 'Stand briefs', quotations: 'Stand quotations', projects: 'Projects', commissions: 'Commissions', profile: 'Profile' }[activeTab]}
+        title={{ overview: 'Overview', enquiries: 'Stand briefs', quotations: 'Stand quotations', projects: 'Projects', commissions: 'Commissions', announcements: 'Announcements', profile: 'Profile' }[activeTab]}
         purpose={pagePurpose.partner[activeTab]}
         context={[activePartner?.companyName || profile?.organisationName || 'Service provider', activePartner?.serviceLocations].filter(Boolean).join(' · ')}>
         <div className="flex flex-wrap items-center gap-2">
@@ -328,6 +363,11 @@ export function PartnerDashboardPanel({
             tone={isVerifiedPartner ? 'success' : 'warning'}
             label={isVerifiedPartner ? 'Verified Stand Builder' : 'Pending verification'}
           />
+          {activeTab === 'overview' && unreadAnnouncementsCount > 0 && (
+            <Button variant="secondary" size="sm" onClick={() => onTabChange('announcements')}>
+              Announcements ({formatNumber(unreadAnnouncementsCount)} unread)
+            </Button>
+          )}
           {activeTab === 'overview' && (
             <Button variant="primary" size="sm" onClick={()=>onTabChange('quotations')}>
               View quotations
@@ -359,7 +399,7 @@ export function PartnerDashboardPanel({
           <SurfaceCard><TableSkeleton columns={activeTab === 'quotations' ? 5 : 4} label={activeTab === 'quotations' ? 'Loading quotations…' : 'Loading commissions…'} /></SurfaceCard>
         ) : <WorkspaceSkeleton label="Loading Stand Builder Partner dashboard…" />
       ) : activeTab === 'overview' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <StaggerGroup className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <div className="lg:col-span-7 space-y-4">
             <div className="min-w-0">
               {peak ? (
@@ -467,7 +507,7 @@ export function PartnerDashboardPanel({
               </div>}
             </SurfaceCard>
           </div>
-        </div>
+        </StaggerGroup>
       ) : activeTab === 'enquiries' ? (
         <div className="space-y-6">
           {selectedBrief && (
@@ -698,9 +738,21 @@ export function PartnerDashboardPanel({
       ) : activeTab === 'projects' ? (
         <SurfaceCard>
           {projects.length > 0 && (
-            <p className="text-sm text-muted-foreground mb-4 tabular-nums">
-              {formatNumber(activeBuilds)} active · {formatNumber(projects.length - activeBuilds)} completed
-            </p>
+            <div className="mb-4 space-y-2">
+              <AvatarPresenceGroup
+                size="sm"
+                max={6}
+                ringClassName="ring-card"
+                className="items-start"
+                summaryLabel={`${formatNumber(activeBuilds)} active · ${formatNumber(projects.length - activeBuilds)} completed`}
+                people={projects.slice(0, 12).map((p) => ({
+                  name: p.exhibitorCompany,
+                  role: p.exhibitionName,
+                  status: p.stage === 'Completed' ? 'online' : 'away',
+                  statusLabel: p.stage,
+                }))}
+              />
+            </div>
           )}
           {projects.length === 0 ? (
             <EmptyState
@@ -842,6 +894,17 @@ export function PartnerDashboardPanel({
             </RecordList>
           )}
         </SurfaceCard>
+      ) : activeTab === 'announcements' ? (
+        <AnnouncementsInbox
+          announcements={syncedAnnouncements}
+          availableExhibitions={availableExhibitions}
+          onMarkRead={(ids) => onMarkAnnouncementsRead?.(ids)}
+          onToggleRead={(id) => onToggleAnnouncementRead?.(id)}
+          onMarkAllRead={(ids) => onMarkAllAnnouncementsRead?.(ids)}
+          highlightedAnnouncementId={notificationTarget?.announcementId}
+          highlightNonce={notificationTarget?.nonce}
+          onSelectExhibitionInbox={() => onTabChange('announcements')}
+        />
       ) : (
         <SurfaceCard>
           <CardHeader

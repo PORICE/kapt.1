@@ -2,12 +2,13 @@ import { GlassPopover, GlassPopoverTrigger, GlassPopoverContent, GlassPopoverTit
 import { GlassActionButton } from '../../vendor/liquid-glass/glass-action-button'
 import { useGlass } from '@/design-system/Glass'
 import React, { useState } from 'react';
-import { Download, FileSpreadsheet, FileText } from 'lucide-react';
+import { Download, FileJson, FileSpreadsheet, FileText } from 'lucide-react';
 import { Button as UiButton } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   countExportRows,
   exportViewAsCsv,
+  exportViewAsJson,
   exportViewAsPdf,
   getCurrentViewExport,
   useHasCurrentViewExport,
@@ -50,6 +51,13 @@ export function ViewExportMenu() {
     if (!glass) setOpen(false);
   };
 
+  const handleExportJson = () => {
+    const payload = getCurrentViewExport();
+    if (!payload) throw new Error('Export unavailable');
+    exportViewAsJson(payload);
+    if (!glass) setOpen(false);
+  };
+
   if (glass) return (
     <GlassPopover open={open} onOpenChange={handleOpenChange}>
       <GlassPopoverTrigger aria-label="Export current view">
@@ -65,6 +73,10 @@ export function ViewExportMenu() {
         <div className="flex flex-col items-start gap-2 pt-2">
           <GlassActionButton icon={<FileSpreadsheet size={16}/>} onAction={handleExportCsv}
             pendingLabel="Preparing CSV" successLabel="CSV exported" errorLabel="Retry CSV" resetAfter={1600}>Export as CSV</GlassActionButton>
+          {activePayload.jsonRecords && (
+            <GlassActionButton icon={<FileJson size={16}/>} onAction={handleExportJson}
+              pendingLabel="Preparing JSON" successLabel="JSON exported" errorLabel="Retry JSON" resetAfter={1600}>Export as JSON</GlassActionButton>
+          )}
           <GlassActionButton icon={<FileText size={16}/>} onAction={handleExportPdf}
             pendingLabel="Preparing PDF" successLabel="PDF prepared" errorLabel="Retry PDF" resetAfter={1600}>Export PDF report</GlassActionButton>
         </div>
@@ -109,6 +121,19 @@ export function ViewExportMenu() {
             <span className="flex-1 text-left">Export as CSV</span>
             <span className="text-xs font-mono text-subtle">.csv</span>
           </UiButton>
+
+          {activePayload.jsonRecords && (
+            <UiButton
+              type="button"
+              variant="ghost"
+              onClick={handleExportJson}
+              className="w-full min-h-11 justify-start gap-2 rounded-lg px-3 text-sm font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <FileJson className="h-4 w-4 text-foreground shrink-0" aria-hidden="true" />
+              <span className="flex-1 text-left">Export as JSON</span>
+              <span className="text-xs font-mono text-subtle">.json</span>
+            </UiButton>
+          )}
 
           <UiButton
             type="button"

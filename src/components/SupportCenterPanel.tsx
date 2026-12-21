@@ -11,6 +11,7 @@ import { useAuth } from '../firebase/authContext';
 import {
   createSupportTicket,
   listMySupportTickets,
+  subscribeMySupportTickets,
   SUPPORT_FAQS,
   SUPPORT_TICKET_CATEGORIES,
   SupportTicket,
@@ -113,7 +114,26 @@ export function SupportCenterPanel({
   };
 
   useEffect(() => {
-    void loadTickets();
+    if (!user) {
+      setTickets([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setLoadError(null);
+    return subscribeMySupportTickets({
+      requesterUid: user.uid,
+      onData: (rows) => {
+        setTickets(rows);
+        setLoading(false);
+        setLoadError(null);
+      },
+      onError: (err) => {
+        const message = getErrorMessage(err);
+        setLoadError(message);
+        setLoading(false);
+      },
+    });
   }, [user?.uid]);
 
   const sortedTickets = useMemo(

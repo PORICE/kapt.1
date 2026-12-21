@@ -1,6 +1,6 @@
 import { formatNumber, formatPlural } from './format';
 
-export type ExportFormat = 'csv' | 'pdf' | 'html' | 'zip';
+export type ExportFormat = 'csv' | 'json' | 'pdf' | 'html' | 'zip';
 
 export interface ReportExportToastPayload {
   title: string;

@@ -1,6 +1,6 @@
 import { navigateWithUnsavedCheck } from '../components/useUnsavedNavigation';
 import {useSearchSource} from '../components/WorkspaceSearch'
-import {listMySupportTickets, type SupportTicket} from '../firebase/phase5Service'
+import { subscribeMySupportTickets, type SupportTicket } from '../firebase/phase5Service'
 import {defaultExhibitionColor} from '../design-system/tokens'
 import {useSelection} from '@/components/useSelection'
 import { WorkspaceSkeleton } from '@/components/Skeletons'
@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { notify, useConfirm } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import React, { useEffect, useState } from 'react';
+import type { NotificationTarget, SyncedAnnouncement } from '../hooks/useSyncedNotifications';
 import { Building2, Mail, ArrowRight, Plus, X } from 'lucide-react';
 import { useAuth } from '../firebase/authContext';
 import {
@@ -66,6 +67,13 @@ export function RoleWorkspacePage({
   onPartnerTabChange,
   onOpenVisitorFlow,
   refreshNonce = 0,
+  notificationTarget = null,
+  syncedAnnouncements = [],
+  availableExhibitions = [],
+  unreadAnnouncementsCount = 0,
+  onMarkAnnouncementsRead,
+  onToggleAnnouncementRead,
+  onMarkAllAnnouncementsRead,
 }: {
   onStartOnboarding: () => void;
   supportOpen: boolean;
@@ -80,6 +88,13 @@ export function RoleWorkspacePage({
   onPartnerTabChange: (tab: PartnerTab) => void;
   onOpenVisitorFlow?: (exhibitionId: string, workspaceId: string) => void;
   refreshNonce?: number;
+  notificationTarget?: NotificationTarget | null;
+  syncedAnnouncements?: SyncedAnnouncement[];
+  availableExhibitions?: { id: string; name: string }[];
+  unreadAnnouncementsCount?: number;
+  onMarkAnnouncementsRead?: (ids: string[]) => void;
+  onToggleAnnouncementRead?: (id: string) => void;
+  onMarkAllAnnouncementsRead?: (ids?: string[]) => void;
 }) {
   const {
     user,
@@ -93,13 +108,16 @@ export function RoleWorkspacePage({
   const [exhibitions, setExhibitions] = useState<Exhibition[]>([]);
   const [myTickets, setMyTickets] = useState<SupportTicket[]>([]);
   useEffect(() => {
-    if (!user || supportOpen) return;
-    let current = true;
-    listMySupportTickets(user.uid)
-      .then(list => { if (current) setMyTickets(list); })
-      .catch(() => { if (current) setMyTickets([]); });
-    return () => { current = false; };
-  }, [user?.uid, supportOpen, refreshNonce]);
+    if (!user?.uid) {
+      setMyTickets([]);
+      return;
+    }
+    return subscribeMySupportTickets({
+      requesterUid: user.uid,
+      onData: setMyTickets,
+      onError: () => setMyTickets([]),
+    });
+  }, [user?.uid]);
   useSearchSource(() => myTickets.filter(ticket => ticket.requesterUid === user?.uid).map(ticket => ({
     label: ['Tickets', ticket.subject, ticket.status, ticket.id].join(' · '),
     run: () => onOpenTicket(ticket.id),
@@ -110,6 +128,14 @@ export function RoleWorkspacePage({
   const [pendingInvites, setPendingInvites] = useState<Invitation[]>([]);
   const [selectedWsId, setSelectedWsId] = useSelection(effectiveRole==='exhibitor' ? user?.uid : undefined,'workspace',myWorkspaces.map(w=>w.id));
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (effectiveRole !== 'exhibitor' || !notificationTarget?.exhibitionId) return;
+    const match = myWorkspaces.find((w) => w.exhibitionId === notificationTarget.exhibitionId);
+    if (match && match.id !== selectedWsId) {
+      setSelectedWsId(match.id);
+    }
+  }, [effectiveRole, notificationTarget?.nonce, notificationTarget?.exhibitionId, myWorkspaces, selectedWsId, setSelectedWsId]);
 
   // Join exhibition modal/panel for Exhibitor without leaving dashboard
   const [showJoinPanel, setShowJoinPanel] = useState(false);
@@ -692,6 +718,7 @@ export function RoleWorkspacePage({
           activeTab={organiserTab}
           onTabChange={handleOrganiserTabChange}
           onNewExhibition={() => { if (showCreateForm) { void requestCloseCreate(); } else setShowCreateForm(true); }}
+          notificationTarget={notificationTarget}
         />
         )
       )}
@@ -775,6 +802,13 @@ export function RoleWorkspacePage({
             onWorkspaceMutated={loadWorkspaceData}
             onOpenVisitorFlow={onOpenVisitorFlow}
             refreshNonce={refreshNonce}
+            notificationTarget={notificationTarget}
+            syncedAnnouncements={syncedAnnouncements}
+            availableExhibitions={availableExhibitions}
+            unreadAnnouncementsCount={unreadAnnouncementsCount}
+            onMarkAnnouncementsRead={onMarkAnnouncementsRead}
+            onToggleAnnouncementRead={onToggleAnnouncementRead}
+            onMarkAllAnnouncementsRead={onMarkAllAnnouncementsRead}
           />
         ) : (
           <SurfaceCard className="py-6 text-center space-y-4">
@@ -804,6 +838,13 @@ export function RoleWorkspacePage({
           activeTab={partnerTab}
           onTabChange={onPartnerTabChange}
           refreshNonce={refreshNonce}
+          syncedAnnouncements={syncedAnnouncements}
+          availableExhibitions={availableExhibitions}
+          unreadAnnouncementsCount={unreadAnnouncementsCount}
+          onMarkAnnouncementsRead={onMarkAnnouncementsRead}
+          onToggleAnnouncementRead={onToggleAnnouncementRead}
+          onMarkAllAnnouncementsRead={onMarkAllAnnouncementsRead}
+          notificationTarget={notificationTarget}
         />
       )}
       <Drawer

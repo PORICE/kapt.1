@@ -36,6 +36,7 @@ export const pagePurpose = {
     reports: 'Review results and download exhibition reports.',
     team: 'Manage the people working on your stand.',
     documents: 'Track stand drawings, shipping documents and approvals.',
+    announcements: 'Read organiser deadlines, venue updates, and announcement history.',
   },
   partner: {
     overview: 'Review new opportunities, open quotations and active projects.',
@@ -45,6 +46,7 @@ export const pagePurpose = {
     projects: 'Track awarded builds and milestone approvals.',
     commissions: 'Review project commissions and payment status.',
     profile: 'Update your company details, service areas and portfolio.',
+    announcements: 'Track organiser schedule announcements and venue updates.',
   },
 }
 

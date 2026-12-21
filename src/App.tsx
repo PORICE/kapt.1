@@ -17,14 +17,19 @@ import { MorphIcon } from './components/motion/MorphIcon'
 import { GlassRail } from './design-system/GlassRail'
 import { MotionProvider } from './components/motion/MotionProvider'
 import { Button as UiButton } from '@/components/ui/button'
+import { BellBadge, type BellNotification } from '@/components/ui/bell-badge'
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ChromeGlass } from './design-system/Glass'
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { HelpCircle, PanelLeftClose, PanelLeftOpen, Menu, X, LayoutDashboard, Store, CalendarDays, Users, FileText, Wallet, ListChecks, Hammer, ChartColumn, Mail, Briefcase, Package, Contact, Bell, ShieldCheck } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider, DemoRole, useAuth } from './firebase/authContext';
 import { seedFullDemoSuite } from './firebase/phase3Service';
+import {
+  useSyncedNotifications,
+  type NotificationTarget,
+} from './hooks/useSyncedNotifications';
 import { KaptLogo, Button, Skeleton } from './design-system/components/Primitives';
 import { WorkspaceSkeleton } from './components/Skeletons';
 import { ToolkitProvider, notify } from './design-system/components/Feedback';
@@ -70,6 +75,7 @@ const EXHIBITOR_NAV: { id: ExhibitorTab; label: string }[] = [
   { id: 'reports', label: 'Reports' },
   { id: 'team', label: 'Team' },
   { id: 'documents', label: 'Documents' },
+  { id: 'announcements', label: 'Announcements' },
 ];
 
 const PARTNER_NAV: { id: PartnerTab; label: string }[] = [
@@ -79,6 +85,7 @@ const PARTNER_NAV: { id: PartnerTab; label: string }[] = [
   { id: 'service_quotes', label: 'Service quote requests' },
   { id: 'projects', label: 'Projects' },
   { id: 'commissions', label: 'Commissions' },
+  { id: 'announcements', label: 'Announcements' },
   { id: 'profile', label: 'Profile' },
 ];
 
@@ -265,6 +272,205 @@ function KaptAppShell() {
       cancelled = true;
     };
   }, [authReady, user, refreshNonce]);
+
+  const {
+    bellItems,
+    syncedAnnouncements,
+    availableExhibitions,
+    unreadAnnouncementsCount,
+    markRead: markNotificationsRead,
+    toggleRead: toggleNotificationRead,
+    dismiss: dismissNotifications,
+    markAnnouncementsRead,
+    toggleAnnouncementRead,
+    markAllAnnouncementsRead,
+    autoRemoveMs: notificationAutoRemoveMs,
+  } = useSyncedNotifications({
+    authReady,
+    userUid: user?.uid,
+    userEmail: user?.email,
+    isAdmin: isSuperAdmin,
+    refreshNonce,
+  });
+  const [notificationTarget, setNotificationTarget] = useState<NotificationTarget | null>(null);
+
+  const resolveNotificationDestination = (item: BellNotification) => {
+    const id = String(item.id);
+    if (item.exhibitionId || item.announcementId) {
+      setNotificationTarget({
+        nonce: Date.now(),
+        exhibitionId: item.exhibitionId,
+        announcementId: item.announcementId,
+      });
+    } else {
+      setNotificationTarget(null);
+    }
+
+    const goAdmin = (tab: AdminTab, messageId?: string) => {
+      setActivePage('admin');
+      setAdminTab(tab);
+      if (tab === 'communications' && messageId) {
+        window.location.hash = 'admin/communications/' + encodeURIComponent(messageId);
+      }
+    };
+    const goOrganiser = (tab: OrganiserTab) => {
+      setActivePage('workspace');
+      setOrganiserTab(tab);
+    };
+    const goExhibitor = (tab: ExhibitorTab) => {
+      setActivePage('workspace');
+      setExhibitorTab(tab);
+    };
+    const goPartner = (tab: PartnerTab) => {
+      setActivePage('workspace');
+      setPartnerTab(tab);
+    };
+
+    if (item.source === 'announcement') {
+      if (effectiveRole === 'super_admin') {
+        goAdmin(item.exhibitionId ? 'exhibitions' : 'communications');
+      } else if (effectiveRole === 'organiser') goOrganiser('announcements');
+      else if (effectiveRole === 'exhibitor') goExhibitor('announcements');
+      else if (effectiveRole === 'partner') goPartner('announcements');
+      return;
+    }
+
+    const haystack = [item.triggerEvent, item.what, item.who, item.meta, item.rawTarget]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+
+    if (/\b(support|ticket|dispute|care)\b/.test(haystack)) {
+      if (effectiveRole === 'super_admin') goAdmin('support');
+      else openSupport();
+      return;
+    }
+    if (/\b(licence|license|invoice|billing|payment|settlement|batch)\b/.test(haystack)) {
+      if (effectiveRole === 'super_admin') goAdmin('billing');
+      else if (effectiveRole === 'organiser') goOrganiser('licences');
+      else if (effectiveRole === 'exhibitor') goExhibitor('budget');
+      else if (effectiveRole === 'partner') goPartner('commissions');
+      return;
+    }
+    if (/\b(invit|rsvp|reminder)\b/.test(haystack)) {
+      if (effectiveRole === 'super_admin') goAdmin('accounts');
+      else if (effectiveRole === 'organiser') goOrganiser('invitations');
+      else if (effectiveRole === 'exhibitor') goExhibitor('team');
+      else if (effectiveRole === 'partner') goPartner('overview');
+      return;
+    }
+    if (/\b(commission|payout)\b/.test(haystack)) {
+      if (effectiveRole === 'super_admin') goAdmin('commissions');
+      else if (effectiveRole === 'partner') goPartner('commissions');
+      else if (effectiveRole === 'organiser') goOrganiser('licences');
+      else if (effectiveRole === 'exhibitor') goExhibitor('budget');
+      return;
+    }
+    if (/\b(service\s*quote|service\s*request)\b/.test(haystack)) {
+      if (effectiveRole === 'partner') goPartner('service_quotes');
+      else if (effectiveRole === 'super_admin') goAdmin('marketplace');
+      else if (effectiveRole === 'exhibitor') goExhibitor('builders');
+      else if (effectiveRole === 'organiser') goOrganiser('overview');
+      return;
+    }
+    if (/\b(quot|quotation)\b/.test(haystack)) {
+      if (effectiveRole === 'partner') goPartner('quotations');
+      else if (effectiveRole === 'super_admin') goAdmin('marketplace');
+      else if (effectiveRole === 'exhibitor') goExhibitor('builders');
+      else if (effectiveRole === 'organiser') goOrganiser('overview');
+      return;
+    }
+    if (/\b(stand|brief|builder|project)\b/.test(haystack)) {
+      if (effectiveRole === 'partner') goPartner('enquiries');
+      else if (effectiveRole === 'super_admin') goAdmin('marketplace');
+      else if (effectiveRole === 'exhibitor') goExhibitor('builders');
+      else if (effectiveRole === 'organiser') goOrganiser('overview');
+      return;
+    }
+    if (/\b(rental|exclusive|order|deliver|hire)\b/.test(haystack)) {
+      if (effectiveRole === 'super_admin') goAdmin('exclusives');
+      else if (effectiveRole === 'exhibitor') goExhibitor('orders');
+      else if (effectiveRole === 'organiser') goOrganiser('overview');
+      else if (effectiveRole === 'partner') goPartner('overview');
+      return;
+    }
+    if (/\b(lead|badge|scan|qr)\b/.test(haystack)) {
+      if (effectiveRole === 'exhibitor') goExhibitor('leads');
+      else if (effectiveRole === 'organiser') goOrganiser('analytics');
+      else if (effectiveRole === 'super_admin') goAdmin('overview');
+      else if (effectiveRole === 'partner') goPartner('overview');
+      return;
+    }
+    if (/\b(meeting|appoint|connect|calendar|schedule)\b/.test(haystack)) {
+      if (effectiveRole === 'exhibitor') goExhibitor('connect');
+      else if (effectiveRole === 'organiser') goOrganiser('analytics');
+      else if (effectiveRole === 'super_admin') goAdmin('exhibitions');
+      else if (effectiveRole === 'partner') goPartner('overview');
+      return;
+    }
+    if (/\b(task|checklist|deadline)\b/.test(haystack)) {
+      if (effectiveRole === 'exhibitor') goExhibitor('tasks');
+      else if (effectiveRole === 'organiser') goOrganiser('announcements');
+      else if (effectiveRole === 'super_admin') goAdmin('launch');
+      else if (effectiveRole === 'partner') goPartner('projects');
+      return;
+    }
+    if (/\b(team|member|colleague)\b/.test(haystack)) {
+      if (effectiveRole === 'exhibitor') goExhibitor('team');
+      else if (effectiveRole === 'super_admin') goAdmin('accounts');
+      else if (effectiveRole === 'organiser') goOrganiser('invitations');
+      else if (effectiveRole === 'partner') goPartner('profile');
+      return;
+    }
+    if (/\b(document|floorplan|floor\s*plan|file|approval)\b/.test(haystack)) {
+      if (effectiveRole === 'exhibitor') goExhibitor('documents');
+      else if (effectiveRole === 'organiser') goOrganiser('branding');
+      else if (effectiveRole === 'super_admin') goAdmin('audit');
+      else if (effectiveRole === 'partner') goPartner('projects');
+      return;
+    }
+    if (/\b(brand|branding|white-label|logo)\b/.test(haystack)) {
+      if (effectiveRole === 'organiser') goOrganiser('branding');
+      else if (effectiveRole === 'super_admin') goAdmin('exhibitions');
+      else if (effectiveRole === 'exhibitor') goExhibitor('overview');
+      else if (effectiveRole === 'partner') goPartner('profile');
+      return;
+    }
+    if (/\b(exhibition|event|edition|renew|launch)\b/.test(haystack)) {
+      if (effectiveRole === 'super_admin') goAdmin('exhibitions');
+      else if (effectiveRole === 'organiser') goOrganiser('exhibitions');
+      else if (effectiveRole === 'exhibitor') goExhibitor('overview');
+      else if (effectiveRole === 'partner') goPartner('overview');
+      return;
+    }
+    if (/\b(audit|verif|account|role|profile|security)\b/.test(haystack)) {
+      if (effectiveRole === 'super_admin') goAdmin('audit');
+      else if (effectiveRole === 'organiser') goOrganiser('overview');
+      else if (effectiveRole === 'exhibitor') goExhibitor('team');
+      else if (effectiveRole === 'partner') goPartner('profile');
+      return;
+    }
+    if (/\b(announcement|broadcast|notice)\b/.test(haystack)) {
+      if (effectiveRole === 'super_admin') goAdmin('communications');
+      else if (effectiveRole === 'organiser') goOrganiser('announcements');
+      else if (effectiveRole === 'exhibitor') goExhibitor('announcements');
+      else if (effectiveRole === 'partner') goPartner('announcements');
+      return;
+    }
+
+    if (effectiveRole === 'super_admin') goAdmin('communications', item.source === 'notification' && !id.startsWith('test-') ? id : undefined);
+    else if (effectiveRole === 'organiser') goOrganiser('announcements');
+    else if (effectiveRole === 'exhibitor') goExhibitor('announcements');
+    else if (effectiveRole === 'partner') goPartner('enquiries');
+  };
+
+  const handleNotificationClick = (item: BellNotification) => {
+    const id = String(item.id);
+    if (!id.startsWith('test-')) {
+      markNotificationsRead([id]);
+    }
+    resolveNotificationDestination(item);
+  };
 
   const needsLegalAcceptance = Boolean(
     profile &&
@@ -484,7 +690,7 @@ function KaptAppShell() {
   function sidebarContents(compact: boolean, mobile: boolean) {
     const exhibitorDesktopGroups = [
       ['', ['overview']], ['Prepare', ['tasks', 'budget', 'team', 'documents']],
-      ['Source services', ['exclusives', 'builders']], ['Run the event', ['connect', 'leads']],
+      ['Source services', ['exclusives', 'builders']], ['Run the event', ['connect', 'leads', 'announcements']],
       ['Report', ['reports']],
     ] as const;
     const desktopGroups: [string, string[]][] =
@@ -495,7 +701,7 @@ function KaptAppShell() {
         ['', ['overview']], ['Management', ['exhibitions', 'invitations', 'licences']],
         ['Engagement', ['analytics', 'branding', 'announcements']],
       ] : [
-        ['', ['overview']], ['Requests', ['enquiries', 'quotations', 'service_quotes']],
+        ['', ['overview']], ['Requests', ['enquiries', 'quotations', 'service_quotes', 'announcements']],
         ['Business', ['projects', 'commissions', 'profile']],
       ];
     const groups = effectiveRole === 'exhibitor' ? exhibitorDesktopGroups : desktopGroups;
@@ -520,12 +726,40 @@ function KaptAppShell() {
             const item = roleNavItems.find(entry => entry.id === id);
             if (!item) return null;
             const Icon = moduleIcons[id] ?? FileText;
+            const showUnreadBadge =
+              id === 'announcements' &&
+              (effectiveRole === 'exhibitor' || effectiveRole === 'partner') &&
+              unreadAnnouncementsCount > 0;
+            const badgeText = unreadAnnouncementsCount > 9 ? '9+' : String(unreadAnnouncementsCount);
             const control = <UiButton variant="plain" size="custom" key={id} aria-label={item.label}
               aria-current={item.active ? 'page' : undefined} onClick={() => { item.onClick(); drawer.current?.close(); }}
               className={`flex min-h-7 w-full shrink basis-11 items-center gap-2 rounded-full px-3 text-left text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${compact ? 'justify-center' : 'justify-start'} ${item.active ? 'relative isolate font-medium text-card' : 'text-foreground hover:bg-secondary'}`}>
-              <Icon size={20} aria-hidden />{!compact && item.label}
+              <span className="relative inline-flex shrink-0">
+                <Icon size={20} aria-hidden />
+                {compact && showUnreadBadge && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ef4444] px-1 text-xs font-bold leading-none text-white"
+                  >
+                    {badgeText}
+                  </span>
+                )}
+              </span>
+              {!compact && (
+                <>
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  {showUnreadBadge && (
+                    <span
+                      aria-label={`${unreadAnnouncementsCount} unread`}
+                      className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[#ef4444] px-1 text-xs font-bold leading-none text-white tabular-nums"
+                    >
+                      {badgeText}
+                    </span>
+                  )}
+                </>
+              )}
             </UiButton>;
-            return compact ? <Tooltip key={id}><TooltipTrigger asChild>{control}</TooltipTrigger><TooltipContent side="right">{item.label}</TooltipContent></Tooltip> : control;
+            return compact ? <Tooltip key={id}><TooltipTrigger asChild>{control}</TooltipTrigger><TooltipContent side="right">{showUnreadBadge ? `${item.label} (${unreadAnnouncementsCount} unread)` : item.label}</TooltipContent></Tooltip> : control;
           });
 
           return <React.Fragment key={label}>
@@ -642,14 +876,22 @@ function KaptAppShell() {
     return () => registerExportAuditHandler(null);
   }, [inRoleDashboard, effectiveRole, currentNavId, currentNavLabel, roleLabel, user]);
 
-  const workspaceSearch = inRoleDashboard && <WorkspaceSearch expanded={false} key={effectiveRole} items={roleNavItems}
-              help={() => openSupport()}/>;
+  const workspaceSearch = inRoleDashboard && (
+    <WorkspaceSearch
+      expanded={false}
+      key={effectiveRole}
+      storageKey={`${user?.uid || 'anon'}.${effectiveRole}`}
+      items={roleNavItems}
+      help={() => openSupport()}
+    />
+  );
   const accountMenu = user && <AccountMenu
     compact={!desktopView}
     dashboard={inRoleDashboard}
     onReviewTerms={needsLegalAcceptance ? () => setLegalPanelOpen(true) : undefined}
     name={user.displayName || user.email || 'KAPT user'}
     email={user.email ?? undefined}
+    photoUrl={user.photoURL ?? undefined}
     organisationName={profile?.organisationName}
     roleLabel={roleLabel}
     isSuperAdmin={isSuperAdmin}
@@ -751,6 +993,17 @@ function KaptAppShell() {
                 {!inRoleDashboard && isSuperAdmin && (
                   <div className="hidden md:flex"><RolePicker value={activePage === 'design-system' ? 'design-system' : demoRole} onChange={handleRoleSelectChange}/></div>
                 )}
+                <BellBadge
+                  variant="topbar"
+                  items={bellItems}
+                  autoRemoveMs={notificationAutoRemoveMs}
+                  showSimulate={demoMode}
+                  onToggleRead={toggleNotificationRead}
+                  onOpenItem={handleNotificationClick}
+                  onMarkAllRead={() => markNotificationsRead(bellItems.map((item) => String(item.id)))}
+                  onClearRead={dismissNotifications}
+                  onClearAll={dismissNotifications}
+                />
                 {accountMenu}
               </>
             )}
@@ -873,6 +1126,13 @@ function KaptAppShell() {
               setActivePage('discovery');
             }}
             refreshNonce={refreshNonce}
+            notificationTarget={notificationTarget}
+            syncedAnnouncements={syncedAnnouncements}
+            availableExhibitions={availableExhibitions}
+            unreadAnnouncementsCount={unreadAnnouncementsCount}
+            onMarkAnnouncementsRead={markAnnouncementsRead}
+            onToggleAnnouncementRead={toggleAnnouncementRead}
+            onMarkAllAnnouncementsRead={markAllAnnouncementsRead}
           />
         )}
 
@@ -881,6 +1141,7 @@ function KaptAppShell() {
             activeTab={adminTab}
             onTabChange={setAdminTab}
             refreshNonce={refreshNonce}
+            notificationTarget={notificationTarget}
           />
         )}
 
@@ -944,7 +1205,15 @@ function WorkspaceRoute() {
 export default function App() {
   React.useLayoutEffect(() => {
     const root = document.documentElement
-    Object.entries(variables(light)).forEach(([key, value]) => root.style.setProperty(key, String(value)))
+    try {
+      localStorage.removeItem('kapt.theme')
+    } catch {
+      /* ignore */
+    }
+    delete root.dataset.theme
+    Object.entries(variables(light)).forEach(([key, value]) =>
+      root.style.setProperty(key, String(value))
+    )
   }, [])
 
   return (

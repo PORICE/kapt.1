@@ -2122,7 +2122,7 @@ export function PublicCalendarPage({
             const fmt = formatMonthBadge(ex.startDate);
             return (
               <MovingRow as="SurfaceCard" key={ex.id}>
-                <SurfaceCard style={sharedCard(ex.id)}
+                <SurfaceCard animateEntrance={false} style={sharedCard(ex.id)}
                   padding="p-4"
                   className="flex flex-col justify-between hover:border-foreground/25 transition-colors"
                 >

@@ -9,6 +9,8 @@ import {Button, SurfaceCard, CardHeader, EmptyState, ErrorState, Skeleton} from 
 import {Input} from './ui/input'
 import {Textarea} from './ui/textarea'
 import {StaffShell,StaffNavigation} from './StaffShell'
+import {AnimatePresence, m as motion} from 'motion/react'
+import {useMotionPreference} from './motion/useMotionPreference'
 import {Bell, Inbox, ArrowLeft, Headphones, Plus, Send, Search, Clock, CheckCircle, Users, BookOpen, Calendar, Settings, ChartColumn, ShieldAlert, Menu, Lock, LayoutDashboard, MessagesSquare, TicketCheck, Timer, CircleAlert, MessageSquareText, ListChecks, Star, Workflow, Building2, ScrollText} from 'lucide-react'
 
 type Context={page:string;workspaceId?:string;eventId?:string;exhibitionName?:string}
@@ -204,6 +206,7 @@ function Reporting({rows,team}:{rows:Ticket[];team:Agent[]}){
  </div>
 }
 function Desk({context}:{context?:Context}){
+ const reducedMotion=useMotionPreference()
  const {user,signOutUser,signInWithGoogle,authReady}=useAuth()
  const customer=!!context
  const [feed,setFeed]=useState<Feed>()
@@ -291,7 +294,20 @@ function Desk({context}:{context?:Context}){
    {pages.map(page=>{
      const Icon=icons[page]||Inbox
      return <React.Fragment key={page}>{!customer&&['Team','Performance','Knowledge base','Settings'].includes(page)&&<div className="my-2 border-t border-border"/>}<Button size="sm" className={customer?'':'w-full justify-start'} variant={page===view?'default':customer?'outline':'ghost'} aria-current={page===view?'page':undefined} onClick={()=>go(page)}>
-       {!customer&&<Icon size={16}/>}{page}{page==='Notifications'&&feed.alerts.length>0?' ('+feed.alerts.length+')':''}
+       {!customer&&<Icon size={16}/>}{page}        <AnimatePresence>
+          {page==='Notifications'&&feed.alerts.length>0&&(
+            <motion.span
+              key={feed.alerts.length}
+              initial={reducedMotion?{opacity:1}:{scale:0.4,opacity:0}}
+              animate={reducedMotion?{opacity:1}:{scale:1,opacity:1}}
+              exit={reducedMotion?{opacity:0}:{scale:0.4,opacity:0}}
+              transition={reducedMotion?{duration:0}:{type:'spring',stiffness:680,damping:14,mass:0.65}}
+              className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ef4444] px-1 text-xs font-bold leading-none text-white tabular-nums"
+            >
+              {feed.alerts.length>9?'9+':feed.alerts.length}
+            </motion.span>
+          )}
+        </AnimatePresence>
      </Button></React.Fragment>
    })}
  </nav>

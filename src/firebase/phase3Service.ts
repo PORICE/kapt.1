@@ -3,6 +3,7 @@ import {
   doc,
   getDocs,
   limit,
+  onSnapshot,
   query,
   runTransaction,
   serverTimestamp,
@@ -11,7 +12,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from './config';
+import { auth, db, handleFirestoreError, OperationType } from './config';
 import {
   appendAuditLog,
   newAuditEntry,
@@ -588,6 +589,23 @@ export async function listStandBriefsForOwner(ownerUid: string): Promise<StandBr
   }
 }
 
+function phase3TimestampMs(value: unknown): number {
+  if (!value) return 0;
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  if (
+    typeof value === 'object' &&
+    'toMillis' in value &&
+    typeof (value as { toMillis?: unknown }).toMillis === 'function'
+  ) {
+    return (value as { toMillis: () => number }).toMillis();
+  }
+  return 0;
+}
+
 export async function listOpenStandBriefsForPartners(): Promise<StandBrief[]> {
   try {
     const q = query(
@@ -600,6 +618,94 @@ export async function listOpenStandBriefsForPartners(): Promise<StandBrief[]> {
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'standBriefs');
   }
+}
+
+export function subscribeOpenStandBriefsForPartners(params: {
+  onData: (rows: StandBrief[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser) {
+    params.onData([]);
+    return () => {};
+  }
+
+  const q = query(
+    collection(db, 'standBriefs'),
+    where('status', 'in', ['Open', 'Quoted']),
+    limit(40)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows = snap.docs
+        .map((d) => d.data() as StandBrief)
+        .sort(
+          (a, b) =>
+            (phase3TimestampMs(b.updatedAt) || phase3TimestampMs(b.createdAt)) -
+            (phase3TimestampMs(a.updatedAt) || phase3TimestampMs(a.createdAt))
+        );
+      params.onData(rows);
+    },
+    (error) => {
+      const errInfo = {
+        error: error instanceof Error ? error.message : String(error),
+        operationType: OperationType.LIST,
+        path: 'standBriefs',
+        authInfo: {
+          userId: auth.currentUser?.uid,
+          email: auth.currentUser?.email,
+          emailVerified: auth.currentUser?.emailVerified,
+        },
+      };
+      console.error('Stand briefs listener error:', JSON.stringify(errInfo));
+      params.onError?.(error);
+    }
+  );
+}
+
+export function subscribeStandBriefsForOwner(params: {
+  ownerUid: string;
+  onData: (rows: StandBrief[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser || !params.ownerUid) {
+    params.onData([]);
+    return () => {};
+  }
+
+  const q = query(
+    collection(db, 'standBriefs'),
+    where('ownerUid', '==', params.ownerUid),
+    limit(30)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows = snap.docs
+        .map((d) => d.data() as StandBrief)
+        .filter((b) => b.ownerUid === params.ownerUid)
+        .sort(
+          (a, b) =>
+            (phase3TimestampMs(b.updatedAt) || phase3TimestampMs(b.createdAt)) -
+            (phase3TimestampMs(a.updatedAt) || phase3TimestampMs(a.createdAt))
+        );
+      params.onData(rows);
+    },
+    (error) => {
+      const errInfo = {
+        error: error instanceof Error ? error.message : String(error),
+        operationType: OperationType.LIST,
+        path: 'standBriefs',
+        authInfo: {
+          userId: auth.currentUser?.uid,
+          email: auth.currentUser?.email,
+          emailVerified: auth.currentUser?.emailVerified,
+        },
+      };
+      console.error('Owner stand briefs listener error:', JSON.stringify(errInfo));
+      params.onError?.(error);
+    }
+  );
 }
 
 export async function createStandBrief(params: {
@@ -675,6 +781,51 @@ export async function listQuotationsForPartner(partnerUid: string): Promise<Quot
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'quotations');
   }
+}
+
+export function subscribeQuotationsForPartner(params: {
+  partnerUid: string;
+  onData: (rows: Quotation[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser || !params.partnerUid) {
+    params.onData([]);
+    return () => {};
+  }
+
+  const q = query(
+    collection(db, 'quotations'),
+    where('partnerUid', '==', params.partnerUid),
+    limit(50)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows = snap.docs
+        .map((d) => d.data() as Quotation)
+        .filter((record) => record.partnerUid === params.partnerUid)
+        .sort(
+          (a, b) =>
+            (phase3TimestampMs(b.updatedAt) || phase3TimestampMs(b.createdAt)) -
+            (phase3TimestampMs(a.updatedAt) || phase3TimestampMs(a.createdAt))
+        );
+      params.onData(rows);
+    },
+    (error) => {
+      const errInfo = {
+        error: error instanceof Error ? error.message : String(error),
+        operationType: OperationType.LIST,
+        path: 'quotations',
+        authInfo: {
+          userId: auth.currentUser?.uid,
+          email: auth.currentUser?.email,
+          emailVerified: auth.currentUser?.emailVerified,
+        },
+      };
+      console.error('Partner quotations listener error:', JSON.stringify(errInfo));
+      params.onError?.(error);
+    }
+  );
 }
 
 export async function submitOrReviseQuotation(params: {

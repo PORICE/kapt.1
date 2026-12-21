@@ -3,7 +3,6 @@ export const palette={
  primary:'#121212',inverse:'#FFFFFF',accent:'#2455EE',sunrise:'#292929',sunset:'#111111',
  success:'#30302F',positive:'#E8E8E5',danger:'#862E31',negative:'#F7EDED',warning:'#565650',inactive:'#636360'
 }
-
 export const brand = {black:'#000000',white:'#FFFFFF'}
 function surface(p:typeof palette) {
   return {

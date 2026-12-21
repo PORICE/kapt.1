@@ -6,6 +6,7 @@ import {
   getDocs,
   increment,
   limit,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
@@ -14,9 +15,17 @@ import {
   where,
   runTransaction,
   writeBatch,
+  type Unsubscribe,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from './config';
-import { appendAuditLog, Exhibition, newAuditEntry } from './kaptService';
+import { auth, db, handleFirestoreError, OperationType } from './config';
+import {
+  appendAuditLog,
+  Exhibition,
+  listAllExhibitionsForAdmin,
+  listOrganiserExhibitions,
+  listPublicExhibitions,
+  newAuditEntry,
+} from './kaptService';
 import { formatDate, formatMoney, formatPlural } from '../utils/format';
 
 export type SenderIdentity =
@@ -225,6 +234,103 @@ export async function listNotificationsForActor(actorUid: string): Promise<Notif
   }
 }
 
+function createdAtMillis(value: unknown): number {
+  if (!value) return 0;
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  if (typeof value === 'object' && 'toMillis' in value && typeof (value as { toMillis?: unknown }).toMillis === 'function') {
+    return (value as { toMillis: () => number }).toMillis();
+  }
+  return 0;
+}
+
+export function subscribeNotifications(params: {
+  isAdmin: boolean;
+  actorUid: string;
+  recipientEmail?: string | null;
+  onData: (rows: NotificationLog[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  const unsubs: Unsubscribe[] = [];
+  const buckets = new Map<string, NotificationLog[]>();
+
+  const emit = () => {
+    const byId = new Map<string, NotificationLog>();
+    for (const list of buckets.values()) {
+      for (const item of list) {
+        if (item?.id) byId.set(item.id, item);
+      }
+    }
+    const merged = Array.from(byId.values())
+      .sort((a, b) => createdAtMillis(b.createdAt) - createdAtMillis(a.createdAt))
+      .slice(0, 25);
+    params.onData(merged);
+  };
+
+  if (params.isAdmin) {
+    const q = query(collection(db, 'notifications'), orderBy('createdAt', 'desc'), limit(25));
+    unsubs.push(
+      onSnapshot(
+        q,
+        (snap) => {
+          buckets.set('admin', snap.docs.map((d) => d.data() as NotificationLog));
+          emit();
+        },
+        (error) => {
+          console.error('Notifications listener error:', error);
+          params.onError?.(error);
+        }
+      )
+    );
+  } else {
+    const actorQ = query(
+      collection(db, 'notifications'),
+      where('actorUid', '==', params.actorUid),
+      limit(25)
+    );
+    unsubs.push(
+      onSnapshot(
+        actorQ,
+        (snap) => {
+          buckets.set('actor', snap.docs.map((d) => d.data() as NotificationLog));
+          emit();
+        },
+        (error) => {
+          console.error('Actor notifications listener error:', error);
+          params.onError?.(error);
+        }
+      )
+    );
+    if (params.recipientEmail) {
+      const recipientQ = query(
+        collection(db, 'notifications'),
+        where('recipientEmail', '==', params.recipientEmail),
+        limit(25)
+      );
+      unsubs.push(
+        onSnapshot(
+          recipientQ,
+          (snap) => {
+            buckets.set('recipient', snap.docs.map((d) => d.data() as NotificationLog));
+            emit();
+          },
+          (error) => {
+            console.error('Recipient notifications listener error:', error);
+            params.onError?.(error);
+          }
+        )
+      );
+    }
+  }
+
+  return () => {
+    for (const unsub of unsubs) unsub();
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Organiser Branding & Announcements
 // ---------------------------------------------------------------------------
@@ -292,6 +398,136 @@ export async function listAnnouncementsForExhibition(exhibitionId: string): Prom
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'announcements');
   }
+}
+
+export function subscribeAnnouncements(params: {
+  exhibitionId?: string;
+  exhibitionIds?: string[];
+  isAdmin?: boolean;
+  actorUid?: string;
+  onData: (rows: Announcement[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser) {
+    params.onData([]);
+    return () => {};
+  }
+
+  let cancelled = false;
+  const unsubs: Unsubscribe[] = [];
+  const buckets = new Map<string, Announcement[]>();
+
+  const reportListenerError = (error: unknown) => {
+    const errInfo = {
+      error: error instanceof Error ? error.message : String(error),
+      operationType: OperationType.LIST,
+      path: 'announcements',
+      authInfo: {
+        userId: auth.currentUser?.uid,
+        email: auth.currentUser?.email,
+        emailVerified: auth.currentUser?.emailVerified,
+        isAnonymous: auth.currentUser?.isAnonymous,
+      },
+    };
+    console.error('Announcements listener error:', JSON.stringify(errInfo));
+    params.onError?.(error);
+  };
+
+  const emit = () => {
+    if (cancelled) return;
+    const byId = new Map<string, Announcement>();
+    for (const list of buckets.values()) {
+      for (const item of list) {
+        if (item?.id) byId.set(item.id, item);
+      }
+    }
+    const sorted = Array.from(byId.values())
+      .sort((a, b) => createdAtMillis(b.createdAt) - createdAtMillis(a.createdAt))
+      .slice(0, 50);
+    params.onData(sorted);
+  };
+
+  const attachExhibitionIds = (rawIds: string[]) => {
+    if (cancelled) return;
+    const uniqueIds = Array.from(
+      new Set(rawIds.map((id) => id.trim()).filter((id) => id.length > 0))
+    ).slice(0, 60);
+
+    if (uniqueIds.length === 0) {
+      params.onData([]);
+      return;
+    }
+
+    // Firestore `in` queries support up to 30 equality values and satisfy
+    // `resource.data.exhibitionId is string` statically in security rules.
+    for (let i = 0; i < uniqueIds.length; i += 30) {
+      const chunk = uniqueIds.slice(i, i + 30);
+      const bucketKey = `chunk-${i}`;
+      const q =
+        chunk.length === 1
+          ? query(
+              collection(db, 'announcements'),
+              where('exhibitionId', '==', chunk[0]),
+              limit(25)
+            )
+          : query(
+              collection(db, 'announcements'),
+              where('exhibitionId', 'in', chunk),
+              limit(25)
+            );
+
+      unsubs.push(
+        onSnapshot(
+          q,
+          (snap) => {
+            buckets.set(
+              bucketKey,
+              snap.docs.map((d) => d.data() as Announcement).filter((a) => Boolean(a?.id))
+            );
+            emit();
+          },
+          reportListenerError
+        )
+      );
+    }
+  };
+
+  const directId = params.exhibitionId?.trim();
+  if (directId) {
+    attachExhibitionIds([directId]);
+  } else if (params.exhibitionIds) {
+    attachExhibitionIds(params.exhibitionIds);
+  } else {
+    void (async () => {
+      try {
+        if (params.isAdmin) {
+          const all = await listAllExhibitionsForAdmin();
+          attachExhibitionIds(all.map((ex) => ex.id));
+        } else {
+          const results = await Promise.allSettled([
+            listPublicExhibitions(),
+            params.actorUid ? listOrganiserExhibitions(params.actorUid) : Promise.resolve([]),
+          ]);
+          const ids: string[] = [];
+          for (const result of results) {
+            if (result.status === 'fulfilled') {
+              for (const ex of result.value) {
+                if (ex?.id) ids.push(ex.id);
+              }
+            }
+          }
+          attachExhibitionIds(ids);
+        }
+      } catch (error) {
+        if (!cancelled) reportListenerError(error);
+      }
+    })();
+  }
+
+  return () => {
+    cancelled = true;
+    for (const unsub of unsubs) unsub();
+  };
 }
 
 // ---------------------------------------------------------------------------

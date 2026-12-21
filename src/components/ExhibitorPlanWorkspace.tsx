@@ -12,11 +12,13 @@ import {LoadFailure} from './LoadFailure'
 import {WorkspaceSkeleton} from './Skeletons'
 import { AnimatePresence, Reorder, useDragControls } from 'motion/react'
 import { MovingRow } from '@/components/motion/MovingRow'
+import { StaggerGroup, StaggerItem } from '@/components/motion/CardReveal'
 import { CountUp } from '@/components/motion/CountUp'
 import { useMotionPreference } from '@/components/motion/useMotionPreference'
 import { mergeOrder, readOrder, taskOrderKey, writeOrder } from '@/components/motion/reorderOrder'
 import { useReorderKeys } from '@/components/motion/useReorderKeys'
 import { Button as UiButton } from '@/components/ui/button'
+import { AvatarPresenceGroup, type Person } from '@/components/ui/avatar-presence-group'
 import { Progress } from '@/components/ui/progress'
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
@@ -46,12 +48,14 @@ import {
   Armchair,
   Hammer,
   CalendarClock,
+  CalendarDays,
   Contact2,
   BarChart3,
   Lock,
   ChevronDown,
   ChevronRight,
 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { ExhibitorWorkspace, PUBLIC_EXHIBITION_STATUSES } from '../firebase/kaptService';
 import {
   addWorkspaceDocument,
@@ -70,6 +74,7 @@ import {
   listWorkspaceTasks,
   listWorkspaceTeamMembers,
   toggleWorkspaceTask,
+  subscribeAnnouncements,
   updateDocumentApprovalStatus,
   updateWorkspacePlanningMeta,
   WorkspaceDocument,
@@ -86,7 +91,10 @@ import {
   RentalOrder,
   StandBrief,
   StandProject,
+  subscribeStandBriefsForOwner,
 } from '../firebase/phase3Service';
+import type { SyncedAnnouncement } from '../hooks/useSyncedNotifications';
+import { AnnouncementsInbox } from './AnnouncementsInbox';
 import { useAuth } from '../firebase/authContext';
 import {
   Button,
@@ -125,7 +133,8 @@ export type ExhibitorTab =
   | 'leads'
   | 'reports'
   | 'team'
-  | 'documents';
+  | 'documents'
+  | 'announcements';
 
 const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   'Exhibition space',
@@ -173,6 +182,13 @@ export function ExhibitorPlanWorkspace({
   onWorkspaceMutated,
   onOpenVisitorFlow,
   refreshNonce = 0,
+  notificationTarget = null,
+  syncedAnnouncements = [],
+  availableExhibitions = [],
+  unreadAnnouncementsCount = 0,
+  onMarkAnnouncementsRead,
+  onToggleAnnouncementRead,
+  onMarkAllAnnouncementsRead,
 }: {
   workspace: ExhibitorWorkspace;
   allWorkspaces: ExhibitorWorkspace[];
@@ -183,11 +199,19 @@ export function ExhibitorPlanWorkspace({
   onWorkspaceMutated: () => Promise<void>;
   onOpenVisitorFlow?: (exhibitionId: string, workspaceId: string) => void;
   refreshNonce?: number;
+  notificationTarget?: { nonce: number; exhibitionId?: string; announcementId?: string } | null;
+  syncedAnnouncements?: SyncedAnnouncement[];
+  availableExhibitions?: { id: string; name: string }[];
+  unreadAnnouncementsCount?: number;
+  onMarkAnnouncementsRead?: (ids: string[]) => void;
+  onToggleAnnouncementRead?: (id: string) => void;
+  onMarkAllAnnouncementsRead?: (ids?: string[]) => void;
 }) {
   const { user } = useAuth();
   const confirm = useConfirm();
   const [exhibition, setExhibition] = useState<ExhibitionBranding | null>(null);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [highlightedAnnouncementId, setHighlightedAnnouncementId] = useState<string | null>(null);
   const [tasks, setTasks] = useState<WorkspaceTask[]>([]);
   const [expenses, setExpenses] = useState<WorkspaceExpense[]>([]);
   const [team, setTeam] = useState<WorkspaceTeamMember[]>([]);
@@ -329,6 +353,35 @@ export function ExhibitorPlanWorkspace({
   useEffect(() => {
     loadAll();
   }, [workspace.id, refreshNonce]);
+
+  useEffect(() => {
+    if (!workspace.exhibitionId) return;
+    return subscribeAnnouncements({
+      exhibitionId: workspace.exhibitionId,
+      onData: setAnnouncements,
+    });
+  }, [workspace.exhibitionId]);
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    return subscribeStandBriefsForOwner({
+      ownerUid: user.uid,
+      onData: setStandBriefs,
+    });
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!notificationTarget?.announcementId || activeTab !== 'overview') return;
+    setHighlightedAnnouncementId(notificationTarget.announcementId);
+    const scrollTimer = window.setTimeout(() => {
+      document.getElementById('exhibitor-announcement-banner')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 120);
+    const clearTimer = window.setTimeout(() => setHighlightedAnnouncementId(null), 3500);
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [notificationTarget?.nonce, notificationTarget?.announcementId, activeTab]);
 
   const workspaceRentals = useMemo(
     () => rentalOrders.filter((o) => o.workspaceId === workspace.id && o.status !== 'Cancelled'),
@@ -722,12 +775,34 @@ export function ExhibitorPlanWorkspace({
     },
   ];
 
+  const workspacePresence: Person[] = useMemo(() => {
+    const userEmail = user?.email?.toLowerCase();
+    const mapped: Person[] = team.map((m) => ({
+      name: m.name,
+      role: m.roleTitle,
+      image: userEmail && m.email?.toLowerCase() === userEmail ? user?.photoURL || undefined : undefined,
+      status: m.status === 'active' ? 'online' : 'away',
+      statusLabel: m.status,
+    }));
+    const alreadyListed = Boolean(userEmail && team.some((m) => m.email?.toLowerCase() === userEmail));
+    if (user && !alreadyListed) {
+      mapped.unshift({
+        name: user.displayName || user.email || 'Workspace lead',
+        role: 'Workspace lead',
+        image: user.photoURL || undefined,
+        status: 'online',
+        statusLabel: 'online',
+      });
+    }
+    return mapped;
+  }, [team, user]);
+
   return (
     <div className="space-y-6">
       <DashboardHeader
         title={{overview: 'Overview', tasks: 'Checklist', budget: 'Budget', orders: 'Orders & deliveries', exclusives: 'Exclusives',
           builders: 'Stand builders', connect: 'Connect & QR', leads: 'Leads', reports: 'Reports & ROI',
-          team: 'Team', documents: 'Documents'}[activeTab]}
+          team: 'Team', documents: 'Documents', announcements: 'Announcements'}[activeTab]}
         purpose={pagePurpose.exhibitor[activeTab]}
         selection={[workspace.exhibitionName, 'Stand ' + (workspace.standNumber || 'TBD')].join(' · ')}
         context={[workspace.companyName, workspace.accessSource === 'organiser_invited' ? 'Organiser invited' : 'Direct access'].join(' · ')}
@@ -758,24 +833,58 @@ export function ExhibitorPlanWorkspace({
       )}
 
       {/* Organiser Announcements Banner */}
-      {announcements.length > 0 && activeTab === 'overview' && (
-        <SurfaceCard padding="p-4">
-          <div className="flex items-start gap-2">
-            <Megaphone className="w-4 h-4 text-warning mt-1 shrink-0" />
-            <div className="space-y-2">
-              <div className="text-sm font-semibold text-foreground">
-                Organiser update: {announcements[0].title}
+      {announcements.length > 0 && activeTab === 'overview' && (() => {
+        const focusedAnnouncement =
+          (highlightedAnnouncementId
+            ? announcements.find((a) => a.id === highlightedAnnouncementId)
+            : undefined) ?? announcements[0];
+        const isHighlighted = highlightedAnnouncementId === focusedAnnouncement.id;
+        return (
+          <div
+            id="exhibitor-announcement-banner"
+            className={isHighlighted ? 'rounded-2xl ring-2 ring-foreground/30' : undefined}
+          >
+            <SurfaceCard padding="p-4">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                <div className="flex items-start gap-2">
+                  <Megaphone className="w-4 h-4 text-warning mt-1 shrink-0" />
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-foreground">
+                        Organiser update: {focusedAnnouncement.title}
+                      </span>
+                      <Badge
+                        variant="secondary"
+                        className="h-auto max-w-full border-border bg-secondary/80 text-foreground"
+                      >
+                        <CalendarDays aria-hidden="true" />
+                        <span className="truncate">{workspace.exhibitionName}</span>
+                      </Badge>
+                    </div>
+                    <p className="text-sm text-muted-foreground">{focusedAnnouncement.body}</p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onTabChange('announcements')}
+                  className="shrink-0"
+                >
+                  {unreadAnnouncementsCount > 0
+                    ? `Open inbox (${formatNumber(unreadAnnouncementsCount)})`
+                    : 'View history'}
+                </Button>
               </div>
-              <p className="text-sm text-muted-foreground">{announcements[0].body}</p>
-            </div>
+            </SurfaceCard>
           </div>
-        </SurfaceCard>
-      )}
+        );
+      })()}
 
       {loadError ? <LoadFailure operation="exhibitor records" error={loadError} retry={loadAll} /> : loading ? (
         <WorkspaceSkeleton label="Loading exhibition dashboard…" />
       ) : activeTab === 'overview' ? (
-        <div className="space-y-6">
+        <StaggerGroup className="space-y-6">
           <div className="kapt-tiles kapt-metrics grid gap-4">
             <SurfaceCard className="kapt-featured" padding="p-4">
               <div className="flex items-center justify-between gap-2">
@@ -1026,12 +1135,12 @@ export function ExhibitorPlanWorkspace({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <div className="lg:col-span-7">
+            <StaggerItem className="lg:col-span-7">
               <AtmosphericInsightCard slides={insightSlides} />
-            </div>
+            </StaggerItem>
             <div className="lg:col-span-5" />
           </div>
-        </div>
+        </StaggerGroup>
       ) : activeTab === 'tasks' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <SurfaceCard className="lg:col-span-8 space-y-4">
@@ -1531,24 +1640,31 @@ export function ExhibitorPlanWorkspace({
                 }
               />
             ) : (
-              <div className="divide-y divide-secondary text-sm">
-                {team.map((m) => (
-                  <MovingRow as="div" key={m.id}>
-                    <div className="py-4 flex items-center justify-between gap-2">
-                      <div>
-                        <div className="font-medium text-foreground">{m.name}</div>
-                        <div className="text-sm text-muted-foreground">
-                          {m.roleTitle} · {m.email}
+              <>
+                <AvatarPresenceGroup
+                  className="mb-4 items-start"
+                  ringClassName="ring-card"
+                  people={workspacePresence}
+                />
+                <div className="divide-y divide-secondary text-sm">
+                  {team.map((m) => (
+                    <MovingRow as="div" key={m.id}>
+                      <div className="py-4 flex items-center justify-between gap-2">
+                        <div>
+                          <div className="font-medium text-foreground">{m.name}</div>
+                          <div className="text-sm text-muted-foreground">
+                            {m.roleTitle} · {m.email}
+                          </div>
                         </div>
+                        <SemanticStatus
+                          tone={m.status === 'active' ? 'success' : 'warning'}
+                          label={m.status}
+                        />
                       </div>
-                      <SemanticStatus
-                        tone={m.status === 'active' ? 'success' : 'warning'}
-                        label={m.status}
-                      />
-                    </div>
-                  </MovingRow>
-                ))}
-              </div>
+                    </MovingRow>
+                  ))}
+                </div>
+              </>
             )}
           </SurfaceCard>
         </div>
@@ -1611,6 +1727,22 @@ export function ExhibitorPlanWorkspace({
           leads={leads}
           appointments={appointments}
           documents={documents}
+        />
+      ) : activeTab === 'announcements' ? (
+        <AnnouncementsInbox
+          announcements={syncedAnnouncements}
+          availableExhibitions={[
+            ...availableExhibitions,
+            ...allWorkspaces.map((w) => ({ id: w.exhibitionId, name: w.exhibitionName })),
+          ]}
+          onMarkRead={(ids) => onMarkAnnouncementsRead?.(ids)}
+          onToggleRead={(id) => onToggleAnnouncementRead?.(id)}
+          onMarkAllRead={(ids) => onMarkAllAnnouncementsRead?.(ids)}
+          scopedExhibitionId={workspace.exhibitionId}
+          scopedExhibitionName={workspace.exhibitionName}
+          highlightedAnnouncementId={notificationTarget?.announcementId}
+          highlightNonce={notificationTarget?.nonce}
+          onSelectExhibitionInbox={() => onTabChange('announcements')}
         />
       ) : (
         <div className="space-y-6">

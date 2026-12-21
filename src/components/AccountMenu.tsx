@@ -1,5 +1,5 @@
 import { Button as UiButton } from '@/components/ui/button'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@/components/ui/dropdown-menu'
 import React from 'react';
 import {
@@ -18,6 +18,7 @@ interface AccountMenuProps {
   onReviewTerms?: () => void;
   name: string;
   email?: string;
+  photoUrl?: string;
   organisationName?: string;
   roleLabel: string;
   isSuperAdmin: boolean;
@@ -45,6 +46,7 @@ export function AccountMenu({
   compact, dashboard, onReviewTerms,
   name,
   email,
+  photoUrl,
   organisationName,
   roleLabel,
   isSuperAdmin,
@@ -67,7 +69,11 @@ export function AccountMenu({
       <DropdownMenuTrigger asChild>
         <UiButton variant="plain" size="custom" type="button" aria-label={`Account menu for ${name || email || 'your account'}`}
           className={`relative flex min-h-11 items-center gap-2 rounded-full border border-border bg-card hover:bg-secondary focus-visible:ring-2 ${compact ? "w-11 justify-center" : "pl-1 pr-2"}`}>
-          <Avatar className="size-8"><AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">{initials(name, email)}</AvatarFallback></Avatar>
+          <Avatar className="size-8">
+            {photoUrl && <AvatarImage src={photoUrl} alt="" referrerPolicy="no-referrer" />}
+            <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">{initials(name, email)}</AvatarFallback>
+            <AvatarBadge aria-hidden="true" className="ring-card" style={{ backgroundColor: '#22c55e' }} />
+          </Avatar>
           {onReviewTerms && <span aria-hidden className="absolute right-0 top-0 size-2.5 rounded-full bg-orange ring-2 ring-card" />}
           {!compact && <span className="hidden max-w-[120px] truncate text-xs font-medium sm:block">{name || email}</span>}
           {!compact && <ChevronDown aria-hidden size={16} />}
@@ -76,10 +82,17 @@ export function AccountMenu({
       <DropdownMenuContent aria-label="Account" align="end" sideOffset={8}
         className="max-h-[min(80dvh,var(--radix-dropdown-menu-content-available-height))] w-[min(92vw,288px)] overflow-y-auto rounded-2xl border border-border p-2 shadow-xl">
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="space-y-2 px-4 py-2 [overflow-wrap:anywhere]">
-            <p className="text-sm font-semibold text-foreground">{name || 'KAPT account'}</p>
-            {email && <p>{email}</p>}
-            <p>{roleLabel}{organisationName && ' · ' + organisationName}</p>
+          <DropdownMenuLabel className="flex items-center gap-3 px-4 py-2 [overflow-wrap:anywhere]">
+            <Avatar size="lg">
+              {photoUrl && <AvatarImage src={photoUrl} alt="" referrerPolicy="no-referrer" />}
+              <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">{initials(name, email)}</AvatarFallback>
+              <AvatarBadge aria-hidden="true" className="ring-card" style={{ backgroundColor: '#22c55e' }} />
+            </Avatar>
+            <div className="min-w-0 space-y-1">
+              <p className="text-sm font-semibold text-foreground">{name || 'KAPT account'}</p>
+              {email && <p className="text-xs font-normal text-muted-foreground">{email}</p>}
+              <p className="text-xs font-normal text-muted-foreground">{roleLabel}{organisationName && ' · ' + organisationName}</p>
+            </div>
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />

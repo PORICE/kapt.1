@@ -12,8 +12,19 @@ import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '@
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
 import { Command, CommandInput, CommandList, CommandItem, CommandEmpty } from '@/components/ui/command'
 import { FieldLabel } from '@/components/ui/field';
+import { m as motion } from 'motion/react';
+import { useMotionPreference } from '@/components/motion/useMotionPreference';
+import {
+  CARD_EASE,
+  cardEntranceVariants,
+  reducedCardVariants,
+  useInStaggerGroup,
+} from '@/components/motion/CardReveal';
+import { timing } from '@/components/motion/timing';
 import React from 'react';
 import { Check, AlertTriangle, ChevronDown, RefreshCw } from 'lucide-react';
+
+const MotionCard = motion.create(Card);
 
 export function KaptLogo({
   variant = 'default',
@@ -125,19 +136,51 @@ export function SurfaceCard({
   children,
   className = '',
   padding = 'kapt-pad',
+  animateEntrance = true,
 }: {
   children: React.ReactNode;
   className?: string;
   padding?: string;
   ref?: React.Ref<HTMLDivElement>;
   style?: React.CSSProperties;
+  animateEntrance?: boolean;
 }) {
+  const reduce = useMotionPreference();
+  const inStagger = useInStaggerGroup();
+  const classes = `kapt-card block gap-0 overflow-visible ring-0 bg-card rounded-2xl border-0 shadow-none ${padding} ${className}`;
+
+  if (!animateEntrance) {
+    return (
+      <Card ref={ref} style={style} className={classes}>
+        {children}
+      </Card>
+    );
+  }
+
+  if (inStagger) {
+    return (
+      <MotionCard
+        ref={ref}
+        style={style}
+        variants={reduce ? reducedCardVariants : cardEntranceVariants}
+        className={classes}
+      >
+        {children}
+      </MotionCard>
+    );
+  }
+
   return (
-    <Card ref={ref} style={style}
-      className={`kapt-card block gap-0 overflow-visible ring-0 bg-card rounded-2xl border-0 shadow-none ${padding} ${className}`}
+    <MotionCard
+      ref={ref}
+      style={style}
+      initial={reduce ? false : 'hidden'}
+      animate="visible"
+      variants={reduce ? reducedCardVariants : cardEntranceVariants}
+      className={classes}
     >
       {children}
-    </Card>
+    </MotionCard>
   );
 }
 
