@@ -1,3 +1,4 @@
+import { FilterToolbar } from '@/components/FilterToolbar'
 import {AmountInput} from '@/components/AmountInput'
 import {trackSync} from './pendingSync'
 import { ValidatedForm, FormField } from './ValidatedForm'
@@ -54,10 +55,12 @@ const SORT_OPTIONS = [
 export function ExhibitorLeadsPanel({
   workspace,
   leads,
+  initialTarget,
   onMutated,
 }: {
   workspace: ExhibitorWorkspace;
   leads: WorkspaceLead[];
+  initialTarget?: { id?: string; create?: boolean };
   onMutated: () => Promise<void>;
 }) {
   const { user } = useAuth();
@@ -68,8 +71,17 @@ export function ExhibitorLeadsPanel({
   const [ratingFilter, setRatingFilter] = useState<'All' | LeadRating>('All');
   const [sourceFilter, setSourceFilter] = useState<'All sources' | LeadSource>('All sources');
   const [sortBy, setSortBy] = useState<'Newest' | 'Hot' | 'Value' | 'Follow-up'>('Newest');
-  const [selectedLeadId, setSelectedLeadId] = useState<string | null>(leads[0]?.id ?? null);
+  const [selectedLeadId, setSelectedLeadId] = useState<string | null>(initialTarget?.id ?? null);
   const [showAddForm, setShowAddForm] = useState(false);
+  useEffect(() => {
+    if (!initialTarget) return;
+    const frame = requestAnimationFrame(() => {
+      const field = document.getElementById(initialTarget.create ? 'manual-lead-1' : 'lead-details');
+      field?.focus({ preventScroll: true });
+      field?.scrollIntoView({ block: initialTarget.create ? 'center' : 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [initialTarget]);
   const [showCsvForm, setShowCsvForm] = useState(false);
   const [bannerMsg, setBannerMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -137,7 +149,6 @@ export function ExhibitorLeadsPanel({
     () =>
       filteredLeads.find((l) => l.id === selectedLeadId) ??
       leads.find((l) => l.id === selectedLeadId) ??
-      filteredLeads[0] ??
       null,
     [filteredLeads, leads, selectedLeadId]
   );
@@ -219,6 +230,7 @@ export function ExhibitorLeadsPanel({
     setSearchQuery('');
     setRatingFilter('All');
     setSourceFilter('All sources');
+    setSortBy('Newest');
     leadSearch.current?.focus();
   }
 
@@ -459,20 +471,31 @@ export function ExhibitorLeadsPanel({
 
       {/* Filter & Export Toolbar */}
       <SurfaceCard padding="p-4" className="space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-full sm:w-auto">
-              <Search className="w-3.5 h-3.5 text-subtle absolute left-3 top-1/2 -translate-y-1/2" />
-              <Input
-                ref={leadSearch}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search contacts or companies..."
-                aria-label="Search leads"
-                className="h-9 pl-8 pr-4 w-full sm:w-64 rounded-lg border border-border bg-background text-sm"
-              />
+        <FilterToolbar dense label="Filters & tools"
+          active={[ratingFilter !== 'All' && ratingFilter, sourceFilter !== 'All sources' && sourceFilter, sortBy !== 'Newest' && sortLabel]}
+          reset={clearLeadFilters}
+          primary={
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-0 flex-1 basis-32">
+                <Search className="w-3.5 h-3.5 text-subtle absolute left-3 top-1/2 -translate-y-1/2" />
+                <Input
+                  ref={leadSearch}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search contacts or companies..."
+                  aria-label="Search leads"
+                  className="h-9 pl-8 pr-4 w-full rounded-lg border border-border bg-background text-sm"
+                />
+              </div>
+              {(leads.length > 0 || showAddForm) && (
+                <Button ref={addLeadButton} variant="primary" size="sm"
+                  data-create={showAddForm ? undefined : ""} aria-expanded={showAddForm} onClick={toggleAddLead}>
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  Add lead
+                </Button>
+              )}
             </div>
-
+          }>
             <SegmentedTabs
               value={ratingFilter}
               onChange={setRatingFilter}
@@ -508,9 +531,6 @@ export function ExhibitorLeadsPanel({
               }}
               options={SORT_OPTIONS.map((option) => option.label)}
             />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="secondary"
               size="sm"
@@ -531,15 +551,7 @@ export function ExhibitorLeadsPanel({
               <FileSpreadsheet className="w-3.5 h-3.5" />
               Import
             </Button>
-            {(leads.length > 0 || showAddForm) && (
-              <Button ref={addLeadButton} variant="primary" size="sm"
-                data-create={showAddForm ? undefined : ""} aria-expanded={showAddForm} onClick={toggleAddLead}>
-                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                Add lead
-              </Button>
-            )}
-          </div>
-        </div>
+        </FilterToolbar>
 
         {showAddForm && (
           <ValidatedForm data-reveal="" onSubmit={handleCreateManualLead}
@@ -761,7 +773,7 @@ export function ExhibitorLeadsPanel({
               description="Choose a lead from the filtered list to review consent and qualification."
             />
           ) : (
-            <form onSubmit={handleUpdateDetail} className="space-y-4">
+            <form id="lead-details" data-reveal="" tabIndex={-1} onSubmit={handleUpdateDetail} className="space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="font-display text-xl font-semibold text-foreground">
@@ -772,10 +784,20 @@ export function ExhibitorLeadsPanel({
                     {selectedLead.jobTitle ? ` · ${selectedLead.jobTitle}` : ''}
                   </div>
                 </div>
-                <SemanticStatus
-                  tone={selectedLead.consentGranted ? 'success' : 'warning'}
-                  label={selectedLead.consentGranted ? 'Consent recorded' : 'Consent pending'}
-                />
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <SemanticStatus
+                    tone={selectedLead.consentGranted ? 'success' : 'warning'}
+                    label={selectedLead.consentGranted ? 'Consent recorded' : 'Consent pending'}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelectedLeadId(null)}
+                  >
+                    Close
+                  </Button>
+                </div>
               </div>
 
               <div className="space-y-2">

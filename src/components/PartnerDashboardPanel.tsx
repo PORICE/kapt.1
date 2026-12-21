@@ -19,7 +19,7 @@ import { EmptyState } from '../design-system/components/Primitives';
 import { formatMoney, formatNumber, formatPercent, formatPlural } from '../utils/format';
 import { useExportSource } from '../utils/viewExport';
 import React, { useEffect, useState } from 'react';
-import { Hammer, Send, Save, Receipt, ArrowRight } from 'lucide-react';
+import { Hammer, Send, Save, Receipt, ArrowRight, Plus } from 'lucide-react';
 import { useAuth } from '../firebase/authContext';
 import {
   Commission,
@@ -111,6 +111,7 @@ export function PartnerDashboardPanel({
     'Turnkey exhibition design & engineering across major international convention centres.'
   );
   const [savedProfileMsg, setSavedProfileMsg] = useState(false);
+  const [showProfileForm, setShowProfileForm] = useState(false);
   const isServiceQuotesTab = activeTab === 'service_quotes';
 
   const [loadError,setLoadError] = useState('')
@@ -358,9 +359,9 @@ export function PartnerDashboardPanel({
           <SurfaceCard><TableSkeleton columns={activeTab === 'quotations' ? 5 : 4} label={activeTab === 'quotations' ? 'Loading quotations…' : 'Loading commissions…'} /></SurfaceCard>
         ) : <WorkspaceSkeleton label="Loading Stand Builder Partner dashboard…" />
       ) : activeTab === 'overview' ? (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <div className="lg:col-span-7">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div className="lg:col-span-7 space-y-4">
+            <div className="min-w-0">
               {peak ? (
                 <PulseActivityChart
                   title="Quotation activity · UTC"
@@ -370,7 +371,7 @@ export function PartnerDashboardPanel({
                   columns={weekdays}
                 />
               ) : (
-                <SurfaceCard className="h-full space-y-4">
+                <SurfaceCard className="space-y-2">
                   <h2 className="font-display font-semibold">Quotation activity</h2>
                   <p className="text-sm text-muted-foreground">{quotations.length
                     ? formatPlural(quotations.length,'quote')+' · '+revised+' revised. No submission dates recorded.'
@@ -379,32 +380,7 @@ export function PartnerDashboardPanel({
               )}
             </div>
 
-            <div className="lg:col-span-5 flex flex-col gap-4">
-              <PulseBreakdownCard
-                title="Partner revenue split (90 / 10)"
-                action={openCommissions > 0 && <Button size="sm" variant="link" onClick={()=>onTabChange('commissions')}>
-                  {openCommissions} unpaid
-                </Button>}
-                heroAmount={formatMoney(netBuilderRevenue)}
-                deltaLabel={`${formatMoney(totalContractValue)} total contracts`}
-                rows={[
-                  {
-                    label: 'Builder net proceeds (90%)',
-                    amountLabel: formatMoney(netBuilderRevenue),
-                    percent: totalContractValue ? (netBuilderRevenue / totalContractValue) * 100 : 0,
-                  },
-                  {
-                    label: 'KAPT commission (10%)',
-                    amountLabel: formatMoney(totalCommissionDue),
-                    percent: totalContractValue ? (totalCommissionDue / totalContractValue) * 100 : 0,
-                  },
-                ]}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <SurfaceCard className="lg:col-span-8">
+            <SurfaceCard>
               <CardHeader
                 title={'Stand briefs ('+formatNumber(briefs.length)+')'}
                 subtitle="Respond to exhibitor stand briefs with competitive pricing and delivery timelines."
@@ -454,7 +430,31 @@ export function PartnerDashboardPanel({
               )}
             </SurfaceCard>
 
-            <SurfaceCard className="kapt-featured lg:col-span-4 space-y-4">
+          </div>
+          <div className="lg:col-span-5 space-y-4">
+            <div className="min-w-0">
+              <PulseBreakdownCard
+                title="Partner revenue split (90 / 10)"
+                action={openCommissions > 0 && <Button size="sm" variant="link" onClick={()=>onTabChange('commissions')}>
+                  {openCommissions} unpaid
+                </Button>}
+                heroAmount={formatMoney(netBuilderRevenue)}
+                deltaLabel={`${formatMoney(totalContractValue)} total contracts`}
+                rows={[
+                  {
+                    label: 'Builder net proceeds (90%)',
+                    amountLabel: formatMoney(netBuilderRevenue),
+                    percent: totalContractValue ? (netBuilderRevenue / totalContractValue) * 100 : 0,
+                  },
+                  {
+                    label: 'KAPT commission (10%)',
+                    amountLabel: formatMoney(totalCommissionDue),
+                    percent: totalContractValue ? (totalCommissionDue / totalContractValue) * 100 : 0,
+                  },
+                ]}
+              />
+            </div>
+            <SurfaceCard className="kapt-featured space-y-4">
               <CardHeader title="Active builds" action={
                 <Button variant="secondary" size="sm" onClick={()=>onTabChange('projects')}>Projects <ArrowRight size={16}/></Button>
               }/>
@@ -851,8 +851,24 @@ export function PartnerDashboardPanel({
                 ? 'Verified directory listing · Exhibitors can view your locations, capabilities, and completed builds.'
                 : 'Profile updates save immediately; stand quoting and directory visibility activate once verified.'
             }
+            action={
+              !showProfileForm ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  data-create=""
+                  aria-expanded={false}
+                  onClick={() => setShowProfileForm(true)}
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  Edit profile
+                </Button>
+              ) : undefined
+            }
           />
-          <ValidatedForm onSubmit={handleSaveProfile} className="max-w-2xl grid grid-cols-1 gap-4">
+          {showProfileForm && (
+          <ValidatedForm data-reveal="" onSubmit={handleSaveProfile} className="max-w-2xl grid grid-cols-1 gap-4">
             <FormField label="Company name">
               <Input
                 id="p-comp"
@@ -890,7 +906,10 @@ export function PartnerDashboardPanel({
                 className="w-full p-4 rounded-lg border border-border bg-background text-sm"
               />
             </FormField>
-            <div className="flex items-center justify-end">
+            <div className="flex items-center justify-end gap-2">
+              <Button type="button" variant="secondary" size="sm" onClick={() => setShowProfileForm(false)}>
+                Cancel
+              </Button>
               <span className="text-sm text-success">
                 {savedProfileMsg ? 'Partner profile updated' : ''}
               </span>
@@ -899,6 +918,7 @@ export function PartnerDashboardPanel({
               </Button>
             </div>
           </ValidatedForm>
+          )}
         </SurfaceCard>
       )}
     </div>

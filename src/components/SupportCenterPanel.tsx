@@ -255,7 +255,7 @@ export function SupportCenterPanel({
       )}
 
       {view === 'new' && (
-        <form onSubmit={handleSubmit} noValidate className="space-y-2">
+        <form data-reveal="" onSubmit={handleSubmit} noValidate className="space-y-2">
           {ticketDraft.notice()}
           {attachments.length>0 && <p className="text-sm">Reattach files after a reload. Only text is saved.</p>}
           {submittedNotice && (

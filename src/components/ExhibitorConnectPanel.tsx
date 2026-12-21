@@ -1,6 +1,7 @@
+import { FilterToolbar } from '@/components/FilterToolbar'
+import { Switch } from '@/components/ui/switch'
 import { GlassActionButton } from '../../vendor/liquid-glass/glass-action-button'
 import { useGlass } from '@/design-system/Glass'
-import { Switch as GlassSwitch } from '../../vendor/liquid-glass/controls/Switch'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { FormField, ValidatedForm } from '@/components/ValidatedForm';
 import {Confirmation} from './motion/feedback'
@@ -50,6 +51,7 @@ import { useAuth } from '../firebase/authContext';
 import {
   Button,
   CardHeader,
+  EmptyState,
   SegmentedTabs,
   SemanticStatus,
   SurfaceCard,
@@ -559,6 +561,8 @@ export function ExhibitorConnectPanel({
               <Button
                 variant="secondary"
                 size="sm"
+                data-create={showSettingsForm ? undefined : ''}
+                aria-expanded={showSettingsForm}
                 onClick={() => setShowSettingsForm((v) => !v)}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -580,24 +584,14 @@ export function ExhibitorConnectPanel({
             {showSettingsForm && (
               <ValidatedForm data-reveal="" onSubmit={handleSaveSettings} className="pt-4 border-t border-secondary space-y-4">
                 <div className="grid grid-cols-1 gap-2">
-                  {glass ? <GlassSwitch label="Public booking active" checked={bookingEnabled} onChange={setBookingEnabled} knobBounce={0} lensScale={1.05} /> : <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={bookingEnabled}
-                      onChange={(e) => setBookingEnabled(e.target.checked)}
-                      className="rounded border-border"
-                    />
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
+                    <Switch checked={bookingEnabled} onCheckedChange={setBookingEnabled} />
                     Public booking active
-                  </label>}
-                  {glass ? <GlassSwitch label="Stand QR check-in active" checked={qrEnabled} onChange={setQrEnabled} knobBounce={0} lensScale={1.05} /> : <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={qrEnabled}
-                      onChange={(e) => setQrEnabled(e.target.checked)}
-                      className="rounded border-border"
-                    />
+                  </label>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
+                    <Switch checked={qrEnabled} onCheckedChange={setQrEnabled} />
                     Stand QR check-in active
-                  </label>}
+                  </label>
                 </div>
 
                 <div className="grid grid-cols-1 gap-2">
@@ -768,7 +762,21 @@ export function ExhibitorConnectPanel({
             <CardHeader
               title="Appointment calendar"
               subtitle="Track visitor check-ins, download .ics invites, reschedule slots, and record notes."
-              action={
+              action={<span className="text-sm text-muted-foreground">{filteredAppointments.length} shown</span>}
+            />
+
+            <FilterToolbar
+              active={[dateFilter !== 'All dates' && dateFilter, timeView !== 'All' && timeView, statusFilter !== 'All' && statusFilter]}
+              reset={() => { setDateFilter('All dates'); setTimeView('All'); setStatusFilter('All') }}
+              primary={
+                <Input
+                  aria-label="Search appointments"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search visitor, company, email, rep, or pass code"
+                  className="h-9 w-full px-4 rounded-lg border border-border bg-background text-sm"
+                />
+              }>
                 <select
                   aria-label="Filter appointments by date"
                   value={dateFilter}
@@ -782,18 +790,6 @@ export function ExhibitorConnectPanel({
                     </option>
                   ))}
                 </select>
-              }
-            />
-
-            <div className="flex flex-col gap-2">
-              <Input
-                aria-label="Search appointments"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search visitor, company, email, rep, or pass code"
-                className="h-9 w-full px-4 rounded-lg border border-border bg-background text-sm"
-              />
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="overflow-x-auto pb-1">
                   <SegmentedTabs
                     value={timeView}
@@ -806,10 +802,6 @@ export function ExhibitorConnectPanel({
                     ]}
                   />
                 </div>
-                <div className="text-sm text-subtle tabular-nums shrink-0">
-                  {filteredAppointments.length} shown
-                </div>
-              </div>
               <div className="overflow-x-auto pb-1">
                 <SegmentedTabs
                   value={statusFilter}
@@ -823,18 +815,14 @@ export function ExhibitorConnectPanel({
                   ]}
                 />
               </div>
-            </div>
+            </FilterToolbar>
 
             {filteredAppointments.length === 0 ? (
-              <div className="py-6 text-center space-y-2">
-                <Calendar className="w-6 h-6 text-subtle mx-auto" />
-                <div className="text-sm font-medium text-foreground">
-                  No appointments in this view
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  Share your booking link or use Add meeting to schedule a stand appointment.
-                </p>
-              </div>
+              <EmptyState
+                icon={<Calendar aria-hidden="true" />}
+                title="No appointments in this view"
+                description="Share your booking link or use Add meeting to schedule a stand appointment."
+              />
             ) : (
               <div className="space-y-4">
                 {groupedAppointments.map((group) => (

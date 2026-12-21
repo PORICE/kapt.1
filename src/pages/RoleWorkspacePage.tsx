@@ -522,7 +522,7 @@ export function RoleWorkspacePage({
               </Button>
             }
           />
-          <form onSubmit={handleCreateEvent} className="max-w-2xl space-y-4" noValidate>
+          <form data-reveal="" onSubmit={handleCreateEvent} className="max-w-2xl space-y-4" noValidate>
             <FormErrorSummary errors={Object.fromEntries(
               createFormFields.filter(({key}) => createErrors[key])
                 .map(({key, id, label}) => [id, { label, message: createErrors[key] }])
@@ -714,7 +714,7 @@ export function RoleWorkspacePage({
               No published exhibitions are listed yet. Ask an organiser to publish an event.
             </div>
           ) : (
-            <form onSubmit={handleJoinExhibition} className="space-y-2" noValidate>
+            <form data-reveal="" onSubmit={handleJoinExhibition} className="space-y-2" noValidate>
               {Object.keys(joinErrors).length > 0 && (
                 <div role="alert" className="p-4 rounded-lg bg-danger-soft border border-danger-soft text-sm text-danger">
                   {joinErrors.exhibition ?? joinErrors.standNumber ?? 'Please correct the highlighted fields.'}
@@ -788,7 +788,7 @@ export function RoleWorkspacePage({
               </p>
             </div>
             <div className="flex justify-center">
-              <Button variant="primary" onClick={() => setShowJoinPanel(true)}>
+              <Button variant="primary" data-create="" aria-expanded={showJoinPanel} onClick={() => setShowJoinPanel(true)}>
                 <Plus className="w-4 h-4" />
                 Join an exhibition
               </Button>

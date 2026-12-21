@@ -737,7 +737,7 @@ export function SuperAdminPage({
                 </SurfaceCard>
               </div>
 
-              <div className="grid flex-1 grid-rows-[auto_1fr] gap-2">
+              <div className={periodTotal ? "grid flex-1 grid-rows-[auto_1fr] gap-2" : "flex flex-wrap items-center gap-2"}>
                 <label className="flex flex-wrap gap-2 items-center text-sm">Commercial volume · UTC
                   <select className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer" value={months} onChange={e=>setMonths(Number(e.target.value))}>
                     {[3,6,12].map(n=><option key={n} value={n}>Last {n} months</option>)}
@@ -748,7 +748,7 @@ export function SuperAdminPage({
                   highlightValue={formatMoney(periodTotal)}
                   points={steppedTrendPoints}
                   formatValue={formatMoney}
-                /> : <p className="py-4 text-sm">No dated commercial activity in this period.</p>}
+                /> : <p className="text-sm text-muted-foreground">No dated commercial activity in this period.</p>}
 
               </div>
             </div>
@@ -1696,7 +1696,9 @@ export function SuperAdminPage({
               <Button
                 variant="primary"
                 size="sm"
-                data-create="" onClick={() => setShowAddSkuForm(true)}
+                data-create={showAddSkuForm ? undefined : ''}
+                aria-expanded={showAddSkuForm}
+                onClick={() => setShowAddSkuForm(true)}
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add SKU
@@ -1839,7 +1841,7 @@ export function SuperAdminPage({
           ) : (
             <SurfaceCard className="space-y-4">
               {showAddSkuForm && (
-                <ValidatedForm onSubmit={handleAddSku} className="rounded-lg border border-border bg-background p-4 space-y-4">
+                <ValidatedForm data-reveal="" onSubmit={handleAddSku} className="rounded-lg border border-border bg-background p-4 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div className="text-sm font-semibold text-foreground">Add equipment SKU</div>
                     <Button

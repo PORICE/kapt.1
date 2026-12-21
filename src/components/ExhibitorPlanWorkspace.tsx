@@ -206,6 +206,9 @@ export function ExhibitorPlanWorkspace({
     labelOf: (id) => tasks.find((t) => t.id === id)?.title ?? id,
   });
 
+  const [showAddTaskForm, setShowAddTaskForm] = useState(false);
+  const [showAddExpenseForm, setShowAddExpenseForm] = useState(false);
+
   // Task creation state
   useSearchSource(()=>[
     {label:'Join exhibition',run:onOpenJoinExhibition},
@@ -1023,10 +1026,29 @@ export function ExhibitorPlanWorkspace({
                 <span className="font-semibold text-foreground">{formatPlural(openTasks.length, 'outstanding task')}</span>
                 {completedTasksCount > 0 && ` · ${formatNumber(completedTasksCount)} completed`}
               </div>
+              {!lifecycleWindow.isReadOnly && (
+                <Button
+                  type="button"
+                  variant={showAddTaskForm ? 'secondary' : 'primary'}
+                  size="sm"
+                  data-create={showAddTaskForm ? undefined : ''}
+                  aria-expanded={showAddTaskForm}
+                  disabled={taskLocked && !showAddTaskForm}
+                  onClick={() => setShowAddTaskForm((v) => !v)}
+                >
+                  {showAddTaskForm ? 'Close' : (
+                    <>
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      Add task
+                    </>
+                  )}
+                </Button>
+              )}
             </div>
 
             {pendingTask && <p role="status" className="text-sm text-muted-foreground">Saving checklist changes…</p>}
-            <ValidatedForm onSubmit={handleCreateTask} className="grid grid-cols-1 max-w-2xl gap-4">
+            {showAddTaskForm && (
+            <ValidatedForm data-reveal="" onSubmit={handleCreateTask} className="grid grid-cols-1 max-w-2xl gap-4">
               <FormField label="Task title" hint="Use 2 to 160 characters.">
                 <Input id="task-name" maxLength={160} disabled={taskLocked}
                 required
@@ -1060,6 +1082,7 @@ export function ExhibitorPlanWorkspace({
                 Add
               </Button>
             </ValidatedForm>
+            )}
 
             <AnimatePresence initial={false}>{tasks.length === 0 ? (
               <EmptyState
@@ -1197,6 +1220,7 @@ export function ExhibitorPlanWorkspace({
                 <Button
                   variant="ghost"
                   size="sm"
+                  data-create={showBudgetLimitEditor ? undefined : ''}
                   aria-expanded={showBudgetLimitEditor}
                   onClick={() => {setBudgetDraft(String(plannedBudget));setShowBudgetLimitEditor(v=>!v)}}
                 >
@@ -1249,7 +1273,7 @@ export function ExhibitorPlanWorkspace({
                     </span>
                   </div>
                   {showBudgetLimitEditor && (
-                    <ValidatedForm className="grid gap-4 pt-2" onSubmit={async event=>{
+                    <ValidatedForm data-reveal="" className="grid gap-4 pt-2" onSubmit={async event=>{
                       event.preventDefault()
                       if(lifecycleWindow.isReadOnly) return
                       const next=Number(budgetDraft)
@@ -1281,9 +1305,30 @@ export function ExhibitorPlanWorkspace({
             <CardHeader
               title="Expenses"
               subtitle="Log external space fees, travel, and contractor commitments."
+              action={
+                !lifecycleWindow.isReadOnly && (
+                  <Button
+                    type="button"
+                    variant={showAddExpenseForm ? 'secondary' : 'primary'}
+                    size="sm"
+                    data-create={showAddExpenseForm ? undefined : ''}
+                    aria-expanded={showAddExpenseForm}
+                    disabled={expenseBusy && !showAddExpenseForm}
+                    onClick={() => setShowAddExpenseForm((v) => !v)}
+                  >
+                    {showAddExpenseForm ? 'Close' : (
+                      <>
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        Add expense
+                      </>
+                    )}
+                  </Button>
+                )
+              }
             />
 
-            <ValidatedForm onSubmit={handleCreateExpense} className="grid grid-cols-1 max-w-2xl gap-4">
+            {showAddExpenseForm && (
+            <ValidatedForm data-reveal="" onSubmit={handleCreateExpense} className="grid grid-cols-1 max-w-2xl gap-4">
               <FormField label="Expense description">
                 <Input id="expense-title" data-create=""
                 required
@@ -1327,6 +1372,7 @@ export function ExhibitorPlanWorkspace({
                 Add expense
               </Button>
             </ValidatedForm>
+            )}
 
             <AnimatePresence initial={false}>{expenses.length === 0 ? (
               <EmptyState

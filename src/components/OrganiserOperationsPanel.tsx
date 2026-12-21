@@ -1,3 +1,4 @@
+import { FilterToolbar } from '@/components/FilterToolbar'
 import { ValidatedForm, FormField } from './ValidatedForm'
 import { DashboardHeader, pagePurpose } from '@/design-system/components/DashboardHeader'
 import {defaultExhibitionColor} from '../design-system/tokens'
@@ -156,7 +157,7 @@ export function OrganiserOperationsPanel({
   // CSV bulk import state
   const [csvText, setCsvText] = useState('');
   const [sending,setSending] = useState(false)
-  const [invitePanelOverride, setInvitePanelOverride] = useState<boolean | null>(null);
+  const [invitePanelOverride, setInvitePanelOverride] = useState<boolean | null>(false);
   const [inviteMode, setInviteMode] = useState<'single' | 'csv'>('single');
   const showCsvBox = inviteMode === 'csv';
 
@@ -187,6 +188,7 @@ export function OrganiserOperationsPanel({
   const [brandColor, setBrandColor] = brandDraft.field('brandColor');
   const [welcomeMsg, setWelcomeMsg] = brandDraft.field('welcomeMsg');
   const [tagline, setTagline] = brandDraft.field('tagline');
+  const [showBrandingForm, setShowBrandingForm] = useState(false);
 
   // Announcement state
   const announcementDraft = useDraft('announcement.'+user?.uid+'.'+currentId, {annTitle:'',annBody:''})
@@ -332,19 +334,17 @@ export function OrganiserOperationsPanel({
   if (loadError) return <LoadFailure operation="organiser records" error={loadError} retry={loadOperations} />
   if (exhibitions.length === 0) {
     return (
-      <SurfaceCard className="py-6 text-center space-y-2">
-        <h2 className="font-display text-xl font-semibold text-foreground">
-          No exhibitions under this organiser workspace yet
-        </h2>
-        <p className="text-sm text-muted-foreground max-w-md mx-auto">
-          Create your first exhibition to see the invitations, licences and announcements workspace.
-        </p>
-        <div className="flex justify-center">
-          <Button variant="primary" size="sm" data-magnetic="" data-create="" onClick={onNewExhibition}>
-            <Plus className="w-4 h-4" />
-            New exhibition
-          </Button>
-        </div>
+      <SurfaceCard>
+        <EmptyState
+          title="No exhibitions under this organiser workspace yet"
+          description="Create your first exhibition to see the invitations, licences and announcements workspace."
+          action={
+            <Button variant="primary" size="sm" data-magnetic="" data-create="" onClick={onNewExhibition}>
+              <Plus className="w-4 h-4" />
+              New exhibition
+            </Button>
+          }
+        />
       </SurfaceCard>
     );
   }
@@ -495,7 +495,7 @@ export function OrganiserOperationsPanel({
     }
   };
 
-  const showInvitePanel = invitePanelOverride ?? (!loading && invitations.length === 0);
+  const showInvitePanel = invitePanelOverride ?? false;
   const tabHeading =
     activeTab === 'overview'
       ? 'Overview'
@@ -518,20 +518,20 @@ export function OrganiserOperationsPanel({
           <Button variant="primary" size="sm" data-create="" onClick={onNewExhibition}><Plus />New exhibition</Button>
         )}
         {activeTab === 'invitations' && invitations.length > 0 && (
-          <Button variant={showInvitePanel ? 'secondary' : 'primary'} data-create="" size="sm" aria-expanded={showInvitePanel}
+          <Button variant={showInvitePanel ? 'secondary' : 'primary'} data-create={showInvitePanel ? undefined : ''} size="sm" aria-expanded={showInvitePanel}
             onClick={() => setInvitePanelOverride(!showInvitePanel)}>
             <Plus data-open={showInvitePanel} className="kapt-plus" />
             {showInvitePanel ? 'Close invite form' : 'Invite exhibitor'}
           </Button>
         )}
         {activeTab === 'licences' && (
-          <Button variant={showBatchForm ? 'secondary' : 'primary'} data-create="" size="sm" aria-expanded={showBatchForm}
+          <Button variant={showBatchForm ? 'secondary' : 'primary'} data-create={showBatchForm ? undefined : ''} size="sm" aria-expanded={showBatchForm}
             onClick={() => setShowBatchForm(v => !v)}>
             <CreditCard />{showBatchForm ? 'Close order' : 'Order licence batch'}
           </Button>
         )}
         {activeTab === 'announcements' && (
-          <Button variant={showAnnouncementForm ? 'secondary' : 'primary'} data-create="" size="sm" aria-expanded={showAnnouncementForm}
+          <Button variant={showAnnouncementForm ? 'secondary' : 'primary'} data-create={showAnnouncementForm ? undefined : ''} size="sm" aria-expanded={showAnnouncementForm}
             onClick={() => setShowAnnouncementForm(v => !v)}>
             <Plus data-open={showAnnouncementForm} className="kapt-plus" />
             {showAnnouncementForm ? 'Close' : 'New announcement'}
@@ -702,7 +702,7 @@ export function OrganiserOperationsPanel({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <div className="lg:col-span-6">
+            <div className={invitations.length ? "lg:col-span-6" : "lg:col-span-12"}>
               {activations.some(point=>point.value>0) ? (
                 <PulsePeriodChart
                   title="Workspace activations · 6 months"
@@ -710,22 +710,24 @@ export function OrganiserOperationsPanel({
                   points={activations}
                 />
               ) : (
-                <SurfaceCard className="h-full">
+                <SurfaceCard>
                   <h3 className="font-display font-semibold">Workspace activations · 6 months</h3>
                   <p className="mt-4 text-sm text-muted-foreground">No dated activations in this period.</p>
                 </SurfaceCard>
               )}
             </div>
 
-            <div className="lg:col-span-6">
-              <PulseActivityChart
-                title="Exhibitor invitations"
-                heroValue={`${formatNumber(invitations.length)}`}
-                comparisonText={`${formatNumber(acceptedInvites)} accepted · ${formatNumber(invitations.filter((i) => i.status === 'sent').length)} pending`}
-                peakLabel="By creation day · UTC"
-                columns={days}
-              />
-            </div>
+            {invitations.length > 0 && (
+              <div className="lg:col-span-6">
+                <PulseActivityChart
+                  title="Exhibitor invitations"
+                  heroValue={`${formatNumber(invitations.length)}`}
+                  comparisonText={`${formatNumber(acceptedInvites)} accepted · ${formatNumber(invitations.filter((i) => i.status === 'sent').length)} pending`}
+                  peakLabel="By creation day · UTC"
+                  columns={days}
+                />
+              </div>
+            )}
 
           </div>
 
@@ -755,9 +757,9 @@ export function OrganiserOperationsPanel({
               }
             />
             {invitations.length === 0 ? (
-              <div className="space-y-2 rounded-xl bg-secondary p-4 text-base leading-6 text-foreground">
+              <div className="py-2 text-base leading-6 text-foreground">
                 <p className="font-semibold">No invitations recorded.</p>
-                <p>Open <span className="font-medium">Invitations</span> to add your first exhibitor.</p>
+                <p className="mt-1">Open <span className="font-medium">Invitations</span> to add your first exhibitor.</p>
               </div>
             ) : (
               <div className="divide-y divide-secondary text-sm">
@@ -784,54 +786,43 @@ export function OrganiserOperationsPanel({
       {/* TAB: Managed Exhibitions */}
       {activeTab === 'exhibitions' && (
         <SurfaceCard>
-          <p className="text-sm text-muted-foreground mb-4">
-            Track verification status, capacity, and dates across your portfolio.
-          </p>
+          <div className="mb-4">
+            <FilterToolbar
+              primary={<p className="text-sm text-muted-foreground">{formatPlural(exhibitions.length, 'exhibition')}</p>}
+              active={[exhibitionStatusFilter !== 'All' && exhibitionStatusFilter, exhibitionLocationFilter !== 'All' && exhibitionLocationFilter]}
+              reset={() => { setExhibitionStatusFilter('All'); setExhibitionLocationFilter('All') }}>
+              <div className="flex min-w-0 items-center gap-2">
+                <label htmlFor="org-ex-status" className="text-sm font-medium text-muted-foreground">Status:</label>
+                <select
+                  id="org-ex-status"
+                  value={exhibitionStatusFilter}
+                  onChange={(e) => setExhibitionStatusFilter(e.target.value)}
+                  className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+                >
+                  <option value="All">All statuses</option>
+                  <option value="Preparing">Preparing</option>
+                  <option value="Live">Live / Active</option>
+                  <option value="Reporting">Reporting</option>
+                  <option value="Verified">Partnership Verified</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+              </div>
 
-          <div className="flex flex-wrap items-center gap-4 mb-6 p-4 rounded-xl bg-secondary border border-border">
-            <div className="flex items-center gap-2">
-              <label htmlFor="org-ex-status" className="text-sm font-medium text-muted-foreground">Status:</label>
-              <select
-                id="org-ex-status"
-                value={exhibitionStatusFilter}
-                onChange={(e) => setExhibitionStatusFilter(e.target.value)}
-                className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
-              >
-                <option value="All">All statuses</option>
-                <option value="Preparing">Preparing</option>
-                <option value="Live">Live / Active</option>
-                <option value="Reporting">Reporting</option>
-                <option value="Verified">Partnership Verified</option>
-                <option value="Cancelled">Cancelled</option>
-              </select>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <label htmlFor="org-ex-loc" className="text-sm font-medium text-muted-foreground">Location:</label>
-              <select
-                id="org-ex-loc"
-                value={exhibitionLocationFilter}
-                onChange={(e) => setExhibitionLocationFilter(e.target.value)}
-                className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
-              >
-                <option value="All">All locations</option>
-                {availableLocations.map(loc => (
-                  <option key={loc} value={loc}>{loc}</option>
-                ))}
-              </select>
-            </div>
-
-            {(exhibitionStatusFilter !== 'All' || exhibitionLocationFilter !== 'All') && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => { setExhibitionStatusFilter('All'); setExhibitionLocationFilter('All'); }}
-                className="ml-auto"
-              >
-                Clear filters
-              </Button>
-            )}
+              <div className="flex min-w-0 items-center gap-2">
+                <label htmlFor="org-ex-loc" className="text-sm font-medium text-muted-foreground">Location:</label>
+                <select
+                  id="org-ex-loc"
+                  value={exhibitionLocationFilter}
+                  onChange={(e) => setExhibitionLocationFilter(e.target.value)}
+                  className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+                >
+                  <option value="All">All locations</option>
+                  {availableLocations.map(loc => (
+                    <option key={loc} value={loc}>{loc}</option>
+                  ))}
+                </select>
+              </div>
+            </FilterToolbar>
           </div>
 
           <div className="divide-y divide-border/60">
@@ -944,7 +935,7 @@ export function OrganiserOperationsPanel({
                 </p>
 
                 {showCsvBox ? (
-                  <div className="space-y-4">
+                  <div className="space-y-4" data-reveal="">
                     <input
                       type="file"
                       accept=".csv,text/csv"
@@ -991,7 +982,7 @@ export function OrganiserOperationsPanel({
                     </div>
                   </div>
                 ) : (
-                  <ValidatedForm onSubmit={handleSendSingleInvite} className="max-w-2xl space-y-4">
+                  <ValidatedForm data-reveal="" onSubmit={handleSendSingleInvite} className="max-w-2xl space-y-4">
                     {inviteDraft.notice()}
                     <div className="grid grid-cols-1 gap-4">
                       <FormField label="Exhibiting company">
@@ -1128,7 +1119,7 @@ export function OrganiserOperationsPanel({
                   </Button>
                 }
               />
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start" data-reveal="">
                 <div className="space-y-4">
                   <div>
                     <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="batch-qty">
@@ -1189,7 +1180,7 @@ export function OrganiserOperationsPanel({
               <EmptyState
                 icon={<CreditCard className="w-6 h-6" aria-hidden="true" />}
                 title="No licence batches yet"
-                description="No licence batches purchased yet. Select Order licence batch to issue an invoice."
+                description="Select Order licence batch to issue an invoice."
               />
             ) : (
               <RecordList preset={{label:"Overdue invoices",status:"Overdue"}} label="licence batches" rows={batchHistory} name={r=>r.invoiceNumber} status={r=>r.paymentStatus}>
@@ -1252,8 +1243,18 @@ export function OrganiserOperationsPanel({
             <CardHeader
               title="Exhibition workspace branding"
               subtitle="Customise portal accent colour, subtitle, and venue time zone across exhibitor workspaces."
+              action={
+                !showBrandingForm ? (
+                  <Button type="button" variant="primary" size="sm" data-create=""
+                    onClick={() => setShowBrandingForm(true)}>
+                    <Palette className="w-3.5 h-3.5" aria-hidden="true" />
+                    Edit branding
+                  </Button>
+                ) : undefined
+              }
             />
-            <form onSubmit={handleSaveBranding} className="space-y-4">
+            {showBrandingForm && (
+            <form data-reveal="" onSubmit={handleSaveBranding} className="space-y-4">
               {brandDraft.notice()}
               <div>
                 <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="br-zone">
@@ -1308,11 +1309,17 @@ export function OrganiserOperationsPanel({
                   className="w-full p-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                 />
               </div>
-              <Button type="submit" variant="primary">
-                <Palette className="w-4 h-4" />
-                Save branding
-              </Button>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="secondary" onClick={() => setShowBrandingForm(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary">
+                  <Palette className="w-4 h-4" />
+                  Save branding
+                </Button>
+              </div>
             </form>
+            )}
           </SurfaceCard>
 
           <SurfaceCard className="lg:col-span-6 space-y-4">
@@ -1439,7 +1446,7 @@ export function OrganiserOperationsPanel({
               <EmptyState
                 icon={<Megaphone className="w-6 h-6" aria-hidden="true" />}
                 title="No announcements published"
-                description="No announcements published for this exhibition yet. Post logistics or deadline updates for exhibitors."
+                description="Post logistics or deadline updates for exhibitors."
               />
             ) : (
               <div className="divide-y divide-secondary">
@@ -1507,18 +1514,16 @@ export function OrganiserOperationsPanel({
                 </div>
               )}
             </div>
+            {engagementStats.length === 0 && (
+              <EmptyState
+                className="mt-3"
+                title="No stand engagement recorded yet"
+                description="QR scans and appointments will appear here when visitors interact with participating stands."
+              />
+            )}
           </SurfaceCard>
 
-          {engagementStats.length === 0 ? (
-            <SurfaceCard padding="p-6" className="text-center space-y-2">
-              <div className="text-sm font-semibold text-foreground">
-                No stand engagement recorded yet
-              </div>
-              <p className="text-sm text-muted-foreground">
-                Aggregate QR scans, appointment totals, and stand breakdowns will appear here automatically once visitors interact with participating stands.
-              </p>
-            </SurfaceCard>
-          ) : (
+          {engagementStats.length > 0 && (
             <>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
                 <div className="lg:col-span-6">

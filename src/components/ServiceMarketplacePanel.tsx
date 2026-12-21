@@ -1,3 +1,4 @@
+import { Switch } from '@/components/ui/switch'
 import { useGlass } from '@/design-system/Glass'
 import { Checkbox as GlassCheckbox } from '../../vendor/liquid-glass/controls/Checkbox'
 import { useAuth } from '../firebase/authContext';
@@ -414,7 +415,7 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest, renta
           <RequestEditor listing={listing} key={listing.id} busy={busy} initial={draft.field(listing.id)[0] ?? ''}
             onDraft={draft.field(listing.id)[1]}
             onSend={details=>sendRequest(details,listing)} onCancel={()=>setSelected(undefined)} />
-        </> : <Button disabled={busy} onClick={()=>setSelected(listing.id)}>{action}</Button>}
+        </> : <Button disabled={busy} data-create="" aria-expanded={false} onClick={()=>setSelected(listing.id)}>{action}</Button>}
       </>
     }}
     history={<>
@@ -519,7 +520,7 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
             </div>
           </ValidatedForm>
         ) : <Button id={'provider-quote-response-' + request.id} size="sm" disabled={busy} data-magnetic=""
-          onClick={() => openResponse(request.id)}>Respond with quote</Button>
+          data-create="" aria-expanded={false} onClick={() => openResponse(request.id)}>Respond with quote</Button>
       )} />
     </SurfaceCard>
   );
@@ -585,7 +586,7 @@ export function AdminServiceMarketplace() {
         <SurfaceCard>
           <CardHeader title={editing ? 'Edit service listing' : 'Add service listing'} />
           {notice}
-          <ValidatedForm key={editing?.id ?? 'new'} onSubmit={(event) => void saveListing(event)} className="max-w-xl space-y-4">
+          <ValidatedForm key={editing?.id ?? 'new'} data-reveal="" onSubmit={(event) => void saveListing(event)} className="max-w-xl space-y-4">
             <FormField label="Service title">
               <Input id="service-listing-title" data-create={editing ? undefined : ""} name="title" className={fieldClass} required minLength={2} maxLength={120} defaultValue={editing?.title} />
             </FormField>
@@ -620,7 +621,7 @@ export function AdminServiceMarketplace() {
               <Textarea id="service-listing-description" name="description" className={fieldClass} required minLength={10} maxLength={1000} rows={3} defaultValue={editing?.description} />
             </FormField>
             <label className="flex items-center gap-2 text-sm">
-              <Checkbox className="size-5" name="active" value="on" defaultChecked={editing?.active ?? true} /> Published in the directory
+              <Switch name="active" value="on" defaultChecked={editing?.active ?? true} /> Published in the directory
             </label>
             <div className="flex flex-wrap justify-end gap-2">
               <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={closeEditor}>Cancel</Button>
@@ -638,7 +639,8 @@ export function AdminServiceMarketplace() {
               <Button
                 size="sm"
                 variant="primary"
-                data-create=""
+                data-create={formOpen ? undefined : ''}
+                aria-expanded={formOpen}
                 onClick={() => {
                   setEditing(undefined);
                   setProviderUid('');
@@ -662,7 +664,10 @@ export function AdminServiceMarketplace() {
                       <p className={mutedClass}>{listing.providerName} · {listing.location}</p>
                       <SemanticStatus tone={listing.active ? 'success' : 'neutral'} label={listing.active ? 'Published' : 'Hidden'} />
                     </div>
-                    <Button size="sm" variant="secondary" disabled={busy} onClick={() => { setProviderUid(''); setEditing(listing); setShowForm(true); }}>Edit listing</Button>
+                    <Button size="sm" variant="secondary" disabled={busy}
+                      data-create={formOpen && editing?.id === listing.id ? undefined : ''}
+                      aria-expanded={formOpen && editing?.id === listing.id}
+                      onClick={() => { setProviderUid(''); setEditing(listing); setShowForm(true); }}>Edit listing</Button>
                   </li>
                 </MovingRow>
               ))}

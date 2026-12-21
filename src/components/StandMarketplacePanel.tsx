@@ -57,7 +57,7 @@ export function StandMarketplacePanel({
   const [submitting, setSubmitting] = useState(false);
   const openBriefButton = React.useRef<HTMLButtonElement>(null);
   const [briefFormOverride, setBriefFormOverride] = useState<boolean | null>(null);
-  const showBriefForm = briefFormOverride ?? (!loading && briefs.length === 0);
+  const showBriefForm = briefFormOverride ?? false;
   const [selectedQuote, setSelectedQuote] = useState<{ briefId: string; quoteId: string } | null>(null);
 
   const loadData = async () => {
@@ -335,7 +335,7 @@ export function StandMarketplacePanel({
                 <ListSkeleton rows={3} label="Loading briefs and quotations..." />
               </div>
             ) : briefs.length === 0 ? (
-              <div className="kapt-panel p-6">
+              <div className="py-2">
                 <div className="text-sm font-medium text-foreground">No stand brief yet</div>
                 <p className="mt-2 max-w-[560px] text-sm leading-6 text-muted-foreground">
                   Create a brief with your stand size, budget range, and requirements. Verified stand builders can then respond with quotations.
@@ -529,7 +529,7 @@ export function StandMarketplacePanel({
                 )}
               </div>
             ) : projects.length === 0 ? (
-              <div className="kapt-panel p-4">
+              <div className="py-2">
                 <div className="text-sm font-medium text-foreground">No contract awarded yet</div>
                 <p className="mt-1 text-sm leading-5 text-muted-foreground">Select <span className="font-medium text-foreground">Review</span> on a quotation to see the cost breakdown and confirm the award.</p>
               </div>
@@ -601,7 +601,7 @@ export function StandMarketplacePanel({
         ) : partners.length === 0 && loadError ? (
           <p className="text-sm text-muted-foreground">Builder availability could not be checked. Use Try again under Briefs and quotations.</p>
         ) : partners.length === 0 ? (
-          <div className="kapt-panel p-6 text-center">
+          <div className="py-2">
             <div className="text-sm font-medium text-foreground">No verified stand builders listed yet</div>
             <p className="mt-2 text-sm text-muted-foreground">Builders appear here once they are verified by KAPT. You can still publish a brief now.</p>
           </div>

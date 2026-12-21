@@ -365,6 +365,11 @@ export function SupportComposer({
   const [attachments, setAttachments] = useState<SupportAttachment[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showComposer, setShowComposer] = useState(false);
+
+  React.useEffect(() => {
+    setShowComposer(false);
+  }, [ticket.id]);
 
   const isKapt = authorRole === 'kapt';
   const canSend = body.trim().length > 0 || attachments.length > 0;
@@ -389,6 +394,7 @@ export function SupportComposer({
       setAttachments([]);
       notify.success(isKapt ? 'Reply sent to the customer.' : 'Reply added to the ticket.');
       await onSent();
+      setShowComposer(false);
     } catch (err) {
       const message = getErrorMessage(err);
       setError(message);
@@ -399,7 +405,32 @@ export function SupportComposer({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-2">
+    <div className="space-y-2">
+      {showComposer ? (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          aria-expanded
+          onClick={() => { setShowComposer(false); setError(null); }}
+        >
+          Close reply
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          variant="primary"
+          size="sm"
+          data-create=""
+          aria-expanded={false}
+          onClick={() => setShowComposer(true)}
+        >
+          {isKapt ? 'Reply to customer' : 'Add a reply'}
+        </Button>
+      )}
+
+      {showComposer && (
+    <form data-reveal="" onSubmit={handleSubmit} className="space-y-2">
       {isKapt && (
         <div>
           <label htmlFor={`${id}-canned`} className="mb-1 block text-sm font-medium text-muted-foreground">
@@ -463,12 +494,24 @@ export function SupportComposer({
             ? 'Replies are logged in-app; no external email is sent.'
             : 'Replies are stored on the ticket and visible to KAPT Support.'}
         </span>
-        <Button type="submit" variant={isKapt ? 'primary' : 'secondary'} size="sm" disabled={!canSend || sending}>
-          <Send className="w-3.5 h-3.5" aria-hidden="true" />
-          {sending ? 'Sending…' : isKapt ? 'Send reply' : 'Add reply'}
-        </Button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => { setShowComposer(false); setError(null); }}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" variant={isKapt ? 'primary' : 'secondary'} size="sm" disabled={!canSend || sending}>
+            <Send className="w-3.5 h-3.5" aria-hidden="true" />
+            {sending ? 'Sending…' : isKapt ? 'Send reply' : 'Add reply'}
+          </Button>
+        </div>
       </div>
     </form>
+      )}
+    </div>
   );
 }
 

@@ -1,3 +1,4 @@
+import { FilterToolbar } from '@/components/FilterToolbar'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { Button as UiButton } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea';
@@ -79,6 +80,7 @@ export function AdminSupportPanel({
   const [editTeam, setEditTeam] = useState('');
   const [editNotes, setEditNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const [showTriageForm, setShowTriageForm] = useState(false);
 
   const filtered = useMemo(
     () =>
@@ -133,6 +135,7 @@ export function AdminSupportPanel({
       setEditPriority(selected.priority);
       setEditTeam(selected.assignedTeam || 'Customer Support Desk');
       setEditNotes(selected.resolutionNotes || '');
+      setShowTriageForm(false);
     }
   }, [selected?.id]);
 
@@ -151,6 +154,7 @@ export function AdminSupportPanel({
         actorName,
       });
       await onMutated();
+      setShowTriageForm(false);
     } catch (err) {
       notify.error(getErrorMessage(err));
     } finally {
@@ -170,8 +174,9 @@ export function AdminSupportPanel({
         <CardHeader
           title="Support ticket queue"
           subtitle={`${formatNumber(openCount)} open · ${formatNumber(urgentCount)} urgent · ${formatNumber(slaBreachedCount)} SLA breached`}
-          action={
-            <div className="flex flex-wrap items-center gap-2">
+        />
+            <FilterToolbar active={[statusFilter !== 'All' && statusFilter, priorityFilter !== 'All' && priorityFilter]}
+              reset={() => { setStatusFilter('All'); setPriorityFilter('All') }}>
               <select
                 aria-label="Filter tickets by status"
                 value={statusFilter}
@@ -195,9 +200,8 @@ export function AdminSupportPanel({
                 <option value="Urgent">Urgent</option>
                 <option value="Normal">Normal</option>
               </select>
-            </div>
-          }
-        />
+            </FilterToolbar>
+
 
         {filtered.length === 0 ? (
           <EmptyState
@@ -275,15 +279,27 @@ export function AdminSupportPanel({
           <CardHeader
             title="Ticket triage & reply"
             action={
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label="Close ticket panel"
-                onClick={() => setSelectedId('')}
-              >
-                <X className="w-4 h-4" />
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant={showTriageForm ? 'secondary' : 'primary'}
+                  size="sm"
+                  data-create={showTriageForm ? undefined : ''}
+                  aria-expanded={showTriageForm}
+                  onClick={() => setShowTriageForm((value) => !value)}
+                >
+                  {showTriageForm ? 'Close editor' : 'Edit ticket'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Close ticket panel"
+                  onClick={() => setSelectedId('')}
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+              </div>
             }
           />
 
@@ -323,7 +339,9 @@ export function AdminSupportPanel({
                 />
               </div>
 
+              {showTriageForm && (
               <form
+                data-reveal=""
                 onSubmit={handleSaveTicket}
                 className="space-y-4 border-t border-secondary pt-4"
               >
@@ -393,6 +411,7 @@ export function AdminSupportPanel({
                   {saving ? 'Updating ticket…' : 'Update support ticket'}
                 </Button>
               </form>
+              )}
           </div>
         </SurfaceCard>
       )}
