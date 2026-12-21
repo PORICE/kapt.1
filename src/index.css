@@ -533,6 +533,14 @@ button[data-compact-label]:focus-visible::after { clip-path: inset(0) }
     padding-left: var(--dock-clearance);
   }
 }
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  :is(.dock-compact, .dock-expanded) {
+    transition: padding-left 220ms cubic-bezier(.2,.8,.2,1);
+  }
+  :is(.dock-compact, .dock-expanded) > aside.kapt-dock {
+    transition: width 220ms cubic-bezier(.2,.8,.2,1), border-radius 220ms cubic-bezier(.2,.8,.2,1);
+  }
+}
 
 /* Leave part of the next card visible to invite a swipe. */
 .shop-rail {
