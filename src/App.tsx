@@ -71,6 +71,7 @@ const EXHIBITOR_NAV: { id: ExhibitorTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'tasks', label: 'Checklist' },
   { id: 'budget', label: 'Budget' },
+  { id: 'orders', label: 'Orders' },
   { id: 'exclusives', label: 'Exclusives' },
   { id: 'builders', label: 'Stand builders' },
   { id: 'connect', label: 'Connect' },
@@ -567,9 +568,20 @@ function KaptAppShell() {
   const roleLabel = effectiveRole ? ROLE_LABELS[effectiveRole] ?? effectiveRole : 'My account';
 
   const currentNavId = roleNavItems.find(item => item.active)?.id;
-  const shortcutItems = roleNavItems.slice(0,4);
-  const activeItem = roleNavItems.find(item=>item.active);
-  if (activeItem && !shortcutItems.includes(activeItem)) shortcutItems[3] = activeItem;
+  const shortcutOrder = effectiveRole === 'exhibitor'
+    ? ['overview', 'leads', 'connect', 'tasks', 'budget', 'exclusives']
+    : effectiveRole === 'partner'
+      ? ['overview', 'enquiries', 'quotations', 'service_quotes', 'projects', 'commissions']
+      : effectiveRole === 'organiser'
+        ? ['overview', 'exhibitions', 'invitations', 'licences', 'analytics', 'announcements']
+        : ['overview', 'exhibitions', 'accounts', 'marketplace', 'billing', 'support'];
+  const shortcutItems = shortcutOrder.flatMap(id => roleNavItems.filter(item => item.id === id));
+  const shortcutBar = React.useRef<HTMLElement>(null);
+  useEffect(() => {
+    const bar = shortcutBar.current;
+    const active = bar?.querySelector<HTMLElement>('[aria-current=page]');
+    if (bar && active) bar.scrollLeft = active.offsetLeft - (bar.clientWidth - active.offsetWidth) / 2;
+  }, [currentNavId, effectiveRole, desktopView]);
   const currentNavLabel = roleNavItems.find(item => item.active)?.label;
   useEffect(() => {
     if (!inRoleDashboard || !currentNavLabel || !user || !user.emailVerified) return;
@@ -639,9 +651,8 @@ function KaptAppShell() {
       {/* The dashboard rail owns module navigation on desktop. */}
       <DotSpotlightBackground fixed />
       <header className="kapt-topbar w-full z-30">
-        <div className="max-w-[1380px] mx-auto px-4 sm:px-8 min-h-16 flex items-center justify-between gap-2 sm:gap-4">
-          {inRoleDashboard && desktopView && <KaptLogo />}
-          {inRoleDashboard && <span className="min-w-0 flex-1 text-base font-medium leading-tight [overflow-wrap:anywhere] md:hidden">{roleNavItems.find(item => item.active)?.label}</span>}
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-8 min-h-16 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 sm:gap-4">
+          {inRoleDashboard && <KaptLogo />}
           {!inRoleDashboard && <a
             href="#top"
             onClick={handleLogoClick}
@@ -652,12 +663,12 @@ function KaptAppShell() {
             />
           </a>}
 
-          {inRoleDashboard && desktopView && (
-            <nav className="workspace-pills hidden xl:flex" aria-label="Workspace shortcuts">
+          {inRoleDashboard && (
+            <nav ref={shortcutBar} className="workspace-pills relative flex max-md:order-last max-md:w-full overflow-x-auto [scrollbar-width:none]" aria-label="Workspace shortcuts">
               {shortcutItems.map(item=>(
                 <button key={item.id} type="button" aria-label={'Go to '+item.label}
                   aria-current={item.active ? 'page' : undefined} onClick={item.onClick}>
-                  {item.label}
+                  {item.id === 'service_quotes' ? 'Service requests' : item.id === 'quotations' ? 'Quotes' : item.label}
                 </button>
               ))}
             </nav>
@@ -848,17 +859,17 @@ function KaptAppShell() {
       </footer>}
 
       {inRoleDashboard && !desktopView && (
-        <nav className="workspace-shortcuts" data-glass-host="" aria-label="Workspace shortcuts">
+        <nav className="workspace-shortcuts" data-glass-host="" aria-label="Mobile navigation">
           <ChromeGlass />
-          {roleNavItems.slice(0,4).map(item => {
+          {shortcutItems.slice(0,4).map(item => {
             const Icon = moduleIcons[item.id] ?? FileText
             return <UiButton key={item.id} variant="plain" size="custom"
-              aria-label={`Go to ${item.label}`} aria-current={item.active ? 'page' : undefined}
+              aria-label={item.label} aria-current={item.active ? 'page' : undefined}
               onClick={item.onClick}><Icon size={20} aria-hidden /></UiButton>
           })}
           <UiButton variant="plain" size="custom" aria-label="Open navigation"
             aria-haspopup="dialog"
-            data-current={roleNavItems.slice(4).some(item=>item.active) || undefined}
+            data-current={roleNavItems.some(item=>item.active && !shortcutItems.slice(0,4).includes(item)) || undefined}
             onClick={()=>drawer.current?.showModal()}>
             <Menu size={20} aria-hidden />
           </UiButton>

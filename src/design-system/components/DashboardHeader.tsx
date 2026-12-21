@@ -25,9 +25,10 @@ export const pagePurpose = {
     announcements: 'Share deadlines and updates with your exhibitors.',
   },
   exhibitor: {
-    overview: 'Check stand readiness, spending and new leads.',
+    overview: 'Track leads, follow up with visitors and prepare your stand.',
     tasks: 'Track preparation deadlines and mark tasks complete.',
     budget: 'Compare your commitments and expenses with your spending limit.',
+    orders: 'Track rentals, service requests, and stand-build orders in one place.',
     exclusives: 'Rent equipment or request quotes for services and experiences.',
     builders: 'Share a brief, compare quotes and track your build.',
     connect: 'Manage meeting times and visitor check-ins.',

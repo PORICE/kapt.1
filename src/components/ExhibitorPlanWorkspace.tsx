@@ -111,12 +111,14 @@ import {
 import { ExhibitorConnectPanel } from './ExhibitorConnectPanel';
 import { ExhibitorLeadsPanel } from './ExhibitorLeadsPanel';
 import { ExhibitorReportsPanel } from './ExhibitorReportsPanel';
+import { ExhibitorOrdersPanel } from './ExhibitorOrdersPanel';
 import { computePostExhibitionWindow } from '../firebase/phase5Service';
 
 export type ExhibitorTab =
   | 'overview'
   | 'tasks'
   | 'budget'
+  | 'orders'
   | 'exclusives'
   | 'builders'
   | 'connect'
@@ -723,7 +725,7 @@ export function ExhibitorPlanWorkspace({
   return (
     <div className="space-y-6">
       <DashboardHeader
-        title={{overview: 'Overview', tasks: 'Checklist', budget: 'Budget', exclusives: 'Exclusives',
+        title={{overview: 'Overview', tasks: 'Checklist', budget: 'Budget', orders: 'Orders & deliveries', exclusives: 'Exclusives',
           builders: 'Stand builders', connect: 'Connect & QR', leads: 'Leads', reports: 'Reports & ROI',
           team: 'Team', documents: 'Documents'}[activeTab]}
         purpose={pagePurpose.exhibitor[activeTab]}
@@ -1550,6 +1552,16 @@ export function ExhibitorPlanWorkspace({
             )}
           </SurfaceCard>
         </div>
+      ) : activeTab === 'orders' ? (
+        <ExhibitorOrdersPanel
+          workspace={workspace}
+          rentals={workspaceRentals}
+          quotes={workspaceQuotes as any}
+          briefs={workspaceBriefs as any}
+          activeProject={activeProject as any}
+          onOpenExclusives={() => onTabChange('exclusives')}
+          onOpenBuilders={() => onTabChange('builders')}
+        />
       ) : activeTab === 'exclusives' ? (
         <ExclusivesCatalogPanel
           key={workspace.id}
