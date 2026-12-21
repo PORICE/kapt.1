@@ -143,36 +143,66 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
   const resultsUnresolved = Boolean((showServiceStatus && serviceStatus) || (showRentalStatus && rentalStatus))
   const hasFilters = Boolean(search.trim() || category || filter !== 'All')
 
-  const card = (i:Item) => <button type="button" key={i.key} data-offer={i.key} onClick={()=>go(i.key)}
-          className="group flex min-w-0 flex-col overflow-hidden kapt-card bg-card text-left transition-shadow focus-visible:ring-2">
-          <span className="flex aspect-[2/1] w-full items-center overflow-hidden">
+    const card = (i:Item) => <button type="button" key={i.key} data-offer={i.key} onClick={()=>go(i.key)}
+          className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left transition-all duration-150 hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <span className="flex aspect-[4/3] w-full items-center overflow-hidden bg-secondary/40">
             {i.listing ? <ServiceCover listing={i.listing}/> : <ExclusivesArt category={i.category} title={i.title} product={i.product}/>}
           </span>
           <span className="flex w-full flex-1 flex-col gap-2 p-4">
-            <span className="text-xs font-medium text-muted-foreground">{labels[i.category] || i.category}</span>
-            <span className="font-display text-base font-semibold leading-snug [overflow-wrap:anywhere]">{i.title}</span>
-            <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{i.subtitle}</span>
-            <span className="mt-auto flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-semibold">{price(i)}</span>
-              <span className="inline-flex items-center gap-2 rounded-full bg-secondary px-2 py-2 text-sm font-medium group-hover:bg-primary group-hover:text-primary-foreground">
-                {i.product && !remaining(i) ? 'Unavailable' : action(i)} <ArrowUpRight size={16}/>
+            <span className="flex items-center justify-between gap-2">
+              <span className="inline-flex rounded-full bg-secondary px-2 py-1 text-xs font-medium text-muted-foreground">{labels[i.category] || i.category}</span>
+              <span className="text-xs text-subtle">{i.product ? 'Rental' : 'Service'}</span>
+            </span>
+            <span className="space-y-2">
+              <span className="block font-display text-base font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{i.title}</span>
+              <span className="block text-sm text-muted-foreground [overflow-wrap:anywhere]">{i.subtitle}</span>
+            </span>
+            <span className="mt-auto flex flex-wrap items-end justify-between gap-2 border-t border-border/60 pt-3">
+              <span className="space-y-2">
+                <span className="block text-xs text-subtle">{i.product ? 'Per event' : 'Pricing'}</span>
+                <span className="block text-sm font-semibold text-foreground">{price(i)}</span>
+              </span>
+              <span className="inline-flex min-h-9 items-center gap-2 rounded-full bg-secondary px-3 py-2 text-sm font-medium text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                {i.product && !remaining(i) ? 'Unavailable' : action(i)} <ArrowUpRight size={15} aria-hidden="true"/>
               </span>
             </span>
           </span>
         </button>
   const back = item ? origin : ''
-  return <div ref={anchor} tabIndex={-1} className="space-y-4 outline-none">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      {page ? <Button variant="outline" disabled={busy} onClick={()=>go(back)}><ArrowLeft size={16}/>Back to {back ? collections.find(section=>back.endsWith('/'+section.slug))?.title : "Exclusives"}</Button> :
-        <label className="flex min-w-0 flex-1 basis-72 items-center gap-2 kapt-search border border-border">
-          <Search size={20} className="shrink-0 text-muted-foreground"/>
-          <Input ref={searchInput} type="search" aria-label="Search Exclusives" placeholder="Search services, experiences and rentals" className="border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" value={search} onChange={e=>setSearch(e.target.value)}/>
-        </label>}
-      <div className="flex flex-wrap gap-2">
-        <Button variant={page==='activity'?'default':'outline'} disabled={busy} onClick={()=>go('activity')}><ClipboardList size={16}/>My requests & orders</Button>
-        {rentals && <Button disabled={busy} onClick={()=>go('cart')}><ShoppingBag size={16}/>Cart ({rentals.count})</Button>}
+  return <div ref={anchor} tabIndex={-1} className="space-y-6 outline-none">
+    {!page ? (
+      <SurfaceCard className="space-y-4">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Exhibitor marketplace</p>
+            <h2 className="font-display text-2xl font-semibold text-foreground">Exclusives</h2>
+            <p className="max-w-2xl text-sm text-muted-foreground">Find services, experiences, and rental equipment for your stand in one place.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" disabled={busy} onClick={()=>go('activity')}><ClipboardList size={16} aria-hidden="true"/>My requests & orders</Button>
+            {rentals && <Button disabled={busy} onClick={()=>go('cart')}><ShoppingBag size={16} aria-hidden="true"/>Cart ({rentals.count})</Button>}
+          </div>
+        </div>
+
+        <label className="flex min-w-0 items-center gap-2 rounded-xl border border-border bg-background px-4 py-2">
+          <Search size={18} className="shrink-0 text-muted-foreground" aria-hidden="true"/>
+          <Input ref={searchInput} type="search" aria-label="Search Exclusives" placeholder="Search services, experiences and rentals" className="h-10 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" value={search} onChange={e=>setSearch(e.target.value)}/>
+        </label>
+
+        <div className="kapt-filter-rail items-center" aria-label="Browse Exclusives" role="group">
+          {shortcuts.map(name=><Button variant={filter===name&&!category?'default':'outline'} key={name}
+            aria-pressed={filter===name&&!category} className="rounded-full" onClick={()=>{setFilter(name);setCategory('')}}>{name}</Button>)}
+        </div>
+      </SurfaceCard>
+    ) : (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button variant="outline" disabled={busy} onClick={()=>go(back)}><ArrowLeft size={16} aria-hidden="true"/>Back to {back ? collections.find(section=>back.endsWith('/'+section.slug))?.title : "Exclusives"}</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant={page==='activity'?'default':'outline'} disabled={busy} onClick={()=>go('activity')}><ClipboardList size={16} aria-hidden="true"/>My requests & orders</Button>
+          {rentals && <Button disabled={busy} onClick={()=>go('cart')}><ShoppingBag size={16} aria-hidden="true"/>Cart ({rentals.count})</Button>}
+        </div>
       </div>
-    </div>
+    )}
     {notice}
     {!page && <div className="kapt-tiles kapt-metrics grid gap-4">
       <SurfaceCard className="kapt-featured" padding="p-4">
@@ -231,70 +261,81 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
      page==='cart' && rentals ? <div className="mx-auto max-w-2xl">{rentals.cart}</div> :
      page.startsWith('package/') && rentals ? rentals.packageEditor(page.slice(8)) :
      page==='packages' && rentals ? <section className="space-y-4">
-       <h2 className="font-display text-2xl font-semibold">Rental packages</h2>
-       {rentals.dates && <p className="text-sm text-muted-foreground">Delivery to your stand · {rentals.dates}</p>}
+       <div className="space-y-2">
+         <h2 className="font-display text-2xl font-semibold text-foreground">Rental packages</h2>
+         {rentals.dates && <p className="text-sm text-muted-foreground">Delivery to your stand · {rentals.dates}</p>}
+       </div>
        {rentalStatus}
        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{rentals.bundles()}</div>
      </section> :
      collection ? <section className="space-y-4">
-       <h2 className="font-display text-2xl font-semibold">{collection.title}</h2>
+       <div className="space-y-2">
+         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Collection</p>
+         <h2 className="font-display text-2xl font-semibold text-foreground">{collection.title}</h2>
+       </div>
        {collection.slug==='rentals' ? rentalStatus : serviceStatus}
-       {!matches.length && !(collection.slug==='rentals'?rentalStatus:serviceStatus) && <p>No listings in this category yet.</p>}
+       {!matches.length && !(collection.slug==='rentals'?rentalStatus:serviceStatus) && <p className="text-sm text-muted-foreground">No listings in this category yet.</p>}
        <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
          {matches.map(card)}
        </div>
      </section> :
-     page ? item ? <article className="grid overflow-hidden kapt-card bg-card lg:grid-cols-2">
+     page ? item ? <article className="grid overflow-hidden rounded-2xl border border-border bg-card lg:grid-cols-2">
        {item.listing ? <ServiceGallery key={item.key} listing={item.listing}/> :
-         <div className="flex items-center bg-secondary"><ExclusivesArt category={item.category} title={item.title} product={item.product}/></div>}
+         <div className="flex items-center bg-secondary/40"><ExclusivesArt category={item.category} title={item.title} product={item.product}/></div>}
        <div className="min-w-0 space-y-4 p-4 sm:p-6 [overflow-wrap:anywhere]">
-         <p className="text-sm text-muted-foreground">{labels[item.category] || item.category}</p>
-         <h2 className="font-display text-2xl font-semibold">{item.title}</h2>
-         <p className="flex items-center gap-2 text-sm">{item.listing && <MapPin size={16}/>}{item.subtitle}</p>
-         {rentals?.dates && <p className="flex items-center gap-2 text-sm"><CalendarDays size={16}/>{rentals.dates}</p>}
+         <div className="space-y-2">
+           <span className="inline-flex rounded-full bg-secondary px-2 py-1 text-xs font-medium text-muted-foreground">{labels[item.category] || item.category}</span>
+           <h2 className="font-display text-2xl font-semibold text-foreground">{item.title}</h2>
+           <p className="flex items-center gap-2 text-sm text-muted-foreground">{item.listing && <MapPin size={16} aria-hidden="true"/>}{item.subtitle}</p>
+           {rentals?.dates && <p className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarDays size={16} aria-hidden="true"/>{rentals.dates}</p>}
+         </div>
          <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{item.description}</p>
-         <p className="font-semibold">{price(item)}</p>
+         <div className="rounded-xl border border-border bg-background/60 p-4 space-y-2">
+           <p className="text-xs text-subtle">{item.product ? 'Rental price' : 'Pricing'}</p>
+           <p className="font-display text-2xl font-semibold text-foreground">{price(item)}</p>
+         </div>
          {item.product && rentals && <>
-           <p className="text-sm">{item.product.deliveryNotes}</p>
-           <p className="text-sm">{rentals.dates ? remaining(item)+' available to add' : 'Exhibition dates unavailable'}</p>
-           {rentals.count>=20 && <p role="status">Your cart has reached the 20-item limit.</p>}
-           <Button disabled={!remaining(item) || loading || rentals.count>=20} onClick={()=>{rentals.add(item.product!);go('cart')}}><ShoppingBag size={16}/>Rent</Button>
+           <p className="text-sm text-muted-foreground">{item.product.deliveryNotes}</p>
+           <p className="text-sm text-muted-foreground">{rentals.dates ? remaining(item)+' available to add' : 'Exhibition dates unavailable'}</p>
+           {rentals.count>=20 && <p role="status" className="text-sm text-warning">Your cart has reached the 20-item limit.</p>}
+           <Button disabled={!remaining(item) || loading || rentals.count>=20} onClick={()=>{rentals.add(item.product!);go('cart')}}><ShoppingBag size={16} aria-hidden="true"/>Rent</Button>
          </>}
          {item.listing && editor(item.listing,action(item))}
        </div>
-     </article> : <div role="status" className="rounded-2xl bg-card p-6">{(page.startsWith('rent/') ? rentalStatus : serviceStatus) ?? 'This listing is no longer available.'}</div> :
+     </article> : <div role="status" className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">{(page.startsWith('rent/') ? rentalStatus : serviceStatus) ?? 'This listing is no longer available.'}</div> :
     <>
-      <div className="kapt-filter-rail items-center" aria-label="Browse Exclusives" role="group">
-        {shortcuts.map(name=><Button variant={filter===name&&!category?'default':'outline'} key={name}
-          aria-pressed={filter===name&&!category} className="rounded-full" onClick={()=>{setFilter(name);setCategory('')}}>{name}</Button>)}
-      </div>
-      <FilterToolbar
-        active={[filter !== 'All' && filter, category && (labels[category] || category), sort !== 'Recommended' && (sort === 'Name' ? 'A–Z' : 'Lowest price')]}
-        reset={clear}
-        primary={
-          <span className="text-sm text-muted-foreground" aria-live="polite">
-            {!resultsUnresolved && formatPlural(matches.length,'listing')}
-          </span>
-        }>
-          {['All','Rentals','Services'].includes(filter) && (
-            <>
-              <select id="service-category-filter" className={selectStyle+" !border-border"} aria-label="Category" value={category} onChange={e=>setCategory(e.target.value)}>
-                <option value="">{filter==='Rentals'?'All equipment types':filter==='Services'?'All service types':'All sub-categories'}</option>
-                {filter!=='Rentals' && Object.keys(SERVICE_CATEGORIES)
-                  .filter(key => filter==='Services' || !['accommodation','transport','staffing','experiences'].includes(key))
-                  .map(key=><option key={key} value={key}>{labels[key]}</option>)}
-                {filter!=='Services' && categories.map(key=><option key={key}>{key}</option>)}
-              </select>
-            </>
-          )}
-          <select className={selectStyle+" !border-border"} aria-label="Sort listings" value={sort} onChange={e=>setSort(e.target.value)}>
-            <option>Recommended</option><option value="Name">Name A–Z</option><option value="Price">Rental price low to high</option>
-          </select>
-      </FilterToolbar>
+      <SurfaceCard className="space-y-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h3 className="font-display text-lg font-semibold text-foreground">Browse listings</h3>
+            <p className="text-sm text-muted-foreground">Filter by type, category, or price to find what your stand needs.</p>
+          </div>
+          <span className="text-sm text-muted-foreground" aria-live="polite">{!resultsUnresolved && formatPlural(matches.length,'listing')}</span>
+        </div>
+        <FilterToolbar
+          active={[filter !== 'All' && filter, category && (labels[category] || category), sort !== 'Recommended' && (sort === 'Name' ? 'A-Z' : 'Lowest price')]}
+          reset={clear}
+          primary={<span className="text-sm text-muted-foreground">Use the shortcuts above, then refine here.</span>}>
+            {['All','Rentals','Services'].includes(filter) && (
+              <>
+                <select id="service-category-filter" className={selectStyle+" !border-border"} aria-label="Category" value={category} onChange={e=>setCategory(e.target.value)}>
+                  <option value="">{filter==='Rentals'?'All equipment types':filter==='Services'?'All service types':'All sub-categories'}</option>
+                  {filter!=='Rentals' && Object.keys(SERVICE_CATEGORIES)
+                    .filter(key => filter==='Services' || !['accommodation','transport','staffing','experiences'].includes(key))
+                    .map(key=><option key={key} value={key}>{labels[key]}</option>)}
+                  {filter!=='Services' && categories.map(key=><option key={key}>{key}</option>)}
+                </select>
+              </>
+            )}
+            <select className={selectStyle+" !border-border"} aria-label="Sort listings" value={sort} onChange={e=>setSort(e.target.value)}>
+              <option>Recommended</option><option value="Name">Name A-Z</option><option value="Price">Rental price low to high</option>
+            </select>
+        </FilterToolbar>
+      </SurfaceCard>
       {showServiceStatus && serviceStatus}
       {showRentalStatus && rentalStatus}
-      {!matches.length && !resultsUnresolved && <section className="space-y-2 kapt-card bg-card kapt-pad text-center">
-        <h2 className="font-semibold">{hasFilters ? 'No matching listings' : 'No listings available yet'}</h2>
+      {!matches.length && !resultsUnresolved && <section className="space-y-2 rounded-2xl border border-border bg-card kapt-pad text-center">
+        <h2 className="font-semibold text-foreground">{hasFilters ? 'No matching listings' : 'No listings available yet'}</h2>
         <p className="text-sm text-muted-foreground">
           {hasFilters ? 'Clear your search and categories to browse all listings.' : 'Published services, experiences and available rentals will appear here.'}
         </p>
