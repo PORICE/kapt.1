@@ -1,3 +1,4 @@
+import DotSpotlightBackground from "@/components/ui/dot-spotlight-background"
 import {ChromeGlass,useGlass} from '../design-system/Glass'
 import {variables,light} from '../design-system/tokens'
 import {lazy,Suspense,useEffect,useRef,useState,type ReactNode} from 'react'
@@ -193,7 +194,7 @@ function Showcase(){
   const compareSource=(i:number)=>{compare(i);go(0)}
   return <div className={'review '+(comparison!==null?'split':'')}>
     <style>{themeCSS+styles+':root{'+Object.entries(variables(light)).map(([k,v])=>k+':'+v).join(';')+'}'}</style>
-    <div className="kapt-sky" aria-hidden="true"/>
+    <DotSpotlightBackground fixed />
     <div className="stage">
       <header>
         <button className="capsule logo" onClick={()=>go(0)}><span>K</span>KAPT</button>

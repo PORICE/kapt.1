@@ -1,3 +1,4 @@
+import DotSpotlightBackground from "@/components/ui/dot-spotlight-background"
 import { appendAuditLog } from './firebase/kaptService';
 import { registerExportAuditHandler } from './utils/exportNotification';
 import { formatPlural } from './utils/format';
@@ -636,7 +637,7 @@ function KaptAppShell() {
         </dialog>
       )}
       {/* The dashboard rail owns module navigation on desktop. */}
-      <div className="kapt-sky" aria-hidden="true" />
+      <DotSpotlightBackground fixed />
       <header className="kapt-topbar w-full z-30">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-8 min-h-16 flex items-center justify-between gap-2 sm:gap-4">
           {inRoleDashboard && desktopView && <KaptLogo />}

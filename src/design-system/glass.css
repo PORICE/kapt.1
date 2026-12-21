@@ -3,14 +3,25 @@
   --glass-fill:rgb(255 255 255 / 64%);
   --glass-edge:rgb(255 255 255 / 92%);
   --glass-depth:inset 0 0 0 1px var(--glass-edge),inset 0 1px 0 #fffc,0 22px 44px -30px #00000038;
-  --glass-canvas:
-    radial-gradient(ellipse at 10% 10%,#e1e1de,transparent 56%),
-    radial-gradient(ellipse at 87% 90%,#f9f9f7,transparent 60%),
-    radial-gradient(ellipse at 85% 0%,#e6e6e3,transparent 44%),var(--ds-page);
 }
 body #root {isolation:isolate}
 body .kapt-shell, body .kapt-shell > .kapt-topbar {background:transparent}
-.kapt-sky {position:fixed;inset:0;pointer-events:none;z-index:-1;background:var(--glass-canvas)}
+/* MC² dot background. Only the 520px spotlight repaints as the mouse moves. */
+.dot-grid, .dot-spotlight {
+  background-size:22px 22px;
+  background-image:radial-gradient(currentColor var(--dot-size,1px),transparent var(--dot-size,1px));
+}
+.dot-grid {
+  color:color-mix(in srgb,var(--foreground) 15%,transparent);
+  mask-image:radial-gradient(ellipse at center,black 40%,transparent 95%);
+}
+.dot-spotlight {--dot-size:1.5px;color:var(--ds-accent,#2455ee)}
+@media (forced-colors:active),(prefers-reduced-transparency:reduce) {
+  .dot-grid {display:none}
+}
+.corbel-example {--background:#efefed;--foreground:#121212}
+.corbel-example .cb[data-theme=light] {background:transparent}
+.corbel-example .cb[data-theme=light] .cb-mesh {display:none}
 body :is(.kapt-dock > .rail-head,.kapt-dock > nav,.kapt-dock > .rail-foot,.workspace-shortcuts,.kapt-tiles),
 body .kapt-topbar > div > :is(a,span.inline-flex,nav,div),
 body [data-slot=card]:not(.kapt-featured),
@@ -56,7 +67,7 @@ body .kapt-shell .kapt-skeleton {background-color:var(--ds-panel)}
   body .kapt-shell [data-slot=card] {backdrop-filter:none}
 }
 @media(prefers-reduced-transparency:reduce),(forced-colors:active) {
-  :root:root {--glass-fill:var(--ds-surface);--glass-canvas:var(--ds-page);--glass-depth:none}
+  :root:root {--glass-fill:var(--ds-surface);--glass-depth:none}
 }
 
 .kapt-rail {position:relative;isolation:isolate;user-select:none}

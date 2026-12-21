@@ -1,5 +1,6 @@
 "use client";
 
+import DotSpotlightBackground from "@/components/ui/dot-spotlight-background"
 import CorbelDashboard, { type CorbelPalette } from "@/components/ui/corbel-sales-dashboard";
 
 const settings = {
@@ -16,6 +17,7 @@ export default function Demo(props: Partial<typeof settings> = {}) {
   const palette = PALETTES.find((p) => p === s.palette) ?? "mono";
   return (
     <div className="corbel-example min-h-screen w-full">
+      <DotSpotlightBackground fixed />
       <CorbelDashboard storeName={s.storeName} ownerName={s.ownerName} palette={palette} />
     </div>
   );
