@@ -39,7 +39,8 @@ import {
 import type { SupportAttachment } from '../firebase/phase5Service';
 import { formatNumber, formatRelative } from '../utils/format';
 
-type SupportView = 'faq' | 'new' | 'tickets';
+const CustomerDesk = React.lazy(() => import('./CustomerCare').then(module=>({default:module.CustomerDesk})))
+type SupportView = 'care' | 'faq' | 'new' | 'tickets';
 
 export function SupportCenterPanel({
   role,
@@ -47,6 +48,7 @@ export function SupportCenterPanel({
   page,
   organisationName,
   exhibitionName,
+  eventId,
   workspaceId,
   onClose,
 }: {
@@ -55,6 +57,7 @@ export function SupportCenterPanel({
   role: 'organiser' | 'exhibitor' | 'partner';
   organisationName: string;
   exhibitionName?: string;
+  eventId?: string;
   workspaceId?: string;
   onClose: () => void;
 }) {
@@ -67,7 +70,8 @@ export function SupportCenterPanel({
   const [includeContext,setIncludeContext]=useState(true)
   const contextLine=includeContext ? '\n\n'+context : ''
   const ticketDraft = useDraft('ticket.'+user?.uid+'.'+workspaceId, {category:'Technical' as SupportTicketCategory,priority:'Normal' as SupportTicketPriority,subject:'',description:''})
-  const [category, setCategory] = ticketDraft.field('category');
+  const [savedCategory, setCategory] = ticketDraft.field('category');
+  const category = SUPPORT_TICKET_CATEGORIES.includes(savedCategory) ? savedCategory : 'Technical';
   const [priority, setPriority] = ticketDraft.field('priority');
   const [subject, setSubject] = ticketDraft.field('subject');
   const [description, setDescription] = ticketDraft.field('description');
@@ -79,7 +83,7 @@ export function SupportCenterPanel({
       ? 'Shorten the details or uncheck the page information to fit 1,000 characters.'
       : undefined;
   const subjectHint = 'Use 3 to 140 characters.';
-  const detailsHint = 'Include the stand number or order reference if it helps. Details and page information must fit within 1,000 characters.';
+  const detailsHint = 'Tell us which KAPT feature you used and what happened. Details and page information must fit within 1,000 characters.';
   const [attachments, setAttachments] = useState<SupportAttachment[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [showFieldErrors, setShowFieldErrors] = useState(false);
@@ -192,7 +196,7 @@ export function SupportCenterPanel({
     <SurfaceCard className="space-y-4 border border-foreground/15">
       <CardHeader
         title="KAPT Help Centre & Customer Support"
-        subtitle="Search operational FAQs, open a request, and follow the conversation with the KAPT operations desk."
+        subtitle="We support KAPT accounts, billing and software. For stand construction, equipment, deliveries or venue issues, contact your organiser or supplier."
         action={
           <Button variant="ghost" size="sm" onClick={onClose}>
             Close
@@ -202,6 +206,7 @@ export function SupportCenterPanel({
 
       <SegmentedTabs<SupportView>
         options={[
+          { value: 'care', label: 'Customer Care' },
           { value: 'faq', label: 'Help articles' },
           { value: 'new', label: 'Contact support' },
           { value: 'tickets', label: `My tickets${ticketCount}` },
@@ -212,6 +217,9 @@ export function SupportCenterPanel({
         className="w-full flex-wrap"
       />
 
+      {view === 'care' && <React.Suspense fallback={<p role="status">Loading Customer Care…</p>}>
+        <CustomerDesk context={{page,workspaceId,exhibitionName,eventId}}/>
+      </React.Suspense>}
       {view === 'faq' && (
         <div className="space-y-2">
           <div className="relative">
@@ -219,7 +227,7 @@ export function SupportCenterPanel({
             <Input
               value={faqQuery}
               onChange={(e) => setFaqQuery(e.target.value)}
-              placeholder="Search help articles (e.g. ZIP export, 80/20 billing, QR, rentals)…"
+              placeholder="Search help articles (e.g. login, QR codes, exports)…"
               aria-label="Search help centre"
               className="w-full min-h-11 pl-8 pr-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
@@ -280,7 +288,7 @@ export function SupportCenterPanel({
               >
                 {SUPPORT_TICKET_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {c === 'Billing' ? 'KAPT billing' : c}
                   </option>
                 ))}
               </select>
@@ -309,7 +317,7 @@ export function SupportCenterPanel({
               maxLength={140}
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              placeholder="Brief summary of the assistance needed"
+              placeholder="For example, my lead export won’t download"
               {...fieldControlProps('sup-subj', { hint: subjectHint, error: showFieldErrors ? subjectError : undefined })}
               className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
@@ -324,7 +332,7 @@ export function SupportCenterPanel({
               maxLength={1000}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Include stand number, invoice reference, or rental order number if applicable…"
+              placeholder="What did you expect to happen in KAPT? Include any error message."
               {...fieldControlProps('sup-desc', { hint: detailsHint, error: showFieldErrors ? detailsError : undefined })}
               className="w-full p-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />

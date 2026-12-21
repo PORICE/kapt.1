@@ -815,6 +815,7 @@ export function RoleWorkspacePage({
       >
         <SupportCenterPanel
           initialTicketId={supportTicket}
+          eventId={supportRole==='organiser' ? (exhibitions.find(event=>event.id===new URLSearchParams(location.search).get('organiserEvent')) ?? exhibitions[0])?.id : undefined}
           role={supportRole}
           organisationName={activeOrgName}
           page={supportRole==='organiser' ? organiserTab : supportRole==='exhibitor' ? exhibitorTab : partnerTab}

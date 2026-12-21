@@ -7,6 +7,7 @@ import {Dialog, DialogContent, DialogDescription, DialogTitle} from './component
 import { ConnectionNotice } from './components/LoadFailure'
 import { light, variables } from './design-system/tokens'
 
+import {adminPages,careLink} from './components/careNavigation'
 import { DropdownMenu as RoleMenu } from 'radix-ui'
 import { useMotionPreference } from './components/motion/useMotionPreference'
 import { Check as RoleCheck, ChevronsUpDown, UserRoundCog } from 'lucide-react'
@@ -177,10 +178,6 @@ function writeBooleanStorage(key: string, value: boolean) {
 }
 
 function KaptAppShell() {
-  React.useLayoutEffect(() => {
-    const root = document.documentElement
-    Object.entries(variables(light)).forEach(([key, value]) => root.style.setProperty(key, String(value)))
-  }, [])
   const {
     user,
     profile,
@@ -537,6 +534,26 @@ function KaptAppShell() {
       </GlassRail>
       <div className="rail-foot flex flex-col" data-glass-host="">
         <ChromeGlass />
+      {isSuperAdmin && effectiveRole === 'super_admin' && (mobile ?
+        <select aria-label="Customer Care" defaultValue="" className="mx-2 min-h-11 rounded-xl bg-card px-3 text-foreground"
+          onChange={event=>{if(event.target.value)location.hash=event.target.value}}>
+          <option value="" disabled>Customer Care</option>
+          {adminPages.map(page=><option key={page} value={careLink(page)}>{page}</option>)}
+        </select> :
+        <RoleMenu.Root>
+          <RoleMenu.Trigger aria-label="Customer Care" title="Customer Care" className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-3 hover:bg-secondary">
+            <Contact size={20}/>{!compact && 'Customer Care'}
+          </RoleMenu.Trigger>
+          <RoleMenu.Portal>
+            <RoleMenu.Content side="right" align="end" sideOffset={8} className="z-[150] max-h-[80dvh] min-w-52 overflow-auto rounded-2xl border border-border bg-card p-2 text-foreground shadow-lg">
+              <RoleMenu.Label className="p-3 text-sm font-semibold">Customer Care</RoleMenu.Label>
+              {adminPages.map(page=><RoleMenu.Item key={page} asChild>
+                <a className="flex min-h-11 items-center rounded-xl px-3 text-sm outline-none data-[highlighted]:bg-secondary" href={careLink(page)}>{page}</a>
+              </RoleMenu.Item>)}
+            </RoleMenu.Content>
+          </RoleMenu.Portal>
+        </RoleMenu.Root>
+      )}
       {(activePage === 'workspace' || activePage === 'admin') && (
         <div className="shrink-0 px-2 pt-1">
           <UiButton variant="plain" size="custom"
@@ -758,8 +775,8 @@ function KaptAppShell() {
               <DialogTitle>Help & Support</DialogTitle>
               <DialogDescription>
                 {activePage === 'admin'
-                  ? 'Review requests from exhibitors, organisers and partners in the support queue.'
-                  : 'For help with sign-in, registration or exhibition access, include the exhibition name and the step where you got stuck. Leave out passwords and payment details.'}
+                  ? 'Review KAPT account, billing and software requests.'
+                  : 'For help with KAPT sign-in, registration or workspace access, include the exhibition name and the step where you got stuck. Leave out passwords and payment details.'}
               </DialogDescription>
               {activePage === 'admin' && isSuperAdmin && (
                 <UiButton onClick={() => { setSupportOpen(false); setAdminTab('support'); }}>Open support queue</UiButton>
@@ -891,12 +908,28 @@ function KaptAppShell() {
   );
 }
 
+const Care = React.lazy(() => import('./components/CustomerCare'))
+function WorkspaceRoute() {
+  const [care,setCare] = useState(location.hash.startsWith('#care/'))
+  useEffect(() => {
+    const sync = () => setCare(location.hash.startsWith('#care/'))
+    window.addEventListener('hashchange',sync)
+    return () => window.removeEventListener('hashchange',sync)
+  },[])
+  return care ? <React.Suspense fallback={<p role="status">Loading Customer Care…</p>}><Care/></React.Suspense> : <KaptAppShell/>
+}
+
 export default function App() {
+  React.useLayoutEffect(() => {
+    const root = document.documentElement
+    Object.entries(variables(light)).forEach(([key, value]) => root.style.setProperty(key, String(value)))
+  }, [])
+
   return (
     <ErrorBoundary>
       <AuthProvider>
         <MotionProvider><ToolkitProvider>
-          <KaptAppShell />
+          <WorkspaceRoute />
         </ToolkitProvider></MotionProvider>
       </AuthProvider>
     </ErrorBoundary>

@@ -1863,6 +1863,16 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Care content is accessible only through the authenticated callable.
+    // This document holds a timestamp, never ticket text or customer IDs.
+    match /careSignals/{recipient} {
+      allow get: if isVerifiedUser() && (recipient == request.auth.uid ||
+        (recipient == 'queue' && get(/databases/$(database)/documents/careStaff/$(request.auth.uid)).data.state == 'Active') ||
+        (recipient == 'operations' && (isAdmin() ||
+          (get(/databases/$(database)/documents/careStaff/$(request.auth.uid)).data.state == 'Active' &&
+           get(/databases/$(database)/documents/careStaff/$(request.auth.uid)).data.role == 'Manager'))));
+    }
+
     match /supportTickets/{ticketId} {
       allow get: if isValidId(ticketId) && isSignedIn() && (
         existing().requesterUid == request.auth.uid || isAdmin()
@@ -1873,10 +1883,12 @@ service cloud.firestore {
       allow create: if isVerifiedUser() &&
         isValidId(ticketId) &&
         isValidSupportTicket(incoming(), ticketId) &&
+        incoming().category in ['Account access', 'Billing', 'Appointments', 'Visitor QR', 'Technical'] &&
         (isAdmin() || incoming().requesterUid == request.auth.uid);
       allow update: if isVerifiedUser() &&
         isValidId(ticketId) &&
         isValidSupportTicket(incoming(), ticketId) &&
+        incoming().category == existing().category &&
         incoming().id == existing().id &&
         incoming().requesterUid == existing().requesterUid &&
         incoming().createdAt == existing().createdAt &&

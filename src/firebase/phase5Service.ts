@@ -52,6 +52,7 @@ import { emitReportExportToast } from '../utils/exportNotification';
 // ---------------------------------------------------------------------------
 // Types & Constants
 // ---------------------------------------------------------------------------
+// Historical tickets keep their original categories. Only the list below is open for new requests.
 export type SupportTicketCategory =
   | 'Account access'
   | 'Billing'
@@ -64,8 +65,6 @@ export type SupportTicketCategory =
 export const SUPPORT_TICKET_CATEGORIES: SupportTicketCategory[] = [
   'Account access',
   'Billing',
-  'Equipment rental',
-  'Stand construction',
   'Appointments',
   'Visitor QR',
   'Technical',
@@ -151,18 +150,11 @@ export const SUPPORT_FAQS: SupportFaqItem[] = [
       'Per KAPT billing terms (§19.4), all outstanding organiser licence batch invoices must be paid at least one day prior to exhibition opening. Exhibitors retain essential live access during any pending billing reconciliation.',
   },
   {
-    id: 'faq-rental',
-    category: 'Equipment rental',
-    question: 'Can KAPT Exclusives furniture be double-booked across overlapping shows?',
+    id: 'faq-technical',
+    category: 'Technical',
+    question: 'What can KAPT support help me with?',
     answer:
-      'No. Date-based overlap protection reserves stock exclusively across overlapping exhibition windows. Rental receipts are confirmed directly on your stand inside the Exclusives tab.',
-  },
-  {
-    id: 'faq-stand',
-    category: 'Stand construction',
-    question: 'How does the 10% stand builder commission work?',
-    answer:
-      'When an exhibitor accepts a verified builder quotation, KAPT records a confirmed project and issues a 10% commission invoice to the builder while crediting 90% net contract value.',
+      'We help with KAPT sign-in, workspace access, billing, QR codes, lead exports and other software issues. For physical work at an exhibition, contact your organiser or supplier.',
   },
   {
     id: 'faq-appointments',
@@ -199,10 +191,6 @@ function defaultTeamForCategory(cat: SupportTicketCategory): string {
   switch (cat) {
     case 'Billing':
       return 'Billing & Reconciliation';
-    case 'Equipment rental':
-      return 'KAPT Exclusives Ops';
-    case 'Stand construction':
-      return 'Partner Marketplace Ops';
     case 'Technical':
     case 'Visitor QR':
       return 'Platform Engineering';
@@ -931,6 +919,9 @@ export async function createSupportTicket(params: {
   workspaceId?: string;
   attachments?: SupportAttachment[];
 }): Promise<string> {
+  if (!SUPPORT_TICKET_CATEGORIES.includes(params.category)) {
+    throw new Error('Choose a KAPT software or account issue.');
+  }
   const id = sanitizeId(`tkt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
   const assignedTeam = defaultTeamForCategory(params.category);
   const initialMessage: SupportMessage = {
@@ -1656,45 +1647,45 @@ export async function seedPhase5DemoData(params: {
 
   const tickets: Omit<SupportTicket, 'createdAt' | 'updatedAt'>[] = [
     {
-      id: 'tkt-demo-rigging-power',
+      id: 'tkt-demo-lead-export',
       requesterUid: uid,
       requesterName: name,
       requesterEmail: email,
       requesterRole: 'exhibitor',
-      category: 'Equipment rental',
+      category: 'Technical',
       priority: 'Urgent',
-      subject: '3-phase power drop timing for Espresso Bar at Stand B12',
+      subject: 'Lead export stops before the download starts',
       description:
-        'KAPT Exclusives order KEX-2027-4410 includes the dual-group espresso bar. Confirming KICC Hall 2 build-up electrician drop before 13 April 14:00 EAT.',
+        'I can see leads in KAPT, but clicking Export returns an error instead of downloading the CSV.',
       exhibitionName: 'International Aviation Expo',
       workspaceId: 'ws-demo-aerotech',
       status: 'In progress',
-      assignedTeam: 'KAPT Exclusives Ops',
-      resolutionNotes: 'Coordinated with Hall 2 floor manager; power drop scheduled 13 April 10:00.',
+      assignedTeam: 'Platform Engineering',
+      resolutionNotes: 'Checking the workspace export permissions.',
       firstResponseAt: hoursAgoTs(1.5),
       messages: [
         {
-          id: 'tkt-demo-rigging-power-m1',
+          id: 'tkt-demo-lead-export-m1',
           authorUid: uid,
           authorName: name,
           authorRole: 'customer',
-          body: 'KAPT Exclusives order KEX-2027-4410 includes the dual-group espresso bar. Confirming KICC Hall 2 build-up electrician drop before 13 April 14:00 EAT.',
+          body: 'I can see leads in KAPT, but clicking Export returns an error instead of downloading the CSV.',
           createdAt: hoursAgo(3),
         },
         {
-          id: 'tkt-demo-rigging-power-m2',
+          id: 'tkt-demo-lead-export-m2',
           authorUid: 'kapt-support',
-          authorName: 'KAPT Exclusives Ops',
+          authorName: 'Platform Engineering',
           authorRole: 'kapt',
-          body: 'We have reserved the Hall 2 power drop and asked the floor manager to confirm the 10:00 slot. We will post the electrician contact here once assigned.',
+          body: 'Can you share the error message and tell us which browser you are using?',
           createdAt: hoursAgo(1.5),
         },
         {
-          id: 'tkt-demo-rigging-power-m3',
+          id: 'tkt-demo-lead-export-m3',
           authorUid: uid,
           authorName: name,
           authorRole: 'customer',
-          body: 'Thanks — 10:00 works. Please confirm whether the 32A line is included or billed separately.',
+          body: 'Chrome shows “Export unavailable” after I choose CSV.',
           createdAt: hoursAgo(0.5),
         },
       ],
@@ -1736,27 +1727,27 @@ export async function seedPhase5DemoData(params: {
       ],
     },
     {
-      id: 'tkt-demo-qr-signage',
+      id: 'tkt-demo-listing-editor',
       requesterUid: uid,
       requesterName: 'Apex Exhibition Builds',
       requesterEmail: email,
       requesterRole: 'partner',
-      category: 'Stand construction',
+      category: 'Technical',
       priority: 'Normal',
-      subject: 'Print dimensions for backlit Stand B12 KAPT Connect QR plinth',
+      subject: 'Cannot update my KAPT service listing',
       description:
-        'Confirming 300dpi vector dimensions for integrating the exhibitor Stand Connect QR graphic onto the reception counter fascia.',
+        'I save my new service description, but the old one returns when I reload the listing.',
       exhibitionName: 'International Aviation Expo',
       status: 'Open',
-      assignedTeam: 'Partner Marketplace Ops',
+      assignedTeam: 'Platform Engineering',
       resolutionNotes: '',
       messages: [
         {
-          id: 'tkt-demo-qr-signage-m1',
+          id: 'tkt-demo-listing-editor-m1',
           authorUid: uid,
           authorName: 'Apex Exhibition Builds',
           authorRole: 'customer',
-          body: 'Confirming 300dpi vector dimensions for integrating the exhibitor Stand Connect QR graphic onto the reception counter fascia.',
+          body: 'I save my new service description, but the old one returns when I reload the listing.',
           createdAt: hoursAgo(0.3),
         },
       ],

@@ -25,6 +25,11 @@ import { formatDateTime, formatRelative, toIsoTimestamp, toTimestampMillis } fro
 
 const CANNED_REPLIES = [
   {
+    id: 'outside-kapt',
+    label: 'Refer to organiser or supplier',
+    body: 'KAPT support handles account, billing and software questions. Please contact your organiser or supplier directly for physical services at the exhibition. If a KAPT feature is failing, tell us which page you were using.',
+  },
+  {
     id: 'looking-now',
     label: 'Checking now',
     body: "Thanks for the details — we're checking this now and will update you within the response window.",
@@ -32,7 +37,7 @@ const CANNED_REPLIES = [
   {
     id: 'need-reference',
     label: 'Request reference',
-    body: 'Could you share the stand number and any relevant reference (invoice, order or booking code) so we can trace this faster?',
+    body: 'Which KAPT page were you on, what did you click and what message appeared? Please leave out passwords and payment details.',
   },
   {
     id: 'routed',
