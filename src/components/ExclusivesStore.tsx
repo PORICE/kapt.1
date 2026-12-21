@@ -1,6 +1,8 @@
+import { FilterToolbar } from '@/components/FilterToolbar'
 import {ShopSection} from './ShopSection'
 import {useEffect, useRef, useState, type ReactNode} from 'react'
-import {ArrowLeft, ArrowUpRight, CalendarDays, ClipboardList, MapPin, Search, ShoppingBag, SlidersHorizontal} from 'lucide-react'
+import {ArrowLeft, ArrowUpRight, CalendarDays, ClipboardList, MapPin, Package, Search, ShoppingBag, Sparkles} from 'lucide-react'
+import {CountUp} from './motion/CountUp'
 import {Button} from './ui/button'
 import {Skeleton} from './ui/skeleton'
 import {Input} from './ui/input'
@@ -9,6 +11,7 @@ import {ExclusivesArt} from './ExclusivesArt'
 import {formatMoney, formatPlural} from '../utils/format'
 import {SERVICE_CATEGORIES, type ServiceListing} from '../firebase/marketplaceService'
 import type {ExclusivesProduct} from '../firebase/phase3Service'
+import {SurfaceCard} from '../design-system/components/Primitives'
 
 export interface Rentals {
   products: ExclusivesProduct[]
@@ -123,6 +126,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
     setSearch('')
     setCategory('')
     setFilter('All')
+    setSort('Recommended')
     searchInput.current?.focus()
   }
   const selectStyle = 'min-h-11 max-w-full rounded-xl border border-border bg-card px-4 text-sm cursor-pointer'
@@ -170,6 +174,59 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
       </div>
     </div>
     {notice}
+    {!page && <div className="kapt-tiles kapt-metrics grid gap-4">
+      <SurfaceCard className="kapt-featured" padding="p-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm text-muted-foreground">Services & experiences</span>
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+          </span>
+        </div>
+        <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
+          <CountUp>{services.length}</CountUp>
+        </div>
+        <div className="mt-1 text-sm text-subtle">Available to enquire or hire</div>
+      </SurfaceCard>
+
+      <SurfaceCard padding="p-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm text-muted-foreground">Equipment rentals</span>
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+            <Package className="h-4 w-4" aria-hidden="true" />
+          </span>
+        </div>
+        <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
+          <CountUp>{rentals?.products.length ?? 0}</CountUp>
+        </div>
+        <div className="mt-1 text-sm text-subtle">{rentals?.dates ? `For ${rentals.dates}` : 'Exhibition dates pending'}</div>
+      </SurfaceCard>
+
+      <SurfaceCard padding="p-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm text-muted-foreground">Cart</span>
+          <span className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${(rentals?.count ?? 0) > 0 ? 'bg-brand/10 text-brand' : 'bg-secondary text-muted-foreground'}`}>
+            <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+          </span>
+        </div>
+        <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
+          <CountUp>{rentals?.count ?? 0}</CountUp>
+        </div>
+        <div className="mt-1 text-sm text-subtle">{(rentals?.count ?? 0) > 0 ? 'Ready to review and confirm' : 'No items added yet'}</div>
+      </SurfaceCard>
+
+      <SurfaceCard padding="p-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm text-muted-foreground">Showing now</span>
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+            <Search className="h-4 w-4" aria-hidden="true" />
+          </span>
+        </div>
+        <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
+          <CountUp>{matches.length}</CountUp>
+        </div>
+        <div className="mt-1 text-sm text-subtle">{hasFilters ? 'Matching current filters' : 'Listings across all categories'}</div>
+      </SurfaceCard>
+    </div>}
     {page==='activity' ? <>{history}{rentals?.orders}</> :
      page==='cart' && rentals ? <div className="mx-auto max-w-2xl">{rentals.cart}</div> :
      page.startsWith('package/') && rentals ? rentals.packageEditor(page.slice(8)) :
@@ -207,18 +264,20 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
        </div>
      </article> : <div role="status" className="rounded-2xl bg-card p-6">{(page.startsWith('rent/') ? rentalStatus : serviceStatus) ?? 'This listing is no longer available.'}</div> :
     <>
-      <div className="flex flex-wrap items-center gap-2" aria-label="Browse Exclusives" role="group">
+      <div className="kapt-filter-rail items-center" aria-label="Browse Exclusives" role="group">
         {shortcuts.map(name=><Button variant={filter===name&&!category?'default':'outline'} key={name}
           aria-pressed={filter===name&&!category} className="rounded-full" onClick={()=>{setFilter(name);setCategory('')}}>{name}</Button>)}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm text-muted-foreground" aria-live="polite">
-          {!resultsUnresolved && formatPlural(matches.length,'listing')}
-        </span>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <FilterToolbar
+        active={[filter !== 'All' && filter, category && (labels[category] || category), sort !== 'Recommended' && (sort === 'Name' ? 'A–Z' : 'Lowest price')]}
+        reset={clear}
+        primary={
+          <span className="text-sm text-muted-foreground" aria-live="polite">
+            {!resultsUnresolved && formatPlural(matches.length,'listing')}
+          </span>
+        }>
           {['All','Rentals','Services'].includes(filter) && (
             <>
-              <SlidersHorizontal size={16} aria-hidden="true"/>
               <select id="service-category-filter" className={selectStyle+" !border-border"} aria-label="Category" value={category} onChange={e=>setCategory(e.target.value)}>
                 <option value="">{filter==='Rentals'?'All equipment types':filter==='Services'?'All service types':'All sub-categories'}</option>
                 {filter!=='Rentals' && Object.keys(SERVICE_CATEGORIES)
@@ -231,8 +290,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
           <select className={selectStyle+" !border-border"} aria-label="Sort listings" value={sort} onChange={e=>setSort(e.target.value)}>
             <option>Recommended</option><option value="Name">Name A–Z</option><option value="Price">Rental price low to high</option>
           </select>
-        </div>
-      </div>
+      </FilterToolbar>
       {showServiceStatus && serviceStatus}
       {showRentalStatus && rentalStatus}
       {!matches.length && !resultsUnresolved && <section className="space-y-2 kapt-card bg-card kapt-pad text-center">
