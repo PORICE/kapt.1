@@ -101,6 +101,11 @@ export async function getPublishedLegalDocuments(): Promise<
   };
 }
 
+export type LegalPublishResult = {
+  published: LegalDocumentId[];
+  failed: { id: LegalDocumentId; message: string }[];
+};
+
 /**
  * Publish the bundled legal copy to Firestore.
  *
@@ -112,9 +117,10 @@ export async function getPublishedLegalDocuments(): Promise<
 export async function ensureLegalDocumentsPublished(): Promise<{
   published: LegalDocumentId[];
   failed: LegalDocumentId[];
+  details: LegalPublishResult;
 }> {
   const published: LegalDocumentId[] = [];
-  const failed: LegalDocumentId[] = [];
+  const failed: { id: LegalDocumentId; message: string }[] = [];
 
   for (const id of Object.keys(LEGAL_DOCUMENTS) as LegalDocumentId[]) {
     try {
@@ -138,12 +144,19 @@ export async function ensureLegalDocumentsPublished(): Promise<{
         { merge: true }
       );
       published.push(id);
-    } catch {
-      failed.push(id);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown publish error';
+      failed.push({ id, message });
     }
   }
 
-  return { published, failed };
+  return { published, failed: failed.map((f) => f.id), details: { published, failed } };
+}
+
+/** Manual admin action: publish bundled legal docs and surface failures. */
+export async function publishLegalDocumentsNow(): Promise<LegalPublishResult> {
+  const result = await ensureLegalDocumentsPublished();
+  return result.details;
 }
 
 /**

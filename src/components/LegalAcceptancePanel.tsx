@@ -60,9 +60,13 @@ export function LegalAcceptancePanel({
       setAccepted(false);
       onAccepted?.();
     } catch (err) {
+      const message = err instanceof Error ? err.message : 'The acceptance could not be recorded.';
+      const permissionIssue = /missing or insufficient permissions/i.test(message);
       notify.error(
-        err instanceof Error ? err.message : 'The acceptance could not be recorded.',
-        'If this persists, ask a platform administrator to check the published legal documents.'
+        permissionIssue ? 'Legal acceptance could not be saved' : message,
+        permissionIssue
+          ? 'The published Terms/Privacy documents may be missing or mismatched in Firestore. Ask a Super Admin to use “Publish legal documents”, then try again.'
+          : 'If this persists, ask a platform administrator to check the published legal documents.'
       );
     } finally {
       setSaving(false);

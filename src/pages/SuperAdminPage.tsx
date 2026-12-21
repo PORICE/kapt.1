@@ -97,7 +97,7 @@ import {
   PulsePeriodChart,
 } from '../design-system/components/DataViz';
 import { AdminDataTable } from '../design-system/components/AdminDataTable';
-import { ensureLegalDocumentsPublished } from '../firebase/legalService';
+import { ensureLegalDocumentsPublished, publishLegalDocumentsNow } from '../firebase/legalService';
 import { formatDate, formatDateRange, formatMoney, formatNumber, formatPlural, formatTimestamp, toTimestampMillis } from '../utils/format';
 import { useExportSource } from '../utils/viewExport';
 
@@ -266,6 +266,8 @@ export function SuperAdminPage({
   const [busyId, setBusyId] = useState<string | null>(null);
   /** Warn once per session if the legal documents could not be published. */
   const legalPublishWarningShown = React.useRef(false);
+  const [publishingLegal, setPublishingLegal] = useState(false);
+  const [legalPublishStatus, setLegalPublishStatus] = useState<string | null>(null);
 
   // Exclusives view & SKU creation state
   const [exclusivesView, setExclusivesView] = useState<'logistics' | 'inventory'>('logistics');
@@ -649,6 +651,28 @@ export function SuperAdminPage({
     }
   };
 
+  const handlePublishLegalDocuments = async () => {
+    setPublishingLegal(true);
+    try {
+      const result = await publishLegalDocumentsNow();
+      if (result.failed.length === 0) {
+        const message = `Published: ${result.published.join(', ') || 'none'}.`;
+        setLegalPublishStatus(message);
+        notify.success('Legal documents published', 'Terms and Privacy Policy are now published in Firestore for acceptance checks.');
+      } else {
+        const message = `Published: ${result.published.join(', ') || 'none'}. Failed: ${result.failed.map((f) => `${f.id} (${f.message})`).join('; ')}`;
+        setLegalPublishStatus(message);
+        notify.error('Legal documents not fully published', message);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      setLegalPublishStatus(message);
+      notify.error('Legal documents publish failed', message);
+    } finally {
+      setPublishingLegal(false);
+    }
+  };
+
   const handleAddSku = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!skuName.trim()) return;
@@ -713,6 +737,16 @@ export function SuperAdminPage({
         ) : <WorkspaceSkeleton label="Loading platform records…" />
       ) : activeTab === 'overview' ? (
         <div className="space-y-6">
+          <SurfaceCard className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-2">
+              <h2 className="font-display text-lg font-semibold text-foreground">Legal documents</h2>
+              <p className="text-sm text-muted-foreground">Publish the bundled Terms and Privacy Policy to Firestore so account legal acceptance checks can succeed.</p>
+              {legalPublishStatus && <p className="text-sm text-muted-foreground">{legalPublishStatus}</p>}
+            </div>
+            <Button variant="secondary" size="sm" loading={publishingLegal} onClick={() => void handlePublishLegalDocuments()}>
+              Publish legal documents
+            </Button>
+          </SurfaceCard>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <div className="lg:col-span-7 flex flex-col gap-4">
               <div className="kapt-tiles grid grid-cols-1 sm:grid-cols-2 gap-4">
