@@ -204,59 +204,6 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
       </div>
     )}
     {notice}
-    {!page && <div className="kapt-tiles kapt-metrics grid gap-4">
-      <SurfaceCard className="kapt-featured" padding="p-4">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-sm text-muted-foreground">Services & experiences</span>
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-          </span>
-        </div>
-        <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
-          <CountUp>{services.length}</CountUp>
-        </div>
-        <div className="mt-1 text-sm text-subtle">Available to enquire or hire</div>
-      </SurfaceCard>
-
-      <SurfaceCard padding="p-4">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-sm text-muted-foreground">Equipment rentals</span>
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
-            <Package className="h-4 w-4" aria-hidden="true" />
-          </span>
-        </div>
-        <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
-          <CountUp>{rentals?.products.length ?? 0}</CountUp>
-        </div>
-        <div className="mt-1 text-sm text-subtle">{rentals?.dates ? `For ${rentals.dates}` : 'Exhibition dates pending'}</div>
-      </SurfaceCard>
-
-      <SurfaceCard padding="p-4">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-sm text-muted-foreground">Cart</span>
-          <span className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${(rentals?.count ?? 0) > 0 ? 'bg-brand/10 text-brand' : 'bg-secondary text-muted-foreground'}`}>
-            <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-          </span>
-        </div>
-        <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
-          <CountUp>{rentals?.count ?? 0}</CountUp>
-        </div>
-        <div className="mt-1 text-sm text-subtle">{(rentals?.count ?? 0) > 0 ? 'Ready to review and confirm' : 'No items added yet'}</div>
-      </SurfaceCard>
-
-      <SurfaceCard padding="p-4">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-sm text-muted-foreground">Showing now</span>
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
-            <Search className="h-4 w-4" aria-hidden="true" />
-          </span>
-        </div>
-        <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
-          <CountUp>{matches.length}</CountUp>
-        </div>
-        <div className="mt-1 text-sm text-subtle">{hasFilters ? 'Matching current filters' : 'Listings across all categories'}</div>
-      </SurfaceCard>
-    </div>}
     {page==='activity' ? <>{history}{rentals?.orders}</> :
      page==='cart' && rentals ? <div className="mx-auto max-w-2xl">{rentals.cart}</div> :
      page.startsWith('package/') && rentals ? rentals.packageEditor(page.slice(8)) :
@@ -304,34 +251,6 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
        </div>
      </article> : <div role="status" className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">{(page.startsWith('rent/') ? rentalStatus : serviceStatus) ?? 'This listing is no longer available.'}</div> :
     <>
-      <SurfaceCard className="space-y-4">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h3 className="font-display text-lg font-semibold text-foreground">Browse listings</h3>
-            <p className="text-sm text-muted-foreground">Filter by type, category, or price to find what your stand needs.</p>
-          </div>
-          <span className="text-sm text-muted-foreground" aria-live="polite">{!resultsUnresolved && formatPlural(matches.length,'listing')}</span>
-        </div>
-        <FilterToolbar
-          active={[filter !== 'All' && filter, category && (labels[category] || category), sort !== 'Recommended' && (sort === 'Name' ? 'A-Z' : 'Lowest price')]}
-          reset={clear}
-          primary={<span className="text-sm text-muted-foreground">Use the shortcuts above, then refine here.</span>}>
-            {['All','Rentals','Services'].includes(filter) && (
-              <>
-                <select id="service-category-filter" className={selectStyle+" !border-border"} aria-label="Category" value={category} onChange={e=>setCategory(e.target.value)}>
-                  <option value="">{filter==='Rentals'?'All equipment types':filter==='Services'?'All service types':'All sub-categories'}</option>
-                  {filter!=='Rentals' && Object.keys(SERVICE_CATEGORIES)
-                    .filter(key => filter==='Services' || !['accommodation','transport','staffing','experiences'].includes(key))
-                    .map(key=><option key={key} value={key}>{labels[key]}</option>)}
-                  {filter!=='Services' && categories.map(key=><option key={key}>{key}</option>)}
-                </select>
-              </>
-            )}
-            <select className={selectStyle+" !border-border"} aria-label="Sort listings" value={sort} onChange={e=>setSort(e.target.value)}>
-              <option>Recommended</option><option value="Name">Name A-Z</option><option value="Price">Rental price low to high</option>
-            </select>
-        </FilterToolbar>
-      </SurfaceCard>
       {showServiceStatus && serviceStatus}
       {showRentalStatus && rentalStatus}
       {!matches.length && !resultsUnresolved && <section className="space-y-2 rounded-2xl border border-border bg-card kapt-pad text-center">
