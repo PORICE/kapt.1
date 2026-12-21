@@ -774,124 +774,190 @@ export function ExhibitorPlanWorkspace({
         <WorkspaceSkeleton label="Loading exhibition dashboard…" />
       ) : activeTab === 'overview' ? (
         <div className="space-y-6">
-          {/* Bento Row 1: KPI Strip + Quick Actions (7-col) & Committed Budget Breakdown (5-col) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <div className="lg:col-span-7 flex flex-col gap-4">
-              <div className="kapt-tiles kapt-metrics grid gap-4">
-                <SurfaceCard className="kapt-featured" padding="p-4">
-                  <div className="flex items-center justify-between -my-2 -mr-2">
-                    <span className="text-sm text-muted-foreground">Exclusives</span>
-                    {follow('exclusives', 'Exclusives')}
-                  </div>
-                  <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
-                    <CountUp>{formatNumber(workspaceRentals.length)}</CountUp>
-                  </div>
-                  <div className="text-sm text-subtle mt-1 tabular-nums">
-                    {formatMoney(exclusivesTotal)} rented
-                  </div>
-                </SurfaceCard>
-
-                <SurfaceCard padding="p-4">
-                  <div className="flex items-center justify-between -my-2 -mr-2">
-                    <span className="text-sm text-muted-foreground">Stand Build</span>
-                    {follow('builders', 'stand builders')}
-                  </div>
-                  <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2 [overflow-wrap:anywhere]">
-                    {activeProject ? activeProject.stage : formatPlural(workspaceQuotes.length, 'quote')}
-                  </div>
-                  <div className="text-sm text-subtle mt-1 break-words">
-                    {activeProject ? activeProject.partnerName : `${formatPlural(workspaceBriefs.length, 'brief')} active`}
-                  </div>
-                </SurfaceCard>
-
-                <SurfaceCard padding="p-4">
-                  <div className="flex items-center justify-between -my-2 -mr-2">
-                    <span className="text-sm text-muted-foreground">Leads</span>
-                    {follow('leads', 'leads')}
-                  </div>
-                  <div className="font-display text-3xl font-semibold tabular-nums text-foreground mt-2">
-                    {formatNumber(leads.length)}
-                  </div>
-                  <div className="text-sm text-subtle mt-1 tabular-nums">
-                    {formatNumber(hotLeadsCount)} hot
-                  </div>
-                </SurfaceCard>
+          <div className="kapt-tiles kapt-metrics grid gap-4">
+            <SurfaceCard className="kapt-featured" padding="p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-muted-foreground">Checklist readiness</span>
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+                  <CheckSquare className="h-4 w-4" aria-hidden="true" />
+                </span>
               </div>
+              <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
+                <CountUp>{formatPercent(readiness)}</CountUp>
+              </div>
+              <div className="mt-1 text-sm text-subtle">{formatNumber(completedTasksCount)} of {formatNumber(tasks.length)} tasks done</div>
+            </SurfaceCard>
 
-              <SurfaceCard className="flex-1 flex flex-col justify-between space-y-4">
+            <SurfaceCard padding="p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-muted-foreground">Leads captured</span>
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+                  <Contact2 className="h-4 w-4" aria-hidden="true" />
+                </span>
+              </div>
+              <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
+                <CountUp>{formatNumber(leads.length)}</CountUp>
+              </div>
+              <div className="mt-1 text-sm text-subtle">{formatNumber(hotLeadsCount)} hot · {formatMoney(leadPipelineTotal)} pipeline</div>
+            </SurfaceCard>
+
+            <SurfaceCard padding="p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-muted-foreground">Meetings scheduled</span>
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+                  <CalendarClock className="h-4 w-4" aria-hidden="true" />
+                </span>
+              </div>
+              <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
+                <CountUp>{formatNumber(scheduledMeetingsCount)}</CountUp>
+              </div>
+              <div className="mt-1 text-sm text-subtle">Stand {workspace.standNumber || 'TBD'} visitor appointments</div>
+            </SurfaceCard>
+
+            <SurfaceCard padding="p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-muted-foreground">Budget remaining</span>
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+                  <Wallet className="h-4 w-4" aria-hidden="true" />
+                </span>
+              </div>
+              <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground [overflow-wrap:anywhere]">
+                {formatMoney(remainingBudget)}
+              </div>
+              <div className="mt-1 text-sm text-subtle">{formatPercent(committedPct)} of {formatMoney(plannedBudget)} committed</div>
+            </SurfaceCard>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div className="lg:col-span-7 space-y-4">
+              <SurfaceCard className="space-y-4">
                 <CardHeader
-                  title="Quick workspace actions"
-                  subtitle="Jump straight into rentals, stand quotations, or milestone verification."
+                  title="Quick actions"
+                  subtitle="Jump to the work that moves your exhibition forward."
                 />
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                  <UiButton variant="plain" size="custom"
-                    type="button"
-                    onClick={() => onTabChange('exclusives')}
-                    className="text-left p-4 rounded-xl border border-border bg-background hover:bg-card hover:border-foreground/30 transition-colors cursor-pointer space-y-2"
-                  >
-                    <span className="flex items-center justify-between">
-                      <Armchair size={16} aria-hidden="true" />
-                      <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground" />
-                    </span>
-                    <div className="text-sm font-semibold text-foreground">Order furniture</div>
-                    <div className="text-sm text-muted-foreground">
-                      Reserve KAPT Exclusives
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <UiButton variant="plain" size="custom" type="button" onClick={() => onTabChange('exclusives')}
+                    className="text-left p-4 rounded-xl border border-border bg-background hover:bg-secondary/40 transition-colors cursor-pointer">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-2">
+                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-foreground"><Armchair size={16} aria-hidden="true" /></span>
+                        <div>
+                          <div className="text-sm font-semibold text-foreground">Order equipment</div>
+                          <div className="text-sm text-muted-foreground">Reserve KAPT Exclusives for your stand</div>
+                        </div>
+                      </div>
+                      <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground mt-1" />
                     </div>
                   </UiButton>
 
-                  <UiButton variant="plain" size="custom"
-                    type="button"
-                    onClick={() => onTabChange('builders')}
-                    className="text-left p-4 rounded-xl border border-border bg-background hover:bg-card hover:border-foreground/30 transition-colors cursor-pointer space-y-2"
-                  >
-                    <span className="flex items-center justify-between">
-                      <Hammer size={16} aria-hidden="true" />
-                      <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground" />
-                    </span>
-                    <div className="text-sm font-semibold text-foreground">
-                      {workspaceQuotes.length > 0 ? 'Compare quotes' : 'Find builder'}
-                    </div>
-                    <div className="text-sm text-muted-foreground">
-                      {workspaceQuotes.length > 0
-                        ? `${formatPlural(workspaceQuotes.length, 'proposal')} ready`
-                        : 'Submit stand brief'}
+                  <UiButton variant="plain" size="custom" type="button" onClick={() => onTabChange('builders')}
+                    className="text-left p-4 rounded-xl border border-border bg-background hover:bg-secondary/40 transition-colors cursor-pointer">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-2">
+                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-foreground"><Hammer size={16} aria-hidden="true" /></span>
+                        <div>
+                          <div className="text-sm font-semibold text-foreground">{workspaceQuotes.length > 0 ? 'Compare builder quotes' : 'Find a stand builder'}</div>
+                          <div className="text-sm text-muted-foreground">{workspaceQuotes.length > 0 ? `${formatPlural(workspaceQuotes.length, 'proposal')} ready` : 'Submit your stand brief'}</div>
+                        </div>
+                      </div>
+                      <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground mt-1" />
                     </div>
                   </UiButton>
 
-                  <UiButton variant="plain" size="custom"
-                    type="button"
-                    onClick={() => onTabChange('connect')}
-                    className="text-left p-4 rounded-xl border border-border bg-background hover:bg-card hover:border-foreground/30 transition-colors cursor-pointer space-y-2"
-                  >
-                    <span className="flex items-center justify-between">
-                      <CalendarClock size={16} aria-hidden="true" />
-                      <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground" />
-                    </span>
-                    <div className="text-sm font-semibold text-foreground">Connect & QR</div>
-                    <div className="text-sm text-muted-foreground">
-                      {formatPlural(scheduledMeetingsCount, 'meeting')} scheduled
+                  <UiButton variant="plain" size="custom" type="button" onClick={() => onTabChange('connect')}
+                    className="text-left p-4 rounded-xl border border-border bg-background hover:bg-secondary/40 transition-colors cursor-pointer">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-2">
+                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-foreground"><CalendarClock size={16} aria-hidden="true" /></span>
+                        <div>
+                          <div className="text-sm font-semibold text-foreground">Manage meetings</div>
+                          <div className="text-sm text-muted-foreground">{formatPlural(scheduledMeetingsCount, 'meeting')} scheduled</div>
+                        </div>
+                      </div>
+                      <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground mt-1" />
                     </div>
                   </UiButton>
 
-                  <UiButton variant="plain" size="custom"
-                    type="button"
-                    onClick={() => onTabChange('leads')}
-                    className="text-left p-4 rounded-xl border border-border bg-background hover:bg-card hover:border-foreground/30 transition-colors cursor-pointer space-y-2"
-                  >
-                    <span className="flex items-center justify-between">
-                      <Contact2 size={16} aria-hidden="true" />
-                      <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground" />
-                    </span>
-                    <div className="text-sm font-semibold text-foreground">Leads CRM</div>
-                    <div className="text-sm text-muted-foreground">
-                      {formatNumber(leads.length)} captured · {formatNumber(hotLeadsCount)} Hot
+                  <UiButton variant="plain" size="custom" type="button" onClick={() => onTabChange('leads')}
+                    className="text-left p-4 rounded-xl border border-border bg-background hover:bg-secondary/40 transition-colors cursor-pointer">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-2">
+                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-foreground"><Contact2 size={16} aria-hidden="true" /></span>
+                        <div>
+                          <div className="text-sm font-semibold text-foreground">Review leads</div>
+                          <div className="text-sm text-muted-foreground">{formatNumber(leads.length)} captured · {formatNumber(hotLeadsCount)} hot</div>
+                        </div>
+                      </div>
+                      <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground mt-1" />
                     </div>
                   </UiButton>
                 </div>
               </SurfaceCard>
+
+              <SurfaceCard className="space-y-4">
+                <CardHeader
+                  title="Preparation milestones"
+                  subtitle="The next tasks that affect your exhibition readiness."
+                  action={<Button variant="secondary" size="sm" onClick={() => onTabChange('tasks')}>Open checklist</Button>}
+                />
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-sm">
+                    <span className="text-muted-foreground">Exhibition readiness</span>
+                    <span className="font-display text-xl font-semibold tabular-nums text-foreground">
+                      <CountUp>{formatPercent(readiness)}</CountUp>
+                    </span>
+                  </div>
+                  <Progress aria-label="Exhibition readiness" value={readiness} className="h-2" />
+                </div>
+
+                {tasks.length === 0 ? (
+                  <div className="py-6 text-center space-y-2">
+                    <p className="text-sm text-muted-foreground">
+                      No checklist milestones yet for this exhibition.
+                    </p>
+                    <Button variant="primary" size="sm" disabled={taskLocked} onClick={handleLoadStarterChecklist}>
+                      Load starter checklist
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-secondary">
+                    {tasks.slice(0, 5).map((t) => (
+                      <MovingRow as="UiButton" key={t.id}>
+                        <UiButton variant="plain" size="custom"
+                          type="button"
+                          aria-pressed={t.completed} aria-busy={pendingTask === t.id} aria-disabled={!!pendingTask || lifecycleWindow.isReadOnly}
+                          onClick={() => handleToggleTask(t)}
+                          className="w-full py-4 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-background/70 px-2 -mx-2 rounded-lg"
+                        >
+                          <div className="flex items-start gap-2 min-w-0">
+                            <span className={t.completed ? "text-success" : "text-muted-foreground"}><MorphIcon active={t.completed} first={Square} second={CheckSquare} size={16}/></span>
+                            <div className="min-w-0">
+                              <div
+                                className={`text-sm font-medium truncate ${
+                                  t.completed ? 'line-through text-subtle' : 'text-foreground'
+                                }`}
+                              >
+                                {t.title}
+                              </div>
+                              <div className="text-sm text-muted-foreground">
+                                {t.category} · Due {formatDate(t.dueDate)}
+                              </div>
+                            </div>
+                          </div>
+                          <SemanticStatus
+                            tone={t.completed ? 'success' : t.priority === 'High' ? 'warning' : 'neutral'}
+                            label={t.completed ? 'Done' : t.priority}
+                          />
+                        </UiButton>
+                      </MovingRow>
+                    ))}
+                  </div>
+                )}
+              </SurfaceCard>
             </div>
 
-            <div className="lg:col-span-5">
+            <div className="lg:col-span-5 space-y-4">
               <PulseBreakdownCard
                 title="Committed expenditure"
                 action={follow('budget', 'budget breakdown')}
@@ -929,93 +995,39 @@ export function ExhibitorPlanWorkspace({
                   },
                 ]}
               />
+
+              <ExclusivesWidget onBrowse={() => onTabChange('exclusives')} />
+
+              <SurfaceCard className="space-y-4">
+                <CardHeader
+                  title="ROI snapshot"
+                  subtitle="Lead value captured against your exhibition spend."
+                  action={<Button variant="secondary" size="sm" onClick={() => onTabChange('reports')}>Open ROI report <ArrowUpRight size={16} aria-hidden="true" /></Button>}
+                />
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <div className="text-sm text-muted-foreground">Estimated pipeline</div>
+                    <div className="mt-1 font-display text-2xl font-semibold tabular-nums text-foreground [overflow-wrap:anywhere]">
+                      <CountUp>{formatMoney(leadPipelineTotal)}</CountUp>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-sm text-muted-foreground">Leads captured</div>
+                    <div className="mt-1 font-display text-2xl font-semibold tabular-nums text-foreground">
+                      <CountUp>{formatNumber(leads.length)}</CountUp>
+                    </div>
+                  </div>
+                </div>
+                <div className="text-sm text-muted-foreground">{formatNumber(hotLeadsCount)} hot leads ready for follow-up.</div>
+              </SurfaceCard>
             </div>
           </div>
 
-          {/* Milestones and insights alongside the marketplace and ROI report */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <div className="lg:col-span-7 space-y-4">
-            <SurfaceCard className="space-y-4">
-              <CardHeader title="Preparation milestones" />
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2 text-sm">
-                  <span className="text-muted-foreground">Exhibition readiness</span>
-                  <span className="font-display text-xl font-semibold tabular-nums">
-                    <CountUp>{formatPercent(readiness)}</CountUp>
-                  </span>
-                </div>
-                <Progress aria-label="Exhibition readiness" value={readiness} className="h-2" />
-              </div>
-
-              {tasks.length === 0 ? (
-                <div className="py-6 text-center space-y-2">
-                  <p className="text-sm text-muted-foreground">
-                    No checklist milestones yet for this exhibition.
-                  </p>
-                  <Button variant="primary" size="sm" disabled={taskLocked} onClick={handleLoadStarterChecklist}>
-                    Load starter checklist
-                  </Button>
-                </div>
-              ) : (
-                <div className="divide-y divide-secondary">
-                  {tasks.slice(0, 5).map((t) => (
-                    <MovingRow as="UiButton" key={t.id}>
-                      <UiButton variant="plain" size="custom"
-                        type="button"
-                        aria-pressed={t.completed} aria-busy={pendingTask === t.id} aria-disabled={!!pendingTask || lifecycleWindow.isReadOnly}
-                        onClick={() => handleToggleTask(t)}
-                        className="w-full py-4 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-background/70 px-2 -mx-2 rounded-lg"
-                      >
-                        <div className="flex items-start gap-2 min-w-0">
-                          <span className={t.completed ? "text-success" : "text-muted-foreground"}><MorphIcon active={t.completed} first={Square} second={CheckSquare} size={16}/></span>
-                          <div className="min-w-0">
-                            <div
-                              className={`text-sm font-medium truncate ${
-                                t.completed ? 'line-through text-subtle' : 'text-foreground'
-                              }`}
-                            >
-                              {t.title}
-                            </div>
-                            <div className="text-sm text-muted-foreground">
-                              {t.category} · Due {formatDate(t.dueDate)}
-                            </div>
-                          </div>
-                        </div>
-                        <SemanticStatus
-                          tone={t.completed ? 'success' : t.priority === 'High' ? 'warning' : 'neutral'}
-                          label={t.completed ? 'Done' : t.priority}
-                        />
-                      </UiButton>
-                    </MovingRow>
-                  ))}
-                </div>
-              )}
-            </SurfaceCard>
-
+            <div className="lg:col-span-7">
               <AtmosphericInsightCard slides={insightSlides} />
             </div>
-            <div className="lg:col-span-5 space-y-4">
-              <ExclusivesWidget onBrowse={() => onTabChange('exclusives')} />
-              <SurfaceCard className="space-y-4">
-                <div className="flex items-center gap-2">
-                  <BarChart3 size={20} aria-hidden="true" />
-                  <h2 className="font-display font-semibold">ROI report</h2>
-                </div>
-                <div className="flex flex-wrap items-end justify-between gap-4">
-                  <div className="min-w-0">
-                    <div className="text-sm text-muted-foreground">Estimated pipeline</div>
-                    <div className="font-display text-2xl font-semibold tabular-nums break-words">
-                      <CountUp>{formatMoney(leadPipelineTotal)}</CountUp>
-                    </div>
-                    <div className="text-sm text-muted-foreground">{formatPlural(leads.length, 'lead')} captured</div>
-                  </div>
-                  <Button variant="secondary" size="sm" onClick={() => onTabChange('reports')}>
-                    Open ROI report <ArrowUpRight size={16} aria-hidden="true" />
-                  </Button>
-                </div>
-              </SurfaceCard>
-            </div>
+            <div className="lg:col-span-5" />
           </div>
         </div>
       ) : activeTab === 'tasks' ? (
