@@ -225,28 +225,63 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
          {matches.map(card)}
        </div>
      </section> :
-     page ? item ? <article className="grid overflow-hidden rounded-2xl border border-border bg-card lg:grid-cols-2">
-       {item.listing ? <ServiceGallery key={item.key} listing={item.listing}/> :
-         <div className="flex items-center bg-secondary/40"><ExclusivesArt category={item.category} title={item.title} product={item.product}/></div>}
-       <div className="min-w-0 space-y-4 p-4 sm:p-6 [overflow-wrap:anywhere]">
-         <div className="space-y-2">
-           <span className="inline-flex rounded-full bg-secondary px-2 py-1 text-xs font-medium text-muted-foreground">{labels[item.category] || item.category}</span>
-           <h2 className="font-display text-2xl font-semibold text-foreground">{item.title}</h2>
-           <p className="flex items-center gap-2 text-sm text-muted-foreground">{item.listing && <MapPin size={16} aria-hidden="true"/>}{item.subtitle}</p>
-           {rentals?.dates && <p className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarDays size={16} aria-hidden="true"/>{rentals.dates}</p>}
+     page ? item ? <article className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)] items-start">
+       <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+         <div className="bg-secondary/30">
+           {item.listing ? <ServiceGallery key={item.key} listing={item.listing}/> :
+             <div className="flex min-h-[320px] items-center bg-secondary/40"><ExclusivesArt category={item.category} title={item.title} product={item.product}/></div>}
          </div>
-         <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{item.description}</p>
-         <div className="rounded-xl border border-border bg-background/60 p-4 space-y-2">
-           <p className="text-xs text-subtle">{item.product ? 'Rental price' : 'Pricing'}</p>
-           <p className="font-display text-2xl font-semibold text-foreground">{price(item)}</p>
+         <div className="border-t border-border bg-background/40 p-4 sm:p-5">
+           <p className="text-xs font-semibold uppercase tracking-wide text-subtle">About this {item.product ? 'rental' : 'service'}</p>
+           <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{item.description}</p>
          </div>
+       </div>
+
+       <div className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6 shadow-sm [overflow-wrap:anywhere]">
+         <div className="space-y-3">
+           <div className="flex flex-wrap items-center gap-2">
+             <span className="inline-flex rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-foreground">{labels[item.category] || item.category}</span>
+             <span className="inline-flex rounded-full border border-border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground">{item.product ? 'Rental equipment' : 'Service listing'}</span>
+           </div>
+           <div className="space-y-2">
+             <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">{item.title}</h2>
+             <p className="flex items-center gap-2 text-sm text-muted-foreground">{item.listing && <MapPin size={16} aria-hidden="true" className="shrink-0"/>}<span>{item.subtitle}</span></p>
+             {rentals?.dates && <p className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarDays size={16} aria-hidden="true" className="shrink-0"/><span>{rentals.dates}</span></p>}
+           </div>
+         </div>
+
+         <div className="grid gap-3 sm:grid-cols-2">
+           <div className="rounded-xl border border-border bg-background/60 p-4">
+             <p className="text-xs font-medium text-subtle">{item.product ? 'Rental price' : 'Pricing'}</p>
+             <p className="mt-1 font-display text-2xl font-semibold text-foreground">{price(item)}</p>
+             <p className="mt-1 text-xs text-muted-foreground">{item.product ? 'Per exhibition event' : 'Quoted by provider'}</p>
+           </div>
+           <div className="rounded-xl border border-border bg-background/60 p-4">
+             <p className="text-xs font-medium text-subtle">{item.product ? 'Availability' : 'Next step'}</p>
+             <p className="mt-1 text-sm font-semibold text-foreground">{item.product ? (rentals?.dates ? `${remaining(item)} available to add` : 'Dates unavailable') : action(item)}</p>
+             <p className="mt-1 text-xs text-muted-foreground">{item.product ? 'Based on your exhibition dates' : 'Send your details and the provider will follow up'}</p>
+           </div>
+         </div>
+
          {item.product && rentals && <>
-           <p className="text-sm text-muted-foreground">{item.product.deliveryNotes}</p>
-           <p className="text-sm text-muted-foreground">{rentals.dates ? remaining(item)+' available to add' : 'Exhibition dates unavailable'}</p>
-           {rentals.count>=20 && <p role="status" className="text-sm text-warning">Your cart has reached the 20-item limit.</p>}
-           <Button disabled={!remaining(item) || loading || rentals.count>=20} onClick={()=>{rentals.add(item.product!);go('cart')}}><ShoppingBag size={16} aria-hidden="true"/>Rent</Button>
+           <div className="rounded-xl border border-border bg-secondary/20 p-4 space-y-2">
+             <p className="text-xs font-semibold uppercase tracking-wide text-subtle">Delivery / notes</p>
+             <p className="text-sm text-muted-foreground">{item.product.deliveryNotes}</p>
+           </div>
+           {rentals.count>=20 && <p role="status" className="rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-sm text-warning">Your cart has reached the 20-item limit.</p>}
+           <div className="flex flex-wrap items-center gap-3 pt-1">
+             <Button size="lg" disabled={!remaining(item) || loading || rentals.count>=20} onClick={()=>{rentals.add(item.product!);go('cart')}}><ShoppingBag size={16} aria-hidden="true"/>Rent this item</Button>
+             <p className="text-xs text-muted-foreground">You can review quantities in your cart before confirming.</p>
+           </div>
          </>}
-         {item.listing && editor(item.listing,action(item))}
+
+         {item.listing && <div className="rounded-xl border border-border bg-background/40 p-4 sm:p-5">
+           <div className="mb-4 space-y-1">
+             <p className="text-xs font-semibold uppercase tracking-wide text-subtle">Request this service</p>
+             <p className="text-sm text-muted-foreground">Share your stand details and the provider will contact you.</p>
+           </div>
+           {editor(item.listing,action(item))}
+         </div>}
        </div>
      </article> : <div role="status" className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">{(page.startsWith('rent/') ? rentalStatus : serviceStatus) ?? 'This listing is no longer available.'}</div> :
     <>
