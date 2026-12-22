@@ -1051,6 +1051,10 @@ export function ExhibitorPlanWorkspace({
                   </div>
                 )}
               </SurfaceCard>
+
+              <StaggerItem>
+                <AtmosphericInsightCard slides={insightSlides} />
+              </StaggerItem>
             </div>
 
             <div className="lg:col-span-5 space-y-4">
@@ -1117,12 +1121,6 @@ export function ExhibitorPlanWorkspace({
                 <div className="text-sm text-muted-foreground">{formatNumber(hotLeadsCount)} hot leads ready for follow-up.</div>
               </SurfaceCard>
             </div>
-          </div>
-
-          <div className="grid grid-cols-1">
-            <StaggerItem>
-              <AtmosphericInsightCard slides={insightSlides} />
-            </StaggerItem>
           </div>
         </StaggerGroup>
       ) : activeTab === 'tasks' ? (
