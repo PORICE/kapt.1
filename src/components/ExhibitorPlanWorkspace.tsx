@@ -129,7 +129,6 @@ export type ExhibitorTab =
   | 'orders'
   | 'exclusives'
   | 'builders'
-  | 'connect'
   | 'leads'
   | 'reports'
   | 'team'
@@ -242,7 +241,7 @@ export function ExhibitorPlanWorkspace({
     ...workspaceQuotes.map(q=>({label:'Quotes · '+q.partnerName+' · '+q.status,run:()=>onTabChange('builders')})),
     ...tasks.map(t=>({label:'Checklist · '+t.title,run:()=>onTabChange('tasks')})),
     ...leads.map(l=>({label:'Leads · '+l.fullName+' · '+l.company,run:()=>onTabChange('leads')})),
-    ...appointments.map(apt=>({label:'Connect · '+apt.visitorName+' · '+apt.slotDate,run:()=>onTabChange('connect')}))
+    ...appointments.map(apt=>({label:'Leads & QR · '+apt.visitorName+' · '+apt.slotDate,run:()=>onTabChange('leads')}))
   ])
   const [taskTitle, setTaskTitle] = useState('');
   const [taskCategory, setTaskCategory] = useState('Stand & Production');
@@ -801,7 +800,7 @@ export function ExhibitorPlanWorkspace({
     <div className="space-y-6">
       {activeTab !== 'exclusives' && <DashboardHeader
         title={{overview: 'Overview', tasks: 'Checklist', budget: 'Budget', orders: 'Orders & deliveries', exclusives: 'Exclusives',
-          builders: 'Stand builders', connect: 'Connect & QR', leads: 'Leads', reports: 'Reports & ROI',
+          builders: 'Stand builders', leads: 'Leads & QR', reports: 'Reports & ROI',
           team: 'Team', documents: 'Documents', announcements: 'Announcements'}[activeTab]}
         purpose={pagePurpose.exhibitor[activeTab]}
         selection={[workspace.exhibitionName, 'Stand ' + (workspace.standNumber || 'TBD')].join(' · ')}
@@ -975,28 +974,14 @@ export function ExhibitorPlanWorkspace({
                     </div>
                   </UiButton>
 
-                  <UiButton variant="plain" size="custom" type="button" onClick={() => onTabChange('connect')}
-                    className="text-left p-4 rounded-xl border border-border bg-background hover:bg-secondary/40 transition-colors cursor-pointer">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-2">
-                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-foreground"><CalendarClock size={16} aria-hidden="true" /></span>
-                        <div>
-                          <div className="text-sm font-semibold text-foreground">Manage meetings</div>
-                          <div className="text-sm text-muted-foreground">{formatPlural(scheduledMeetingsCount, 'meeting')} scheduled</div>
-                        </div>
-                      </div>
-                      <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground mt-1" />
-                    </div>
-                  </UiButton>
-
                   <UiButton variant="plain" size="custom" type="button" onClick={() => onTabChange('leads')}
                     className="text-left p-4 rounded-xl border border-border bg-background hover:bg-secondary/40 transition-colors cursor-pointer">
                     <div className="flex items-start justify-between gap-2">
                       <div className="space-y-2">
                         <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-foreground"><Contact2 size={16} aria-hidden="true" /></span>
                         <div>
-                          <div className="text-sm font-semibold text-foreground">Review leads</div>
-                          <div className="text-sm text-muted-foreground">{formatNumber(leads.length)} captured · {formatNumber(hotLeadsCount)} hot</div>
+                          <div className="text-sm font-semibold text-foreground">Review leads & meetings</div>
+                          <div className="text-sm text-muted-foreground">{formatNumber(leads.length)} captured · {formatNumber(hotLeadsCount)} hot · {formatPlural(scheduledMeetingsCount, 'meeting')}</div>
                         </div>
                       </div>
                       <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground mt-1" />
@@ -1693,31 +1678,32 @@ export function ExhibitorPlanWorkspace({
           workspace={workspace}
           onProjectConfirmed={loadAll}
         />
-      ) : activeTab === 'connect' ? (
-        <ExhibitorConnectPanel
-          workspace={workspace}
-          exhibition={exhibition}
-          appointments={appointments}
-          onMutated={loadAll}
-          onOpenVisitorPreview={
-            onOpenVisitorFlow
-              ? () => onOpenVisitorFlow(workspace.exhibitionId, workspace.id)
-              : undefined
-          }
-        />
       ) : activeTab === 'leads' ? (
-        <ExhibitorLeadsPanel
-          workspace={workspace}
-          leads={leads}
-          onMutated={async () => {
-            // Keep the selected contact and filters mounted when the list refreshes.
-            try {
-              setLeads(await listLeadsForWorkspace(workspace.id));
-            } catch (error) {
-              setLoadError(getErrorMessage(error));
+        <div className="space-y-6">
+          <ExhibitorConnectPanel
+            workspace={workspace}
+            exhibition={exhibition}
+            appointments={appointments}
+            onMutated={loadAll}
+            onOpenVisitorPreview={
+              onOpenVisitorFlow
+                ? () => onOpenVisitorFlow(workspace.exhibitionId, workspace.id)
+                : undefined
             }
-          }}
-        />
+          />
+          <ExhibitorLeadsPanel
+            workspace={workspace}
+            leads={leads}
+            onMutated={async () => {
+              // Keep the selected contact and filters mounted when the list refreshes.
+              try {
+                setLeads(await listLeadsForWorkspace(workspace.id));
+              } catch (error) {
+                setLoadError(getErrorMessage(error));
+              }
+            }}
+          />
+        </div>
       ) : activeTab === 'reports' ? (
         <ExhibitorReportsPanel
           workspace={workspace}

@@ -70,7 +70,6 @@ const EXHIBITOR_NAV: { id: ExhibitorTab; label: string }[] = [
   { id: 'orders', label: 'Orders' },
   { id: 'exclusives', label: 'Exclusives' },
   { id: 'builders', label: 'Stand builders' },
-  { id: 'connect', label: 'Connect' },
   { id: 'leads', label: 'Leads' },
   { id: 'reports', label: 'Reports' },
   { id: 'team', label: 'Team' },
@@ -106,7 +105,9 @@ const ADMIN_NAV: { id: AdminTab; label: string }[] = [
 function useDashboardTab<T extends string>(role: string, modules: { id: T }[], fallback: T): [T, (tab: T) => void] {
   const read = () => {
     const [activeRole, module] = window.location.hash.slice(1).split('/');
-    const target = role === 'exhibitor' && module === 'services' ? 'exclusives' : module;
+    const target = role === 'exhibitor' && module === 'services' ? 'exclusives'
+      : role === 'exhibitor' && module === 'connect' ? 'leads'
+      : module;
     return activeRole === role ? modules.find(item => item.id === target)?.id ?? fallback : fallback;
   };
   const [tab, setTab] = useState<T>(read);
@@ -141,7 +142,7 @@ function useDashboardTab<T extends string>(role: string, modules: { id: T }[], f
 
 const moduleIcons: Record<string, typeof LayoutDashboard> = {
   overview: LayoutDashboard, tasks: ListChecks, budget: Wallet, exclusives: Package, builders: Hammer,
-  connect: CalendarDays, leads: Contact, reports: ChartColumn, team: Users, documents: FileText,
+  leads: Contact, reports: ChartColumn, team: Users, documents: FileText,
   exhibitions: CalendarDays, invitations: Mail, licences: Wallet, analytics: ChartColumn, branding: Briefcase,
   announcements: Bell, enquiries: Mail, quotations: FileText, service_quotes: Mail, projects: Briefcase,
   commissions: Wallet, profile: Contact, accounts: Users, marketplace: Store, billing: Wallet,
@@ -402,7 +403,7 @@ function KaptAppShell() {
       return;
     }
     if (/\b(meeting|appoint|connect|calendar|schedule)\b/.test(haystack)) {
-      if (effectiveRole === 'exhibitor') goExhibitor('connect');
+      if (effectiveRole === 'exhibitor') goExhibitor('leads');
       else if (effectiveRole === 'organiser') goOrganiser('analytics');
       else if (effectiveRole === 'super_admin') goAdmin('exhibitions');
       else if (effectiveRole === 'partner') goPartner('overview');
@@ -690,7 +691,7 @@ function KaptAppShell() {
   function sidebarContents(compact: boolean, mobile: boolean) {
     const exhibitorDesktopGroups = [
       ['', ['overview']], ['Prepare', ['tasks', 'budget', 'team', 'documents']],
-      ['Source services', ['exclusives', 'builders']], ['Run the event', ['connect', 'leads', 'announcements']],
+      ['Source services', ['exclusives', 'builders']], ['Run the event', ['leads', 'announcements']],
       ['Report', ['reports']],
     ] as const;
     const desktopGroups: [string, string[]][] =
@@ -840,7 +841,7 @@ function KaptAppShell() {
 
   const currentNavId = roleNavItems.find(item => item.active)?.id;
   const shortcutOrder = effectiveRole === 'exhibitor'
-    ? ['overview', 'leads', 'connect', 'tasks', 'budget', 'exclusives']
+    ? ['overview', 'leads', 'tasks', 'budget', 'exclusives']
     : effectiveRole === 'partner'
       ? ['overview', 'enquiries', 'quotations', 'service_quotes', 'projects', 'commissions']
       : effectiveRole === 'organiser'
