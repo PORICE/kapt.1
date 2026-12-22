@@ -1694,6 +1694,7 @@ export function ExhibitorPlanWorkspace({
           <ExhibitorLeadsPanel
             workspace={workspace}
             leads={leads}
+            showStats={false}
             onMutated={async () => {
               // Keep the selected contact and filters mounted when the list refreshes.
               try {

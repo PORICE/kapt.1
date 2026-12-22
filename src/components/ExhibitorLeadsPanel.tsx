@@ -59,13 +59,15 @@ const SORT_OPTIONS = [
 export function ExhibitorLeadsPanel({
   workspace,
   leads,
-  initialTarget,
   onMutated,
+  showStats = true,
+  initialTarget,
 }: {
   workspace: ExhibitorWorkspace;
   leads: WorkspaceLead[];
-  initialTarget?: { id?: string; create?: boolean };
   onMutated: () => Promise<void>;
+  showStats?: boolean;
+  initialTarget?: { id: string | null; create: boolean } | null;
 }) {
   const { user } = useAuth();
   const actor = user && { actorUid: user.uid, actorName: user.displayName || 'Workspace member' };
@@ -404,7 +406,7 @@ export function ExhibitorLeadsPanel({
   return (
     <div className="space-y-6">
       {/* KPI strip — same metric-card language as the dashboard */}
-      {leads.length > 0 && (
+      {showStats && leads.length > 0 && (
         <div className="kapt-tiles kapt-metrics grid gap-4">
           <SurfaceCard className="kapt-featured" padding="p-4">
             <div className="flex items-center justify-between gap-2">
