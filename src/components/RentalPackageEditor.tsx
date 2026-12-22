@@ -7,9 +7,9 @@ import {formatMoney, formatPercent, formatPlural} from '../utils/format'
 
 type Entry = {product: ExclusivesProduct; quantity: number}
 
-export function PackagePhoto({pkg}:{pkg:RentalPackageSpec}) {
+export function PackagePhoto({pkg, className}:{pkg:RentalPackageSpec; className?: string}) {
   return <img src={'/assets/packages/'+pkg.id+'.jpg'} width={1774} height={887}
-    className="aspect-[2/1] w-full rounded-xl object-cover" alt=""/>
+    className={className ?? "aspect-[2/1] w-full rounded-xl object-cover"} alt=""/>
 }
 
 export function RentalPackageEditor({pkg, products, stock, initial, preview, replacing, onApply}: {

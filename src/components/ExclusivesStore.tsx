@@ -144,26 +144,25 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
   const hasFilters = Boolean(search.trim() || category || filter !== 'All')
 
     const card = (i:Item) => <button type="button" key={i.key} data-offer={i.key} onClick={()=>go(i.key)}
-          className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left transition-all duration-150 hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <span className="flex aspect-[4/3] w-full items-center overflow-hidden bg-secondary/40">
-            {i.listing ? <ServiceCover listing={i.listing}/> : <ExclusivesArt category={i.category} title={i.title} product={i.product}/>}
+          className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <span className="relative flex aspect-[4/3] w-full items-center overflow-hidden bg-secondary/40">
+            <span className="absolute inset-0 transition-transform duration-300 group-hover:scale-[1.02]">{i.listing ? <ServiceCover listing={i.listing}/> : <ExclusivesArt category={i.category} title={i.title} product={i.product}/>}</span>
+            <span className="absolute left-3 top-3 inline-flex rounded-full bg-card/92 px-2.5 py-1 text-xs font-semibold text-foreground shadow-sm backdrop-blur">{labels[i.category] || i.category}</span>
+            {i.product && !remaining(i) && <span className="absolute right-3 top-3 inline-flex rounded-full bg-card/92 px-2.5 py-1 text-xs font-semibold text-muted-foreground shadow-sm backdrop-blur">Unavailable</span>}
           </span>
-          <span className="flex w-full flex-1 flex-col gap-2 p-4">
-            <span className="flex items-center justify-between gap-2">
-              <span className="inline-flex rounded-full bg-secondary px-2 py-1 text-xs font-medium text-muted-foreground">{labels[i.category] || i.category}</span>
-              <span className="text-xs text-subtle">{i.product ? 'Rental' : 'Service'}</span>
-            </span>
-            <span className="space-y-2">
+          <span className="flex w-full flex-1 flex-col gap-3 p-4">
+            <span className="space-y-1">
+              <span className="block text-[11px] font-semibold uppercase tracking-wide text-subtle">{i.product ? 'Rental equipment' : 'Service / experience'}</span>
               <span className="block font-display text-base font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{i.title}</span>
-              <span className="block text-sm text-muted-foreground [overflow-wrap:anywhere]">{i.subtitle}</span>
+              <span className="block text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{i.subtitle}</span>
             </span>
-            <span className="mt-auto flex flex-wrap items-end justify-between gap-2 border-t border-border/60 pt-3">
-              <span className="space-y-2">
+            <span className="mt-auto flex items-end justify-between gap-3 border-t border-border/60 pt-3">
+              <span className="min-w-0">
                 <span className="block text-xs text-subtle">{i.product ? 'Per event' : 'Pricing'}</span>
                 <span className="block text-sm font-semibold text-foreground">{price(i)}</span>
               </span>
-              <span className="inline-flex min-h-9 items-center gap-2 rounded-full bg-secondary px-3 py-2 text-sm font-medium text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                {i.product && !remaining(i) ? 'Unavailable' : action(i)} <ArrowUpRight size={15} aria-hidden="true"/>
+              <span className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-secondary px-3 py-2 text-sm font-medium text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                {i.product && !remaining(i) ? 'View' : action(i)} <ArrowUpRight size={15} aria-hidden="true"/>
               </span>
             </span>
           </span>

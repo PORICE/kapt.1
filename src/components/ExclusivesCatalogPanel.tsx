@@ -15,6 +15,7 @@ import {
   Trash2,
   Package,
   CheckCircle2,
+  ArrowUpRight,
 } from 'lucide-react';
 import { Exhibition, ExhibitorWorkspace } from '../firebase/kaptService';
 import {
@@ -254,17 +255,30 @@ export function ExclusivesCatalogPanel({
               pkgItems.every(p=>(availabilityMap.get(p.id)??0)>0)
             return <button type="button" key={pkg.id} disabled={loading || submitting}
               onClick={()=>window.location.hash='exhibitor/exclusives/package/'+pkg.id}
-              className="group flex min-w-0 flex-col gap-4 kapt-card bg-card p-4 text-left transition-shadow focus-visible:ring-2">
-              <PackagePhoto pkg={pkg}/>
-              <span className="flex w-full flex-wrap items-center justify-between gap-2">
-                <span className="font-display font-semibold">{pkg.name}</span>
-                <span className="rounded-full bg-success-soft px-2 py-1 text-xs font-semibold text-success">Save {formatPercent(pkg.bundleDiscountPct)}</span>
-              </span>
-              <span className="flex-1 text-sm text-muted-foreground">{pkg.subtitle}</span>
-              <span className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-                <span className="text-sm font-semibold">{preview && 'Demo · '}{loading ? 'Checking stock…' : complete ? formatMoney(bundlePrice)+' / event' : 'Limited availability'}</span>
-                <span className="inline-flex min-h-11 items-center gap-2 rounded-full kapt-main-action px-4 text-sm text-primary-foreground"><Package size={16}/>Customize</span>
-              </span>
+              className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
+              <div className="relative overflow-hidden bg-secondary/40">
+                <PackagePhoto pkg={pkg} className="aspect-[16/10] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
+                <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+                  <span className="inline-flex rounded-full bg-card/92 px-2.5 py-1 text-xs font-semibold text-foreground shadow-sm backdrop-blur">Rental package</span>
+                  <span className="inline-flex rounded-full bg-success-soft px-2.5 py-1 text-xs font-semibold text-success shadow-sm">Save {formatPercent(pkg.bundleDiscountPct)}</span>
+                </div>
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
+                <div className="space-y-1">
+                  <span className="block font-display text-lg font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{pkg.name}</span>
+                  <span className="block text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{pkg.subtitle}</span>
+                </div>
+                <div className="mt-auto flex items-end justify-between gap-3 border-t border-border pt-3">
+                  <div className="min-w-0">
+                    <p className="text-xs text-subtle">{preview ? 'Demo package price' : 'Package price'}</p>
+                    <p className="font-display text-xl font-semibold tabular-nums text-foreground">{loading ? 'Checking stock…' : complete ? formatMoney(bundlePrice) : 'Limited availability'}</p>
+                    <p className="text-xs text-muted-foreground">{!loading && complete ? `Per event · ${formatPlural(pkgItems.length, 'item')}` : 'For your exhibition dates'}</p>
+                  </div>
+                  <span className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full kapt-main-action px-4 text-sm font-medium text-primary-foreground">
+                    Customize <ArrowUpRight size={15} aria-hidden="true" />
+                  </span>
+                </div>
+              </div>
             </button>
           })}
       </>,
