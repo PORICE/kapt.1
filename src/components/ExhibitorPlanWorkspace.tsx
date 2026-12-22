@@ -945,46 +945,46 @@ export function ExhibitorPlanWorkspace({
                   title="Quick actions"
                   subtitle="Jump to the work that moves your exhibition forward."
                 />
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 auto-rows-fr">
                   <UiButton variant="plain" size="custom" type="button" onClick={() => onTabChange('exclusives')}
-                    className="text-left p-4 rounded-xl border border-border bg-background hover:bg-secondary/40 transition-colors cursor-pointer">
-                    <div className="flex items-start justify-between gap-2">
+                    className="h-full text-left p-4 rounded-xl border border-border bg-background hover:bg-secondary/40 transition-colors cursor-pointer">
+                    <div className="flex h-full items-start justify-between gap-3">
                       <div className="space-y-2">
                         <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-foreground"><Armchair size={16} aria-hidden="true" /></span>
-                        <div>
+                        <div className="space-y-1">
                           <div className="text-sm font-semibold text-foreground">Order equipment</div>
                           <div className="text-sm text-muted-foreground">Reserve KAPT Exclusives for your stand</div>
                         </div>
                       </div>
-                      <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground mt-1" />
+                      <ArrowUpRight size={16} aria-hidden="true" className="mt-1 shrink-0 text-muted-foreground" />
                     </div>
                   </UiButton>
 
                   <UiButton variant="plain" size="custom" type="button" onClick={() => onTabChange('builders')}
-                    className="text-left p-4 rounded-xl border border-border bg-background hover:bg-secondary/40 transition-colors cursor-pointer">
-                    <div className="flex items-start justify-between gap-2">
+                    className="h-full text-left p-4 rounded-xl border border-border bg-background hover:bg-secondary/40 transition-colors cursor-pointer">
+                    <div className="flex h-full items-start justify-between gap-3">
                       <div className="space-y-2">
                         <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-foreground"><Hammer size={16} aria-hidden="true" /></span>
-                        <div>
+                        <div className="space-y-1">
                           <div className="text-sm font-semibold text-foreground">{workspaceQuotes.length > 0 ? 'Compare builder quotes' : 'Find a stand builder'}</div>
                           <div className="text-sm text-muted-foreground">{workspaceQuotes.length > 0 ? `${formatPlural(workspaceQuotes.length, 'proposal')} ready` : 'Submit your stand brief'}</div>
                         </div>
                       </div>
-                      <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground mt-1" />
+                      <ArrowUpRight size={16} aria-hidden="true" className="mt-1 shrink-0 text-muted-foreground" />
                     </div>
                   </UiButton>
 
                   <UiButton variant="plain" size="custom" type="button" onClick={() => onTabChange('leads')}
-                    className="text-left p-4 rounded-xl border border-border bg-background hover:bg-secondary/40 transition-colors cursor-pointer">
-                    <div className="flex items-start justify-between gap-2">
+                    className="h-full text-left p-4 rounded-xl border border-border bg-background hover:bg-secondary/40 transition-colors cursor-pointer sm:col-span-2">
+                    <div className="flex h-full items-start justify-between gap-3">
                       <div className="space-y-2">
                         <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-foreground"><Contact2 size={16} aria-hidden="true" /></span>
-                        <div>
+                        <div className="space-y-1">
                           <div className="text-sm font-semibold text-foreground">Review leads & meetings</div>
                           <div className="text-sm text-muted-foreground">{formatNumber(leads.length)} captured · {formatNumber(hotLeadsCount)} hot · {formatPlural(scheduledMeetingsCount, 'meeting')}</div>
                         </div>
                       </div>
-                      <ArrowUpRight size={16} aria-hidden="true" className="text-muted-foreground mt-1" />
+                      <ArrowUpRight size={16} aria-hidden="true" className="mt-1 shrink-0 text-muted-foreground" />
                     </div>
                   </UiButton>
                 </div>
@@ -1119,11 +1119,10 @@ export function ExhibitorPlanWorkspace({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <StaggerItem className="lg:col-span-7">
+          <div className="grid grid-cols-1">
+            <StaggerItem>
               <AtmosphericInsightCard slides={insightSlides} />
             </StaggerItem>
-            <div className="lg:col-span-5" />
           </div>
         </StaggerGroup>
       ) : activeTab === 'tasks' ? (
