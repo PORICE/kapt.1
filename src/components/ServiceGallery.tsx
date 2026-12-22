@@ -1,4 +1,5 @@
 import {useState} from 'react'
+import {ChevronLeft, ChevronRight} from 'lucide-react'
 import type {ServiceListing} from '../firebase/marketplaceService'
 
 const profiles = {
@@ -37,16 +38,41 @@ export function ServiceCover({listing}:{listing: ServiceListing}) {
 export function ServiceGallery({listing}:{listing: ServiceListing}) {
   const {photos} = serviceProfile(listing)
   const [index,setIndex] = useState(0)
-  return <figure className="min-w-0 space-y-4 p-4">
-    <img className="aspect-[4/3] w-full rounded-2xl object-cover" src={url(photos[index])}
-      alt={listing.title+' · example '+(index+1)+' of '+photos.length}/>
-    <div className="flex gap-2">
-      {photos.map((photo,i)=><button key={photo} type="button" aria-pressed={index===i}
-        aria-label={'Show photo '+(i+1)} onClick={()=>setIndex(i)}
-        className="aspect-square w-16 min-w-0 overflow-hidden rounded-xl aria-pressed:ring-2 aria-pressed:ring-primary aria-pressed:ring-offset-2">
-        <img src={url(photo)} className="size-full object-cover" alt=""/>
-      </button>)}
+  const total = photos.length
+  const go = (next:number) => setIndex((next + total) % total)
+
+  return <figure className="min-w-0">
+    <div className="relative overflow-hidden bg-secondary/40">
+      <img className="aspect-[4/3] w-full object-cover sm:aspect-[16/10]" src={url(photos[index])}
+        alt={listing.title+' example '+(index+1)+' of '+total}/>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/35 to-transparent" />
+      <div className="absolute bottom-3 left-3 rounded-full bg-black/45 px-3 py-1 text-xs font-medium text-white backdrop-blur">
+        AI-generated examples
+      </div>
+      <div className="absolute bottom-3 right-3 rounded-full bg-black/55 px-3 py-1 text-xs font-semibold tabular-nums text-white backdrop-blur">
+        {index+1} / {total}
+      </div>
+      {total > 1 && <>
+        <button type="button" aria-label="Previous photo" onClick={()=>go(index-1)}
+          className="absolute left-3 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-card/90 text-foreground shadow-sm backdrop-blur transition hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <ChevronLeft size={18} aria-hidden="true" />
+        </button>
+        <button type="button" aria-label="Next photo" onClick={()=>go(index+1)}
+          className="absolute right-3 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-card/90 text-foreground shadow-sm backdrop-blur transition hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <ChevronRight size={18} aria-hidden="true" />
+        </button>
+      </>}
     </div>
-    <figcaption className="text-xs text-muted-foreground">AI-generated examples · {index+1} of {photos.length}</figcaption>
+
+    {total > 1 && <div className="border-t border-border bg-card p-3 sm:p-4">
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+        {photos.map((photo,i)=><button key={photo} type="button" aria-pressed={index===i}
+          aria-label={'Show photo '+(i+1)} onClick={()=>setIndex(i)}
+          className="group relative aspect-[4/3] min-w-0 overflow-hidden rounded-xl border border-border bg-secondary/40 ring-offset-background transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-primary/25">
+          <img src={url(photo)} className="size-full object-cover transition duration-200 group-hover:scale-[1.03]" alt=""/>
+          {index!==i && <span className="absolute inset-0 bg-background/10 transition group-hover:bg-transparent" aria-hidden="true" />}
+        </button>)}
+      </div>
+    </div>}
   </figure>
 }
