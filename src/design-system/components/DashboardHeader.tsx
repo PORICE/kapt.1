@@ -56,13 +56,16 @@ type Props = {
   context?: ReactNode
   selection?: string
   children?: ReactNode
+  showPurpose?: boolean
+  showMeta?: boolean
 }
 
-export function DashboardHeader({title, purpose, context, selection, children}: Props) {
+export function DashboardHeader({title, purpose, context, selection, children, showPurpose = true, showMeta = true}: Props) {
+  const showTopMeta = showMeta && Boolean(selection || context)
   return (
     <div className="flex flex-wrap items-center justify-between gap-4" data-dashboard-header="">
       <div className="min-w-0 flex-[1_1_20rem] space-y-1">
-        {(selection || context) && (
+        {showTopMeta && (
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             {selection && (
               <span data-selection="" className="inline-flex max-w-full items-center gap-2 rounded-full bg-card px-3 py-1 text-foreground">
@@ -74,7 +77,7 @@ export function DashboardHeader({title, purpose, context, selection, children}: 
           </div>
         )}
         <h1 className="font-display text-3xl font-semibold tracking-[-0.025em] text-foreground">{title}</h1>
-        <p data-purpose="" className="text-sm text-muted-foreground">{purpose}</p>
+        {showPurpose && <p data-purpose="" className="text-sm text-muted-foreground">{purpose}</p>}
       </div>
       {children && <div className="flex max-w-full flex-wrap items-center justify-end gap-2 ms-auto" data-header-actions="">{children}</div>}
     </div>

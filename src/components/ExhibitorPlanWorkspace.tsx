@@ -799,7 +799,7 @@ export function ExhibitorPlanWorkspace({
 
   return (
     <div className="space-y-6">
-      <DashboardHeader
+      {activeTab !== 'exclusives' && <DashboardHeader
         title={{overview: 'Overview', tasks: 'Checklist', budget: 'Budget', orders: 'Orders & deliveries', exclusives: 'Exclusives',
           builders: 'Stand builders', connect: 'Connect & QR', leads: 'Leads', reports: 'Reports & ROI',
           team: 'Team', documents: 'Documents', announcements: 'Announcements'}[activeTab]}
@@ -812,7 +812,7 @@ export function ExhibitorPlanWorkspace({
             Open checklist <ArrowRight />
           </Button>
         )}
-      </DashboardHeader>
+      </DashboardHeader>}
 
       {/* Read-Only Expiration Archive Banner (§16.5) */}
       {lifecycleWindow.isReadOnly && (
