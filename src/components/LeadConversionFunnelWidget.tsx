@@ -8,7 +8,7 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from 'recharts';
-import { ArrowRight, ChevronDown, ChevronUp, Filter } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronUp, Download, Filter } from 'lucide-react';
 import {
   Appointment,
   normalizeLeadPriorityTag,
@@ -21,6 +21,7 @@ import {
   CardHeader,
   SurfaceCard,
 } from '../design-system/components/Primitives';
+import { notify } from '../design-system/components/Feedback';
 
 interface FunnelStageDatum {
   key: 'captured' | 'qualified' | 'highIntent' | 'followUp' | 'meeting';
@@ -72,10 +73,12 @@ function FunnelTooltipContent({
 export function LeadConversionFunnelWidget({
   leads,
   appointments = [],
+  companyName = 'exhibitor',
   onSelectStage,
 }: {
   leads: WorkspaceLead[];
   appointments?: Appointment[];
+  companyName?: string;
   onSelectStage?: (stageKey: FunnelStageDatum['key']) => void;
 }) {
   const reduced = useMotionPreference();
@@ -182,6 +185,39 @@ export function LeadConversionFunnelWidget({
     [funnel.data, hoveredStageKey]
   );
 
+  const handleExportFunnelCsv = () => {
+    const headers = ['Stage Key', 'Conversion Stage', 'Visitor Count', 'Step Conversion Rate (%)', 'Overall Conversion Rate (%)', 'Description'];
+    const escapeCsv = (val: unknown) => {
+      const str = String(val ?? '').replace(/\r?\n/g, ' ');
+      return `"${str.replace(/"/g, '""')}"`;
+    };
+    const rows = funnel.data.map((stage) =>
+      [
+        stage.key,
+        stage.name,
+        stage.count,
+        stage.stepRate,
+        stage.overallRate,
+        stage.detail,
+      ]
+        .map(escapeCsv)
+        .join(',')
+    );
+    const csvContent = [headers.map(escapeCsv).join(','), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const slug = companyName.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32) || 'exhibitor';
+    const filename = `kapt-conversion-funnel-${slug}.csv`;
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    notify.success('Funnel CSV downloaded', `${filename} · ${funnel.data.length} conversion stages exported.`);
+  };
+
   if (leads.length === 0 && appointments.length === 0) return null;
 
   return (
@@ -190,21 +226,33 @@ export function LeadConversionFunnelWidget({
         title="Conversion funnel"
         subtitle={`${formatNumber(funnel.capturedCount)} scans & leads → ${formatNumber(funnel.meetingCount)} confirmed meeting${funnel.meetingCount === 1 ? '' : 's'} (${funnel.scanToMeetingRate}% end-to-end).`}
         action={
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-expanded={!collapsed}
-            onClick={() => setCollapsed((prev) => !prev)}
-          >
-            <Filter className="w-3.5 h-3.5" aria-hidden="true" />
-            {collapsed ? 'Show funnel' : 'Hide'}
-            {collapsed ? (
-              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-            ) : (
-              <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-            )}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              aria-label="Export visitor conversion stage counts as CSV"
+              onClick={handleExportFunnelCsv}
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              Export CSV
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-expanded={!collapsed}
+              onClick={() => setCollapsed((prev) => !prev)}
+            >
+              <Filter className="w-3.5 h-3.5" aria-hidden="true" />
+              {collapsed ? 'Show funnel' : 'Hide'}
+              {collapsed ? (
+                <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+            </Button>
+          </div>
         }
       />
 

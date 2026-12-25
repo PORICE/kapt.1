@@ -2350,6 +2350,7 @@ export function ExhibitorLeadsPanel({
         <LeadConversionFunnelWidget
           leads={leads}
           appointments={appointments}
+          companyName={workspace.companyName}
           onSelectStage={(stageKey) => {
             if (stageKey === 'captured') {
               clearLeadFilters();

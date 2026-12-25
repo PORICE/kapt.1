@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Bar,
   BarChart,
   CartesianGrid,
   Cell,
@@ -9,6 +8,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { Bar3D } from '@/components/ui/chart';
 import { BarChart3, ChevronDown, ChevronUp } from 'lucide-react';
 import { LEAD_SECTOR_TAG_PRESETS, WorkspaceLead } from '../firebase/phase4Service';
 import { formatMoney, formatNumber } from '../utils/format';
@@ -247,7 +247,7 @@ export function LeadSectorAnalyticsWidget({
                   cursor={{ fill: 'var(--ds-panel)', opacity: 0.65 }}
                   content={<SectorTooltipContent />}
                 />
-                <Bar
+                <Bar3D
                   dataKey={activeDataKey}
                   radius={[0, 6, 6, 0]}
                   maxBarSize={26}
@@ -282,7 +282,7 @@ export function LeadSectorAnalyticsWidget({
                       />
                     );
                   })}
-                </Bar>
+                </Bar3D>
               </BarChart>
             </ResponsiveContainer>
           </div>
