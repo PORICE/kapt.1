@@ -362,6 +362,130 @@ function getPayloadConfigFromPayload(
   return configLabelKey in config ? config[configLabelKey] : config[key]
 }
 
+const BAR_3D_PREFIX = "bar-gradient"
+
+/** Shared isometric bar gradients. Drop inside a <BarChart>'s <defs>. */
+function Chart3DGradients({
+  color = "var(--chart-1)",
+  prefix = BAR_3D_PREFIX,
+}: {
+  color?: string
+  prefix?: string
+}) {
+  return (
+    <defs>
+      <linearGradient id={`${prefix}-front`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor={color} stopOpacity="0.9" />
+        <stop offset="100%" stopColor={color} stopOpacity="0.7" />
+      </linearGradient>
+      <linearGradient id={`${prefix}-back`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor={color} stopOpacity="0.5" />
+        <stop offset="100%" stopColor={color} stopOpacity="0.3" />
+      </linearGradient>
+      <linearGradient id={`${prefix}-side`} x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stopColor={color} stopOpacity="0.6" />
+        <stop offset="100%" stopColor={color} stopOpacity="0.4" />
+      </linearGradient>
+      <linearGradient id={`${prefix}-top`} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor={color} stopOpacity="0.7" />
+        <stop offset="100%" stopColor={color} stopOpacity="0.5" />
+      </linearGradient>
+    </defs>
+  )
+}
+
+export type True3DBarProps = React.SVGProps<SVGRectElement> & {
+  barColor?: string
+  gradientPrefix?: string
+  depth?: number
+  dataKey?: string
+  payload?: unknown
+  index?: number
+}
+
+/** Recharts bar shape that renders four shaded faces for an isometric look. */
+function True3DBar({
+  fill,
+  x,
+  y,
+  width,
+  height,
+  barColor,
+  gradientPrefix,
+  depth: depthProp,
+  dataKey: _dataKey,
+  payload: _payload,
+  index: _index,
+  ...rest
+}: True3DBarProps) {
+  const uid = React.useId().replace(/:/g, "")
+  const prefix = gradientPrefix ?? `bar3d-${uid}`
+  const resolvedColor =
+    barColor && !barColor.startsWith("url(")
+      ? barColor
+      : fill && !fill.startsWith("url(")
+        ? fill
+        : "var(--chart-1)"
+
+  const barX = Number(x) || 0
+  const barY = Number(y) || 0
+  const barWidth = Number(width) || 0
+  const barHeight = Number(height) || 0
+  const depth = depthProp ?? Math.min(barWidth * 0.3, 15)
+  const inset = 3
+
+  return (
+    <g {...rest}>
+      {!gradientPrefix && (
+        <Chart3DGradients color={resolvedColor} prefix={prefix} />
+      )}
+      <rect
+        x={barX + depth}
+        y={barY - depth}
+        width={barWidth}
+        height={barHeight}
+        fill={`url(#${prefix}-back)`}
+        rx="3"
+      />
+      <polygon
+        points={`${barX + barWidth + inset},${barY - inset} ${barX + barWidth + depth - inset},${barY - depth + inset} ${barX + barWidth + depth - inset},${barY + barHeight - depth - inset} ${barX + barWidth + inset},${barY + barHeight - inset}`}
+        fill={`url(#${prefix}-side)`}
+      />
+      <polygon
+        points={`${barX + inset},${barY - inset} ${barX + barWidth - inset},${barY - inset} ${barX + barWidth + depth - inset},${barY - depth + inset} ${barX + depth + inset},${barY - depth + inset}`}
+        fill={`url(#${prefix}-top)`}
+      />
+      <rect
+        x={barX}
+        y={barY}
+        width={barWidth}
+        height={barHeight}
+        fill={`url(#${prefix}-front)`}
+        rx="3"
+      />
+    </g>
+  )
+}
+
+/** Default Recharts <Bar> with the 3D shape applied for every bar chart. */
+function Bar3D({
+  barColor,
+  depth,
+  fill,
+  ...rest
+}: React.ComponentProps<typeof RechartsPrimitive.Bar> & {
+  barColor?: string
+  depth?: number
+}) {
+  return (
+    <RechartsPrimitive.Bar
+      {...rest}
+      fill={fill ?? (barColor && !barColor.startsWith("url(") ? barColor : "var(--chart-1)")}
+      shape={<True3DBar barColor={barColor} depth={depth} />}
+    />
+  )
+}
+
 export {
   ChartContainer,
   ChartTooltip,
@@ -369,4 +493,7 @@ export {
   ChartLegend,
   ChartLegendContent,
   ChartStyle,
+  Chart3DGradients,
+  True3DBar,
+  Bar3D,
 }

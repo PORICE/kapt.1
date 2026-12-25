@@ -257,18 +257,18 @@ export function ExclusivesCatalogPanel({
               onClick={()=>window.location.hash='exhibitor/exclusives/package/'+pkg.id}
               className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
               <div className="relative overflow-hidden bg-secondary/40">
-                <PackagePhoto pkg={pkg} className="aspect-[16/10] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
+                <PackagePhoto pkg={pkg} className="aspect-[16/10] w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
                 <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-                  <span className="inline-flex rounded-full bg-card/92 px-2.5 py-1 text-xs font-semibold text-foreground shadow-sm backdrop-blur">Rental package</span>
-                  <span className="inline-flex rounded-full bg-success-soft px-2.5 py-1 text-xs font-semibold text-success shadow-sm">Save {formatPercent(pkg.bundleDiscountPct)}</span>
+                  <span className="inline-flex rounded-full bg-card/92 px-3 py-1 text-xs font-semibold text-foreground shadow-sm backdrop-blur">Rental package</span>
+                  <span className="inline-flex rounded-full bg-success-soft px-3 py-1 text-xs font-semibold text-success shadow-sm">Save {formatPercent(pkg.bundleDiscountPct)}</span>
                 </div>
               </div>
-              <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
+              <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
                 <div className="space-y-1">
                   <span className="block font-display text-lg font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{pkg.name}</span>
                   <span className="block text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{pkg.subtitle}</span>
                 </div>
-                <div className="mt-auto flex items-end justify-between gap-3 border-t border-border pt-3">
+                <div className="mt-auto flex items-end justify-between gap-2 border-t border-border pt-3">
                   <div className="min-w-0">
                     <p className="text-xs text-subtle">{preview ? 'Demo package price' : 'Package price'}</p>
                     <p className="font-display text-xl font-semibold tabular-nums text-foreground">{loading ? 'Checking stock…' : complete ? formatMoney(bundlePrice) : 'Limited availability'}</p>

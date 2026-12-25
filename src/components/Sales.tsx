@@ -40,6 +40,7 @@ import { salesRole, localCareEnabled } from '../localCare'
 import { Button, SurfaceCard, CardHeader, EmptyState, Skeleton } from '../design-system/components/Primitives'
 import { StaffShell, StaffNavigation } from './StaffShell'
 import { Progress } from './ui/progress'
+import { Chart3D } from './ui/chart-3d'
 import { Input } from './ui/input'
 import { Textarea } from './ui/textarea'
 import { QrCodeSvg } from './QrCodeSvg'
@@ -1665,31 +1666,28 @@ function Earnings({ feed, run }: Props) {
           ),
         }}
       />
-      <SurfaceCard className="space-y-4">
-        <CardHeader title="Daily commissions" />
-        <Select
-          aria-label="Period"
-          value={days}
-          onChange={(e) => setDays(e.target.value)}
-          values={['7 days', '30 days']}
-        />
-        <div className="flex h-28 items-end gap-2">
-          {bars.map((b) => (
-            <div
-              key={b.label}
-              tabIndex={0}
-              title={b.label + ' · ' + cash(b.value)}
-              aria-label={b.label + ' · ' + cash(b.value)}
-              className="min-h-1 flex-1 rounded-sm bg-primary"
-              style={{ height: (100 * b.value) / Math.max(1, ...bars.map((x) => x.value)) + '%' }}
-            />
-          ))}
-        </div>
-        <div className="flex justify-between text-sm">
-          <span>{bars[0].label}</span>
-          <span>Today</span>
-        </div>
-      </SurfaceCard>
+      <Chart3D
+        title="Daily commissions"
+        description={bars[0].label + ' – Today'}
+        formatValue={(value) => cash(Number(value) || 0)}
+        data={bars.map((b) => ({ label: b.label, value: b.value }))}
+        config={{ value: { label: 'Commission', color: 'var(--chart-1)' } }}
+        action={
+          <Select
+            aria-label="Period"
+            value={days}
+            onChange={(e) => setDays(e.target.value)}
+            values={['7 days', '30 days']}
+          />
+        }
+        footer={
+          <ul className="sr-only" aria-label="Daily commission values">
+            {bars.map((b) => (
+              <li key={b.label}>{b.label}: {cash(b.value)}</li>
+            ))}
+          </ul>
+        }
+      />
       <SurfaceCard className="space-y-3">
         <CardHeader
           title="Commission history"

@@ -146,22 +146,22 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
     const card = (i:Item) => <button type="button" key={i.key} data-offer={i.key} onClick={()=>go(i.key)}
           className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <span className="relative flex aspect-[4/3] w-full items-center overflow-hidden bg-secondary/40">
-            <span className="absolute inset-0 transition-transform duration-300 group-hover:scale-[1.02]">{i.listing ? <ServiceCover listing={i.listing}/> : <ExclusivesArt category={i.category} title={i.title} product={i.product}/>}</span>
-            <span className="absolute left-3 top-3 inline-flex rounded-full bg-card/92 px-2.5 py-1 text-xs font-semibold text-foreground shadow-sm backdrop-blur">{labels[i.category] || i.category}</span>
-            {i.product && !remaining(i) && <span className="absolute right-3 top-3 inline-flex rounded-full bg-card/92 px-2.5 py-1 text-xs font-semibold text-muted-foreground shadow-sm backdrop-blur">Unavailable</span>}
+            <span className="absolute inset-0 transition-transform duration-200 group-hover:scale-[1.02]">{i.listing ? <ServiceCover listing={i.listing}/> : <ExclusivesArt category={i.category} title={i.title} product={i.product}/>}</span>
+            <span className="absolute left-3 top-3 inline-flex rounded-full bg-card/92 px-3 py-1 text-xs font-semibold text-foreground shadow-sm backdrop-blur">{labels[i.category] || i.category}</span>
+            {i.product && !remaining(i) && <span className="absolute right-3 top-3 inline-flex rounded-full bg-card/92 px-3 py-1 text-xs font-semibold text-muted-foreground shadow-sm backdrop-blur">Unavailable</span>}
           </span>
-          <span className="flex w-full flex-1 flex-col gap-3 p-4">
-            <span className="space-y-1">
+          <span className="flex w-full flex-1 flex-col gap-4 p-4">
+            <span className="space-y-2">
               <span className="block text-[11px] font-semibold uppercase tracking-wide text-subtle">{i.product ? 'Rental equipment' : 'Service / experience'}</span>
               <span className="block font-display text-base font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{i.title}</span>
               <span className="block text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{i.subtitle}</span>
             </span>
-            <span className="mt-auto flex items-end justify-between gap-3 border-t border-border/60 pt-3">
+            <span className="mt-auto flex items-end justify-between gap-4 border-t border-border/60 pt-3">
               <span className="min-w-0">
                 <span className="block text-xs text-subtle">{i.product ? 'Per event' : 'Pricing'}</span>
                 <span className="block text-sm font-semibold text-foreground">{price(i)}</span>
               </span>
-              <span className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-secondary px-3 py-2 text-sm font-medium text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+              <span className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full bg-secondary px-3 py-2 text-sm font-medium text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                 {i.product && !remaining(i) ? 'View' : action(i)} <ArrowUpRight size={15} aria-hidden="true"/>
               </span>
             </span>
@@ -231,17 +231,17 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
            {item.listing ? <ServiceGallery key={item.key} listing={item.listing}/> :
              <div className="flex min-h-[320px] items-center bg-secondary/40"><ExclusivesArt category={item.category} title={item.title} product={item.product}/></div>}
          </div>
-         <div className="border-t border-border bg-background/40 p-4 sm:p-5">
+         <div className="border-t border-border bg-background/40 p-4 sm:p-4">
            <p className="text-xs font-semibold uppercase tracking-wide text-subtle">About this {item.product ? 'rental' : 'service'}</p>
            <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{item.description}</p>
          </div>
        </div>
 
        <div className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6 shadow-sm [overflow-wrap:anywhere]">
-         <div className="space-y-3">
+         <div className="space-y-2">
            <div className="flex flex-wrap items-center gap-2">
-             <span className="inline-flex rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-foreground">{labels[item.category] || item.category}</span>
-             <span className="inline-flex rounded-full border border-border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground">{item.product ? 'Rental equipment' : 'Service listing'}</span>
+             <span className="inline-flex rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-foreground">{labels[item.category] || item.category}</span>
+             <span className="inline-flex rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-muted-foreground">{item.product ? 'Rental equipment' : 'Service listing'}</span>
            </div>
            <div className="space-y-2">
              <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">{item.title}</h2>
@@ -250,7 +250,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
            </div>
          </div>
 
-         <div className="grid gap-3 sm:grid-cols-2">
+         <div className="grid gap-4 sm:grid-cols-2">
            <div className="rounded-xl border border-border bg-background/60 p-4">
              <p className="text-xs font-medium text-subtle">{item.product ? 'Rental price' : 'Pricing'}</p>
              <p className="mt-1 font-display text-2xl font-semibold text-foreground">{price(item)}</p>
@@ -269,14 +269,14 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
              <p className="text-sm text-muted-foreground">{item.product.deliveryNotes}</p>
            </div>
            {rentals.count>=20 && <p role="status" className="rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-sm text-warning">Your cart has reached the 20-item limit.</p>}
-           <div className="flex flex-wrap items-center gap-3 pt-1">
+           <div className="flex flex-wrap items-center gap-4 pt-1">
              <Button size="lg" disabled={!remaining(item) || loading || rentals.count>=20} onClick={()=>{rentals.add(item.product!);go('cart')}}><ShoppingBag size={16} aria-hidden="true"/>Rent this item</Button>
              <p className="text-xs text-muted-foreground">You can review quantities in your cart before confirming.</p>
            </div>
          </>}
 
-         {item.listing && <div className="rounded-xl border border-border bg-background/40 p-4 sm:p-5">
-           <div className="mb-4 space-y-1">
+         {item.listing && <div className="rounded-xl border border-border bg-background/40 p-4 sm:p-4">
+           <div className="mb-4 space-y-2">
              <p className="text-xs font-semibold uppercase tracking-wide text-subtle">Request this service</p>
              <p className="text-sm text-muted-foreground">Share your stand details and the provider will contact you.</p>
            </div>
