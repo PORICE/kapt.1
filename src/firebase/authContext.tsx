@@ -3,6 +3,7 @@ import {
   User,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
 } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
@@ -123,7 +124,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [loadUserRecords]);
 
   const signInWithGoogle = useCallback(async () => {
-    await signInWithPopup(auth, googleProvider);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        (error.message.includes('auth/popup-blocked') ||
+          error.message.includes('auth/popup-closed-by-user') ||
+          error.message.includes('auth/cancelled-popup-request'))
+      ) {
+        await signInWithRedirect(auth, googleProvider);
+        return;
+      }
+      throw error;
+    }
   }, []);
 
   const signOutUser = useCallback(async () => {
