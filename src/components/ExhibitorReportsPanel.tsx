@@ -1,12 +1,13 @@
 import { useAuth } from '../firebase/authContext';
 import type { ExportFormat } from '../utils/exportNotification';
-import {AmountInput} from '@/components/AmountInput'
-import { CountUp } from '@/components/motion/CountUp'
-import { Button as UiButton } from '@/components/ui/button'
-import { Input } from '@/components/ui/input';
-import React, { useMemo, useState } from 'react';
+import { AmountInput } from '@/components/AmountInput';
+import { CountUp } from '@/components/motion/CountUp';
+import { Button as UiButton } from '@/components/ui/button';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Archive,
+  CheckCircle2,
   Clock,
   Download,
   FileSpreadsheet,
@@ -14,6 +15,7 @@ import {
   Info,
   Lock,
   Printer,
+  QrCode,
 } from 'lucide-react';
 import { appendAuditLog, type ExhibitorWorkspace } from '../firebase/kaptService';
 import {
@@ -21,7 +23,12 @@ import {
   WorkspaceDocument,
   WorkspaceExpense,
 } from '../firebase/phase2Service';
-import { Appointment, WorkspaceLead } from '../firebase/phase4Service';
+import {
+  Appointment,
+  EngagementStat,
+  subscribeEngagementStatsForWorkspace,
+  WorkspaceLead,
+} from '../firebase/phase4Service';
 import {
   buildAppointmentsCsvString,
   buildExhibitorHtmlReport,
@@ -35,6 +42,7 @@ import {
 import {
   Button,
   CardHeader,
+  EmptyState,
   SemanticStatus,
   SurfaceCard,
 } from '../design-system/components/Primitives';
@@ -45,6 +53,8 @@ import {
 import { formatMoney, formatNumber, formatPercent, formatPlural } from '../utils/format';
 import { exportViewAsCsv, exportViewAsPdf, useExportSource, ViewExportPayload } from '../utils/viewExport';
 import { notify } from '../design-system/components/Feedback';
+import { slotInstant, venueZone } from '../utils/venueTime';
+import { useDraft } from './useDraft';
 
 export function ExhibitorReportsPanel({
   workspace,
@@ -54,6 +64,7 @@ export function ExhibitorReportsPanel({
   leads,
   appointments,
   documents,
+  onNavigateTab,
 }: {
   workspace: ExhibitorWorkspace;
   exhibition: ExhibitionBranding | null;
@@ -62,11 +73,29 @@ export function ExhibitorReportsPanel({
   leads: WorkspaceLead[];
   appointments: Appointment[];
   documents: WorkspaceDocument[];
+  onNavigateTab?: (tab: 'overview' | 'tasks' | 'budget' | 'orders' | 'exclusives' | 'builders' | 'leads' | 'reports' | 'team' | 'documents' | 'announcements') => void;
 }) {
   const { user, isSuperAdmin } = useAuth();
-  const [profitTouched,setProfitTouched]=useState(false)
-  const [grossProfitInput, setGrossProfitInput] = useState('');
+  const [profitTouched, setProfitTouched] = useState(false);
+  const profitDraft = useDraft(`roi-profit.${user?.uid || 'anon'}.${workspace.id}`, { amount: '' });
+  const [grossProfitInput, setGrossProfitInput] = profitDraft.field('amount');
+  const [confirmClearProfit, setConfirmClearProfit] = useState(false);
+  const [engagementStat, setEngagementStat] = useState<EngagementStat | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user?.uid || !workspace.id) return;
+    return subscribeEngagementStatsForWorkspace({
+      workspaceId: workspace.id,
+      onData: setEngagementStat,
+    });
+  }, [user?.uid, workspace.id]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const attributedGrossProfit = useMemo(() => {
     const cleaned = grossProfitInput.trim();
@@ -98,7 +127,64 @@ export function ExhibitorReportsPanel({
     [exhibition?.startDate, exhibition?.endDate, exhibition?.status, workspace.licenceStatus]
   );
 
-  const dailyPoints = metrics.dailySeries.map(d=>({label:d.day.slice(5),count:d.count}));
+  const slaWatch = useMemo(() => {
+    const tz = venueZone(exhibition);
+    const todayIso = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz || undefined,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(nowMs));
+
+    const overdueFollowUps = leads.filter(
+      (l) => Boolean(l.followUpDate && l.followUpDate < todayIso)
+    ).length;
+    const unscheduledHotLeads = leads.filter(
+      (l) => l.rating === 'Hot' && (!l.followUpDate || !l.assignedTo?.trim())
+    ).length;
+
+    let overdueMeetings = 0;
+    for (const apt of appointments) {
+      if (apt.status === 'Completed' || apt.status === 'Cancelled') continue;
+      let startMs: number | null = apt.startsAt ? Date.parse(apt.startsAt) : NaN;
+      if (!Number.isFinite(startMs)) {
+        const zone = apt.timeZone || tz;
+        const instant = zone ? slotInstant(apt.slotDate, apt.slotTime, zone) : null;
+        startMs = instant ? instant.getTime() : Date.parse(`${apt.slotDate}T${apt.slotTime.padStart(5, '0')}:00`);
+      }
+      if (!Number.isFinite(startMs)) continue;
+      const durationMs = Math.max(15, apt.durationMinutes || 30) * 60_000;
+      if (apt.status === 'Checked in') {
+        if (nowMs > startMs + durationMs + 15 * 60_000) overdueMeetings += 1;
+      } else if (nowMs > startMs + 10 * 60_000) {
+        overdueMeetings += 1;
+      }
+    }
+
+    const pendingActuals = expenses.filter(
+      (e) => e.committedAmount > 0 && e.actualAmount === 0
+    ).length;
+    const pendingDocuments = documents.filter(
+      (d) => d.approvalStatus !== 'Approved'
+    ).length;
+    const missingProfitInput = leads.length > 0 && attributedGrossProfit === null;
+    const overdueCount = overdueFollowUps + overdueMeetings;
+    const pendingCount = unscheduledHotLeads + pendingActuals + pendingDocuments + (missingProfitInput ? 1 : 0);
+
+    return {
+      overdueFollowUps,
+      unscheduledHotLeads,
+      overdueMeetings,
+      pendingActuals,
+      pendingDocuments,
+      missingProfitInput,
+      overdueCount,
+      pendingCount,
+      totalItems: overdueCount + pendingCount,
+    };
+  }, [leads, appointments, expenses, documents, exhibition, attributedGrossProfit, nowMs]);
+
+  const dailyPoints = metrics.dailySeries.map(d => ({ label: d.day.slice(5), count: d.count }));
 
   const slug = `${workspace.companyName}-${workspace.exhibitionName}`
     .toLowerCase()
@@ -202,6 +288,18 @@ export function ExhibitorReportsPanel({
                   }
                   label={windowInfo.label}
                 />
+                {windowInfo.phase === 'reporting' && windowInfo.daysRemainingToExpire <= 2 && (
+                  <SemanticStatus
+                    tone="danger"
+                    label={`Urgent · ${formatPlural(Math.max(0, windowInfo.daysRemainingToExpire), 'day')} to archive lock`}
+                  />
+                )}
+                {slaWatch.overdueCount > 0 && (
+                  <SemanticStatus tone="danger" label={`${slaWatch.overdueCount} overdue SLA`} />
+                )}
+                {slaWatch.pendingCount > 0 && (
+                  <SemanticStatus tone="warning" label={`${slaWatch.pendingCount} pending reconciliation`} />
+                )}
               </div>
               <p className="text-sm text-muted-foreground">{windowInfo.detail}</p>
             </div>
@@ -248,6 +346,123 @@ export function ExhibitorReportsPanel({
           <div className="mt-4 text-sm font-medium text-success">{exportNotice}</div>
         )}
       </SurfaceCard>
+
+      {/* Report Readiness, QR Funnel & Operational SLA Watch */}
+      {(slaWatch.totalItems > 0 || engagementStat) && (
+        <SurfaceCard padding="p-4" className="space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-start gap-2">
+              {slaWatch.overdueCount > 0 ? (
+                <AlertTriangle className="w-5 h-5 text-danger mt-1 shrink-0" aria-hidden="true" />
+              ) : slaWatch.totalItems > 0 ? (
+                <Clock className="w-5 h-5 text-warning mt-1 shrink-0" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="w-5 h-5 text-success mt-1 shrink-0" aria-hidden="true" />
+              )}
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Report readiness &amp; live operational SLA watch
+                  </h3>
+                  {slaWatch.overdueCount > 0 ? (
+                    <SemanticStatus tone="danger" label={`${slaWatch.overdueCount} overdue`} />
+                  ) : slaWatch.totalItems > 0 ? (
+                    <SemanticStatus tone="warning" label={`${slaWatch.totalItems} open before export`} />
+                  ) : (
+                    <SemanticStatus tone="success" label="Ready for final export" />
+                  )}
+                  {engagementStat && (
+                    <SemanticStatus
+                      tone="info"
+                      label={`${formatNumber(engagementStat.qrScansCount)} QR scans · ${formatNumber(engagementStat.uniqueVisitorsCount)} visitors`}
+                    />
+                  )}
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  {slaWatch.totalItems > 0
+                    ? 'Resolve overdue follow-ups, unclosed stand meetings, or pending invoice actuals so your final ROI figures stay accurate.'
+                    : 'All follow-ups, stand meetings, and expenditure actuals are reconciled for final reporting.'}
+                </p>
+              </div>
+            </div>
+
+            {engagementStat && engagementStat.qrScansCount > 0 && (
+              <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm shrink-0">
+                <QrCode className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                <span className="text-muted-foreground">Scan-to-lead rate:</span>
+                <span className="font-mono font-semibold text-foreground tabular-nums">
+                  {formatPercent(Math.min(100, (metrics.totalLeads / engagementStat.qrScansCount) * 100), 1)}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {slaWatch.totalItems > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {slaWatch.overdueFollowUps > 0 && (
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  onClick={() => onNavigateTab?.('leads')}
+                >
+                  Overdue lead follow-ups ({slaWatch.overdueFollowUps})
+                </Button>
+              )}
+              {slaWatch.overdueMeetings > 0 && (
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  onClick={() => onNavigateTab?.('leads')}
+                >
+                  Unclosed stand meetings ({slaWatch.overdueMeetings})
+                </Button>
+              )}
+              {slaWatch.unscheduledHotLeads > 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onNavigateTab?.('leads')}
+                >
+                  Hot leads missing owner/date ({slaWatch.unscheduledHotLeads})
+                </Button>
+              )}
+              {slaWatch.pendingActuals > 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onNavigateTab?.('budget')}
+                >
+                  Expenses awaiting actuals ({slaWatch.pendingActuals})
+                </Button>
+              )}
+              {slaWatch.pendingDocuments > 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onNavigateTab?.('documents')}
+                >
+                  Documents pending approval ({slaWatch.pendingDocuments})
+                </Button>
+              )}
+              {slaWatch.missingProfitInput && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => document.getElementById('rep-gross-profit')?.focus()}
+                >
+                  Enter attributed gross profit
+                </Button>
+              )}
+            </div>
+          )}
+        </SurfaceCard>
+      )}
 
       {/* Primary Performance KPI Strip (§16.2) */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
@@ -314,13 +529,36 @@ export function ExhibitorReportsPanel({
 
       {/* Charts Row: Daily Lead Generation & Lead Qualification (§16.2) */}
       {metrics.totalLeads === 0 ? (
-        <SurfaceCard padding="p-6" className="text-center space-y-2">
-          <div className="text-sm font-semibold text-foreground">
-            Lead activity & qualification charts
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Daily capture and qualification breakdowns will appear here once your stand records its first lead.
-          </p>
+        <SurfaceCard padding="p-6">
+          <EmptyState
+            icon={<QrCode aria-hidden="true" />}
+            title="No stand leads recorded yet"
+            description="Daily lead capture and qualification breakdowns will populate automatically as visitors scan your stand QR plaque, book meetings, or get logged on site."
+            action={
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {onNavigateTab && (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => onNavigateTab('leads')}
+                  >
+                    Open Connect &amp; Leads
+                  </Button>
+                )}
+                {onNavigateTab && expenses.length === 0 && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => onNavigateTab('budget')}
+                  >
+                    Record stand budget
+                  </Button>
+                )}
+              </div>
+            }
+          />
         </SurfaceCard>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
@@ -452,12 +690,45 @@ export function ExhibitorReportsPanel({
                 <p id="profit-error" role="alert" className="mt-1 text-sm text-danger">Enter zero or a positive amount in USD.</p>
               )}
             </div>
-            {grossProfitInput && (
-              <Button variant="ghost" size="sm" onClick={() => setGrossProfitInput('')}>
+            {grossProfitInput && !confirmClearProfit && (
+              <Button variant="ghost" size="sm" onClick={() => setConfirmClearProfit(true)}>
                 Clear
               </Button>
             )}
           </div>
+
+          {confirmClearProfit && grossProfitInput && (
+            <div
+              role="alert"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-warning/30 bg-warning-soft p-4"
+            >
+              <span className="text-sm font-medium text-warning">
+                Clear the entered attributed gross profit ({formatMoney(attributedGrossProfit ?? 0)})? Realised ROI will revert to pending.
+              </span>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setConfirmClearProfit(false)}
+                >
+                  Keep figure
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  onClick={() => {
+                    setGrossProfitInput('');
+                    setProfitTouched(false);
+                    setConfirmClearProfit(false);
+                  }}
+                >
+                  Confirm clear
+                </Button>
+              </div>
+            </div>
+          )}
 
           <div className="p-4 kapt-panel flex items-start gap-2 text-sm text-muted-foreground">
             <Info className="w-4 h-4 text-foreground mt-1 shrink-0" />

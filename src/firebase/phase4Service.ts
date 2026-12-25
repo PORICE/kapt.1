@@ -6,6 +6,7 @@ import {
   getDocs,
   increment,
   limit,
+  onSnapshot,
   query,
   runTransaction,
   serverTimestamp,
@@ -14,7 +15,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from './config';
+import { auth, db, handleFirestoreError, OperationType } from './config';
 import { appendAuditLog, Exhibition, ExhibitorWorkspace, newAuditEntry } from './kaptService';
 import { logCentralEmail } from './phase2Service';
 import { emitPlatformEvent } from './notificationService';
@@ -36,6 +37,56 @@ export type LeadSource =
   | 'Public exhibitor page';
 
 export type LeadRating = 'Hot' | 'Warm' | 'Cold';
+
+export type LeadPriorityTag = 'None' | 'VIP' | 'Decision Maker' | 'Key Account' | 'Urgent';
+export const LEAD_PRIORITY_TAGS: readonly LeadPriorityTag[] = [
+  'None',
+  'VIP',
+  'Decision Maker',
+  'Key Account',
+  'Urgent',
+] as const;
+
+export type LeadTagColor = 'amber' | 'rose' | 'emerald' | 'sky' | 'violet' | 'slate';
+export const LEAD_TAG_COLORS: readonly LeadTagColor[] = [
+  'amber',
+  'rose',
+  'emerald',
+  'sky',
+  'violet',
+  'slate',
+] as const;
+
+export interface LeadTag {
+  label: string;
+  color: LeadTagColor;
+}
+
+export function normalizeLeadPriorityTag(value?: string | null): LeadPriorityTag {
+  return value && (LEAD_PRIORITY_TAGS as readonly string[]).includes(value)
+    ? (value as LeadPriorityTag)
+    : 'None';
+}
+
+export function normalizeLeadTags(tags?: readonly Partial<LeadTag>[] | null): LeadTag[] {
+  if (!Array.isArray(tags) || tags.length === 0) return [];
+  const seen = new Set<string>();
+  const normalized: LeadTag[] = [];
+  for (const item of tags) {
+    const label = typeof item?.label === 'string' ? item.label.trim().slice(0, 32) : '';
+    if (!label) continue;
+    const key = label.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const color: LeadTagColor =
+      item?.color && (LEAD_TAG_COLORS as readonly string[]).includes(item.color)
+        ? (item.color as LeadTagColor)
+        : 'slate';
+    normalized.push({ label, color });
+    if (normalized.length >= 8) break;
+  }
+  return normalized;
+}
 
 export interface BookingProfile {
   id: string;
@@ -114,6 +165,8 @@ export interface WorkspaceLead {
   phone?: string;
   source: LeadSource;
   rating: LeadRating;
+  priorityTag?: LeadPriorityTag;
+  tags?: LeadTag[];
   interestCategory?: string;
   estimatedValue: number;
   assignedTo?: string;
@@ -140,6 +193,24 @@ export interface EngagementStat {
   updatedAt?: unknown;
 }
 
+export interface VisitorBookedPass {
+  id: string;
+  workspaceId: string;
+  companyName: string;
+  standNumber: string;
+  passCode: string;
+  slotDate: string;
+  slotTime: string;
+  durationMinutes: 15 | 30 | 45 | 60;
+  timeZone?: string;
+  startsAt?: string;
+  assignedRep: string;
+  meetingLocation: string;
+  visitorName: string;
+  visitorEmail: string;
+  visitorCompany: string;
+}
+
 export interface VisitorSession {
   exhibitionId: string;
   fullName: string;
@@ -149,6 +220,7 @@ export interface VisitorSession {
   jobTitle: string;
   phone: string;
   sharedWorkspaceIds: string[];
+  bookedPasses?: VisitorBookedPass[];
   expiresAt: number;
 }
 
@@ -220,10 +292,15 @@ export function saveVisitorSession(params: {
   jobTitle?: string;
   phone?: string;
   sharedWorkspaceId?: string;
+  bookedPass?: VisitorBookedPass;
 }): VisitorSession {
   const existing = getVisitorSession(params.exhibitionId);
   const sharedSet = new Set<string>(existing?.sharedWorkspaceIds ?? []);
   if (params.sharedWorkspaceId) sharedSet.add(params.sharedWorkspaceId);
+  const existingPasses = Array.isArray(existing?.bookedPasses) ? existing.bookedPasses : [];
+  const nextPasses = params.bookedPass
+    ? [params.bookedPass, ...existingPasses.filter((p) => p.id !== params.bookedPass!.id)].slice(0, 20)
+    : existingPasses;
 
   const now = Date.now();
   const twoHoursMs = 2 * 60 * 60 * 1000;
@@ -246,6 +323,7 @@ export function saveVisitorSession(params: {
     jobTitle: (params.jobTitle ?? '').trim(),
     phone: (params.phone ?? '').trim(),
     sharedWorkspaceIds: Array.from(sharedSet),
+    bookedPasses: nextPasses,
     expiresAt,
   };
 
@@ -253,6 +331,22 @@ export function saveVisitorSession(params: {
     window.localStorage.setItem(`${VISITOR_SESSION_PREFIX}${params.exhibitionId}`, JSON.stringify(next));
   } catch {
     // ignore storage quota failures cleanly
+  }
+  return next;
+}
+
+export function removeVisitorBookedPass(exhibitionId: string, passId: string): VisitorSession | null {
+  const existing = getVisitorSession(exhibitionId);
+  if (!existing) return null;
+  const nextPasses = (existing.bookedPasses ?? []).filter((p) => p.id !== passId);
+  const next: VisitorSession = {
+    ...existing,
+    bookedPasses: nextPasses,
+  };
+  try {
+    window.localStorage.setItem(`${VISITOR_SESSION_PREFIX}${exhibitionId}`, JSON.stringify(next));
+  } catch {
+    // ignore
   }
   return next;
 }
@@ -312,6 +406,8 @@ export function exportLeadsToCsv(leads: WorkspaceLead[], companyName: string): v
     'Phone',
     'Source',
     'Rating',
+    'Priority Tag',
+    'Custom Tags',
     'Interest Category',
     'Estimated Value USD',
     'Assigned To',
@@ -335,6 +431,8 @@ export function exportLeadsToCsv(leads: WorkspaceLead[], companyName: string): v
       l.phone ?? '',
       l.source,
       l.rating,
+      l.priorityTag && l.priorityTag !== 'None' ? l.priorityTag : '',
+      l.tags?.map((t) => `${t.label} (${t.color})`).join('; ') ?? '',
       l.interestCategory ?? '',
       l.estimatedValue,
       l.assignedTo ?? '',
@@ -553,6 +651,69 @@ export async function listPublicBookingProfilesByExhibition(exhibitionId: string
   }
 }
 
+export function subscribePublicBookingProfilesByExhibition(params: {
+  exhibitionId: string;
+  onData: (profiles: BookingProfile[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!params.exhibitionId) {
+    params.onData([]);
+    return () => {};
+  }
+  const q = query(
+    collection(db, 'bookingProfiles'),
+    where('exhibitionId', '==', params.exhibitionId),
+    where('bookingEnabled', '==', true),
+    limit(50)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      params.onData(snap.docs.map((d) => d.data() as BookingProfile));
+    },
+    (error) => {
+      console.error('Public booking profiles listener error:', JSON.stringify({
+        error: error instanceof Error ? error.message : String(error),
+        operationType: OperationType.LIST,
+        path: 'bookingProfiles',
+      }));
+      params.onError?.(error);
+    }
+  );
+}
+
+export function subscribePublicBookedSlotsForWorkspace(params: {
+  workspaceId: string;
+  onData: (rows: BookedSlot[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!params.workspaceId) {
+    params.onData([]);
+    return () => {};
+  }
+  const wsId = sanitizeId(params.workspaceId);
+  const path = `bookingProfiles/${wsId}/bookedSlots`;
+  const q = query(collection(db, path), limit(120));
+  return onSnapshot(
+    q,
+    (snap) => {
+      params.onData(
+        snap.docs
+          .map((d) => d.data() as BookedSlot)
+          .filter((s) => s.status === 'Booked')
+      );
+    },
+    (error) => {
+      console.error('Public booked slots listener error:', JSON.stringify({
+        error: error instanceof Error ? error.message : String(error),
+        operationType: OperationType.LIST,
+        path,
+      }));
+      params.onError?.(error);
+    }
+  );
+}
+
 export async function listBookedSlotsForWorkspace(workspaceId: string): Promise<BookedSlot[]> {
   const path = `bookingProfiles/${workspaceId}/bookedSlots`;
   try {
@@ -564,6 +725,98 @@ export async function listBookedSlotsForWorkspace(workspaceId: string): Promise<
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
+}
+
+export function subscribeBookedSlotsForWorkspace(params: {
+  workspaceId: string;
+  onData: (rows: BookedSlot[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser || !params.workspaceId) {
+    params.onData([]);
+    return () => {};
+  }
+  const wsId = sanitizeId(params.workspaceId);
+  const path = `bookingProfiles/${wsId}/bookedSlots`;
+  const q = query(collection(db, path), limit(120));
+  return onSnapshot(
+    q,
+    (snap) => {
+      params.onData(
+        snap.docs
+          .map((d) => d.data() as BookedSlot)
+          .filter((s) => s.status === 'Booked')
+      );
+    },
+    (error) => {
+      const errInfo = {
+        error: error instanceof Error ? error.message : String(error),
+        operationType: OperationType.LIST,
+        path,
+        authInfo: {
+          userId: auth.currentUser?.uid,
+          email: auth.currentUser?.email,
+          emailVerified: auth.currentUser?.emailVerified,
+        },
+      };
+      console.error('Booked slots listener error:', JSON.stringify(errInfo));
+      params.onError?.(error);
+    }
+  );
+}
+
+export function subscribeBookingProfileForWorkspace(params: {
+  workspaceId: string;
+  onData: (profile: BookingProfile | null) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser || !params.workspaceId) {
+    params.onData(null);
+    return () => {};
+  }
+  const wsId = sanitizeId(params.workspaceId);
+  const path = `bookingProfiles/${wsId}`;
+  return onSnapshot(
+    doc(db, 'bookingProfiles', wsId),
+    (snap) => {
+      params.onData(snap.exists() ? (snap.data() as BookingProfile) : null);
+    },
+    (error) => {
+      console.error('Booking profile listener error:', JSON.stringify({
+        error: error instanceof Error ? error.message : String(error),
+        operationType: OperationType.GET,
+        path,
+      }));
+      params.onError?.(error);
+    }
+  );
+}
+
+export function subscribeEngagementStatsForWorkspace(params: {
+  workspaceId: string;
+  onData: (stat: EngagementStat | null) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser || !params.workspaceId) {
+    params.onData(null);
+    return () => {};
+  }
+  const wsId = sanitizeId(params.workspaceId);
+  const path = `engagementStats/${wsId}`;
+  return onSnapshot(
+    doc(db, 'engagementStats', wsId),
+    (snap) => {
+      params.onData(snap.exists() ? (snap.data() as EngagementStat) : null);
+    },
+    (error) => {
+      console.error('Engagement stats listener error:', JSON.stringify({
+        error: error instanceof Error ? error.message : String(error),
+        operationType: OperationType.GET,
+        path,
+      }));
+      params.onError?.(error);
+    }
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -754,6 +1007,47 @@ export async function listAppointmentsForWorkspace(
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'appointments');
   }
+}
+
+export function subscribeAppointmentsForWorkspace(params: {
+  workspaceId: string;
+  ownerUid: string;
+  onData: (rows: Appointment[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser || !params.workspaceId || !params.ownerUid) {
+    params.onData([]);
+    return () => {};
+  }
+  const q = query(
+    collection(db, 'appointments'),
+    where('ownerUid', '==', params.ownerUid),
+    limit(60)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows = snap.docs
+        .map((d) => d.data() as Appointment)
+        .filter((a) => a.workspaceId === params.workspaceId && a.ownerUid === params.ownerUid)
+        .sort((a, b) => `${a.slotDate} ${a.slotTime}`.localeCompare(`${b.slotDate} ${b.slotTime}`));
+      params.onData(rows);
+    },
+    (error) => {
+      const errInfo = {
+        error: error instanceof Error ? error.message : String(error),
+        operationType: OperationType.LIST,
+        path: 'appointments',
+        authInfo: {
+          userId: auth.currentUser?.uid,
+          email: auth.currentUser?.email,
+          emailVerified: auth.currentUser?.emailVerified,
+        },
+      };
+      console.error('Appointments listener error:', JSON.stringify(errInfo));
+      params.onError?.(error);
+    }
+  );
 }
 
 function appointmentAudit(actor: WorkspaceAuditActor, workspaceId: string, id: string, action: string, detail: string) {
@@ -952,6 +1246,43 @@ export async function listLeadsForWorkspace(workspaceId: string): Promise<Worksp
   }
 }
 
+export function subscribeLeadsForWorkspace(params: {
+  workspaceId: string;
+  onData: (rows: WorkspaceLead[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser || !params.workspaceId) {
+    params.onData([]);
+    return () => {};
+  }
+  const wsId = sanitizeId(params.workspaceId);
+  const path = `workspaces/${wsId}/leads`;
+  const q = query(collection(db, path), limit(100));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows = snap.docs
+        .map((d) => d.data() as WorkspaceLead)
+        .sort((a, b) => (b.captureDay || '').localeCompare(a.captureDay || ''));
+      params.onData(rows);
+    },
+    (error) => {
+      const errInfo = {
+        error: error instanceof Error ? error.message : String(error),
+        operationType: OperationType.LIST,
+        path,
+        authInfo: {
+          userId: auth.currentUser?.uid,
+          email: auth.currentUser?.email,
+          emailVerified: auth.currentUser?.emailVerified,
+        },
+      };
+      console.error('Workspace leads listener error:', JSON.stringify(errInfo));
+      params.onError?.(error);
+    }
+  );
+}
+
 type WorkspaceAuditActor = { actorUid: string; actorName: string };
 
 function leadAudit(actor: WorkspaceAuditActor, workspaceId: string, leadId: string, action: string, source: string) {
@@ -974,6 +1305,8 @@ export async function createManualLead(params: {
   jobTitle?: string;
   phone?: string;
   rating: LeadRating;
+  priorityTag?: LeadPriorityTag;
+  tags?: LeadTag[];
   interestCategory?: string;
   estimatedValue: number;
   assignedTo?: string;
@@ -988,6 +1321,8 @@ export async function createManualLead(params: {
   const wsId = sanitizeId(params.workspace.id);
   const leadId = sanitizeId(`lead-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
   const todayIso = toIsoDate();
+  const priorityTag = normalizeLeadPriorityTag(params.priorityTag);
+  const tags = normalizeLeadTags(params.tags);
 
   try {
     const batch = writeBatch(db);
@@ -1003,6 +1338,8 @@ export async function createManualLead(params: {
       phone: clamp(params.phone ?? '', 40),
       source: 'Manual entry',
       rating: params.rating,
+      priorityTag,
+      tags,
       interestCategory: clamp(params.interestCategory ?? 'General', 80),
       estimatedValue: Math.max(0, Math.round(params.estimatedValue || 0)),
       assignedTo: clamp(params.assignedTo ?? '', 80),
@@ -1033,6 +1370,8 @@ export async function bulkImportLeadsCsv(params: {
     jobTitle?: string;
     phone?: string;
     rating?: LeadRating;
+    priorityTag?: LeadPriorityTag;
+    tags?: LeadTag[];
     estimatedValue?: number;
   }[];
 }): Promise<{ imported: number; duplicatesSkipped: number }> {
@@ -1074,6 +1413,8 @@ export async function bulkImportLeadsCsv(params: {
       phone: clamp(row.phone ?? '', 40),
       source: 'CSV import',
       rating: row.rating ?? 'Warm',
+      priorityTag: normalizeLeadPriorityTag(row.priorityTag),
+      tags: normalizeLeadTags(row.tags),
       interestCategory: 'CSV imported contact',
       estimatedValue: Math.max(0, Math.round(row.estimatedValue ?? 0)),
       assignedTo: '',
@@ -1113,7 +1454,7 @@ export async function saveLeadNotes(workspaceId: string, leadId: string, notes: 
 }
 
 type LeadQualificationPatch = Partial<Pick<WorkspaceLead,
-  'rating' | 'interestCategory' | 'estimatedValue' | 'assignedTo' | 'followUpDate' | 'notes'
+  'rating' | 'priorityTag' | 'tags' | 'interestCategory' | 'estimatedValue' | 'assignedTo' | 'followUpDate' | 'notes'
 >>;
 
 export async function updateWorkspaceLead(params: {
@@ -1125,9 +1466,11 @@ export async function updateWorkspaceLead(params: {
   const wsId = sanitizeId(params.workspaceId);
   const leadId = sanitizeId(params.leadId);
   const leadRef = doc(db, 'workspaces', wsId, 'leads', leadId);
-  const { rating, interestCategory, estimatedValue, assignedTo, followUpDate, notes } = params.changes;
+  const { rating, priorityTag, tags, interestCategory, estimatedValue, assignedTo, followUpDate, notes } = params.changes;
   const patch: LeadQualificationPatch = {};
   if (rating !== undefined) patch.rating = rating;
+  if (priorityTag !== undefined) patch.priorityTag = normalizeLeadPriorityTag(priorityTag);
+  if (tags !== undefined) patch.tags = normalizeLeadTags(tags);
   if (interestCategory !== undefined) patch.interestCategory = clamp(interestCategory, 80);
   if (estimatedValue !== undefined) patch.estimatedValue = Math.max(0, Math.round(estimatedValue || 0));
   if (assignedTo !== undefined) patch.assignedTo = clamp(assignedTo, 80);
@@ -1139,11 +1482,20 @@ export async function updateWorkspaceLead(params: {
       const snapshot = await transaction.get(leadRef);
       if (!snapshot.exists()) throw new Error('This lead is no longer available. Refresh Leads to see the current list.');
       const lead = snapshot.data() as WorkspaceLead;
-      const changes = Object.entries(patch).filter(([key, value]) => value !== lead[key as keyof LeadQualificationPatch]);
+      const changes = Object.entries(patch).filter(([key, value]) => {
+        const prev = lead[key as keyof LeadQualificationPatch];
+        if (key === 'priorityTag') {
+          return value !== normalizeLeadPriorityTag(prev as string | undefined);
+        }
+        if (Array.isArray(value) || Array.isArray(prev)) {
+          return JSON.stringify(value ?? []) !== JSON.stringify(prev ?? []);
+        }
+        return value !== prev;
+      });
       if (changes.length === 0) return;
       transaction.update(leadRef, { ...Object.fromEntries(changes), updatedAt: serverTimestamp() });
 
-      if (changes.some(([key]) => key !== 'rating')) {
+      if (changes.some(([key]) => key !== 'rating' && key !== 'priorityTag')) {
         const audit = leadAudit(params.actor, wsId, leadId, 'Lead qualification updated', 'Qualification edit');
         transaction.set(audit.ref, audit.data);
       }
@@ -1152,9 +1504,36 @@ export async function updateWorkspaceLead(params: {
         const audit = leadAudit(params.actor, wsId, leadId, 'Lead rating changed', `Rating: ${previousRating} → ${rating}`);
         transaction.set(audit.ref, audit.data);
       }
+      if (priorityTag !== undefined) {
+        const nextPriority = normalizeLeadPriorityTag(priorityTag);
+        const prevPriority = normalizeLeadPriorityTag(lead.priorityTag);
+        if (nextPriority !== prevPriority) {
+          const audit = leadAudit(params.actor, wsId, leadId, 'Lead priority tag changed', `Priority: ${prevPriority} → ${nextPriority}`);
+          transaction.set(audit.ref, audit.data);
+        }
+      }
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `workspaces/${wsId}/leads/${leadId}`);
+  }
+}
+
+export async function deleteWorkspaceLead(params: {
+  workspaceId: string;
+  leadId: string;
+  actor: WorkspaceAuditActor;
+}): Promise<void> {
+  const wsId = sanitizeId(params.workspaceId);
+  const leadId = sanitizeId(params.leadId);
+  const path = `workspaces/${wsId}/leads/${leadId}`;
+  try {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'workspaces', wsId, 'leads', leadId));
+    const audit = leadAudit(params.actor, wsId, leadId, 'Lead removed', 'Pipeline cleanup');
+    batch.set(audit.ref, audit.data);
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 

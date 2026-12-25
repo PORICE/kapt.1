@@ -13,13 +13,15 @@ import { Expand } from '@/components/motion/Expand'
 import { Button as UiButton } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
-import { notify, useConfirm } from '../design-system/components/Feedback';
+import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
-import { formatDate, formatPlural } from '../utils/format';
+import { formatDate, formatNumber, formatPlural } from '../utils/format';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Calendar,
   Check,
+  Clock,
   Copy,
   Download,
   ExternalLink,
@@ -41,12 +43,17 @@ import {
   BookingProfile,
   buildPublicStandUrl,
   downloadAppointmentIcs,
+  EngagementStat,
   getOrInitBookingProfile,
   listBookedSlotsForWorkspace,
   makeSlotKey,
   saveBookingProfile,
+  subscribeBookedSlotsForWorkspace,
+  subscribeBookingProfileForWorkspace,
+  subscribeEngagementStatsForWorkspace,
   updateAppointmentDetails,
 } from '../firebase/phase4Service';
+import { slotInstant } from '../utils/venueTime';
 import { useAuth } from '../firebase/authContext';
 import {
   Button,
@@ -82,6 +89,41 @@ function validateAvailability(input: HTMLInputElement) {
   input.setCustomValidity(message);
 }
 
+type AppointmentSlaState = 'overdue_checkin' | 'overdue_wrapup' | 'starting_soon' | 'in_session' | null;
+type TimeQueueView = 'All' | 'Needs action' | 'Upcoming' | 'Today' | 'Past';
+
+function resolveAppointmentStartMs(apt: Appointment, fallbackZone: string): number | null {
+  if (apt.startsAt) {
+    const parsed = Date.parse(apt.startsAt);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  const zone = apt.timeZone || fallbackZone;
+  const instant = zone ? slotInstant(apt.slotDate, apt.slotTime, zone) : null;
+  if (instant) return instant.getTime();
+  const localFallback = Date.parse(`${apt.slotDate}T${apt.slotTime.padStart(5, '0')}:00`);
+  return Number.isFinite(localFallback) ? localFallback : null;
+}
+
+function classifyAppointmentSla(
+  apt: Appointment,
+  fallbackZone: string,
+  nowMs: number
+): AppointmentSlaState {
+  if (apt.status === 'Completed' || apt.status === 'Cancelled') return null;
+  const startMs = resolveAppointmentStartMs(apt, fallbackZone);
+  if (startMs === null) return null;
+  const durationMs = Math.max(15, apt.durationMinutes || 30) * 60_000;
+  const endMs = startMs + durationMs;
+
+  if (apt.status === 'Checked in') {
+    return nowMs > endMs + 15 * 60_000 ? 'overdue_wrapup' : 'in_session';
+  }
+  if (nowMs > startMs + 10 * 60_000) return 'overdue_checkin';
+  if (nowMs >= startMs && nowMs <= startMs + 10 * 60_000) return 'in_session';
+  if (nowMs >= startMs - 60 * 60_000 && nowMs < startMs) return 'starting_soon';
+  return null;
+}
+
 export function ExhibitorConnectPanel({
   workspace,
   exhibition,
@@ -101,16 +143,19 @@ export function ExhibitorConnectPanel({
   // All React hooks strictly before any conditional return
   const [profile, setProfile] = useState<BookingProfile | null>(null);
   const [bookedSlots, setBookedSlots] = useState<BookedSlot[]>([]);
+  const [engagementStat, setEngagementStat] = useState<EngagementStat | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [loading, setLoading] = useState(true);
   const [savingSettings, setSavingSettings] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'All' | AppointmentStatus>('All');
   const [dateFilter, setDateFilter] = useState('All dates');
   const [query, setQuery] = useState('');
-  const [timeView, setTimeView] = useState<'All' | 'Upcoming' | 'Today' | 'Past'>('All');
+  const [timeView, setTimeView] = useState<TimeQueueView>('All');
   const [showSettingsForm, setShowSettingsForm] = useState(false);
-  const confirm = useConfirm();
+  const [confirmPauseSave, setConfirmPauseSave] = useState(false);
   const [updatingId, setUpdatingId] = useState<string>();
+  const [confirmCancelAptId, setConfirmCancelAptId] = useState<string | null>(null);
   const [showManualForm, setShowManualForm] = useState(false);
 
   // Editable settings form fields
@@ -186,13 +231,125 @@ export function ExhibitorConnectPanel({
     void loadConnect();
   }, [workspace.id]);
 
+  useEffect(() => {
+    if (!user?.uid || !workspace.id) return;
+    return subscribeBookedSlotsForWorkspace({
+      workspaceId: workspace.id,
+      onData: setBookedSlots,
+    });
+  }, [user?.uid, workspace.id]);
+
+  useEffect(() => {
+    if (!user?.uid || !workspace.id) return;
+    return subscribeBookingProfileForWorkspace({
+      workspaceId: workspace.id,
+      onData: (liveProfile) => {
+        if (!liveProfile) return;
+        setProfile(liveProfile);
+        if (!showSettingsForm) {
+          hydrateForm(liveProfile);
+        }
+      },
+    });
+  }, [user?.uid, workspace.id, showSettingsForm]);
+
+  useEffect(() => {
+    if (!user?.uid || !workspace.id) return;
+    return subscribeEngagementStatsForWorkspace({
+      workspaceId: workspace.id,
+      onData: setEngagementStat,
+    });
+  }, [user?.uid, workspace.id]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
   const bookedKeySet = useMemo(() => new Set(bookedSlots.map((s) => s.id)), [bookedSlots]);
   const availableTimes = profile?.timeSlots.filter(time => !bookedKeySet.has(makeSlotKey(manDate, time))) ?? [];
   const bookingTime = availableTimes.includes(manTime) ? manTime : (availableTimes[0] ?? '');
 
+  const fallbackZone = venueZone(exhibition);
+  const slaByAppointmentId = useMemo(() => {
+    const map = new Map<string, AppointmentSlaState>();
+    for (const apt of appointments) {
+      map.set(apt.id, classifyAppointmentSla(apt, fallbackZone, nowMs));
+    }
+    return map;
+  }, [appointments, fallbackZone, nowMs]);
+
+  const queueCounts = useMemo(() => {
+    let overdueCheckIn = 0;
+    let overdueWrapUp = 0;
+    let startingSoon = 0;
+    let inSession = 0;
+    let scheduled = 0;
+    let checkedInActive = 0;
+    let completed = 0;
+    let cancelled = 0;
+    let today = 0;
+    const localDate = new Intl.DateTimeFormat('en-CA', {
+      timeZone: fallbackZone || undefined,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(nowMs));
+
+    for (const apt of appointments) {
+      const sla = slaByAppointmentId.get(apt.id) ?? null;
+      if (sla === 'overdue_checkin') overdueCheckIn += 1;
+      else if (sla === 'overdue_wrapup') overdueWrapUp += 1;
+      else if (sla === 'starting_soon') startingSoon += 1;
+      else if (sla === 'in_session') inSession += 1;
+
+      if (apt.status === 'Scheduled' || apt.status === 'Rescheduled') scheduled += 1;
+      else if (apt.status === 'Checked in') checkedInActive += 1;
+      else if (apt.status === 'Completed') completed += 1;
+      else if (apt.status === 'Cancelled') cancelled += 1;
+
+      if (apt.slotDate === localDate) today += 1;
+    }
+
+    const overdueTotal = overdueCheckIn + overdueWrapUp;
+    const needsAction = overdueTotal + startingSoon;
+    return {
+      overdueCheckIn,
+      overdueWrapUp,
+      overdueTotal,
+      startingSoon,
+      inSession,
+      needsAction,
+      scheduled,
+      checkedInActive,
+      completed,
+      cancelled,
+      today,
+      past: completed + cancelled,
+      localDate,
+    };
+  }, [appointments, slaByAppointmentId, fallbackZone, nowMs]);
+
+  const capacityAlerts = useMemo(() => {
+    if (!profile || profile.maxDailyBookings <= 0) {
+      return { fullDates: [] as string[], nearCapacityDates: [] as { date: string; count: number }[] };
+    }
+    const byDate = new Map<string, number>();
+    for (const slot of bookedSlots) {
+      byDate.set(slot.slotDate, (byDate.get(slot.slotDate) ?? 0) + 1);
+    }
+    const fullDates: string[] = [];
+    const nearCapacityDates: { date: string; count: number }[] = [];
+    const nearThreshold = Math.max(1, Math.ceil(profile.maxDailyBookings * 0.8));
+    for (const d of profile.availableDates) {
+      const count = byDate.get(d) ?? 0;
+      if (count >= profile.maxDailyBookings) fullDates.push(d);
+      else if (count >= nearThreshold) nearCapacityDates.push({ date: d, count });
+    }
+    return { fullDates, nearCapacityDates };
+  }, [profile, bookedSlots]);
+
   const filteredAppointments = useMemo(() => {
-    const tz = venueZone(exhibition);
-    const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     const q = query.trim().toLowerCase();
     const filtered = appointments.filter((a) => {
       if (statusFilter !== 'All' && a.status !== statusFilter) return false;
@@ -200,8 +357,17 @@ export function ExhibitorConnectPanel({
       if (timeView !== 'All') {
         const isUpcoming = a.status === 'Scheduled' || a.status === 'Rescheduled';
         const isPast = a.status === 'Completed' || a.status === 'Cancelled';
+        const sla = slaByAppointmentId.get(a.id) ?? null;
+        if (
+          timeView === 'Needs action' &&
+          sla !== 'overdue_checkin' &&
+          sla !== 'overdue_wrapup' &&
+          sla !== 'starting_soon'
+        ) {
+          return false;
+        }
         if (timeView === 'Upcoming' && !isUpcoming) return false;
-        if (timeView === 'Today' && a.slotDate !== localDate) return false;
+        if (timeView === 'Today' && a.slotDate !== queueCounts.localDate) return false;
         if (timeView === 'Past' && !isPast) return false;
       }
       if (q) {
@@ -210,18 +376,28 @@ export function ExhibitorConnectPanel({
       }
       return true;
     });
+    const slaRank = (sla: AppointmentSlaState) =>
+      sla === 'overdue_checkin' || sla === 'overdue_wrapup'
+        ? 0
+        : sla === 'in_session'
+        ? 1
+        : sla === 'starting_soon'
+        ? 2
+        : 3;
     const rank = (s: AppointmentStatus) =>
       s === 'Scheduled' || s === 'Rescheduled' ? 0 : s === 'Checked in' ? 1 : s === 'Completed' ? 2 : 3;
     return filtered.slice().sort((a, b) => {
+      const sa = slaRank(slaByAppointmentId.get(a.id) ?? null);
+      const sb = slaRank(slaByAppointmentId.get(b.id) ?? null);
+      if (sa !== sb) return sa - sb;
       const ra = rank(a.status);
       const rb = rank(b.status);
       if (ra !== rb) return ra - rb;
       const da = `${a.slotDate}T${a.slotTime}`;
       const db = `${b.slotDate}T${b.slotTime}`;
-      // Upcoming/active: soonest first. Completed/cancelled: most recent first.
       return ra <= 1 ? da.localeCompare(db) : db.localeCompare(da);
     });
-  }, [appointments, statusFilter, dateFilter, query, timeView, exhibition]);
+  }, [appointments, statusFilter, dateFilter, query, timeView, slaByAppointmentId, queueCounts.localDate]);
 
   const groupedAppointments = useMemo(() => {
     const groups: { date: string; items: Appointment[] }[] = [];
@@ -278,8 +454,7 @@ export function ExhibitorConnectPanel({
     [appointments]
   );
 
-  const handleSaveSettings = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const commitSaveSettings = async () => {
     if (!profile || !actor || savingSettings) return;
     setSavingSettings(true);
     try {
@@ -301,6 +476,7 @@ export function ExhibitorConnectPanel({
       const saved = await saveBookingProfile(profile, updated, actor);
       setProfile(saved);
       hydrateForm(saved);
+      setConfirmPauseSave(false);
       notify.success('Booking and QR settings updated.');
       setShowSettingsForm(false);
     } catch (err) {
@@ -308,6 +484,18 @@ export function ExhibitorConnectPanel({
     } finally {
       setSavingSettings(false);
     }
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile || !actor || savingSettings) return;
+    const disablingVisitorAccess =
+      (profile.bookingEnabled && !bookingEnabled) || (profile.qrEnabled && !qrEnabled);
+    if (disablingVisitorAccess && !confirmPauseSave) {
+      setConfirmPauseSave(true);
+      return;
+    }
+    await commitSaveSettings();
   };
 
   const handleManualBook = async (e: React.FormEvent) => {
@@ -356,16 +544,6 @@ export function ExhibitorConnectPanel({
     if (!actor || updatingId) return;
     setUpdatingId(apt.id);
     try {
-      if (nextStatus === 'Cancelled') {
-        const result = await confirm({
-          title: 'Cancel appointment',
-          description: 'Cancel the appointment with ' + apt.visitorName + ' on ' + formatDate(apt.slotDate) + ' at ' + apt.slotTime + '? This releases the time slot.',
-          confirmLabel: 'Cancel appointment',
-          cancelLabel: 'Keep appointment',
-          tone: 'danger',
-        });
-        if (!result.confirmed) return;
-      }
       await updateAppointmentDetails({ actor, appointment: apt, status: nextStatus });
       notify.success(nextStatus === 'Cancelled' ? 'Appointment cancelled' :
         nextStatus === 'Completed' ? 'Appointment completed' : 'Visitor checked in', apt.visitorName);
@@ -455,17 +633,24 @@ export function ExhibitorConnectPanel({
 
   return (
     <div className="space-y-4">
-      {/* KPI strip — same metric-card language as the dashboard */}
+      {/* KPI strip — live queue, SLA alerts & QR engagement */}
       <div className="kapt-tiles kapt-metrics grid gap-4">
         <SurfaceCard className="kapt-featured" padding="p-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm text-muted-foreground">Upcoming meetings</span>
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+            <span className="text-sm text-muted-foreground">Pending check-in</span>
+            <span className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${queueCounts.overdueCheckIn > 0 ? 'bg-danger-soft text-danger' : 'bg-secondary text-muted-foreground'}`}>
               <Calendar className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
-            <CountUp>{scheduledCount}</CountUp>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="font-display text-3xl font-semibold tabular-nums text-foreground">
+              <CountUp>{scheduledCount}</CountUp>
+            </span>
+            {queueCounts.overdueCheckIn > 0 ? (
+              <SemanticStatus tone="danger" label={`${queueCounts.overdueCheckIn} overdue`} />
+            ) : queueCounts.startingSoon > 0 ? (
+              <SemanticStatus tone="warning" label={`${queueCounts.startingSoon} starting soon`} />
+            ) : null}
           </div>
           <div className="mt-1 text-sm text-subtle">
             {nextUpcoming
@@ -477,43 +662,68 @@ export function ExhibitorConnectPanel({
         <SurfaceCard padding="p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm text-muted-foreground">Checked in / completed</span>
-            <span className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${checkedInCount > 0 ? 'bg-success-soft text-success' : 'bg-secondary text-muted-foreground'}`}>
+            <span className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${queueCounts.overdueWrapUp > 0 ? 'bg-warning-soft text-warning' : checkedInCount > 0 ? 'bg-success-soft text-success' : 'bg-secondary text-muted-foreground'}`}>
               <UserCheck className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
-            <CountUp>{checkedInCount}</CountUp>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="font-display text-3xl font-semibold tabular-nums text-foreground">
+              <CountUp>{checkedInCount}</CountUp>
+            </span>
+            {queueCounts.overdueWrapUp > 0 ? (
+              <SemanticStatus tone="danger" label={`${queueCounts.overdueWrapUp} wrap-up due`} />
+            ) : queueCounts.checkedInActive > 0 ? (
+              <SemanticStatus tone="info" label={`${queueCounts.checkedInActive} active`} />
+            ) : null}
           </div>
-          <div className="mt-1 text-sm text-subtle">Recorded on stand</div>
+          <div className="mt-1 text-sm text-subtle">
+            {queueCounts.completed > 0 ? `${queueCounts.completed} completed on stand` : 'Recorded on stand'}
+          </div>
         </SurfaceCard>
 
         <SurfaceCard padding="p-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm text-muted-foreground">Booking link</span>
+            <span className="text-sm text-muted-foreground">Stand QR & booking</span>
             <span className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${profile.bookingEnabled ? 'bg-success-soft text-success' : 'bg-secondary text-muted-foreground'}`}>
               <QrCode className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <div className="mt-2 font-display text-xl font-semibold text-foreground">
-            {profile.bookingEnabled ? 'Active' : 'Paused'}
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="font-display text-xl font-semibold text-foreground tabular-nums">
+              {engagementStat ? `${formatNumber(engagementStat.qrScansCount)} scans` : (profile.bookingEnabled ? 'Active' : 'Paused')}
+            </span>
+            <SemanticStatus
+              tone={profile.bookingEnabled && profile.qrEnabled ? 'success' : 'warning'}
+              label={profile.bookingEnabled ? (profile.qrEnabled ? 'Live' : 'QR paused') : 'Paused'}
+            />
           </div>
-          <div className="mt-1 text-sm text-subtle truncate">
-            Stand {profile.standNumber} · {profile.qrEnabled ? 'QR on' : 'QR paused'}
+          <div className="mt-1 text-sm text-subtle truncate tabular-nums">
+            {engagementStat
+              ? `${formatNumber(engagementStat.uniqueVisitorsCount)} visitors · ${formatNumber(engagementStat.appointmentsCount)} booked`
+              : `Stand ${profile.standNumber} · ${profile.qrEnabled ? 'QR on' : 'QR paused'}`}
           </div>
         </SurfaceCard>
 
         <SurfaceCard padding="p-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm text-muted-foreground">Next visitor</span>
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
-              <Calendar className="h-4 w-4" aria-hidden="true" />
+            <span className="text-sm text-muted-foreground">Queue SLA watch</span>
+            <span className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${queueCounts.overdueTotal > 0 ? 'bg-danger-soft text-danger' : queueCounts.startingSoon > 0 ? 'bg-warning-soft text-warning' : 'bg-secondary text-muted-foreground'}`}>
+              <Clock className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
           <div className="mt-2 font-display text-lg font-semibold text-foreground truncate">
-            {nextUpcoming ? nextUpcoming.visitorName : 'No one scheduled'}
+            {queueCounts.needsAction > 0
+              ? `${formatPlural(queueCounts.needsAction, 'meeting')} needs action`
+              : nextUpcoming
+              ? nextUpcoming.visitorName
+              : 'Queue clear'}
           </div>
           <div className="mt-1 text-sm text-subtle truncate">
-            {nextUpcoming ? `${nextUpcoming.visitorCompany}${nextUpcoming.assignedRep ? ` · ${nextUpcoming.assignedRep}` : ''}` : 'Share your booking link to fill slots'}
+            {queueCounts.overdueTotal > 0
+              ? `${queueCounts.overdueCheckIn} late check-in · ${queueCounts.overdueWrapUp} pending wrap-up`
+              : nextUpcoming
+              ? `${nextUpcoming.visitorCompany}${nextUpcoming.assignedRep ? ` · ${nextUpcoming.assignedRep}` : ''}`
+              : 'Share your booking link to fill slots'}
           </div>
         </SurfaceCard>
       </div>
@@ -538,13 +748,26 @@ export function ExhibitorConnectPanel({
                 {readinessIssues.map((issue) => (
                   <div
                     key={issue.text}
-                    className={`rounded-lg border px-3 py-2 text-sm leading-5 ${
+                    className={`rounded-lg border px-4 py-2 text-sm leading-5 flex flex-col gap-2 ${
                       issue.tone === 'danger'
                         ? 'border-danger-soft bg-danger-soft text-danger'
                         : 'border-warning-soft bg-warning-soft text-warning'
                     }`}
                   >
-                    {issue.text}
+                    <span>{issue.text}</span>
+                    {!showSettingsForm && (
+                      <div>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setShowSettingsForm(true)}
+                        >
+                          <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                          Fix in availability settings
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -742,10 +965,45 @@ export function ExhibitorConnectPanel({
                   />
                 </FormField>
 
-                <Button type="submit" variant="primary" loading={savingSettings} className="w-full">
-                  <Save className="w-3.5 h-3.5" />
-                  {savingSettings ? 'Saving settings...' : 'Save availability & QR settings'}
-                </Button>
+                {confirmPauseSave ? (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-warning/40 bg-warning-soft p-4 space-y-2"
+                  >
+                    <p className="text-sm font-medium text-warning">
+                      Pause visitor access? Visitors opening your stand link or scanning your QR plaque will see a paused notice until re-enabled.
+                    </p>
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={savingSettings}
+                        onClick={() => {
+                          setBookingEnabled(profile.bookingEnabled);
+                          setQrEnabled(profile.qrEnabled);
+                          setConfirmPauseSave(false);
+                        }}
+                      >
+                        Keep visitor access active
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        loading={savingSettings}
+                        onClick={() => void commitSaveSettings()}
+                      >
+                        Confirm pause &amp; save
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <Button type="submit" variant="primary" loading={savingSettings} className="w-full">
+                    <Save className="w-3.5 h-3.5" />
+                    {savingSettings ? 'Saving settings...' : 'Save availability & QR settings'}
+                  </Button>
+                )}
               </ValidatedForm>
             )}
 
@@ -808,9 +1066,89 @@ export function ExhibitorConnectPanel({
           <SurfaceCard className="space-y-4">
             <CardHeader
               title="Appointment calendar"
-              subtitle="Track visitor check-ins, download .ics invites, reschedule slots, and record notes."
-              action={<span className="text-sm text-muted-foreground">{filteredAppointments.length} shown</span>}
+              subtitle="Live stand queue with venue-time SLA tracking, check-ins, .ics invites, and notes."
+              action={
+                <div className="flex items-center gap-2">
+                  {queueCounts.overdueTotal > 0 && (
+                    <SemanticStatus tone="danger" label={`${queueCounts.overdueTotal} overdue`} />
+                  )}
+                  <span className="text-sm text-muted-foreground tabular-nums">{filteredAppointments.length} shown</span>
+                </div>
+              }
             />
+
+            {(queueCounts.overdueTotal > 0 ||
+              queueCounts.startingSoon > 0 ||
+              capacityAlerts.fullDates.length > 0 ||
+              capacityAlerts.nearCapacityDates.length > 0) && (
+              <div
+                role="status"
+                className={`rounded-xl border p-4 space-y-2 ${
+                  queueCounts.overdueTotal > 0
+                    ? 'border-danger/30 bg-danger-soft'
+                    : 'border-warning/30 bg-warning-soft'
+                }`}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle
+                      className={`w-4 h-4 mt-1 shrink-0 ${queueCounts.overdueTotal > 0 ? 'text-danger' : 'text-warning'}`}
+                      aria-hidden="true"
+                    />
+                    <div className="space-y-1 text-sm">
+                      <div className="font-semibold text-foreground">
+                        Live queue SLA &amp; slot capacity alerts
+                      </div>
+                      <div className="text-muted-foreground">
+                        {queueCounts.overdueCheckIn > 0 && (
+                          <span className="mr-2 font-medium text-danger">
+                            {formatPlural(queueCounts.overdueCheckIn, 'meeting')} past start time without check-in.
+                          </span>
+                        )}
+                        {queueCounts.overdueWrapUp > 0 && (
+                          <span className="mr-2 font-medium text-danger">
+                            {formatPlural(queueCounts.overdueWrapUp, 'checked-in meeting')} awaiting completion.
+                          </span>
+                        )}
+                        {queueCounts.startingSoon > 0 && (
+                          <span className="mr-2 text-warning font-medium">
+                            {formatPlural(queueCounts.startingSoon, 'meeting')} starting within 60 mins.
+                          </span>
+                        )}
+                        {capacityAlerts.fullDates.length > 0 && (
+                          <span className="mr-2 text-foreground">
+                            Full capacity on {capacityAlerts.fullDates.map((d) => formatDate(d)).join(', ')}.
+                          </span>
+                        )}
+                        {capacityAlerts.nearCapacityDates.length > 0 && (
+                          <span className="text-foreground">
+                            High demand on{' '}
+                            {capacityAlerts.nearCapacityDates
+                              .map((d) => `${formatDate(d.date)} (${d.count}/${profile.maxDailyBookings})`)
+                              .join(', ')}.
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  {queueCounts.needsAction > 0 && timeView !== 'Needs action' && (
+                    <Button
+                      type="button"
+                      variant={queueCounts.overdueTotal > 0 ? 'danger' : 'secondary'}
+                      size="sm"
+                      className="shrink-0"
+                      onClick={() => {
+                        setTimeView('Needs action');
+                        setStatusFilter('All');
+                        setDateFilter('All dates');
+                      }}
+                    >
+                      Review queue ({queueCounts.needsAction})
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
 
             <FilterToolbar
               active={[dateFilter !== 'All dates' && dateFilter, timeView !== 'All' && timeView, statusFilter !== 'All' && statusFilter]}
@@ -839,26 +1177,29 @@ export function ExhibitorConnectPanel({
                 </select>
                 <div className="overflow-x-auto pb-1">
                   <SegmentedTabs
+                    ariaLabel="Filter appointments by queue timing"
                     value={timeView}
                     onChange={setTimeView}
                     options={[
-                      { value: 'All', label: 'All' },
-                      { value: 'Upcoming', label: 'Upcoming' },
-                      { value: 'Today', label: 'Today' },
-                      { value: 'Past', label: 'Past' },
+                      { value: 'All', label: `All (${appointments.length})` },
+                      { value: 'Needs action', label: `Needs action (${queueCounts.needsAction})` },
+                      { value: 'Upcoming', label: `Upcoming (${queueCounts.scheduled})` },
+                      { value: 'Today', label: `Today (${queueCounts.today})` },
+                      { value: 'Past', label: `Past (${queueCounts.past})` },
                     ]}
                   />
                 </div>
               <div className="overflow-x-auto pb-1">
                 <SegmentedTabs
+                  ariaLabel="Filter appointments by status"
                   value={statusFilter}
                   onChange={setStatusFilter}
                   options={[
-                    { value: 'All', label: 'All' },
-                    { value: 'Scheduled', label: 'Scheduled' },
-                    { value: 'Checked in', label: 'Checked in' },
-                    { value: 'Completed', label: 'Completed' },
-                    { value: 'Cancelled', label: 'Cancelled' },
+                    { value: 'All', label: `All (${appointments.length})` },
+                    { value: 'Scheduled', label: `Scheduled (${queueCounts.scheduled})` },
+                    { value: 'Checked in', label: `Checked in (${queueCounts.checkedInActive})` },
+                    { value: 'Completed', label: `Completed (${queueCounts.completed})` },
+                    { value: 'Cancelled', label: `Cancelled (${queueCounts.cancelled})` },
                   ]}
                 />
               </div>
@@ -867,8 +1208,76 @@ export function ExhibitorConnectPanel({
             {filteredAppointments.length === 0 ? (
               <EmptyState
                 icon={<Calendar aria-hidden="true" />}
-                title="No appointments in this view"
-                description="Share your booking link or use Add meeting to schedule a stand appointment."
+                title={
+                  timeView === 'Needs action' && appointments.length > 0
+                    ? 'All stand appointments are on schedule'
+                    : appointments.length > 0
+                    ? 'No matching appointments'
+                    : 'No appointments scheduled yet'
+                }
+                description={
+                  timeView === 'Needs action' && appointments.length > 0
+                    ? 'No overdue check-ins, overdue wrap-ups, or starting-soon meetings require action right now.'
+                    : appointments.length > 0
+                    ? 'Clear your search or filters to see all scheduled stand meetings.'
+                    : 'Share your booking link or add an internal meeting to lock in stand time slots.'
+                }
+                action={
+                  appointments.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setQuery('');
+                          setDateFilter('All dates');
+                          setTimeView('All');
+                          setStatusFilter('All');
+                        }}
+                      >
+                        {timeView === 'Needs action' ? 'View all meetings' : 'Clear filters'}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={() => setShowManualForm(true)}
+                      >
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        Add meeting
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={() => setShowManualForm(true)}
+                      >
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        Add meeting
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          if (navigator.clipboard?.writeText) {
+                            void navigator.clipboard.writeText(publicUrl);
+                            setCopiedUrl(true);
+                            notify.success('Booking link copied');
+                            window.setTimeout(() => setCopiedUrl(false), 2000);
+                          }
+                        }}
+                      >
+                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                        {copiedUrl ? 'Copied link' : 'Copy booking link'}
+                      </Button>
+                    </div>
+                  )
+                }
               />
             ) : (
               <div className="space-y-4">
@@ -888,6 +1297,7 @@ export function ExhibitorConnectPanel({
                     <div className="divide-y divide-secondary">
                       {group.items.map((apt) => {
                         const isSelected = selectedAptId === apt.id;
+                        const sla = slaByAppointmentId.get(apt.id) ?? null;
                         return (
                           <MovingRow as="div" key={apt.id}>
                       <div
@@ -903,7 +1313,7 @@ export function ExhibitorConnectPanel({
                           >
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-mono text-sm font-semibold text-foreground tabular-nums">
-                                {formatDate(apt.slotDate)} · {apt.slotTime} {apt.timeZone || venueZone(exhibition)}
+                                {formatDate(apt.slotDate)} · {apt.slotTime} {apt.timeZone || fallbackZone}
                               </span>
                               <span className="font-mono text-sm text-muted-foreground">
                                 {apt.passCode}
@@ -920,6 +1330,18 @@ export function ExhibitorConnectPanel({
                                 }
                                 label={apt.status}
                               />
+                              {sla === 'overdue_checkin' && (
+                                <SemanticStatus tone="danger" label="Overdue check-in" />
+                              )}
+                              {sla === 'overdue_wrapup' && (
+                                <SemanticStatus tone="danger" label="Wrap-up overdue" />
+                              )}
+                              {sla === 'starting_soon' && (
+                                <SemanticStatus tone="warning" label="Starting soon" />
+                              )}
+                              {sla === 'in_session' && (
+                                <SemanticStatus tone="info" label="In session" />
+                              )}
                             </div>
                             <div className="text-sm font-semibold text-foreground mt-1">
                               {apt.visitorName} · {apt.visitorCompany}
@@ -972,7 +1394,7 @@ export function ExhibitorConnectPanel({
                                 {apt.status !== 'Cancelled' && <>
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem variant="destructive" className="min-h-11" disabled={Boolean(updatingId)}
-                                    onSelect={() => void handleStatusChange(apt, 'Cancelled')}>
+                                    onSelect={() => setConfirmCancelAptId(apt.id)}>
                                     <XCircle aria-hidden="true" /> Cancel appointment
                                   </DropdownMenuItem>
                                 </>}
@@ -980,6 +1402,40 @@ export function ExhibitorConnectPanel({
                             </DropdownMenu>
                           </div>
                         </div>
+
+                        {confirmCancelAptId === apt.id && apt.status !== 'Cancelled' && (
+                          <div
+                            role="alert"
+                            className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-danger/30 bg-danger-soft p-3"
+                          >
+                            <span className="text-sm font-medium text-danger">
+                              Cancel meeting with {apt.visitorName} and release the {apt.slotTime} slot?
+                            </span>
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                disabled={Boolean(updatingId)}
+                                onClick={() => setConfirmCancelAptId(null)}
+                              >
+                                Keep meeting
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="danger"
+                                size="sm"
+                                loading={updatingId === apt.id}
+                                onClick={async () => {
+                                  await handleStatusChange(apt, 'Cancelled');
+                                  setConfirmCancelAptId(null);
+                                }}
+                              >
+                                Confirm cancellation
+                              </Button>
+                            </div>
+                          </div>
+                        )}
 
                         <Expand show={isSelected}>
                           <form data-reveal=""

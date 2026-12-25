@@ -8,6 +8,8 @@ import {Skeleton} from './ui/skeleton'
 import {Input} from './ui/input'
 import {ServiceCover, ServiceGallery} from './ServiceGallery'
 import {ExclusivesArt} from './ExclusivesArt'
+import {CurrencyConverterBar} from './CurrencyConverterBar'
+import {useCurrencyConverter} from '../utils/currencyConverter'
 import {formatMoney, formatPlural} from '../utils/format'
 import {SERVICE_CATEGORIES, type ServiceListing} from '../firebase/marketplaceService'
 import type {ExclusivesProduct} from '../firebase/phase3Service'
@@ -69,6 +71,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
   const [search,setSearch] = useState('')
   const [category,setCategory] = useState('')
   const [sort,setSort] = useState('Recommended')
+  const {formatConverted} = useCurrencyConverter()
   const anchor = useRef<HTMLDivElement>(null)
   const searchInput = useRef<HTMLInputElement>(null)
   const last = useRef('')
@@ -160,6 +163,9 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
               <span className="min-w-0">
                 <span className="block text-xs text-subtle">{i.product ? 'Per event' : 'Pricing'}</span>
                 <span className="block text-sm font-semibold text-foreground">{price(i)}</span>
+                {i.product && formatConverted(i.product.rentalPrice, 'USD') && (
+                  <span className="block text-xs text-muted-foreground tabular-nums">{formatConverted(i.product.rentalPrice, 'USD')}</span>
+                )}
               </span>
               <span className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full bg-secondary px-3 py-2 text-sm font-medium text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                 {i.product && !remaining(i) ? 'View' : action(i)} <ArrowUpRight size={15} aria-hidden="true"/>
@@ -203,6 +209,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
       </div>
     )}
     {notice}
+    <CurrencyConverterBar contextLabel="Service & rental pricing" />
     {page==='activity' ? <>{history}{rentals?.orders}</> :
      page==='cart' && rentals ? <div className="mx-auto max-w-2xl">{rentals.cart}</div> :
      page.startsWith('package/') && rentals ? rentals.packageEditor(page.slice(8)) :
@@ -254,6 +261,9 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
            <div className="rounded-xl border border-border bg-background/60 p-4">
              <p className="text-xs font-medium text-subtle">{item.product ? 'Rental price' : 'Pricing'}</p>
              <p className="mt-1 font-display text-2xl font-semibold text-foreground">{price(item)}</p>
+             {item.product && formatConverted(item.product.rentalPrice, 'USD') && (
+               <p className="mt-1 text-sm font-medium text-muted-foreground tabular-nums">{formatConverted(item.product.rentalPrice, 'USD')} / event</p>
+             )}
              <p className="mt-1 text-xs text-muted-foreground">{item.product ? 'Per exhibition event' : 'Quoted by provider'}</p>
            </div>
            <div className="rounded-xl border border-border bg-background/60 p-4">

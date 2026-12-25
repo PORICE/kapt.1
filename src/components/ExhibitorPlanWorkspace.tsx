@@ -22,7 +22,7 @@ import { AvatarPresenceGroup, type Person } from '@/components/ui/avatar-presenc
 import { Progress } from '@/components/ui/progress'
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
-import { notify, useConfirm } from '../design-system/components/Feedback';
+import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import {
   formatDate,
@@ -54,6 +54,10 @@ import {
   Lock,
   ChevronDown,
   ChevronRight,
+  Pin,
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { ExhibitorWorkspace, PUBLIC_EXHIBITION_STATUSES } from '../firebase/kaptService';
@@ -75,7 +79,10 @@ import {
   listWorkspaceTeamMembers,
   toggleWorkspaceTask,
   subscribeAnnouncements,
+  subscribeWorkspaceExpenses,
+  subscribeWorkspaceTasks,
   updateDocumentApprovalStatus,
+  updateWorkspaceExpense,
   updateWorkspacePlanningMeta,
   WorkspaceDocument,
   WorkspaceExpense,
@@ -91,7 +98,11 @@ import {
   RentalOrder,
   StandBrief,
   StandProject,
+  subscribeMyRentalOrders,
+  subscribeProjectsForExhibitor,
+  subscribeQuotationsForBriefOwner,
   subscribeStandBriefsForOwner,
+  updateRentalOrderStatus,
 } from '../firebase/phase3Service';
 import type { SyncedAnnouncement } from '../hooks/useSyncedNotifications';
 import { AnnouncementsInbox } from './AnnouncementsInbox';
@@ -100,6 +111,7 @@ import {
   Button,
   CardHeader,
   EmptyState,
+  SegmentedTabs,
   SemanticStatus,
   SurfaceCard,
 } from '../design-system/components/Primitives';
@@ -114,6 +126,8 @@ import {
   Appointment,
   listAppointmentsForWorkspace,
   listLeadsForWorkspace,
+  subscribeAppointmentsForWorkspace,
+  subscribeLeadsForWorkspace,
   WorkspaceLead,
 } from '../firebase/phase4Service';
 import { ExhibitorConnectPanel } from './ExhibitorConnectPanel';
@@ -207,7 +221,6 @@ export function ExhibitorPlanWorkspace({
   onMarkAllAnnouncementsRead?: (ids?: string[]) => void;
 }) {
   const { user } = useAuth();
-  const confirm = useConfirm();
   const [exhibition, setExhibition] = useState<ExhibitionBranding | null>(null);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [highlightedAnnouncementId, setHighlightedAnnouncementId] = useState<string | null>(null);
@@ -233,6 +246,9 @@ export function ExhibitorPlanWorkspace({
 
   const [showAddTaskForm, setShowAddTaskForm] = useState(false);
   const [showAddExpenseForm, setShowAddExpenseForm] = useState(false);
+  const [taskFilter, setTaskFilter] = useState<'all' | 'open' | 'overdue' | 'completed'>('all');
+  const [confirmDeleteTaskId, setConfirmDeleteTaskId] = useState<string | null>(null);
+  const [confirmRemoveExpenseId, setConfirmRemoveExpenseId] = useState<string | null>(null);
 
   // Task creation state
   useSearchSource(()=>[
@@ -245,9 +261,9 @@ export function ExhibitorPlanWorkspace({
   ])
   const [taskTitle, setTaskTitle] = useState('');
   const [taskCategory, setTaskCategory] = useState('Stand & Production');
-  const [taskAssignee] = useState(user?.displayName || 'Lead Coordinator');
+  const [taskAssignee, setTaskAssignee] = useState(user?.displayName || 'Lead Coordinator');
   const [taskDueDate, setTaskDueDate] = useState('2027-04-01');
-  const [taskPriority] = useState<'High' | 'Normal'>('High');
+  const [taskPriority, setTaskPriority] = useState<'High' | 'Normal'>('High');
   const [showCompletedTasks, setShowCompletedTasks] = useState(false);
 
   // Notes & Budget cap state
@@ -292,6 +308,8 @@ export function ExhibitorPlanWorkspace({
     setTeamNotes(typed.teamNotes ?? '');
     setSavedNotes(typed.teamNotes ?? '');
     setShowBudgetLimitEditor(false);
+    setConfirmDeleteTaskId(null);
+    setConfirmRemoveExpenseId(null);
   }, [workspace.id]);
 
   useEffect(() => {
@@ -370,6 +388,63 @@ export function ExhibitorPlanWorkspace({
   }, [user?.uid]);
 
   useEffect(() => {
+    if (!user?.uid || !workspace.id) return;
+    return subscribeLeadsForWorkspace({
+      workspaceId: workspace.id,
+      onData: setLeads,
+    });
+  }, [user?.uid, workspace.id]);
+
+  useEffect(() => {
+    if (!user?.uid || !workspace.id || !workspace.ownerUid) return;
+    return subscribeAppointmentsForWorkspace({
+      workspaceId: workspace.id,
+      ownerUid: workspace.ownerUid,
+      onData: setAppointments,
+    });
+  }, [user?.uid, workspace.id, workspace.ownerUid]);
+
+  useEffect(() => {
+    if (!user?.uid || !workspace.ownerUid) return;
+    return subscribeMyRentalOrders({
+      ownerUid: workspace.ownerUid,
+      onData: setRentalOrders,
+    });
+  }, [user?.uid, workspace.ownerUid]);
+
+  useEffect(() => {
+    if (!user?.uid || !workspace.id) return;
+    return subscribeWorkspaceTasks({
+      workspaceId: workspace.id,
+      onData: setTasks,
+    });
+  }, [user?.uid, workspace.id]);
+
+  useEffect(() => {
+    if (!user?.uid || !workspace.id) return;
+    return subscribeWorkspaceExpenses({
+      workspaceId: workspace.id,
+      onData: setExpenses,
+    });
+  }, [user?.uid, workspace.id]);
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    return subscribeQuotationsForBriefOwner({
+      briefOwnerUid: user.uid,
+      onData: setQuotations,
+    });
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    return subscribeProjectsForExhibitor({
+      exhibitorUid: user.uid,
+      onData: setStandProjects,
+    });
+  }, [user?.uid]);
+
+  useEffect(() => {
     if (!notificationTarget?.announcementId || activeTab !== 'overview') return;
     setHighlightedAnnouncementId(notificationTarget.announcementId);
     const scrollTimer = window.setTimeout(() => {
@@ -437,6 +512,55 @@ export function ExhibitorPlanWorkspace({
   const readiness = tasks.length ? Math.round(100*completedTasksCount/tasks.length) : 0
   const openTasks = useMemo(() => tasks.filter((t) => !t.completed), [tasks]);
   const completedTasks = useMemo(() => tasks.filter((t) => t.completed), [tasks]);
+
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const dueSoonIso = useMemo(() => new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10), []);
+  const getTaskSla = React.useCallback(
+    (task: WorkspaceTask): {
+      state: 'done' | 'overdue' | 'due_soon' | 'after_show' | 'on_track';
+      label: string;
+      tone: 'success' | 'danger' | 'warning' | 'neutral';
+    } => {
+      if (task.completed) return { state: 'done', label: 'Done', tone: 'success' };
+      if (task.dueDate && task.dueDate < todayIso) {
+        const overdueDays = Math.max(1, Math.round((Date.parse(todayIso) - Date.parse(task.dueDate)) / 86400000));
+        return { state: 'overdue', label: `Overdue · ${overdueDays}d`, tone: 'danger' };
+      }
+      if (task.dueDate && task.dueDate <= dueSoonIso) {
+        return {
+          state: 'due_soon',
+          label: task.dueDate === todayIso ? 'Due today' : 'Due soon',
+          tone: 'warning',
+        };
+      }
+      if (exhibition?.startDate && task.dueDate && task.dueDate > exhibition.startDate) {
+        return { state: 'after_show', label: 'After show start', tone: 'warning' };
+      }
+      return {
+        state: 'on_track',
+        label: task.priority,
+        tone: task.priority === 'High' ? 'warning' : 'neutral',
+      };
+    },
+    [todayIso, dueSoonIso, exhibition?.startDate]
+  );
+
+  const overdueTasks = useMemo(
+    () => openTasks.filter((t) => Boolean(t.dueDate && t.dueDate < todayIso)),
+    [openTasks, todayIso]
+  );
+  const dueSoonTasks = useMemo(
+    () => openTasks.filter((t) => Boolean(t.dueDate && t.dueDate >= todayIso && t.dueDate <= dueSoonIso)),
+    [openTasks, todayIso, dueSoonIso]
+  );
+  const isOverBudget = plannedBudget > 0 && totalCommitted > plannedBudget;
+  const overBudgetAmount = Math.max(0, totalCommitted - plannedBudget);
+  const isNearBudgetLimit = !isOverBudget && plannedBudget > 0 && committedPct >= 85;
+  const unpaidCommittedAmount = Math.max(0, totalCommitted - totalActual);
+  const deliveredRentalsCount = useMemo(
+    () => workspaceRentals.filter((r) => r.status === 'Delivered').length,
+    [workspaceRentals]
+  );
 
   useExportSource(() => {
     if (activeTab !== 'budget') return null;
@@ -600,14 +724,7 @@ export function ExhibitorPlanWorkspace({
   const handleDeleteTask = async (task: WorkspaceTask) => {
     if (taskLocked || !workspaceActor) return;
     const taskId = task.id;
-    const result = await confirm({
-      title: 'Delete task',
-      description: `Delete the task “${task.title}”? This cannot be undone.`,
-      confirmLabel: 'Delete task',
-      cancelLabel: 'Keep task',
-      tone: 'danger',
-    });
-    if (!result.confirmed || taskLocked || !workspaceActor) return;
+    setConfirmDeleteTaskId(null);
     setPendingTask(taskId);
     try {
       setReadiness(await trackSync(deleteWorkspaceTask(workspace.id, taskId, tasks, workspaceActor)));
@@ -666,27 +783,51 @@ export function ExhibitorPlanWorkspace({
     }
   };
 
-  const handleRemoveExpense = async (expense: WorkspaceExpense) => {
+  const handleMarkExpensePaid = async (expense: WorkspaceExpense) => {
     if (lifecycleWindow.isReadOnly || expenseBusy || !workspaceActor) return;
     setExpenseBusy(true);
     try {
-      const result = await confirm({
-        title: 'Remove expense',
-        description: 'Remove the expense “' + expense.title + '”? This cannot be undone.',
-        confirmLabel: 'Remove expense',
-        cancelLabel: 'Keep expense',
-        tone: 'danger',
-      });
-      if (!result.confirmed) return;
-      await trackSync(deleteWorkspaceExpense(workspace.id, expense.id, workspaceActor));
-      setExpenses(current => current.filter(item => item.id !== expense.id));
-      notify.success('Expense removed');
-      await loadAll();
+      await trackSync(
+        updateWorkspaceExpense(
+          workspace.id,
+          expense.id,
+          { actualAmount: expense.committedAmount },
+          workspaceActor
+        )
+      );
+      notify.success('Expense marked paid', `${expense.title} (${formatMoney(expense.committedAmount)})`);
     } catch (error) {
       notify.error(getErrorMessage(error));
     } finally {
       setExpenseBusy(false);
     }
+  };
+
+  const handleRemoveExpense = async (expense: WorkspaceExpense) => {
+    if (lifecycleWindow.isReadOnly || expenseBusy || !workspaceActor) return;
+    setConfirmRemoveExpenseId(null);
+    setExpenseBusy(true);
+    try {
+      await trackSync(deleteWorkspaceExpense(workspace.id, expense.id, workspaceActor));
+      setExpenses(current => current.filter(item => item.id !== expense.id));
+      notify.success('Expense removed');
+    } catch (error) {
+      notify.error(getErrorMessage(error));
+    } finally {
+      setExpenseBusy(false);
+    }
+  };
+
+  const handleConfirmRentalReceipt = async (order: RentalOrder) => {
+    if (lifecycleWindow.isReadOnly || !user) return;
+    await updateRentalOrderStatus({
+      order,
+      status: 'In use',
+      actorUid: user.uid,
+      actorName: user.displayName || workspace.companyName,
+      isAdminAction: false,
+    });
+    notify.success('Delivery receipt confirmed', `${order.orderNumber} is now marked In use.`);
   };
 
   const handleInviteTeam = async (e: React.FormEvent) => {
@@ -852,6 +993,15 @@ export function ExhibitorPlanWorkspace({
                       <span className="text-sm font-semibold text-foreground">
                         Organiser update: {focusedAnnouncement.title}
                       </span>
+                      {focusedAnnouncement.pinned && (
+                        <Badge
+                          variant="outline"
+                          className="h-auto border-border bg-card text-foreground"
+                        >
+                          <Pin aria-hidden="true" />
+                          <span>Pinned</span>
+                        </Badge>
+                      )}
                       <Badge
                         variant="secondary"
                         className="h-auto max-w-full border-border bg-secondary/80 text-foreground"
@@ -884,6 +1034,49 @@ export function ExhibitorPlanWorkspace({
         <WorkspaceSkeleton label="Loading exhibition dashboard…" />
       ) : activeTab === 'overview' ? (
         <StaggerGroup className="space-y-6">
+          {(overdueTasks.length > 0 || isOverBudget || isNearBudgetLimit || deliveredRentalsCount > 0) && (
+            <SurfaceCard padding="p-4" className="space-y-2 border-warning/40 bg-warning/5">
+              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <AlertTriangle className="h-4 w-4 text-warning shrink-0" aria-hidden="true" />
+                <span>Live SLA &amp; workspace alerts</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {overdueTasks.length > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setTaskFilter('overdue');
+                      onTabChange('tasks');
+                    }}
+                  >
+                    <Clock className="h-4 w-4 text-danger" aria-hidden="true" />
+                    {formatPlural(overdueTasks.length, 'overdue task')}
+                  </Button>
+                )}
+                {isOverBudget && (
+                  <Button type="button" size="sm" variant="secondary" onClick={() => onTabChange('budget')}>
+                    <AlertTriangle className="h-4 w-4 text-danger" aria-hidden="true" />
+                    Over budget by {formatMoney(overBudgetAmount)}
+                  </Button>
+                )}
+                {!isOverBudget && isNearBudgetLimit && (
+                  <Button type="button" size="sm" variant="secondary" onClick={() => onTabChange('budget')}>
+                    <Wallet className="h-4 w-4 text-warning" aria-hidden="true" />
+                    {formatPercent(committedPct)} budget committed
+                  </Button>
+                )}
+                {deliveredRentalsCount > 0 && (
+                  <Button type="button" size="sm" variant="secondary" onClick={() => onTabChange('orders')}>
+                    <Armchair className="h-4 w-4 text-warning" aria-hidden="true" />
+                    {formatPlural(deliveredRentalsCount, 'delivered rental')} awaiting receipt
+                  </Button>
+                )}
+              </div>
+            </SurfaceCard>
+          )}
+
           <div className="kapt-tiles kapt-metrics grid gap-4">
             <SurfaceCard className="kapt-featured" padding="p-4">
               <div className="flex items-center justify-between gap-2">
@@ -895,7 +1088,10 @@ export function ExhibitorPlanWorkspace({
               <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
                 <CountUp>{formatPercent(readiness)}</CountUp>
               </div>
-              <div className="mt-1 text-sm text-subtle">{formatNumber(completedTasksCount)} of {formatNumber(tasks.length)} tasks done</div>
+              <div className="mt-1 text-sm text-subtle">
+                {formatNumber(completedTasksCount)} of {formatNumber(tasks.length)} tasks done
+                {overdueTasks.length > 0 && ` · ${formatNumber(overdueTasks.length)} overdue`}
+              </div>
             </SurfaceCard>
 
             <SurfaceCard padding="p-4">
@@ -931,10 +1127,12 @@ export function ExhibitorPlanWorkspace({
                   <Wallet className="h-4 w-4" aria-hidden="true" />
                 </span>
               </div>
-              <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground [overflow-wrap:anywhere]">
-                {formatMoney(remainingBudget)}
+              <div className={`mt-2 font-display text-3xl font-semibold tabular-nums [overflow-wrap:anywhere] ${isOverBudget ? 'text-danger' : 'text-foreground'}`}>
+                {isOverBudget ? `-${formatMoney(overBudgetAmount)}` : formatMoney(remainingBudget)}
               </div>
-              <div className="mt-1 text-sm text-subtle">{formatPercent(committedPct)} of {formatMoney(plannedBudget)} committed</div>
+              <div className="mt-1 text-sm text-subtle">
+                {formatPercent(committedPct)} of {formatMoney(plannedBudget)} committed
+              </div>
             </SurfaceCard>
           </div>
 
@@ -1012,42 +1210,55 @@ export function ExhibitorPlanWorkspace({
                     <p className="text-sm text-muted-foreground">
                       No checklist milestones yet for this exhibition.
                     </p>
-                    <Button variant="primary" size="sm" disabled={taskLocked} onClick={handleLoadStarterChecklist}>
-                      Load starter checklist
-                    </Button>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <Button variant="primary" size="sm" disabled={taskLocked} onClick={handleLoadStarterChecklist}>
+                        Load starter checklist
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={taskLocked}
+                        onClick={() => {
+                          setShowAddTaskForm(true);
+                          onTabChange('tasks');
+                        }}
+                      >
+                        Add custom task
+                      </Button>
+                    </div>
                   </div>
                 ) : (
                   <div className="divide-y divide-secondary">
-                    {tasks.slice(0, 5).map((t) => (
-                      <MovingRow as="UiButton" key={t.id}>
-                        <UiButton variant="plain" size="custom"
-                          type="button"
-                          aria-pressed={t.completed} aria-busy={pendingTask === t.id} aria-disabled={!!pendingTask || lifecycleWindow.isReadOnly}
-                          onClick={() => handleToggleTask(t)}
-                          className="w-full py-4 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-background/70 px-2 -mx-2 rounded-lg"
-                        >
-                          <div className="flex items-start gap-2 min-w-0">
-                            <span className={t.completed ? "text-success" : "text-muted-foreground"}><MorphIcon active={t.completed} first={Square} second={CheckSquare} size={16}/></span>
-                            <div className="min-w-0">
-                              <div
-                                className={`text-sm font-medium truncate ${
-                                  t.completed ? 'line-through text-subtle' : 'text-foreground'
-                                }`}
-                              >
-                                {t.title}
-                              </div>
-                              <div className="text-sm text-muted-foreground">
-                                {t.category} · Due {formatDate(t.dueDate)}
+                    {tasks.slice(0, 5).map((t) => {
+                      const sla = getTaskSla(t);
+                      return (
+                        <MovingRow as="UiButton" key={t.id}>
+                          <UiButton variant="plain" size="custom"
+                            type="button"
+                            aria-pressed={t.completed} aria-busy={pendingTask === t.id} aria-disabled={!!pendingTask || lifecycleWindow.isReadOnly}
+                            onClick={() => handleToggleTask(t)}
+                            className="w-full py-4 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-background/70 px-2 -mx-2 rounded-lg"
+                          >
+                            <div className="flex items-start gap-2 min-w-0">
+                              <span className={t.completed ? "text-success" : "text-muted-foreground"}><MorphIcon active={t.completed} first={Square} second={CheckSquare} size={16}/></span>
+                              <div className="min-w-0">
+                                <div
+                                  className={`text-sm font-medium truncate ${
+                                    t.completed ? 'line-through text-subtle' : 'text-foreground'
+                                  }`}
+                                >
+                                  {t.title}
+                                </div>
+                                <div className="text-sm text-muted-foreground">
+                                  {t.category} · Due {formatDate(t.dueDate)}
+                                </div>
                               </div>
                             </div>
-                          </div>
-                          <SemanticStatus
-                            tone={t.completed ? 'success' : t.priority === 'High' ? 'warning' : 'neutral'}
-                            label={t.completed ? 'Done' : t.priority}
-                          />
-                        </UiButton>
-                      </MovingRow>
-                    ))}
+                            <SemanticStatus tone={sla.tone} label={sla.label} />
+                          </UiButton>
+                        </MovingRow>
+                      );
+                    })}
                   </div>
                 )}
               </SurfaceCard>
@@ -1123,12 +1334,29 @@ export function ExhibitorPlanWorkspace({
             </div>
           </div>
         </StaggerGroup>
-      ) : activeTab === 'tasks' ? (
+      ) : activeTab === 'tasks' ? (() => {
+        const displayedOpenTasks =
+          taskFilter === 'overdue'
+            ? overdueTasks
+            : taskFilter === 'completed'
+            ? []
+            : openTasks;
+        const displayedCompletedTasks =
+          taskFilter === 'completed'
+            ? completedTasks
+            : taskFilter === 'all' && showCompletedTasks
+            ? completedTasks
+            : [];
+
+        return (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <SurfaceCard className="lg:col-span-8 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-sm text-muted-foreground tabular-nums">
                 <span className="font-semibold text-foreground">{formatPlural(openTasks.length, 'outstanding task')}</span>
+                {overdueTasks.length > 0 && (
+                  <span className="font-medium text-danger"> · {formatNumber(overdueTasks.length)} overdue</span>
+                )}
                 {completedTasksCount > 0 && ` · ${formatNumber(completedTasksCount)} completed`}
               </div>
               {!lifecycleWindow.isReadOnly && (
@@ -1151,9 +1379,48 @@ export function ExhibitorPlanWorkspace({
               )}
             </div>
 
+            {(overdueTasks.length > 0 || dueSoonTasks.length > 0) && (
+              <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-4 text-sm ${
+                overdueTasks.length > 0
+                  ? 'border-danger/30 bg-danger-soft text-danger'
+                  : 'border-warning/30 bg-warning/10 text-foreground'
+              }`}>
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {overdueTasks.length > 0
+                      ? `${formatPlural(overdueTasks.length, 'task')} past due date`
+                      : `${formatPlural(dueSoonTasks.length, 'task')} due within 3 days`}
+                    {overdueTasks.length > 0 && dueSoonTasks.length > 0
+                      ? ` · ${formatPlural(dueSoonTasks.length, 'task')} due soon`
+                      : ''}
+                  </span>
+                </div>
+                {overdueTasks.length > 0 && taskFilter !== 'overdue' && (
+                  <Button type="button" size="sm" variant="secondary" onClick={() => setTaskFilter('overdue')}>
+                    Focus overdue
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {tasks.length > 0 && (
+              <SegmentedTabs
+                ariaLabel="Filter checklist tasks"
+                value={taskFilter}
+                onChange={setTaskFilter}
+                options={[
+                  { value: 'all', label: `All (${tasks.length})` },
+                  { value: 'open', label: `Open (${openTasks.length})` },
+                  { value: 'overdue', label: `Overdue (${overdueTasks.length})` },
+                  { value: 'completed', label: `Completed (${completedTasks.length})` },
+                ]}
+              />
+            )}
+
             {pendingTask && <p role="status" className="text-sm text-muted-foreground">Saving checklist changes…</p>}
             {showAddTaskForm && (
-            <ValidatedForm data-reveal="" onSubmit={handleCreateTask} className="grid grid-cols-1 max-w-2xl gap-4">
+            <ValidatedForm data-reveal="" onSubmit={handleCreateTask} className="grid grid-cols-1 max-w-2xl gap-4 rounded-xl border border-border bg-background p-4">
               <FormField label="Task title" hint="Use 2 to 160 characters.">
                 <Input id="task-name" maxLength={160} disabled={taskLocked}
                 required
@@ -1162,30 +1429,56 @@ export function ExhibitorPlanWorkspace({
                 onChange={(e) => setTaskTitle(e.target.value)}
                 placeholder="Add preparation task..."
                 data-create=""
-                className="min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
+                className="min-h-11 px-4 rounded-lg border border-border bg-card text-sm"
               />
               </FormField>
-              <FormField label="Category">
-                <Input id="task-category" required minLength={2} maxLength={60} disabled={taskLocked}
-                value={taskCategory}
-                onChange={(e) => setTaskCategory(e.target.value)}
-
-                className="h-10 px-4 rounded-lg border border-border bg-background text-sm"
-              />
-              </FormField>
-              <FormField label="Due date">
-                <Input id="task-date" required disabled={taskLocked}
-                type="date"
-                value={taskDueDate}
-                onChange={(e) => setTaskDueDate(e.target.value)}
-
-                className="h-10 px-2 rounded-lg border border-border bg-background font-mono text-sm"
-              />
-              </FormField>
-              <Button type="submit" disabled={taskLocked} variant="primary" size="sm" className="justify-self-end h-10">
-                <Plus className="w-3.5 h-3.5" />
-                Add
-              </Button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FormField label="Category">
+                  <Input id="task-category" required minLength={2} maxLength={60} disabled={taskLocked}
+                  value={taskCategory}
+                  onChange={(e) => setTaskCategory(e.target.value)}
+                  className="h-10 px-4 rounded-lg border border-border bg-card text-sm"
+                />
+                </FormField>
+                <FormField label="Assignee">
+                  <Input id="task-assignee" required minLength={1} maxLength={80} disabled={taskLocked}
+                  value={taskAssignee}
+                  onChange={(e) => setTaskAssignee(e.target.value)}
+                  className="h-10 px-4 rounded-lg border border-border bg-card text-sm"
+                />
+                </FormField>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FormField label="Due date">
+                  <Input id="task-date" required disabled={taskLocked}
+                  type="date"
+                  value={taskDueDate}
+                  onChange={(e) => setTaskDueDate(e.target.value)}
+                  className="h-10 px-2 rounded-lg border border-border bg-card font-mono text-sm"
+                />
+                </FormField>
+                <FormField label="Priority">
+                  <select
+                    id="task-priority"
+                    disabled={taskLocked}
+                    value={taskPriority}
+                    onChange={(e) => setTaskPriority(e.target.value as 'High' | 'Normal')}
+                    className="w-full h-10 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground"
+                  >
+                    <option value="High">High priority</option>
+                    <option value="Normal">Normal priority</option>
+                  </select>
+                </FormField>
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="secondary" size="sm" onClick={() => setShowAddTaskForm(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={taskLocked} variant="primary" size="sm" className="h-10">
+                  <Plus className="w-3.5 h-3.5" />
+                  Add task
+                </Button>
+              </div>
             </ValidatedForm>
             )}
 
@@ -1194,76 +1487,66 @@ export function ExhibitorPlanWorkspace({
                 icon={<CheckSquare className="w-6 h-6" aria-hidden="true" />}
                 title="No tasks added yet"
                 action={!lifecycleWindow.isReadOnly && (
-                  <Button variant="secondary" size="sm" disabled={!!pendingTask} onClick={handleLoadStarterChecklist}>
-                    Load starter checklist
-                  </Button>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button variant="primary" size="sm" disabled={!!pendingTask} onClick={handleLoadStarterChecklist}>
+                      Load starter checklist
+                    </Button>
+                    <Button variant="secondary" size="sm" disabled={!!pendingTask} onClick={() => setShowAddTaskForm(true)}>
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      Add custom task
+                    </Button>
+                  </div>
                 )}
-                description={lifecycleWindow.isReadOnly ? "No preparation tasks were recorded for this exhibition." : "This workspace has no preparation tasks. Start with four suggested tasks or add your own above."}
+                description={lifecycleWindow.isReadOnly ? "No preparation tasks were recorded for this exhibition." : "This workspace has no preparation tasks. Start with four suggested milestones or add your own."}
+              />
+            ) : displayedOpenTasks.length === 0 && displayedCompletedTasks.length === 0 && taskFilter !== 'all' ? (
+              <EmptyState
+                icon={<CheckCircle2 className="w-6 h-6" aria-hidden="true" />}
+                title={
+                  taskFilter === 'overdue'
+                    ? 'No overdue tasks'
+                    : taskFilter === 'completed'
+                    ? 'No completed tasks yet'
+                    : 'All open tasks are complete'
+                }
+                description={
+                  taskFilter === 'overdue'
+                    ? 'Every open preparation milestone is currently on schedule.'
+                    : 'Switch back to all tasks to view the full preparation timeline.'
+                }
+                action={
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setTaskFilter('all')}>
+                    Show all tasks
+                  </Button>
+                }
               />
             ) : (
               <div key="filled" className="space-y-4">
-                {openTasks.length === 0 ? (
-                  <div className="py-4 text-center text-sm text-success bg-success-soft rounded-lg border border-success-soft">
-                    All preparation tasks are complete.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-secondary">
-                    <AnimatePresence propagate initial={false}>{openTasks.map((t) => (
-                      <MovingRow as="div" key={t.id}>
-                        <div className="py-4 flex items-center justify-between gap-2">
-                          <UiButton variant="plain" size="custom"
-                            type="button"
-                            aria-pressed={t.completed} aria-busy={pendingTask === t.id} aria-disabled={!!pendingTask || lifecycleWindow.isReadOnly}
-                            onClick={() => handleToggleTask(t)}
-                            className="flex min-h-11 items-start gap-2 text-left cursor-pointer min-w-0 flex-1"
-                          >
-                            <span className="text-muted-foreground"><MorphIcon active={t.completed} first={Square} second={CheckSquare} size={16}/></span>
-                            <div className="min-w-0">
-                              <div className="text-sm font-medium text-foreground">
-                                {t.title}
-                              </div>
-                              <div className="text-sm text-muted-foreground">
-                                {t.category} · {t.assignee} · Due {formatDate(t.dueDate)}
-                              </div>
-                            </div>
-                          </UiButton>
-
-                          <ChecklistTaskMenu taskTitle={t.title} disabled={taskLocked} onDelete={() => void handleDeleteTask(t)} />
-                        </div>
-                      </MovingRow>
-                    ))}</AnimatePresence>
-                  </div>
-                )}
-
-                {completedTasks.length > 0 && (
-                  <div className="pt-2 border-t border-secondary">
-                    <UiButton
-                      variant="plain"
-                      size="custom"
-                      type="button"
-                      aria-expanded={showCompletedTasks}
-                      onClick={() => setShowCompletedTasks((v) => !v)}
-                      className="flex min-h-11 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer"
-                    >
-                      {showCompletedTasks ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                      Completed ({formatNumber(completedTasks.length)})
-                    </UiButton>
-
-                    {showCompletedTasks && (
-                      <div className="divide-y divide-secondary mt-2">
-                        {completedTasks.map((t) => (
-                          <MovingRow as="div" key={t.id}>
-                            <div className="py-4 flex items-center justify-between gap-2">
+                {taskFilter !== 'completed' && (
+                  displayedOpenTasks.length === 0 ? (
+                    <div className="py-4 text-center text-sm text-success bg-success-soft rounded-lg border border-success-soft">
+                      All preparation tasks are complete.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-secondary">
+                      <AnimatePresence propagate initial={false}>{displayedOpenTasks.map((t) => {
+                        const sla = getTaskSla(t);
+                        const confirmingDelete = confirmDeleteTaskId === t.id;
+                        return (
+                        <MovingRow as="div" key={t.id}>
+                          <div className="py-4 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
                               <UiButton variant="plain" size="custom"
                                 type="button"
                                 aria-pressed={t.completed} aria-busy={pendingTask === t.id} aria-disabled={!!pendingTask || lifecycleWindow.isReadOnly}
                                 onClick={() => handleToggleTask(t)}
                                 className="flex min-h-11 items-start gap-2 text-left cursor-pointer min-w-0 flex-1"
                               >
-                                <span className="text-success"><MorphIcon active={t.completed} first={Square} second={CheckSquare} size={16}/></span>
+                                <span className="text-muted-foreground"><MorphIcon active={t.completed} first={Square} second={CheckSquare} size={16}/></span>
                                 <div className="min-w-0">
-                                  <div className="text-sm font-medium line-through text-subtle">
-                                    {t.title}
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-sm font-medium text-foreground">{t.title}</span>
+                                    <SemanticStatus tone={sla.tone} label={sla.label} />
                                   </div>
                                   <div className="text-sm text-muted-foreground">
                                     {t.category} · {t.assignee} · Due {formatDate(t.dueDate)}
@@ -1271,10 +1554,101 @@ export function ExhibitorPlanWorkspace({
                                 </div>
                               </UiButton>
 
-                              <ChecklistTaskMenu taskTitle={t.title} disabled={taskLocked} onDelete={() => void handleDeleteTask(t)} />
+                              <ChecklistTaskMenu
+                                taskTitle={t.title}
+                                disabled={taskLocked}
+                                onDelete={() => setConfirmDeleteTaskId(t.id)}
+                              />
+                            </div>
+                            {confirmingDelete && (
+                              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger/30 bg-danger-soft p-4 text-sm">
+                                <span className="text-danger font-medium">
+                                  Delete “{t.title}”? Workspace readiness updates automatically.
+                                </span>
+                                <div className="flex items-center gap-2">
+                                  <Button type="button" size="sm" variant="secondary" disabled={taskLocked} onClick={() => setConfirmDeleteTaskId(null)}>
+                                    Keep task
+                                  </Button>
+                                  <Button type="button" size="sm" variant="danger" disabled={taskLocked} onClick={() => void handleDeleteTask(t)}>
+                                    Confirm delete
+                                  </Button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </MovingRow>
+                        );
+                      })}</AnimatePresence>
+                    </div>
+                  )
+                )}
+
+                {completedTasks.length > 0 && (taskFilter === 'all' || taskFilter === 'completed') && (
+                  <div className="pt-2 border-t border-secondary">
+                    {taskFilter === 'all' && (
+                      <UiButton
+                        variant="plain"
+                        size="custom"
+                        type="button"
+                        aria-expanded={showCompletedTasks}
+                        onClick={() => setShowCompletedTasks((v) => !v)}
+                        className="flex min-h-11 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                      >
+                        {showCompletedTasks ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                        Completed ({formatNumber(completedTasks.length)})
+                      </UiButton>
+                    )}
+
+                    {(taskFilter === 'completed' || showCompletedTasks) && (
+                      <div className="divide-y divide-secondary mt-2">
+                        {displayedCompletedTasks.map((t) => {
+                          const confirmingDelete = confirmDeleteTaskId === t.id;
+                          return (
+                          <MovingRow as="div" key={t.id}>
+                            <div className="py-4 space-y-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <UiButton variant="plain" size="custom"
+                                  type="button"
+                                  aria-pressed={t.completed} aria-busy={pendingTask === t.id} aria-disabled={!!pendingTask || lifecycleWindow.isReadOnly}
+                                  onClick={() => handleToggleTask(t)}
+                                  className="flex min-h-11 items-start gap-2 text-left cursor-pointer min-w-0 flex-1"
+                                >
+                                  <span className="text-success"><MorphIcon active={t.completed} first={Square} second={CheckSquare} size={16}/></span>
+                                  <div className="min-w-0">
+                                    <div className="text-sm font-medium line-through text-subtle">
+                                      {t.title}
+                                    </div>
+                                    <div className="text-sm text-muted-foreground">
+                                      {t.category} · {t.assignee} · Due {formatDate(t.dueDate)}
+                                    </div>
+                                  </div>
+                                </UiButton>
+
+                                <ChecklistTaskMenu
+                                  taskTitle={t.title}
+                                  disabled={taskLocked}
+                                  onDelete={() => setConfirmDeleteTaskId(t.id)}
+                                />
+                              </div>
+                              {confirmingDelete && (
+                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger/30 bg-danger-soft p-4 text-sm">
+                                  <span className="text-danger font-medium">
+                                    Delete “{t.title}”? Workspace readiness updates automatically.
+                                  </span>
+                                  <div className="flex items-center gap-2">
+                                    <Button type="button" size="sm" variant="secondary" disabled={taskLocked} onClick={() => setConfirmDeleteTaskId(null)}>
+                                      Keep task
+                                    </Button>
+                                    <Button type="button" size="sm" variant="danger" disabled={taskLocked} onClick={() => void handleDeleteTask(t)}>
+                                      Confirm delete
+                                    </Button>
+                                  </div>
+                                </div>
+                              )}
                             </div>
                           </MovingRow>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -1314,7 +1688,48 @@ export function ExhibitorPlanWorkspace({
             </div>
           </SurfaceCard>
         </div>
-      ) : activeTab === 'budget' ? (
+        );
+      })() : activeTab === 'budget' ? (
+        <div className="space-y-4">
+          {(isOverBudget || isNearBudgetLimit || unpaidCommittedAmount > 0) && (
+            <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-4 text-sm ${
+              isOverBudget
+                ? 'border-danger/30 bg-danger-soft text-danger'
+                : 'border-warning/30 bg-warning/10 text-foreground'
+            }`}>
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-1" aria-hidden="true" />
+                <div className="space-y-2">
+                  <div className="font-medium">
+                    {isOverBudget
+                      ? `Committed spend exceeds your budget cap by ${formatMoney(overBudgetAmount)}`
+                      : isNearBudgetLimit
+                      ? `${formatPercent(committedPct)} of planned budget committed — ${formatMoney(remainingBudget)} remaining`
+                      : `${formatMoney(unpaidCommittedAmount)} in committed spend still awaiting payment`}
+                  </div>
+                  {(isOverBudget || isNearBudgetLimit) && unpaidCommittedAmount > 0 && (
+                    <div className="text-muted-foreground">
+                      {formatMoney(unpaidCommittedAmount)} committed but not yet marked paid.
+                    </div>
+                  )}
+                </div>
+              </div>
+              {!lifecycleWindow.isReadOnly && (isOverBudget || isNearBudgetLimit) && !showBudgetLimitEditor && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setBudgetDraft(String(plannedBudget));
+                    setShowBudgetLimitEditor(true);
+                  }}
+                >
+                  Adjust budget limit
+                </Button>
+              )}
+            </div>
+          )}
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-5">
             <PulseBreakdownCard
@@ -1483,27 +1898,69 @@ export function ExhibitorPlanWorkspace({
               <EmptyState
                 icon={<Wallet className="w-6 h-6" aria-hidden="true" />}
                 title="No expenses recorded yet"
-                description="Log exhibition space fees, travel, or contractor commitments above."
+                description="Log space fees and travel here, or add equipment rentals and stand builds to sync costs automatically."
+                action={!lifecycleWindow.isReadOnly && (
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button type="button" variant="primary" size="sm" onClick={() => setShowAddExpenseForm(true)}>
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      Add first expense
+                    </Button>
+                    <Button type="button" variant="secondary" size="sm" onClick={() => onTabChange('exclusives')}>
+                      Browse Exclusives
+                    </Button>
+                    <Button type="button" variant="secondary" size="sm" onClick={() => onTabChange('builders')}>
+                      Request builder quotes
+                    </Button>
+                  </div>
+                )}
               />
             ) : (
-              <div key="filled" className="kapt-table overflow-auto max-h-[70dvh]" tabIndex={0} role="region" aria-label="Table results">
+              <div key="filled" className="space-y-4">
+              {confirmRemoveExpenseId && (() => {
+                const target = expenses.find((item) => item.id === confirmRemoveExpenseId);
+                if (!target) return null;
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/30 bg-danger-soft p-4 text-sm">
+                    <span className="font-medium text-danger">
+                      Remove expense “{target.title}” ({formatMoney(target.committedAmount)})? Committed totals update immediately.
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <Button type="button" size="sm" variant="secondary" disabled={expenseBusy} onClick={() => setConfirmRemoveExpenseId(null)}>
+                        Keep expense
+                      </Button>
+                      <Button type="button" size="sm" variant="danger" disabled={expenseBusy} onClick={() => void handleRemoveExpense(target)}>
+                        Confirm remove
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })()}
+              <div className="kapt-table overflow-auto max-h-[70dvh]" tabIndex={0} role="region" aria-label="Table results">
                 <table role="table" className="w-full text-left border-collapse">
                   <thead>
                     <tr role="row" className="border-b border-border text-sm font-medium text-muted-foreground">
                       <th role="columnheader" scope="col" className="py-2 pr-4">Item</th>
                       <th role="columnheader" scope="col" className="py-2 px-4">Category</th>
                       <th role="columnheader" scope="col" className="py-2 px-4 text-right">Committed</th>
+                      <th role="columnheader" scope="col" className="py-2 px-4 text-right">Paid</th>
                       <th role="columnheader" scope="col" className="py-2 pl-4 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-secondary text-sm">
-                    <AnimatePresence propagate initial={false}>{expenses.map((ex) => (
+                    <AnimatePresence propagate initial={false}>{expenses.map((ex) => {
+                      const isFullyPaid = ex.actualAmount >= ex.committedAmount;
+                      return (
                       <MovingRow as="tr" key={ex.id}>
                         <tr role="row" className="h-[44px]">
                           <td role="cell" data-field="Item" className="py-2 pr-4 font-medium text-foreground">{ex.title}</td>
                           <td role="cell" data-field="Category" className="py-2 px-4 text-muted-foreground">{ex.category}</td>
                           <td role="cell" data-field="Committed" className="py-2 px-4 text-right font-mono text-foreground tabular-nums">
                             {formatMoney(ex.committedAmount)}
+                          </td>
+                          <td role="cell" data-field="Paid" className="py-2 px-4 text-right font-mono tabular-nums">
+                            <span className={isFullyPaid ? 'text-success' : 'text-warning'}>
+                              {formatMoney(ex.actualAmount)}
+                            </span>
                           </td>
                           <td role="cell" data-field="Actions" className="py-2 pl-4 text-right">
                             <DropdownMenu>
@@ -1513,9 +1970,16 @@ export function ExhibitorPlanWorkspace({
                                 </UiButton>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
+                                {!isFullyPaid && !lifecycleWindow.isReadOnly && (
+                                  <DropdownMenuItem className="min-h-11"
+                                    disabled={expenseBusy}
+                                    onSelect={() => void handleMarkExpensePaid(ex)}>
+                                    <CheckCircle2 aria-hidden="true" /> Mark paid
+                                  </DropdownMenuItem>
+                                )}
                                 <DropdownMenuItem variant="destructive" className="min-h-11"
                                   disabled={expenseBusy || lifecycleWindow.isReadOnly}
-                                  onSelect={() => void handleRemoveExpense(ex)}>
+                                  onSelect={() => setConfirmRemoveExpenseId(ex.id)}>
                                   <Trash2 aria-hidden="true" /> Remove expense
                                 </DropdownMenuItem>
                               </DropdownMenuContent>
@@ -1523,12 +1987,15 @@ export function ExhibitorPlanWorkspace({
                           </td>
                         </tr>
                       </MovingRow>
-                    ))}</AnimatePresence>
+                      );
+                    })}</AnimatePresence>
                   </tbody>
                 </table>
               </div>
+              </div>
             )}</AnimatePresence>
           </SurfaceCard>
+        </div>
         </div>
       ) : activeTab === 'team' ? (
         <div className="space-y-6">
@@ -1659,6 +2126,7 @@ export function ExhibitorPlanWorkspace({
           activeProject={activeProject as any}
           onOpenExclusives={() => onTabChange('exclusives')}
           onOpenBuilders={() => onTabChange('builders')}
+          onConfirmReceipt={lifecycleWindow.isReadOnly ? undefined : handleConfirmRentalReceipt}
         />
       ) : activeTab === 'exclusives' ? (
         <ExclusivesCatalogPanel
@@ -1711,6 +2179,7 @@ export function ExhibitorPlanWorkspace({
           leads={leads}
           appointments={appointments}
           documents={documents}
+          onNavigateTab={onTabChange}
         />
       ) : activeTab === 'announcements' ? (
         <AnnouncementsInbox

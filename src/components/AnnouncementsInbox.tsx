@@ -8,9 +8,13 @@ import {
   ChevronRight,
   Circle,
   Megaphone,
+  Pin,
+  Search,
+  X,
 } from 'lucide-react';
 import type { SyncedAnnouncement } from '@/hooks/useSyncedNotifications';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { useMotionPreference } from '@/components/motion/useMotionPreference';
 import { useSearchSource } from '@/components/WorkspaceSearch';
 import {
@@ -49,6 +53,7 @@ export function AnnouncementsInbox({
   const reducedMotion = useMotionPreference();
   const [filterMode, setFilterMode] = useState<'all' | 'unread'>('all');
   const [exhibitionFilter, setExhibitionFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [activeHighlightId, setActiveHighlightId] = useState<string | null>(null);
 
@@ -56,6 +61,7 @@ export function AnnouncementsInbox({
     if (!highlightedAnnouncementId) return;
     setFilterMode('all');
     setExhibitionFilter('all');
+    setSearchQuery('');
     setExpandedIds((prev) => ({ ...prev, [highlightedAnnouncementId]: true }));
     setActiveHighlightId(highlightedAnnouncementId);
     const scrollTimer = window.setTimeout(() => {
@@ -114,22 +120,34 @@ export function AnnouncementsInbox({
     return announcements.filter((a) => a.exhibitionId === exhibitionFilter);
   }, [announcements, exhibitionFilter, scopedExhibitionId]);
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const bySearch = useMemo(() => {
+    if (!normalizedQuery) return byExhibition;
+    return byExhibition.filter(
+      (a) =>
+        a.title.toLowerCase().includes(normalizedQuery) ||
+        a.body.toLowerCase().includes(normalizedQuery) ||
+        a.exhibitionName.toLowerCase().includes(normalizedQuery)
+    );
+  }, [byExhibition, normalizedQuery]);
+
   const unreadCount = useMemo(
     () => announcements.filter((a) => a.unread).length,
     [announcements]
   );
 
   const scopedUnreadCount = useMemo(
-    () => byExhibition.filter((a) => a.unread).length,
-    [byExhibition]
+    () => bySearch.filter((a) => a.unread).length,
+    [bySearch]
   );
 
   const visibleAnnouncements = useMemo(() => {
     if (filterMode === 'unread') {
-      return byExhibition.filter((a) => a.unread);
+      return bySearch.filter((a) => a.unread);
     }
-    return byExhibition;
-  }, [byExhibition, filterMode]);
+    return bySearch;
+  }, [bySearch, filterMode]);
 
   const allExpanded =
     visibleAnnouncements.length > 0 &&
@@ -204,7 +222,7 @@ export function AnnouncementsInbox({
                 variant="secondary"
                 size="sm"
                 disabled={scopedUnreadCount === 0}
-                onClick={() => onMarkAllRead(byExhibition.filter((a) => a.unread).map((a) => a.id))}
+                onClick={() => onMarkAllRead(bySearch.filter((a) => a.unread).map((a) => a.id))}
               >
                 <CheckCheck className="w-4 h-4" aria-hidden="true" />
                 Mark all read
@@ -213,58 +231,113 @@ export function AnnouncementsInbox({
           }
         />
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
           <SegmentedTabs
             value={filterMode}
             onChange={(val) => setFilterMode(val as 'all' | 'unread')}
             options={[
-              { value: 'all', label: `All history (${formatNumber(byExhibition.length)})` },
+              { value: 'all', label: `All history (${formatNumber(bySearch.length)})` },
               { value: 'unread', label: `Unread (${formatNumber(scopedUnreadCount)})` },
             ]}
           />
 
-          <select
-            aria-label="Filter announcements by exhibition"
-            value={exhibitionFilter}
-            onChange={(e) => setExhibitionFilter(e.target.value)}
-            className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
-          >
-            <option value="all">All exhibitions ({formatNumber(announcements.length)})</option>
-            {scopedExhibitionId && (
-              <option value="current">
-                Current workspace{scopedExhibitionName ? ` · ${scopedExhibitionName}` : ''} (
-                {formatNumber(countByExhibition.get(scopedExhibitionId) ?? 0)})
-              </option>
-            )}
-            {exhibitionOptions
-              .filter((opt) => opt.id !== scopedExhibitionId)
-              .map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.name} ({formatNumber(countByExhibition.get(opt.id) ?? 0)})
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 lg:flex-1 lg:justify-end">
+            <div className="relative min-w-0 flex-1 sm:max-w-xs">
+              <Search
+                className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                type="text"
+                role="searchbox"
+                aria-label="Search announcements by title or content"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search title or content…"
+                className="min-h-11 w-full bg-card pl-8 pr-8 text-sm"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear announcement search"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <select
+              aria-label="Filter announcements by exhibition"
+              value={exhibitionFilter}
+              onChange={(e) => setExhibitionFilter(e.target.value)}
+              className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+            >
+              <option value="all">All exhibitions ({formatNumber(announcements.length)})</option>
+              {scopedExhibitionId && (
+                <option value="current">
+                  Current workspace{scopedExhibitionName ? ` · ${scopedExhibitionName}` : ''} (
+                  {formatNumber(countByExhibition.get(scopedExhibitionId) ?? 0)})
                 </option>
-              ))}
-          </select>
+              )}
+              {exhibitionOptions
+                .filter((opt) => opt.id !== scopedExhibitionId)
+                .map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.name} ({formatNumber(countByExhibition.get(opt.id) ?? 0)})
+                  </option>
+                ))}
+            </select>
+          </div>
         </div>
 
         {visibleAnnouncements.length === 0 ? (
           <EmptyState
             icon={<Megaphone className="w-6 h-6" aria-hidden="true" />}
             title={
-              filterMode === 'unread' && byExhibition.length > 0
+              normalizedQuery
+                ? 'No matching announcements'
+                : filterMode === 'unread' && bySearch.length > 0
                 ? 'No unread announcements'
                 : exhibitionFilter !== 'all'
                 ? 'No announcements for this exhibition'
                 : 'No announcements yet'
             }
             description={
-              filterMode === 'unread' && byExhibition.length > 0
+              normalizedQuery && filterMode === 'unread' && bySearch.length > 0
+                ? 'No unread notices match your search. Switch to All history or clear the search.'
+                : normalizedQuery
+                ? `No announcements match “${searchQuery.trim()}”.`
+                : filterMode === 'unread' && bySearch.length > 0
                 ? 'Switch to All history to read past organiser updates and deadlines.'
                 : exhibitionFilter !== 'all'
                 ? 'Select All exhibitions to see updates across other shows.'
                 : 'Organiser schedules, build-up rules, and deadlines appear here live.'
             }
             action={
-              filterMode === 'unread' && byExhibition.length > 0 ? (
+              normalizedQuery ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setSearchQuery('')}
+                  >
+                    Clear search
+                  </Button>
+                  {filterMode === 'unread' && bySearch.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setFilterMode('all')}
+                    >
+                      View full history
+                    </Button>
+                  )}
+                </div>
+              ) : filterMode === 'unread' && bySearch.length > 0 ? (
                 <Button type="button" variant="secondary" size="sm" onClick={() => setFilterMode('all')}>
                   View full history
                 </Button>
@@ -330,6 +403,15 @@ export function AnnouncementsInbox({
                             <span className="inline-flex items-center rounded-full bg-[#ef4444]/15 px-2 py-1 text-xs font-semibold text-[#ef4444]">
                               New
                             </span>
+                          )}
+                          {item.pinned && (
+                            <Badge
+                              variant="outline"
+                              className="h-auto border-border bg-card text-foreground"
+                            >
+                              <Pin aria-hidden="true" />
+                              <span>Pinned</span>
+                            </Badge>
                           )}
                           <Badge
                             variant="secondary"

@@ -41,12 +41,28 @@ import {
   FileText,
   CalendarPlus,
   CalendarDays,
+  Pencil,
+  Pin,
+  PinOff,
+  Search,
+  Trash2,
+  X,
+  AlertTriangle,
+  Ban,
+  CheckCircle2,
+  Clock,
+  Send,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { Exhibition, ExhibitorWorkspace } from '../firebase/kaptService';
+import {
+  Exhibition,
+  ExhibitorWorkspace,
+  submitExhibitionForVerification,
+} from '../firebase/kaptService';
 import {
   Announcement,
   bulkImportInvitations,
+  deleteAnnouncement,
   Invitation,
   LicenceBatch,
   listAnnouncementsForExhibition,
@@ -55,8 +71,14 @@ import {
   publishAnnouncement,
   purchaseLicenceBatch,
   recordInvitationReminder,
+  revokeExhibitorInvitation,
   sendExhibitorInvitation,
+  sortAnnouncements,
   subscribeAnnouncements,
+  subscribeInvitationsForOrganiser,
+  subscribeLicenceBatchesForOrganiser,
+  toggleAnnouncementPin,
+  updateAnnouncement,
   updateExhibitionBranding,
 } from '../firebase/phase2Service';
 import {
@@ -69,7 +91,7 @@ import {
   renewExhibitionNextEdition,
 } from '../firebase/phase5Service';
 import { useAuth } from '../firebase/authContext';
-import { useConfirm, useToast } from '../design-system/components/Feedback';
+import { useToast } from '../design-system/components/Feedback';
 import {
   Button,
   CardHeader,
@@ -85,6 +107,39 @@ import {
   PulseFunnelChart,
   PulsePeriodChart,
 } from '../design-system/components/DataViz';
+
+const INVITATION_SLA_DAYS = 5;
+const INVOICE_DUE_SOON_DAYS = 7;
+
+function daysBetweenIso(fromIso: string, toIso: string): number {
+  const a = Date.parse(`${fromIso}T00:00:00Z`);
+  const b = Date.parse(`${toIso}T00:00:00Z`);
+  if (Number.isNaN(a) || Number.isNaN(b)) return 0;
+  return Math.round((b - a) / 86400000);
+}
+
+function invitationAgeDays(inv: Invitation, nowMs = Date.now()): number {
+  const dt = asDate(inv.createdAt);
+  if (!dt) return 0;
+  return Math.max(0, Math.floor((nowMs - dt.getTime()) / 86400000));
+}
+
+function isInvitationOverdue(inv: Invitation, nowMs = Date.now()): boolean {
+  return inv.status === 'sent' && invitationAgeDays(inv, nowMs) >= INVITATION_SLA_DAYS;
+}
+
+function isBatchOverdue(batch: LicenceBatch, todayIso: string): boolean {
+  if (batch.paymentStatus === 'Paid' || batch.paymentStatus === 'Cancelled') return false;
+  if (batch.paymentStatus === 'Overdue') return true;
+  return Boolean(batch.paymentDeadline) && batch.paymentDeadline < todayIso;
+}
+
+function isBatchDueSoon(batch: LicenceBatch, todayIso: string): boolean {
+  if (batch.paymentStatus === 'Paid' || batch.paymentStatus === 'Cancelled') return false;
+  if (isBatchOverdue(batch, todayIso) || !batch.paymentDeadline) return false;
+  const diff = daysBetweenIso(todayIso, batch.paymentDeadline);
+  return diff >= 0 && diff <= INVOICE_DUE_SOON_DAYS;
+}
 
 const invitationStatuses = {
   sent: { tone: 'warning', label: 'Awaiting acceptance' },
@@ -119,13 +174,13 @@ export function OrganiserOperationsPanel({
   notificationTarget?: { nonce: number; exhibitionId?: string; announcementId?: string } | null;
 }) {
   const { user, profile, isSuperAdmin } = useAuth();
-  const confirm = useConfirm();
   const toast = useToast();
   const showSuccess = (message: string, description?: string) =>
     toast.success(message, { description, duration: 3000 });
   const [stage, setStage] = useState('')
   const [selectedExId, setSelectedExId] = useSelection(user?.uid,'organiserEvent',exhibitions.map(e=>e.id));
   const [announcementExFilter, setAnnouncementExFilter] = useState<string>('all');
+  const [announcementSearch, setAnnouncementSearch] = useState('');
   const [highlightedAnnouncementId, setHighlightedAnnouncementId] = useState<string | null>(null);
   const [all_invitations, setInvitations] = useState<Invitation[]>([]);
   const [all_batches, setBatches] = useState<LicenceBatch[]>([]);
@@ -133,6 +188,15 @@ export function OrganiserOperationsPanel({
   const [all_engagementStats, setEngagementStats] = useState<EngagementStat[]>([]);
   const [loading, setLoading] = useState(true);
   const [remindingId, setRemindingId] = useState<string>();
+  const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [confirmRevokeInvId, setConfirmRevokeInvId] = useState<string | null>(null);
+  const [confirmCsvImport, setConfirmCsvImport] = useState(false);
+  const [confirmBatchIssue, setConfirmBatchIssue] = useState(false);
+  const [issuingBatch, setIssuingBatch] = useState(false);
+  const [confirmRenewExId, setConfirmRenewExId] = useState<string | null>(null);
+  const [renewBusyId, setRenewBusyId] = useState<string | null>(null);
+  const [confirmVerifyExId, setConfirmVerifyExId] = useState<string | null>(null);
+  const [verifyBusyId, setVerifyBusyId] = useState<string | null>(null);
   const [exhibitionStatusFilter, setExhibitionStatusFilter] = useState<string>('All');
   const [exhibitionLocationFilter, setExhibitionLocationFilter] = useState<string>('All');
 
@@ -148,7 +212,11 @@ export function OrganiserOperationsPanel({
   const filteredExhibitions = useMemo(() => {
     return exhibitions.filter(ex => {
       const matchesStatus = exhibitionStatusFilter === 'All' || 
-        (exhibitionStatusFilter === 'Verified' ? ex.partnershipVerified : ex.status === exhibitionStatusFilter);
+        (exhibitionStatusFilter === 'Verified'
+          ? ex.partnershipVerified
+          : exhibitionStatusFilter === 'Pending approval'
+          ? !ex.partnershipVerified || ex.status === 'Pending verification' || ex.status === 'Draft'
+          : ex.status === exhibitionStatusFilter);
       const matchesLocation = exhibitionLocationFilter === 'All' || 
         ex.city.toLowerCase() === exhibitionLocationFilter.toLowerCase() || 
         ex.country.toLowerCase() === exhibitionLocationFilter.toLowerCase();
@@ -198,10 +266,22 @@ export function OrganiserOperationsPanel({
     }
     return counts;
   }, [all_announcements]);
+  const announcementQuery = announcementSearch.trim().toLowerCase();
   const filteredAnnouncements = useMemo(() => {
-    if (announcementExFilter === 'all') return all_announcements;
-    return all_announcements.filter((a) => a.exhibitionId === announcementExFilter);
-  }, [all_announcements, announcementExFilter]);
+    const matching = all_announcements.filter((a) => {
+      if (announcementExFilter !== 'all' && a.exhibitionId !== announcementExFilter) {
+        return false;
+      }
+      if (!announcementQuery) return true;
+      const exName = exhibitionNameById.get(a.exhibitionId) ?? '';
+      return (
+        a.title.toLowerCase().includes(announcementQuery) ||
+        a.body.toLowerCase().includes(announcementQuery) ||
+        exName.toLowerCase().includes(announcementQuery)
+      );
+    });
+    return sortAnnouncements(matching);
+  }, [all_announcements, announcementExFilter, announcementQuery, exhibitionNameById]);
   const announcementTargetEx = useMemo(
     () =>
       (announcementExFilter !== 'all'
@@ -227,7 +307,14 @@ export function OrganiserOperationsPanel({
   const announcementDraft = useDraft('announcement.'+user?.uid+'.'+currentId, {annTitle:'',annBody:''})
   const [annTitle, setAnnTitle] = announcementDraft.field('annTitle');
   const [annBody, setAnnBody] = announcementDraft.field('annBody');
+  const [annPinned, setAnnPinned] = useState(false);
   const [showAnnouncementForm, setShowAnnouncementForm] = useState(false);
+  const [editingAnnId, setEditingAnnId] = useState<string | null>(null);
+  const [editAnnTitle, setEditAnnTitle] = useState('');
+  const [editAnnBody, setEditAnnBody] = useState('');
+  const [editAnnPinned, setEditAnnPinned] = useState(false);
+  const [confirmDeleteAnnId, setConfirmDeleteAnnId] = useState<string | null>(null);
+  const [announcementBusyId, setAnnouncementBusyId] = useState<string | null>(null);
 
 
 
@@ -275,11 +362,34 @@ export function OrganiserOperationsPanel({
     setInviteMode('single')
     setInvitePanelOverride(null)
     setShowBatchForm(false)
+    setConfirmCsvImport(false)
+    setConfirmBatchIssue(false)
+    setConfirmRevokeInvId(null)
     setShowAnnouncementForm(false)
     setStage('')
     loadOperations();
     return () => { request.current++ }
   }, [user?.uid, selectedEx?.id]);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setInvitations([]);
+      setBatches([]);
+      return;
+    }
+    const unsubInv = subscribeInvitationsForOrganiser({
+      organiserUid: user.uid,
+      onData: setInvitations,
+    });
+    const unsubBatches = subscribeLicenceBatchesForOrganiser({
+      organiserUid: user.uid,
+      onData: setBatches,
+    });
+    return () => {
+      unsubInv();
+      unsubBatches();
+    };
+  }, [user?.uid]);
 
   useEffect(() => {
     if (!user?.uid || exhibitionIds.length === 0) {
@@ -308,6 +418,7 @@ export function OrganiserOperationsPanel({
   useEffect(() => {
     if (!notificationTarget?.announcementId || activeTab !== 'announcements') return;
     const targetId = notificationTarget.announcementId;
+    setAnnouncementSearch('');
     if (
       notificationTarget.exhibitionId &&
       exhibitions.some((e) => e.id === notificationTarget.exhibitionId)
@@ -411,6 +522,66 @@ export function OrganiserOperationsPanel({
     return { rows, skippedLines };
   }, [csvText]);
 
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const nowMs = useMemo(() => Date.now(), []);
+
+  const exhibitionComplianceList = useMemo(() => {
+    return exhibitions.map((ex) => {
+      const exWorkspaces = portfolio.filter((w) => w.exhibitionId === ex.id);
+      const exBatches = all_batches.filter((b) => b.exhibitionId === ex.id && b.paymentStatus !== 'Cancelled');
+      const exInvites = all_invitations.filter((i) => i.exhibitionId === ex.id);
+      const purchased = exBatches.reduce((s, b) => s + b.licenceQuantity, 0);
+      const assigned = exBatches.reduce((s, b) => s + b.assignedCount, 0);
+      const exOverdueInvoices = exBatches.filter((b) => isBatchOverdue(b, todayIso));
+      const exDueSoonInvoices = exBatches.filter((b) => isBatchDueSoon(b, todayIso));
+      const exPendingInvites = exInvites.filter((i) => i.status === 'sent');
+      const exOverdueInvites = exPendingInvites.filter((i) => isInvitationOverdue(i, nowMs));
+      const exLowReadiness = exWorkspaces.filter((w) => w.readinessPercent < 50);
+      const daysToStart = daysBetweenIso(todayIso, ex.startDate);
+      const isPendingApproval =
+        !ex.partnershipVerified || ex.status === 'Pending verification' || ex.status === 'Draft';
+      const checks = [
+        { label: 'Partnership verified', ok: ex.partnershipVerified },
+        { label: 'Licences funded', ok: purchased > 0 },
+        { label: 'Invoice SLA clear', ok: exOverdueInvoices.length === 0 },
+        { label: 'Timezone set', ok: Boolean(ex.timeZone) },
+        { label: 'Exhibitors invited', ok: exInvites.length > 0 || exWorkspaces.length > 0 },
+      ];
+      const passedChecks = checks.filter((c) => c.ok).length;
+      const hasSlaBreach =
+        exOverdueInvoices.length > 0 ||
+        exOverdueInvites.length > 0 ||
+        (ex.status !== 'Cancelled' &&
+          ex.status !== 'Closed' &&
+          ex.status !== 'Archived' &&
+          daysToStart >= 0 &&
+          daysToStart <= 14 &&
+          (!ex.partnershipVerified || purchased === 0 || exLowReadiness.length > 0));
+      return {
+        ex,
+        exWorkspaces,
+        purchased,
+        assigned,
+        freeLicences: Math.max(0, purchased - assigned),
+        exOverdueInvoices,
+        exDueSoonInvoices,
+        exPendingInvites,
+        exOverdueInvites,
+        exLowReadiness,
+        daysToStart,
+        isPendingApproval,
+        checks,
+        passedChecks,
+        hasSlaBreach,
+      };
+    });
+  }, [exhibitions, portfolio, all_batches, all_invitations, todayIso, nowMs]);
+
+  const complianceByExhibitionId = useMemo(
+    () => new Map(exhibitionComplianceList.map((item) => [item.ex.id, item])),
+    [exhibitionComplianceList]
+  );
+
   if (!user) return null;
   const orgName = profile?.organisationName || exhibitions[0]?.organiserName || 'Organiser workspace';
 
@@ -438,6 +609,28 @@ export function OrganiserOperationsPanel({
   const organiserEarnings = batches.reduce((acc, b) => acc + b.organiserShareAmount, 0);
   const inviteCount = showCsvBox ? Math.min(25, parsedCsvRows.length) : 1;
   const acceptedInvites = invitations.filter((i) => i.status === 'accepted').length;
+  const pendingInvites = invitations.filter((i) => i.status === 'sent');
+  const overdueInvites = pendingInvites.filter((i) => isInvitationOverdue(i, nowMs));
+  const overdueSelectedInvoices = batches.filter((b) => isBatchOverdue(b, todayIso));
+  const dueSoonSelectedInvoices = batches.filter((b) => isBatchDueSoon(b, todayIso));
+
+  const pendingApprovalsCount = exhibitionComplianceList.filter((item) => item.isPendingApproval).length;
+  const exhibitionsWithOverdueInvoices = exhibitionComplianceList.filter(
+    (item) => item.exOverdueInvoices.length > 0
+  ).length;
+  const exhibitionsWithOverdueInvites = exhibitionComplianceList.filter(
+    (item) => item.exOverdueInvites.length > 0
+  ).length;
+  const totalPortfolioOverdueInvites = exhibitionComplianceList.reduce(
+    (sum, item) => sum + item.exOverdueInvites.length,
+    0
+  );
+  const totalPortfolioOverdueInvoices = exhibitionComplianceList.reduce(
+    (sum, item) => sum + item.exOverdueInvoices.length,
+    0
+  );
+  const selectedCompliance = selectedEx ? complianceByExhibitionId.get(selectedEx.id) : undefined;
+  const selectedLowReadiness = orgWorkspaces.filter((w) => w.readinessPercent < 50);
 
   const target = selectedEx?.expectedExhibitors ?? 0
   const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((label,i)=>({
@@ -464,17 +657,11 @@ export function OrganiserOperationsPanel({
     inviteDraft.clear()
     setInvitePanelOverride(false)
     showSuccess('Invitation recorded in KAPT. No external email was sent.');
-    await loadOperations();
+    await loadOperations(false);
   };
 
   const handleBulkCsvSubmit = async () => {
     if (!selectedEx || parsedCsvRows.length === 0) return;
-    const result = await confirm({
-      title: 'Record CSV invitations',
-      description: `Record ${formatPlural(parsedCsvRows.length, 'exhibitor invitation')} for ${selectedEx.name}?`,
-      confirmLabel: 'Record invitations',
-    });
-    if (!result.confirmed) return;
     if(sending || loading) return
     setSending(true)
     let count: number
@@ -486,10 +673,11 @@ export function OrganiserOperationsPanel({
       batches,
     }) } catch (err) { notify.error(getErrorMessage(err)); return } finally {setSending(false)}
     setCsvText('');
+    setConfirmCsvImport(false);
     setInviteMode('single');
     setInvitePanelOverride(false);
     showSuccess(`Logged ${formatPlural(count, 'exhibitor invitation')} in KAPT. No external email was sent.`);
-    await loadOperations();
+    await loadOperations(false);
   };
 
   const handleCsvFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -499,30 +687,32 @@ export function OrganiserOperationsPanel({
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setCsvText(reader.result);
+        setConfirmCsvImport(false);
       }
     };
     reader.readAsText(file);
   };
 
   const handlePurchaseBatch = async () => {
-    if (!selectedEx) return;
-    const gross = batchCount * 5000;
-    const result = await confirm({
-      title: 'Issue licence invoice',
-      description: `Issue an invoice for ${formatNumber(batchCount * 50)} licences for ${selectedEx.name}? Gross value ${formatMoneyCode(gross)}.`,
-      confirmLabel: 'Issue invoice',
-    });
-    if (!result.confirmed) return;
-    await purchaseLicenceBatch({
-      exhibition: selectedEx,
-      organiserUid: user.uid,
-      organiserName: orgName,
-      organiserEmail: user.email || '',
-      batchCount,
-    });
-    setShowBatchForm(false);
-    showSuccess(`Issued invoice for ${formatNumber(batchCount * 50)} exhibitor licences via billing@kapt.com.`);
-    await loadOperations();
+    if (!selectedEx || issuingBatch) return;
+    setIssuingBatch(true);
+    try {
+      await purchaseLicenceBatch({
+        exhibition: selectedEx,
+        organiserUid: user.uid,
+        organiserName: orgName,
+        organiserEmail: user.email || '',
+        batchCount,
+      });
+      setConfirmBatchIssue(false);
+      setShowBatchForm(false);
+      showSuccess(`Issued invoice for ${formatNumber(batchCount * 50)} exhibitor licences via billing@kapt.com.`);
+      await loadOperations(false);
+    } catch (err) {
+      notify.error(getErrorMessage(err));
+    } finally {
+      setIssuingBatch(false);
+    }
   };
 
   const handleSaveBranding = async (e: React.FormEvent) => {
@@ -542,17 +732,87 @@ export function OrganiserOperationsPanel({
 
   const handlePublishAnnouncement = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!announcementTargetEx || !annTitle.trim() || !annBody.trim()) return;
+    if (!user || !announcementTargetEx || !annTitle.trim() || !annBody.trim()) return;
     await publishAnnouncement({
       exhibitionId: announcementTargetEx.id,
       organiserUid: user.uid,
       title: annTitle.trim(),
       body: annBody.trim(),
+      pinned: annPinned,
     });
-    announcementDraft.clear()
+    announcementDraft.clear();
+    setAnnPinned(false);
     setShowAnnouncementForm(false);
     showSuccess('Announcement published to exhibitor workspaces.');
-    await loadOperations();
+    await loadOperations(false);
+  };
+
+  const startEditingAnnouncement = (ann: Announcement) => {
+    setConfirmDeleteAnnId(null);
+    setEditingAnnId(ann.id);
+    setEditAnnTitle(ann.title);
+    setEditAnnBody(ann.body);
+    setEditAnnPinned(Boolean(ann.pinned));
+  };
+
+  const handleSaveAnnouncementEdit = async (ann: Announcement) => {
+    if (!user || announcementBusyId || !editAnnTitle.trim() || !editAnnBody.trim()) return;
+    setAnnouncementBusyId(ann.id);
+    try {
+      await updateAnnouncement({
+        announcement: ann,
+        title: editAnnTitle.trim(),
+        body: editAnnBody.trim(),
+        pinned: editAnnPinned,
+        actorUid: user.uid,
+        actorName: user.displayName || 'Organiser',
+      });
+      setEditingAnnId(null);
+      showSuccess('Announcement updated.');
+    } catch (error) {
+      notify.error(getErrorMessage(error));
+    } finally {
+      setAnnouncementBusyId(null);
+    }
+  };
+
+  const handleTogglePinAnnouncement = async (ann: Announcement) => {
+    if (!user || announcementBusyId) return;
+    const nextPinned = !ann.pinned;
+    setAnnouncementBusyId(ann.id);
+    try {
+      await toggleAnnouncementPin({
+        announcement: ann,
+        pinned: nextPinned,
+        actorUid: user.uid,
+        actorName: user.displayName || 'Organiser',
+      });
+      showSuccess(nextPinned ? 'Announcement pinned to top.' : 'Announcement unpinned.');
+    } catch (error) {
+      notify.error(getErrorMessage(error));
+    } finally {
+      setAnnouncementBusyId(null);
+    }
+  };
+
+  const handleDeleteAnnouncement = async (ann: Announcement) => {
+    if (!user || announcementBusyId) return;
+    setAnnouncementBusyId(ann.id);
+    try {
+      await deleteAnnouncement({
+        announcement: ann,
+        actorUid: user.uid,
+        actorName: user.displayName || 'Organiser',
+      });
+      setConfirmDeleteAnnId(null);
+      if (editingAnnId === ann.id) setEditingAnnId(null);
+      setAnnouncements((prev) => prev.filter((item) => item.id !== ann.id));
+      showSuccess('Announcement deleted.');
+    } catch (error) {
+      notify.error(getErrorMessage(error));
+    } finally {
+      setAnnouncementBusyId(null);
+    }
   };
 
   const totalInteractions = engagementStats.reduce((s, st) => s + st.interactionsCount, 0);
@@ -562,7 +822,7 @@ export function OrganiserOperationsPanel({
   const topStands = engagementStats.slice(0, 4);
 
   const logReminder = async (invitation: Invitation) => {
-    if (!user || remindingId) return;
+    if (!user || remindingId || revokingId) return;
     setRemindingId(invitation.id);
     try {
       await recordInvitationReminder(invitation, {
@@ -575,6 +835,63 @@ export function OrganiserOperationsPanel({
     } finally {
       try { await loadOperations(false); }
       finally { setRemindingId(undefined); }
+    }
+  };
+
+  const handleRevokeInvitation = async (invitation: Invitation) => {
+    if (!user || revokingId) return;
+    setRevokingId(invitation.id);
+    try {
+      await revokeExhibitorInvitation(invitation, {
+        actorUid: user.uid,
+        actorName: user.displayName || 'Organiser',
+      });
+      setConfirmRevokeInvId(null);
+      showSuccess(`Invitation for ${invitation.companyName} revoked.`);
+    } catch (error) {
+      notify.error(getErrorMessage(error));
+    } finally {
+      setRevokingId(null);
+    }
+  };
+
+  const handleSubmitVerification = async (ex: Exhibition) => {
+    if (!user || verifyBusyId) return;
+    setVerifyBusyId(ex.id);
+    try {
+      await submitExhibitionForVerification({
+        exhibition: ex,
+        actorUid: user.uid,
+        actorName: orgName,
+      });
+      setConfirmVerifyExId(null);
+      showSuccess(`${ex.name} submitted for partnership verification.`);
+      await onExhibitionUpdated();
+    } catch (error) {
+      notify.error(getErrorMessage(error));
+    } finally {
+      setVerifyBusyId(null);
+    }
+  };
+
+  const handleRenewExhibition = async (ex: Exhibition) => {
+    if (!user || renewBusyId) return;
+    setRenewBusyId(ex.id);
+    try {
+      const newId = await renewExhibitionNextEdition({
+        exhibition: ex,
+        organiserUid: user.uid,
+        actorName: orgName,
+        asAdmin: isSuperAdmin,
+      });
+      setConfirmRenewExId(null);
+      setSelectedExId(newId);
+      showSuccess(`Created next-year edition for ${ex.name} preserving branding and venue.`);
+      await onExhibitionUpdated();
+    } catch (error) {
+      notify.error(getErrorMessage(error));
+    } finally {
+      setRenewBusyId(null);
     }
   };
 
@@ -628,6 +945,125 @@ export function OrganiserOperationsPanel({
           <WorkspaceSkeleton label="Loading exhibition overview…" />
         ) : (
         <StaggerGroup className="space-y-4">
+          {(pendingApprovalsCount > 0 ||
+            overdueSelectedInvoices.length > 0 ||
+            dueSoonSelectedInvoices.length > 0 ||
+            overdueInvites.length > 0 ||
+            (selectedCompliance && selectedCompliance.daysToStart <= 14 && selectedCompliance.daysToStart >= 0 && selectedLowReadiness.length > 0) ||
+            (availableLicences === 0 && target > 0)) && (
+            <SurfaceCard padding="p-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-warning shrink-0" aria-hidden="true" />
+                  <h3 className="font-display text-base font-semibold text-foreground">
+                    SLA &amp; compliance watch
+                  </h3>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {pendingApprovalsCount > 0 && (
+                    <Badge variant="outline" className="h-auto border-warning/40 bg-warning-soft text-warning tabular-nums">
+                      Pending approval: {formatNumber(pendingApprovalsCount)}
+                    </Badge>
+                  )}
+                  {(overdueSelectedInvoices.length > 0 || overdueInvites.length > 0) && (
+                    <Badge variant="outline" className="h-auto border-danger/40 bg-danger-soft text-danger tabular-nums">
+                      Overdue SLA: {formatNumber(overdueSelectedInvoices.length + overdueInvites.length)}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-2 text-sm">
+                {pendingApprovalsCount > 0 && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning-soft p-3">
+                    <span className="text-foreground">
+                      <span className="font-semibold">{formatPlural(pendingApprovalsCount, 'exhibition')}</span> awaiting partnership verification or draft submission.
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setExhibitionStatusFilter('Pending approval');
+                        onTabChange('exhibitions');
+                      }}
+                    >
+                      Review exhibitions
+                    </Button>
+                  </div>
+                )}
+
+                {overdueSelectedInvoices.length > 0 && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-danger/30 bg-danger-soft p-3">
+                    <span className="text-danger font-medium">
+                      {formatPlural(overdueSelectedInvoices.length, 'licence invoice')} past payment deadline for {selectedEx?.name}.
+                    </span>
+                    <Button size="sm" variant="secondary" onClick={() => onTabChange('licences')}>
+                      Review invoices
+                    </Button>
+                  </div>
+                )}
+
+                {overdueSelectedInvoices.length === 0 && dueSoonSelectedInvoices.length > 0 && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning-soft p-3">
+                    <span className="text-foreground">
+                      {formatPlural(dueSoonSelectedInvoices.length, 'invoice')} due within {INVOICE_DUE_SOON_DAYS} days before show open.
+                    </span>
+                    <Button size="sm" variant="secondary" onClick={() => onTabChange('licences')}>
+                      Check deadlines
+                    </Button>
+                  </div>
+                )}
+
+                {overdueInvites.length > 0 && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning-soft p-3">
+                    <span className="text-foreground">
+                      <span className="font-semibold">{formatPlural(overdueInvites.length, 'pending invitation')}</span> waiting {INVITATION_SLA_DAYS}+ days for exhibitor activation.
+                    </span>
+                    <Button size="sm" variant="secondary" onClick={() => onTabChange('invitations')}>
+                      Follow up invites
+                    </Button>
+                  </div>
+                )}
+
+                {availableLicences === 0 && target > 0 && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-border bg-secondary/40 p-3">
+                    <span className="text-foreground">
+                      No unallocated licences remaining in {selectedEx?.name} ({formatNumber(totalAssigned)}/{formatNumber(totalPurchased)} used).
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setShowBatchForm(true);
+                        onTabChange('licences');
+                      }}
+                    >
+                      Order batch
+                    </Button>
+                  </div>
+                )}
+
+                {selectedCompliance &&
+                  selectedCompliance.daysToStart >= 0 &&
+                  selectedCompliance.daysToStart <= 14 &&
+                  selectedLowReadiness.length > 0 && (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning-soft p-3">
+                      <span className="text-foreground">
+                        Opening in {formatPlural(selectedCompliance.daysToStart, 'day')} · {formatPlural(selectedLowReadiness.length, 'exhibitor stand')} still below 50% checklist readiness.
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setStage('incomplete')}
+                      >
+                        Inspect stands
+                      </Button>
+                    </div>
+                  )}
+              </div>
+            </SurfaceCard>
+          )}
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <div className="lg:col-span-8">
               <PulseFunnelChart
@@ -687,9 +1123,16 @@ export function OrganiserOperationsPanel({
                                     <span className="font-normal text-subtle"> · Stand {w.standNumber}</span>
                                   ) : null}
                                 </span>
-                                <span className="text-muted-foreground font-medium tabular-nums shrink-0">
-                                  {w.readinessPercent}%
-                                </span>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  {w.readinessPercent < 50 && (
+                                    <Badge variant="outline" className="h-auto border-warning/40 bg-warning-soft text-warning">
+                                      Below 50%
+                                    </Badge>
+                                  )}
+                                  <span className="text-muted-foreground font-medium tabular-nums">
+                                    {w.readinessPercent}%
+                                  </span>
+                                </div>
                               </li>
                             ))}
                           </ul>
@@ -727,7 +1170,7 @@ export function OrganiserOperationsPanel({
                     value: invitations.length,
                     metricDetail: `${formatNumber(invitations.length)} invited`,
                     conversionLabel: `${formatNumber(totalAssigned)} assigned`,
-                    deltaLabel: 'exhibitors@kapt.com',
+                    deltaLabel: `${formatNumber(pendingInvites.length)} pending`,
                   },
                   {
                     id: 'workspaces',
@@ -747,7 +1190,7 @@ export function OrganiserOperationsPanel({
                     value: orgWorkspaces.filter((w) => w.readinessPercent >= 100).length,
                     metricDetail: `${formatNumber(orgWorkspaces.filter((w) => w.readinessPercent >= 100).length)} complete`,
                     conversionLabel: '100% checklist',
-                    deltaLabel: 'Checklist progress',
+                    deltaLabel: `${formatNumber(selectedLowReadiness.length)} below 50%`,
                   },
                 ]}
               />
@@ -805,7 +1248,7 @@ export function OrganiserOperationsPanel({
                 <PulseActivityChart
                   title="Exhibitor invitations"
                   heroValue={`${formatNumber(invitations.length)}`}
-                  comparisonText={`${formatNumber(acceptedInvites)} accepted · ${formatNumber(invitations.filter((i) => i.status === 'sent').length)} pending`}
+                  comparisonText={`${formatNumber(acceptedInvites)} accepted · ${formatNumber(pendingInvites.length)} pending`}
                   peakLabel="By creation day · UTC"
                   columns={days}
                 />
@@ -840,25 +1283,53 @@ export function OrganiserOperationsPanel({
               }
             />
             {invitations.length === 0 ? (
-              <div className="py-2 text-base leading-6 text-foreground">
-                <p className="font-semibold">No invitations recorded.</p>
-                <p className="mt-1">Open <span className="font-medium">Invitations</span> to add your first exhibitor.</p>
-              </div>
+              <EmptyState
+                icon={<Mail className="w-6 h-6" aria-hidden="true" />}
+                title="No exhibitor invitations yet"
+                description="Send an individual invite or upload a CSV list to provision exhibitor workspaces."
+                action={
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      setInviteMode('single');
+                      setInvitePanelOverride(true);
+                      onTabChange('invitations');
+                    }}
+                  >
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    Invite first exhibitor
+                  </Button>
+                }
+              />
             ) : (
               <div className="divide-y divide-secondary text-sm">
-                {invitations.slice(0, 4).map((inv) => (
-                  <MovingRow as="div" key={inv.id}>
-                    <div className="py-4 flex items-center justify-between gap-2">
-                      <div>
-                        <div className="font-medium text-foreground">{inv.companyName}</div>
-                        <div className="text-sm text-muted-foreground">
-                          {inv.contactEmail} · Stand {inv.standNumber || 'TBD'}
+                {invitations.slice(0, 4).map((inv) => {
+                  const overdue = isInvitationOverdue(inv, nowMs);
+                  const ageDays = invitationAgeDays(inv, nowMs);
+                  return (
+                    <MovingRow as="div" key={inv.id}>
+                      <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <div className="font-medium text-foreground">{inv.companyName}</div>
+                          <div className="text-sm text-muted-foreground">
+                            {inv.contactEmail} · Stand {inv.standNumber || 'TBD'}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {overdue && (
+                            <Badge variant="outline" className="h-auto border-danger/40 bg-danger-soft text-danger tabular-nums">
+                              <Clock aria-hidden="true" />
+                              <span>Overdue SLA · {ageDays}d</span>
+                            </Badge>
+                          )}
+                          <SemanticStatus {...invitationStatuses[inv.status]} />
                         </div>
                       </div>
-                      <SemanticStatus {...invitationStatuses[inv.status]} />
-                    </div>
-                  </MovingRow>
-                ))}
+                    </MovingRow>
+                  );
+                })}
               </div>
             )}
           </SurfaceCard>
@@ -868,130 +1339,337 @@ export function OrganiserOperationsPanel({
 
       {/* TAB: Managed Exhibitions */}
       {activeTab === 'exhibitions' && (
-        <SurfaceCard>
-          <div className="mb-4">
-            <FilterToolbar
-              primary={<p className="text-sm text-muted-foreground">{formatPlural(exhibitions.length, 'exhibition')}</p>}
-              active={[exhibitionStatusFilter !== 'All' && exhibitionStatusFilter, exhibitionLocationFilter !== 'All' && exhibitionLocationFilter]}
-              reset={() => { setExhibitionStatusFilter('All'); setExhibitionLocationFilter('All') }}>
-              <div className="flex min-w-0 items-center gap-2">
-                <label htmlFor="org-ex-status" className="text-sm font-medium text-muted-foreground">Status:</label>
-                <select
-                  id="org-ex-status"
-                  value={exhibitionStatusFilter}
-                  onChange={(e) => setExhibitionStatusFilter(e.target.value)}
-                  className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
-                >
-                  <option value="All">All statuses</option>
-                  <option value="Preparing">Preparing</option>
-                  <option value="Live">Live / Active</option>
-                  <option value="Reporting">Reporting</option>
-                  <option value="Verified">Partnership Verified</option>
-                  <option value="Cancelled">Cancelled</option>
-                </select>
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <SurfaceCard padding="p-4" className="space-y-2">
+              <div className="text-sm text-muted-foreground">Verified partnerships</div>
+              <div className="font-display text-2xl font-semibold text-foreground tabular-nums">
+                {formatNumber(exhibitions.filter((e) => e.partnershipVerified).length)} / {formatNumber(exhibitions.length)}
               </div>
-
-              <div className="flex min-w-0 items-center gap-2">
-                <label htmlFor="org-ex-loc" className="text-sm font-medium text-muted-foreground">Location:</label>
-                <select
-                  id="org-ex-loc"
-                  value={exhibitionLocationFilter}
-                  onChange={(e) => setExhibitionLocationFilter(e.target.value)}
-                  className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
-                >
-                  <option value="All">All locations</option>
-                  {availableLocations.map(loc => (
-                    <option key={loc} value={loc}>{loc}</option>
-                  ))}
-                </select>
+            </SurfaceCard>
+            <SurfaceCard padding="p-4" className="space-y-2">
+              <div className="text-sm text-muted-foreground">Pending approvals</div>
+              <div className={`font-display text-2xl font-semibold tabular-nums ${pendingApprovalsCount > 0 ? 'text-warning' : 'text-foreground'}`}>
+                {formatNumber(pendingApprovalsCount)}
               </div>
-            </FilterToolbar>
+            </SurfaceCard>
+            <SurfaceCard padding="p-4" className="space-y-2">
+              <div className="text-sm text-muted-foreground">Overdue invoice SLAs</div>
+              <div className={`font-display text-2xl font-semibold tabular-nums ${totalPortfolioOverdueInvoices > 0 ? 'text-danger' : 'text-foreground'}`}>
+                {formatNumber(totalPortfolioOverdueInvoices)}
+              </div>
+            </SurfaceCard>
+            <SurfaceCard padding="p-4" className="space-y-2">
+              <div className="text-sm text-muted-foreground">Overdue invite SLAs</div>
+              <div className={`font-display text-2xl font-semibold tabular-nums ${totalPortfolioOverdueInvites > 0 ? 'text-danger' : 'text-foreground'}`}>
+                {formatNumber(totalPortfolioOverdueInvites)}
+              </div>
+            </SurfaceCard>
           </div>
 
-          <div className="divide-y divide-border/60">
-            {filteredExhibitions.length === 0 ? (
-              <EmptyState
-                icon={<CalendarPlus className="w-6 h-6" aria-hidden="true" />}
-                title="No matching exhibitions"
-                description="No exhibitions found matching the selected status or location filter."
-                action={
-                  (exhibitionStatusFilter !== 'All' || exhibitionLocationFilter !== 'All') ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => { setExhibitionStatusFilter('All'); setExhibitionLocationFilter('All'); }}
-                    >
-                      Clear filters
-                    </Button>
-                  ) : undefined
+          <SurfaceCard>
+            <div className="mb-4">
+              <FilterToolbar
+                primary={
+                  <p className="text-sm text-muted-foreground">
+                    {formatPlural(filteredExhibitions.length, 'exhibition')}
+                    {exhibitionsWithOverdueInvoices > 0 ? ` · ${formatNumber(exhibitionsWithOverdueInvoices)} with invoice SLA alerts` : ''}
+                    {exhibitionsWithOverdueInvites > 0 ? ` · ${formatNumber(exhibitionsWithOverdueInvites)} with overdue invites` : ''}
+                  </p>
                 }
-              />
-            ) : (
-              filteredExhibitions.map((ex) => (
-              <MovingRow as="div" key={ex.id}>
-                <div
-                  className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                >
-                  <div>
-                    <div className="text-sm font-semibold text-foreground">{ex.name}</div>
-                    <div className="text-sm text-muted-foreground mt-1 tabular-nums">
-                      {formatDateRange(ex.startDate, ex.endDate)} · {ex.venue}, {ex.city}, {ex.country} ·{' '}
-                      {formatNumber(ex.expectedExhibitors)} expected
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <SemanticStatus
-                      tone={
-                        ex.partnershipVerified
-                          ? 'success'
-                          : ex.status === 'Cancelled'
-                          ? 'danger'
-                          : 'warning'
-                      }
-                      label={ex.status}
-                    />
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={async () => {
-                        const newId = await renewExhibitionNextEdition({
-                          exhibition: ex,
-                          organiserUid: user.uid,
-                          actorName: orgName,
-                          asAdmin: isSuperAdmin,
-                        });
-                        setSelectedExId(newId);
-                        showSuccess(`Created next-year edition for ${ex.name} preserving branding and venue.`);
-                        await onExhibitionUpdated();
-                      }}
-                    >
-                      <CalendarPlus className="w-3.5 h-3.5" />
-                      Renew +1 yr
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        setSelectedExId(ex.id);
-                        onTabChange('branding');
-                      }}
-                    >
-                      Configure
-                    </Button>
-                  </div>
+                active={[exhibitionStatusFilter !== 'All' && exhibitionStatusFilter, exhibitionLocationFilter !== 'All' && exhibitionLocationFilter]}
+                reset={() => { setExhibitionStatusFilter('All'); setExhibitionLocationFilter('All') }}>
+                <div className="flex min-w-0 items-center gap-2">
+                  <label htmlFor="org-ex-status" className="text-sm font-medium text-muted-foreground">Status:</label>
+                  <select
+                    id="org-ex-status"
+                    value={exhibitionStatusFilter}
+                    onChange={(e) => setExhibitionStatusFilter(e.target.value)}
+                    className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+                  >
+                    <option value="All">All statuses</option>
+                    <option value="Pending approval">Pending approval ({formatNumber(pendingApprovalsCount)})</option>
+                    <option value="Draft">Draft</option>
+                    <option value="Pending verification">Pending verification</option>
+                    <option value="Preparing">Preparing</option>
+                    <option value="Live">Live / Active</option>
+                    <option value="Reporting">Reporting</option>
+                    <option value="Verified">Partnership Verified</option>
+                    <option value="Cancelled">Cancelled</option>
+                  </select>
                 </div>
-              </MovingRow>
-              ))
-            )}
-          </div>
-        </SurfaceCard>
+
+                <div className="flex min-w-0 items-center gap-2">
+                  <label htmlFor="org-ex-loc" className="text-sm font-medium text-muted-foreground">Location:</label>
+                  <select
+                    id="org-ex-loc"
+                    value={exhibitionLocationFilter}
+                    onChange={(e) => setExhibitionLocationFilter(e.target.value)}
+                    className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+                  >
+                    <option value="All">All locations</option>
+                    {availableLocations.map(loc => (
+                      <option key={loc} value={loc}>{loc}</option>
+                    ))}
+                  </select>
+                </div>
+              </FilterToolbar>
+            </div>
+
+            <div className="divide-y divide-border/60">
+              {filteredExhibitions.length === 0 ? (
+                <EmptyState
+                  icon={<CalendarPlus className="w-6 h-6" aria-hidden="true" />}
+                  title="No matching exhibitions"
+                  description="No exhibitions found matching the selected status or location filter."
+                  action={
+                    (exhibitionStatusFilter !== 'All' || exhibitionLocationFilter !== 'All') ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => { setExhibitionStatusFilter('All'); setExhibitionLocationFilter('All'); }}
+                      >
+                        Clear filters
+                      </Button>
+                    ) : (
+                      <Button type="button" variant="primary" size="sm" onClick={onNewExhibition}>
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        New exhibition
+                      </Button>
+                    )
+                  }
+                />
+              ) : (
+                filteredExhibitions.map((ex) => {
+                  const comp = complianceByExhibitionId.get(ex.id);
+                  const isConfirmingRenew = confirmRenewExId === ex.id;
+                  const isConfirmingVerify = confirmVerifyExId === ex.id;
+                  const nextYear = String(Number(ex.startDate.slice(0, 4)) + 1 || new Date().getFullYear() + 1);
+                  return (
+                    <MovingRow as="div" key={ex.id}>
+                      <div className="py-4 space-y-2">
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1 space-y-2">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm font-semibold text-foreground">{ex.name}</span>
+                                <SemanticStatus
+                                  tone={
+                                    ex.partnershipVerified
+                                      ? 'success'
+                                      : ex.status === 'Cancelled'
+                                      ? 'danger'
+                                      : 'warning'
+                                  }
+                                  label={ex.status}
+                                />
+                                {comp?.isPendingApproval && (
+                                  <Badge variant="outline" className="h-auto border-warning/40 bg-warning-soft text-warning">
+                                    Pending approval
+                                  </Badge>
+                                )}
+                                {comp && comp.exOverdueInvoices.length > 0 && (
+                                  <Badge variant="outline" className="h-auto border-danger/40 bg-danger-soft text-danger tabular-nums">
+                                    <AlertTriangle aria-hidden="true" />
+                                    <span>Invoice SLA overdue ({comp.exOverdueInvoices.length})</span>
+                                  </Badge>
+                                )}
+                                {comp && comp.exOverdueInvites.length > 0 && (
+                                  <Badge variant="outline" className="h-auto border-danger/40 bg-danger-soft text-danger tabular-nums">
+                                    <Clock aria-hidden="true" />
+                                    <span>Invite SLA overdue ({comp.exOverdueInvites.length})</span>
+                                  </Badge>
+                                )}
+                                {comp && comp.exLowReadiness.length > 0 && comp.daysToStart >= 0 && comp.daysToStart <= 14 && (
+                                  <Badge variant="outline" className="h-auto border-warning/40 bg-warning-soft text-warning tabular-nums">
+                                    <span>{comp.exLowReadiness.length} stands &lt;50% ready</span>
+                                  </Badge>
+                                )}
+                              </div>
+                              <div className="text-sm text-muted-foreground mt-1 tabular-nums">
+                                {formatDateRange(ex.startDate, ex.endDate)} · {ex.venue}, {ex.city}, {ex.country} ·{' '}
+                                {formatNumber(ex.expectedExhibitors)} expected
+                              </div>
+                            </div>
+
+                            {comp && (
+                              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                <span className="inline-flex items-center gap-2 font-medium text-foreground tabular-nums">
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-success" aria-hidden="true" />
+                                  Compliance {comp.passedChecks}/{comp.checks.length}
+                                </span>
+                                {comp.checks.map((chk) => (
+                                  <span
+                                    key={chk.label}
+                                    className={chk.ok ? 'text-muted-foreground' : 'font-medium text-warning'}
+                                  >
+                                    · {chk.ok ? '✓' : '!'} {chk.label}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            {ex.status === 'Draft' && (
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                disabled={Boolean(verifyBusyId)}
+                                onClick={() => {
+                                  setConfirmRenewExId(null);
+                                  setConfirmVerifyExId(isConfirmingVerify ? null : ex.id);
+                                }}
+                              >
+                                <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                                Submit for verification
+                              </Button>
+                            )}
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={Boolean(renewBusyId)}
+                              onClick={() => {
+                                setConfirmVerifyExId(null);
+                                setConfirmRenewExId(isConfirmingRenew ? null : ex.id);
+                              }}
+                            >
+                              <CalendarPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                              Renew +1 yr
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedExId(ex.id);
+                                onTabChange('branding');
+                              }}
+                            >
+                              Configure
+                            </Button>
+                          </div>
+                        </div>
+
+                        {isConfirmingVerify && (
+                          <div
+                            role="alert"
+                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-border bg-secondary/50 p-3"
+                          >
+                            <span className="text-sm font-medium text-foreground">
+                              Submit {ex.name} to KAPT operations for partnership verification?
+                            </span>
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={verifyBusyId === ex.id}
+                                onClick={() => setConfirmVerifyExId(null)}
+                              >
+                                Cancel
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                loading={verifyBusyId === ex.id}
+                                onClick={() => void handleSubmitVerification(ex)}
+                              >
+                                Confirm submit
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+
+                        {isConfirmingRenew && (
+                          <div
+                            role="alert"
+                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-border bg-secondary/50 p-3"
+                          >
+                            <span className="text-sm font-medium text-foreground">
+                              Create the {nextYear} edition of {ex.name}? Branding and venue settings will carry forward.
+                            </span>
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={renewBusyId === ex.id}
+                                onClick={() => setConfirmRenewExId(null)}
+                              >
+                                Cancel
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                loading={renewBusyId === ex.id}
+                                onClick={() => void handleRenewExhibition(ex)}
+                              >
+                                Create {nextYear} edition
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </MovingRow>
+                  );
+                })
+              )}
+            </div>
+          </SurfaceCard>
+        </div>
       )}
 
       {/* TAB 1: Invitations & CSV Import */}
       {activeTab === 'invitations' && (() => {
         return (
           <div className="space-y-6">
+            {(overdueInvites.length > 0 || (availableLicences === 0 && pendingInvites.length > 0)) && (
+              <SurfaceCard padding="p-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-1" aria-hidden="true" />
+                    <div className="text-sm">
+                      <span className="font-semibold text-foreground">
+                        {overdueInvites.length > 0
+                          ? `${formatPlural(overdueInvites.length, 'invitation')} awaiting activation for ${INVITATION_SLA_DAYS}+ days.`
+                          : 'No unallocated licences remaining in pool.'}
+                      </span>{' '}
+                      <span className="text-muted-foreground">
+                        {overdueInvites.length > 0
+                          ? 'Record a follow-up reminder or revoke stale seats to keep stand capacity accurate.'
+                          : 'Order a new batch so upcoming exhibitor invites receive active licences immediately.'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Badge variant="outline" className="h-auto border-warning/40 bg-warning-soft text-warning tabular-nums">
+                      Pending: {formatNumber(pendingInvites.length)}
+                    </Badge>
+                    {overdueInvites.length > 0 && (
+                      <Badge variant="outline" className="h-auto border-danger/40 bg-danger-soft text-danger tabular-nums">
+                        Overdue SLA: {formatNumber(overdueInvites.length)}
+                      </Badge>
+                    )}
+                    {availableLicences === 0 && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setShowBatchForm(true);
+                          onTabChange('licences');
+                        }}
+                      >
+                        Order batch
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </SurfaceCard>
+            )}
+
             {showInvitePanel && (
               <SurfaceCard className="space-y-4">
                 <CardHeader
@@ -1001,7 +1679,10 @@ export function OrganiserOperationsPanel({
                     <div className="flex items-center gap-2">
                       <SegmentedTabs
                         value={inviteMode}
-                        onChange={setInviteMode}
+                        onChange={(mode) => {
+                          setInviteMode(mode);
+                          setConfirmCsvImport(false);
+                        }}
                         options={[
                           { value: 'single', label: 'Individual' },
                           { value: 'csv', label: 'CSV import' },
@@ -1032,7 +1713,10 @@ export function OrganiserOperationsPanel({
                         id="inv-csv" data-create="" aria-describedby={skippedLines.length > 0 ? 'inv-csv-help inv-csv-skipped' : 'inv-csv-help'}
                         rows={4}
                         value={csvText}
-                        onChange={(e) => setCsvText(e.target.value)}
+                        onChange={(e) => {
+                          setCsvText(e.target.value);
+                          setConfirmCsvImport(false);
+                        }}
                         placeholder={'Company Name,Contact Name,contact@example.com,Stand\nExample Company,Example Person,example@example.com,C01'}
                         className="w-full p-4 rounded-lg border border-border bg-background font-mono text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
                       />
@@ -1057,12 +1741,42 @@ export function OrganiserOperationsPanel({
                         size="sm"
                         loading={sending}
                         disabled={loading || parsedCsvRows.length === 0 || parsedCsvRows.length > 25}
-                        onClick={handleBulkCsvSubmit}
+                        onClick={() => setConfirmCsvImport(true)}
                       >
                         <Upload className="w-3.5 h-3.5" />
                         Record invitations ({formatNumber(parsedCsvRows.length)})
                       </Button>
                     </div>
+                    {confirmCsvImport && parsedCsvRows.length > 0 && (
+                      <div
+                        role="alert"
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-border bg-secondary/50 p-3"
+                      >
+                        <span className="text-sm font-medium text-foreground">
+                          Record {formatPlural(parsedCsvRows.length, 'exhibitor invitation')} for {selectedEx?.name}?
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={sending}
+                            onClick={() => setConfirmCsvImport(false)}
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            loading={sending}
+                            onClick={() => void handleBulkCsvSubmit()}
+                          >
+                            Confirm import
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <ValidatedForm data-reveal="" onSubmit={handleSendSingleInvite} className="max-w-2xl space-y-4">
@@ -1124,7 +1838,7 @@ export function OrganiserOperationsPanel({
             <SurfaceCard>
               <CardHeader
                 title="Recorded invitations & activation tracking"
-                subtitle={`${formatNumber(availableLicences)} of ${formatNumber(totalPurchased)} licences remaining · Log reminders for pending workspaces.`}
+                subtitle={`${formatNumber(availableLicences)} of ${formatNumber(totalPurchased)} licences remaining · ${formatNumber(pendingInvites.length)} pending activation.`}
               />
               {loading ? (
                 <TableSkeleton label="Loading invitations…" />
@@ -1132,7 +1846,35 @@ export function OrganiserOperationsPanel({
                 <EmptyState
                   icon={<Mail className="w-6 h-6" aria-hidden="true" />}
                   title="No invitations recorded yet"
-                  description="Add an individual exhibitor or CSV batch above to start tracking activations."
+                  description="Invite an exhibitor directly or import a CSV batch to start tracking workspace activations."
+                  action={
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={() => {
+                          setInviteMode('single');
+                          setInvitePanelOverride(true);
+                        }}
+                      >
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        Invite exhibitor
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setInviteMode('csv');
+                          setInvitePanelOverride(true);
+                        }}
+                      >
+                        <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                        Import CSV
+                      </Button>
+                    </div>
+                  }
                 />
               ) : (
                 <>
@@ -1162,36 +1904,85 @@ export function OrganiserOperationsPanel({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-secondary text-sm">
-                      {visible.map((inv) => (
-                        <MovingRow as="tr" key={inv.id}>
-                          <tr role="row" className="h-[46px]">
-                            <td role="cell" data-field="Company" className="py-2 pr-4">
-                              <div className="font-medium text-foreground">{inv.companyName}</div>
-                              <div className="text-sm text-subtle">{inv.contactEmail}</div>
-                            </td>
-                            <td role="cell" data-field="Stand" className="py-2 px-4 text-muted-foreground">{inv.standNumber || 'TBD'}</td>
-                            <td role="cell" data-field="Status" className="py-2 px-4">
-                              <SemanticStatus {...invitationStatuses[inv.status]} />
-                              <p className="text-sm text-muted-foreground">{formatPlural(inv.sentCount, 'message')} recorded</p>
-                            </td>
-                            <td role="cell" data-field="Action" className="py-2 pl-4 text-right">
-                              {inv.status === 'sent' && (
-                                <Button
-                                  variant="secondary"
-                                  size="sm"
-                                  aria-label={'Log reminder for ' + inv.companyName}
-                                  loading={remindingId === inv.id}
-                                  disabled={Boolean(remindingId) || inv.sentCount >= 100}
-                                  onClick={() => void logReminder(inv)}
-                                >
-                                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                                  Log reminder
-                                </Button>
-                              )}
-                            </td>
-                          </tr>
-                        </MovingRow>
-                      ))}
+                      {visible.map((inv) => {
+                        const overdue = isInvitationOverdue(inv, nowMs);
+                        const ageDays = invitationAgeDays(inv, nowMs);
+                        const isConfirmingRevoke = confirmRevokeInvId === inv.id;
+                        return (
+                          <MovingRow as="tr" key={inv.id}>
+                            <tr role="row" className="h-[46px]">
+                              <td role="cell" data-field="Company" className="py-2 pr-4">
+                                <div className="font-medium text-foreground">{inv.companyName}</div>
+                                <div className="text-sm text-subtle">{inv.contactEmail}</div>
+                              </td>
+                              <td role="cell" data-field="Stand" className="py-2 px-4 text-muted-foreground">{inv.standNumber || 'TBD'}</td>
+                              <td role="cell" data-field="Status" className="py-2 px-4">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <SemanticStatus {...invitationStatuses[inv.status]} />
+                                  {overdue && (
+                                    <Badge variant="outline" className="h-auto border-danger/40 bg-danger-soft text-danger tabular-nums">
+                                      <Clock aria-hidden="true" />
+                                      <span>Overdue SLA · {ageDays}d</span>
+                                    </Badge>
+                                  )}
+                                </div>
+                                <p className="text-sm text-muted-foreground">{formatPlural(inv.sentCount, 'message')} recorded</p>
+                              </td>
+                              <td role="cell" data-field="Action" className="py-2 pl-4 text-right">
+                                {inv.status === 'sent' && (
+                                  isConfirmingRevoke ? (
+                                    <div role="alert" className="inline-flex flex-wrap items-center justify-end gap-2 rounded-lg border border-danger/30 bg-danger-soft p-2 text-left">
+                                      <span className="text-xs font-medium text-danger">Revoke invite?</span>
+                                      <Button
+                                        type="button"
+                                        variant="secondary"
+                                        size="sm"
+                                        disabled={revokingId === inv.id}
+                                        onClick={() => setConfirmRevokeInvId(null)}
+                                      >
+                                        Keep
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="danger"
+                                        size="sm"
+                                        loading={revokingId === inv.id}
+                                        onClick={() => void handleRevokeInvitation(inv)}
+                                      >
+                                        Confirm revoke
+                                      </Button>
+                                    </div>
+                                  ) : (
+                                    <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                                      <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        aria-label={'Log reminder for ' + inv.companyName}
+                                        loading={remindingId === inv.id}
+                                        disabled={Boolean(remindingId) || Boolean(revokingId) || inv.sentCount >= 100}
+                                        onClick={() => void logReminder(inv)}
+                                      >
+                                        <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                                        Log reminder
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        aria-label={'Revoke invitation for ' + inv.companyName}
+                                        disabled={Boolean(remindingId) || Boolean(revokingId)}
+                                        onClick={() => setConfirmRevokeInvId(inv.id)}
+                                      >
+                                        <Ban className="w-3.5 h-3.5 text-danger" aria-hidden="true" />
+                                        Revoke
+                                      </Button>
+                                    </div>
+                                  )
+                                )}
+                              </td>
+                            </tr>
+                          </MovingRow>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>}
@@ -1206,13 +1997,55 @@ export function OrganiserOperationsPanel({
       {/* TAB 2: Licences & Billing (Batches of 50) */}
       {activeTab === 'licences' && (
         <div className="space-y-6">
+          {(overdueSelectedInvoices.length > 0 || dueSoonSelectedInvoices.length > 0) && (
+            <SurfaceCard padding="p-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle
+                    className={`w-4 h-4 shrink-0 mt-1 ${overdueSelectedInvoices.length > 0 ? 'text-danger' : 'text-warning'}`}
+                    aria-hidden="true"
+                  />
+                  <div className="text-sm">
+                    <span className="font-semibold text-foreground">
+                      {overdueSelectedInvoices.length > 0
+                        ? `${formatPlural(overdueSelectedInvoices.length, 'licence invoice')} overdue past settlement deadline.`
+                        : `${formatPlural(dueSoonSelectedInvoices.length, 'licence invoice')} due within ${INVOICE_DUE_SOON_DAYS} days.`}
+                    </span>{' '}
+                    <span className="text-muted-foreground">
+                      Settle outstanding invoices at least 1 day before {selectedEx?.name} opens.
+                    </span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {overdueSelectedInvoices.length > 0 && (
+                    <Badge variant="outline" className="h-auto border-danger/40 bg-danger-soft text-danger tabular-nums">
+                      Overdue: {formatNumber(overdueSelectedInvoices.length)}
+                    </Badge>
+                  )}
+                  {dueSoonSelectedInvoices.length > 0 && (
+                    <Badge variant="outline" className="h-auto border-warning/40 bg-warning-soft text-warning tabular-nums">
+                      Due soon: {formatNumber(dueSoonSelectedInvoices.length)}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+            </SurfaceCard>
+          )}
+
           {showBatchForm && (
             <SurfaceCard className="space-y-4">
               <CardHeader
                 title="Order exhibitor licence batch"
                 subtitle="Standard batches of 50 licences ($5,000 gross · 80% KAPT / 20% Organiser)."
                 action={
-                  <Button variant="ghost" size="sm" onClick={() => setShowBatchForm(false)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setConfirmBatchIssue(false);
+                      setShowBatchForm(false);
+                    }}
+                  >
                     Close
                   </Button>
                 }
@@ -1229,14 +2062,52 @@ export function OrganiserOperationsPanel({
                       min={1}
                       max={20}
                       value={batchCount}
-                      onChange={(e) => setBatchCount(Math.max(1, Number(e.target.value) || 1))}
+                      onChange={(e) => {
+                        setBatchCount(Math.max(1, Number(e.target.value) || 1));
+                        setConfirmBatchIssue(false);
+                      }}
                       className="w-full h-10 px-4 rounded-lg border border-border bg-background text-sm font-mono tabular-nums"
                     />
                   </div>
-                  <Button variant="primary" className="w-full" onClick={handlePurchaseBatch}>
-                    <CreditCard className="w-4 h-4" />
-                    Issue licence invoice
-                  </Button>
+                  {confirmBatchIssue ? (
+                    <div
+                      role="alert"
+                      className="space-y-2 rounded-xl border border-border bg-secondary/50 p-3"
+                    >
+                      <p className="text-sm font-medium text-foreground">
+                        Issue invoice for {formatNumber(batchCount * 50)} licences for {selectedEx?.name}? Gross {formatMoneyCode(batchCount * 5000)}.
+                      </p>
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={issuingBatch}
+                          onClick={() => setConfirmBatchIssue(false)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          loading={issuingBatch}
+                          onClick={() => void handlePurchaseBatch()}
+                        >
+                          Confirm issue invoice
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      className="w-full"
+                      onClick={() => setConfirmBatchIssue(true)}
+                    >
+                      <CreditCard className="w-4 h-4" />
+                      Issue licence invoice
+                    </Button>
+                  )}
                 </div>
 
                 <div className="p-4 kapt-panel space-y-2 text-sm">
@@ -1278,7 +2149,18 @@ export function OrganiserOperationsPanel({
               <EmptyState
                 icon={<CreditCard className="w-6 h-6" aria-hidden="true" />}
                 title="No licence batches yet"
-                description="Select Order licence batch to issue an invoice."
+                description="Issue a 50-licence batch invoice to start allocating seats to invited exhibitors."
+                action={
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => setShowBatchForm(true)}
+                  >
+                    <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
+                    Order licence batch
+                  </Button>
+                }
               />
             ) : (
               <RecordList preset={{label:"Overdue invoices",status:"Overdue"}} label="licence batches" rows={batchHistory} name={r=>r.invoiceNumber} status={r=>r.paymentStatus}>
@@ -1294,37 +2176,56 @@ export function OrganiserOperationsPanel({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-secondary text-sm">
-                    {visible.map((b) => (
-                      <MovingRow as="tr" key={b.id}>
-                        <tr role="row" className="h-[46px]">
-                          <td role="cell" data-field="Invoice" className="py-2 pr-4">
-                            <div className="font-mono font-medium text-foreground">{b.invoiceNumber}</div>
-                            <div className="text-sm text-subtle">{b.exhibitionName}</div>
-                          </td>
-                          <td role="cell" data-field="Licences" className="py-2 px-4 tabular-nums text-muted-foreground">
-                            {formatNumber(b.assignedCount)} / {formatNumber(b.licenceQuantity)}
-                          </td>
-                          <td role="cell" data-field="Deadline" className="py-2 px-4 font-mono text-sm text-muted-foreground tabular-nums">
-                            {formatDate(b.paymentDeadline)}
-                          </td>
-                          <td role="cell" data-field="Status" className="py-2 px-4">
-                            <SemanticStatus
-                              tone={
-                                b.paymentStatus === 'Paid'
-                                  ? 'success'
-                                  : b.paymentStatus === 'Overdue'
-                                  ? 'danger'
-                                  : 'warning'
-                              }
-                              label={b.paymentStatus}
-                            />
-                          </td>
-                          <td role="cell" data-field="KAPT Payable" className="py-2 pl-4 text-right font-mono font-semibold text-foreground tabular-nums">
-                            {formatMoney(b.kaptShareAmount)}
-                          </td>
-                        </tr>
-                      </MovingRow>
-                    ))}
+                    {visible.map((b) => {
+                      const batchOverdue = isBatchOverdue(b, todayIso);
+                      const batchDueSoon = isBatchDueSoon(b, todayIso);
+                      const daysFromDeadline = b.paymentDeadline ? daysBetweenIso(b.paymentDeadline, todayIso) : 0;
+                      return (
+                        <MovingRow as="tr" key={b.id}>
+                          <tr role="row" className="h-[46px]">
+                            <td role="cell" data-field="Invoice" className="py-2 pr-4">
+                              <div className="font-mono font-medium text-foreground">{b.invoiceNumber}</div>
+                              <div className="text-sm text-subtle">{b.exhibitionName}</div>
+                            </td>
+                            <td role="cell" data-field="Licences" className="py-2 px-4 tabular-nums text-muted-foreground">
+                              {formatNumber(b.assignedCount)} / {formatNumber(b.licenceQuantity)}
+                            </td>
+                            <td role="cell" data-field="Deadline" className="py-2 px-4 font-mono text-sm text-muted-foreground tabular-nums">
+                              {formatDate(b.paymentDeadline)}
+                            </td>
+                            <td role="cell" data-field="Status" className="py-2 px-4">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <SemanticStatus
+                                  tone={
+                                    b.paymentStatus === 'Paid'
+                                      ? 'success'
+                                      : batchOverdue
+                                      ? 'danger'
+                                      : 'warning'
+                                  }
+                                  label={b.paymentStatus}
+                                />
+                                {batchOverdue && b.paymentStatus !== 'Overdue' && (
+                                  <Badge variant="outline" className="h-auto border-danger/40 bg-danger-soft text-danger tabular-nums">
+                                    <AlertTriangle aria-hidden="true" />
+                                    <span>Past due · {Math.max(1, daysFromDeadline)}d</span>
+                                  </Badge>
+                                )}
+                                {batchDueSoon && (
+                                  <Badge variant="outline" className="h-auto border-warning/40 bg-warning-soft text-warning tabular-nums">
+                                    <Clock aria-hidden="true" />
+                                    <span>Due soon</span>
+                                  </Badge>
+                                )}
+                              </div>
+                            </td>
+                            <td role="cell" data-field="KAPT Payable" className="py-2 pl-4 text-right font-mono font-semibold text-foreground tabular-nums">
+                              {formatMoney(b.kaptShareAmount)}
+                            </td>
+                          </tr>
+                        </MovingRow>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>}
@@ -1529,7 +2430,17 @@ export function OrganiserOperationsPanel({
                     className="w-full p-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </FormField>
-                <div className="flex justify-end">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={annPinned}
+                      onChange={(e) => setAnnPinned(e.target.checked)}
+                      className="h-4 w-4 rounded border-border accent-foreground cursor-pointer"
+                    />
+                    <Pin className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                    <span>Pin to top of announcements</span>
+                  </label>
                   <Button type="submit" variant="primary" size="sm">
                     <Megaphone className="w-3.5 h-3.5" />
                     Publish announcement
@@ -1544,38 +2455,91 @@ export function OrganiserOperationsPanel({
               title="Published announcements"
               subtitle="Displayed inside every linked exhibitor workspace."
               action={
-                <select
-                  aria-label="Filter announcements by exhibition"
-                  value={announcementExFilter}
-                  onChange={(e) => setAnnouncementExFilter(e.target.value)}
-                  className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
-                >
-                  <option value="all">
-                    All exhibitions ({formatNumber(all_announcements.length)})
-                  </option>
-                  {exhibitions.map((ex) => (
-                    <option key={ex.id} value={ex.id}>
-                      {ex.name} ({formatNumber(announcementCountByExhibition.get(ex.id) ?? 0)})
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative min-w-0 flex-1 sm:min-w-56">
+                    <Search
+                      className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <Input
+                      type="text"
+                      role="searchbox"
+                      aria-label="Search announcements by title or content"
+                      value={announcementSearch}
+                      onChange={(e) => setAnnouncementSearch(e.target.value)}
+                      placeholder="Search title or content…"
+                      className="min-h-11 w-full bg-card pl-8 pr-8 text-sm"
+                    />
+                    {announcementSearch && (
+                      <button
+                        type="button"
+                        aria-label="Clear announcement search"
+                        onClick={() => setAnnouncementSearch('')}
+                        className="absolute right-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <X className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+
+                  <select
+                    aria-label="Filter announcements by exhibition"
+                    value={announcementExFilter}
+                    onChange={(e) => setAnnouncementExFilter(e.target.value)}
+                    className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+                  >
+                    <option value="all">
+                      All exhibitions ({formatNumber(all_announcements.length)})
                     </option>
-                  ))}
-                </select>
+                    {exhibitions.map((ex) => (
+                      <option key={ex.id} value={ex.id}>
+                        {ex.name} ({formatNumber(announcementCountByExhibition.get(ex.id) ?? 0)})
+                      </option>
+                    ))}
+                  </select>
+                </div>
               }
             />
             {filteredAnnouncements.length === 0 ? (
               <EmptyState
                 icon={<Megaphone className="w-6 h-6" aria-hidden="true" />}
                 title={
-                  announcementExFilter !== 'all'
+                  announcementQuery
+                    ? 'No matching announcements'
+                    : announcementExFilter !== 'all'
                     ? 'No announcements for this exhibition'
                     : 'No announcements published'
                 }
                 description={
-                  announcementExFilter !== 'all'
+                  announcementQuery
+                    ? `No announcements match “${announcementSearch.trim()}”.`
+                    : announcementExFilter !== 'all'
                     ? 'Select All exhibitions to view announcements from other events.'
                     : 'Post logistics or deadline updates for exhibitors.'
                 }
                 action={
-                  announcementExFilter !== 'all' ? (
+                  announcementQuery ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setAnnouncementSearch('')}
+                      >
+                        Clear search
+                      </Button>
+                      {announcementExFilter !== 'all' && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setAnnouncementExFilter('all')}
+                        >
+                          Show all exhibitions
+                        </Button>
+                      )}
+                    </div>
+                  ) : announcementExFilter !== 'all' ? (
                     <Button
                       type="button"
                       variant="secondary"
@@ -1584,6 +2548,16 @@ export function OrganiserOperationsPanel({
                     >
                       Show all exhibitions
                     </Button>
+                  ) : !showAnnouncementForm ? (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setShowAnnouncementForm(true)}
+                    >
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      Publish announcement
+                    </Button>
                   ) : undefined
                 }
               />
@@ -1591,6 +2565,10 @@ export function OrganiserOperationsPanel({
               <div className="divide-y divide-secondary">
                 {filteredAnnouncements.map((a) => {
                   const isHighlighted = highlightedAnnouncementId === a.id;
+                  const isEditing = editingAnnId === a.id;
+                  const isConfirmingDelete = confirmDeleteAnnId === a.id;
+                  const isBusy = announcementBusyId === a.id;
+                  const canManage = isSuperAdmin || a.organiserUid === user?.uid;
                   const exName = exhibitionNameById.get(a.exhibitionId) || 'Exhibition update';
                   return (
                     <MovingRow as="div" key={a.id}>
@@ -1598,19 +2576,187 @@ export function OrganiserOperationsPanel({
                         id={`announcement-${a.id}`}
                         className={`py-4 transition-colors ${isHighlighted ? 'rounded-xl bg-secondary/50 px-3 ring-2 ring-foreground/30' : ''}`}
                       >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-display text-base font-semibold text-foreground">
-                            {a.title}
-                          </span>
-                          <Badge
-                            variant="secondary"
-                            className="h-auto max-w-full border-border bg-secondary/80 text-foreground"
+                        {isEditing ? (
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              void handleSaveAnnouncementEdit(a);
+                            }}
+                            className="space-y-4 rounded-xl border border-border bg-background p-4"
                           >
-                            <CalendarDays aria-hidden="true" />
-                            <span className="truncate">{exName}</span>
-                          </Badge>
-                        </div>
-                        <p className="text-sm text-muted-foreground mt-1">{a.body}</p>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-sm font-semibold text-foreground">
+                                Edit announcement
+                              </span>
+                              <Badge
+                                variant="secondary"
+                                className="h-auto max-w-full border-border bg-secondary/80 text-foreground"
+                              >
+                                <CalendarDays aria-hidden="true" />
+                                <span className="truncate">{exName}</span>
+                              </Badge>
+                            </div>
+                            <FormField label="Headline">
+                              <Input
+                                required
+                                minLength={2}
+                                maxLength={120}
+                                value={editAnnTitle}
+                                onChange={(e) => setEditAnnTitle(e.target.value)}
+                                className="w-full min-h-11 px-4 rounded-lg border border-border bg-card text-sm"
+                              />
+                            </FormField>
+                            <FormField label="Message">
+                              <Textarea
+                                rows={3}
+                                required
+                                minLength={2}
+                                maxLength={600}
+                                value={editAnnBody}
+                                onChange={(e) => setEditAnnBody(e.target.value)}
+                                className="w-full p-4 rounded-lg border border-border bg-card text-sm"
+                              />
+                            </FormField>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <label className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={editAnnPinned}
+                                  onChange={(e) => setEditAnnPinned(e.target.checked)}
+                                  className="h-4 w-4 rounded border-border accent-foreground cursor-pointer"
+                                />
+                                <Pin className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                                <span>Pinned to top</span>
+                              </label>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={isBusy}
+                                  onClick={() => setEditingAnnId(null)}
+                                >
+                                  Cancel
+                                </Button>
+                                <Button
+                                  type="submit"
+                                  variant="primary"
+                                  size="sm"
+                                  loading={isBusy}
+                                >
+                                  Save changes
+                                </Button>
+                              </div>
+                            </div>
+                          </form>
+                        ) : (
+                          <>
+                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-display text-base font-semibold text-foreground">
+                                    {a.title}
+                                  </span>
+                                  {a.pinned && (
+                                    <Badge
+                                      variant="outline"
+                                      className="h-auto border-border bg-card text-foreground"
+                                    >
+                                      <Pin aria-hidden="true" />
+                                      <span>Pinned</span>
+                                    </Badge>
+                                  )}
+                                  <Badge
+                                    variant="secondary"
+                                    className="h-auto max-w-full border-border bg-secondary/80 text-foreground"
+                                  >
+                                    <CalendarDays aria-hidden="true" />
+                                    <span className="truncate">{exName}</span>
+                                  </Badge>
+                                </div>
+                                <p className="text-sm text-muted-foreground mt-1">{a.body}</p>
+                              </div>
+
+                              {canManage && (
+                                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="sm"
+                                    disabled={isBusy}
+                                    aria-label={a.pinned ? `Unpin "${a.title}"` : `Pin "${a.title}"`}
+                                    onClick={() => void handleTogglePinAnnouncement(a)}
+                                  >
+                                    {a.pinned ? (
+                                      <>
+                                        <PinOff className="w-3.5 h-3.5" aria-hidden="true" />
+                                        Unpin
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Pin className="w-3.5 h-3.5" aria-hidden="true" />
+                                        Pin
+                                      </>
+                                    )}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="sm"
+                                    disabled={isBusy}
+                                    aria-label={`Edit "${a.title}"`}
+                                    onClick={() => startEditingAnnouncement(a)}
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                                    Edit
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={isBusy}
+                                    aria-label={`Delete "${a.title}"`}
+                                    onClick={() => setConfirmDeleteAnnId(isConfirmingDelete ? null : a.id)}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5 text-danger" aria-hidden="true" />
+                                    Delete
+                                  </Button>
+                                </div>
+                              )}
+                            </div>
+
+                            {isConfirmingDelete && (
+                              <div
+                                role="alert"
+                                className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-danger/30 bg-danger-soft p-3"
+                              >
+                                <span className="text-sm font-medium text-danger">
+                                  Delete this announcement? Exhibitors and partners will no longer see it.
+                                </span>
+                                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="sm"
+                                    disabled={isBusy}
+                                    onClick={() => setConfirmDeleteAnnId(null)}
+                                  >
+                                    Keep
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="danger"
+                                    size="sm"
+                                    loading={isBusy}
+                                    onClick={() => void handleDeleteAnnouncement(a)}
+                                  >
+                                    Delete announcement
+                                  </Button>
+                                </div>
+                              </div>
+                            )}
+                          </>
+                        )}
                       </div>
                     </MovingRow>
                   );

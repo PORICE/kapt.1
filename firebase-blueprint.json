@@ -250,7 +250,9 @@
         "organiserUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "title": { "type": "string", "minLength": 2, "maxLength": 120 },
         "body": { "type": "string", "minLength": 2, "maxLength": 600 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "exhibitionId", "organiserUid", "title", "body", "createdAt"]
     },
@@ -589,6 +591,18 @@
           "enum": ["Stand QR code", "Appointment booking", "Manual entry", "CSV import", "Public exhibitor page"]
         },
         "rating": { "type": "string", "enum": ["Hot", "Warm", "Cold"] },
+        "priorityTag": { "type": "string", "enum": ["None", "VIP", "Decision Maker", "Key Account", "Urgent"] },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": { "type": "string", "minLength": 1, "maxLength": 32 },
+              "color": { "type": "string", "enum": ["amber", "rose", "emerald", "sky", "violet", "slate"] }
+            },
+            "required": ["label", "color"]
+          }
+        },
         "interestCategory": { "type": "string", "minLength": 0, "maxLength": 80 },
         "estimatedValue": { "type": "number" },
         "assignedTo": { "type": "string", "minLength": 0, "maxLength": 80 },

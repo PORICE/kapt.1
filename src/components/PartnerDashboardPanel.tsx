@@ -20,10 +20,26 @@ import { LockKeyhole } from 'lucide-react';
 import { EmptyState } from '../design-system/components/Primitives';
 import { formatMoney, formatNumber, formatPercent, formatPlural } from '../utils/format';
 import { useExportSource } from '../utils/viewExport';
-import React, { useEffect, useState } from 'react';
-import { Hammer, Send, Save, Receipt, ArrowRight, Plus } from 'lucide-react';
-import { useAuth } from '../firebase/authContext';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Hammer,
+  Send,
+  Save,
+  Receipt,
+  ArrowRight,
+  Plus,
+  Search,
+  X,
+  Columns2,
+  Check,
+  Download,
+  CheckCircle2,
+  Layers,
+} from 'lucide-react';
+import { useAuth } from '../firebase/authContext';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  bulkUpdateProjectStages,
   Commission,
   listCommissionsForPartner,
   listMyPartnerProfiles,
@@ -36,7 +52,9 @@ import {
   StandBrief,
   StandProject,
   submitOrReviseQuotation,
+  subscribeCommissionsForPartner,
   subscribeOpenStandBriefsForPartners,
+  subscribeProjectsForPartner,
   subscribeQuotationsForPartner,
   updateProjectStage,
   upsertPartnerProfile,
@@ -46,6 +64,7 @@ import { AnnouncementsInbox } from './AnnouncementsInbox';
 import {
   Button,
   CardHeader,
+  SegmentedTabs,
   SemanticStatus,
   SurfaceCard,
 } from '../design-system/components/Primitives';
@@ -65,6 +84,23 @@ const PROJECT_STAGES: ProjectStage[] = [
   'Installation',
   'Completed',
 ];
+
+function exportPartnerRowsCsv(filename: string, headers: string[], rows: (string | number)[][]) {
+  const escapeCsv = (val: unknown) => {
+    const str = String(val ?? '').replace(/\r?\n/g, ' ');
+    return `"${str.replace(/"/g, '""')}"`;
+  };
+  const content = [headers.map(escapeCsv).join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\n');
+  const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
 
 export function PartnerDashboardPanel({
   isDemoMode = false,
@@ -134,6 +170,34 @@ export function PartnerDashboardPanel({
   const [showProfileForm, setShowProfileForm] = useState(false);
   const isServiceQuotesTab = activeTab === 'service_quotes';
 
+  // Enquiries / briefs filtering & side-by-side comparison state
+  const [briefSearch, setBriefSearch] = useState('');
+  const [briefStatusFilter, setBriefStatusFilter] = useState<'All' | 'Needs quote' | 'Quoted'>('All');
+  const [compareBriefIds, setCompareBriefIds] = useState<string[]>([]);
+  const [showBriefComparison, setShowBriefComparison] = useState(false);
+  const [confirmRevisionSubmit, setConfirmRevisionSubmit] = useState(false);
+
+  // Quotations comparison & selection state
+  const [selectedQuoteIds, setSelectedQuoteIds] = useState<string[]>([]);
+  const [showQuoteComparison, setShowQuoteComparison] = useState(false);
+
+  // Projects filtering, bulk action, and inline confirmation state
+  const [projectSearch, setProjectSearch] = useState('');
+  const [projectStageFilter, setProjectStageFilter] = useState<'All' | 'Active' | 'Completed'>('All');
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
+  const [bulkTargetStage, setBulkTargetStage] = useState<ProjectStage>('Fabrication');
+  const [confirmBulkProjects, setConfirmBulkProjects] = useState(false);
+  const [bulkUpdatingProjects, setBulkUpdatingProjects] = useState(false);
+  const [inspectedProjectId, setInspectedProjectId] = useState<string | null>(null);
+  const [pendingStageConfirm, setPendingStageConfirm] = useState<{
+    projectId: string;
+    stage: ProjectStage;
+  } | null>(null);
+
+  // Commissions bulk selection & quick filter presets
+  const [commissionStatusFilter, setCommissionStatusFilter] = useState<'All' | 'Open' | 'Paid'>('All');
+  const [selectedCommissionIds, setSelectedCommissionIds] = useState<string[]>([]);
+
   const [loadError,setLoadError] = useState('')
   const loadData = async () => {
     if (!user) return;
@@ -182,23 +246,84 @@ export function PartnerDashboardPanel({
       partnerUid: user.uid,
       onData: setQuotations,
     });
+    const unsubProjects = subscribeProjectsForPartner({
+      partnerUid: user.uid,
+      onData: setProjects,
+    });
+    const unsubCommissions = subscribeCommissionsForPartner({
+      partnerUid: user.uid,
+      onData: setCommissions,
+    });
     return () => {
       unsubBriefs();
       unsubQuotes();
+      unsubProjects();
+      unsubCommissions();
     };
   }, [user?.uid, isServiceQuotesTab]);
+
+  useEffect(() => {
+    setConfirmRevisionSubmit(false);
+  }, [selectedBrief?.id]);
 
   useSearchSource(()=>[...quotations.map(q=>({label:"Quotes · "+q.scopeSummary+" · "+q.status,run:()=>onTabChange("quotations")})), ...briefs.map(b=>({label:'Stand brief · '+b.companyName+' · '+b.exhibitionName,run:()=>{
     setSelectedBrief(b); onTabChange('enquiries')
   }}))])
 
   const canExportTab = !!user && !loading && !loadError &&
-    (activeTab === 'projects' || activeTab === 'commissions');
+    (activeTab === 'enquiries' || activeTab === 'quotations' || activeTab === 'projects' || activeTab === 'commissions');
   useExportSource(() => {
     if (!canExportTab || !user) return null;
     const ownedProjects = projects.filter(project => project.partnerUid === user.uid);
     const ownedCommissions = commissions.filter(commission => commission.partnerUid === user.uid);
     const partnerLabel = myPartners[0]?.companyName || profile?.organisationName || 'Service Partner';
+
+    if (activeTab === 'enquiries') {
+      return {
+        title: `Stand Construction Briefs — ${partnerLabel}`,
+        subtitle: formatPlural(briefs.length, 'open brief'),
+        filename: 'kapt-partner-briefs',
+        summary: [
+          { label: 'Open briefs', value: formatNumber(briefs.length) },
+          { label: 'Quoted by you', value: formatNumber(quotations.length) },
+        ],
+        columns: ['Exhibitor', 'Exhibition', 'Dimensions', 'Budget range', 'Preferences', 'Status'],
+        rows: briefs.map((b) => [
+          b.companyName,
+          b.exhibitionName,
+          b.standDimensions,
+          b.budgetRange,
+          b.designPreferences,
+          b.status,
+        ]),
+      };
+    }
+
+    if (activeTab === 'quotations') {
+      return {
+        title: `Stand Quotations — ${partnerLabel}`,
+        subtitle: formatPlural(quotations.length, 'quotation'),
+        filename: 'kapt-partner-quotations',
+        summary: [
+          { label: 'Total quotes', value: formatNumber(quotations.length) },
+          { label: 'Accepted', value: formatNumber(quotations.filter((q) => q.status === 'Accepted').length) },
+          { label: 'Total quoted value', value: formatMoney(quotations.reduce((s, q) => s + q.amount, 0)) },
+        ],
+        columns: ['Exhibitor', 'Exhibition', 'Amount', 'Builder net (90%)', 'Turnaround (days)', 'Status', 'Scope'],
+        rows: quotations.map((q) => {
+          const brief = briefs.find((b) => b.id === q.briefId);
+          return [
+            brief?.companyName ?? q.partnerName,
+            brief?.exhibitionName ?? '',
+            q.amount,
+            Math.round(q.amount * 0.9),
+            q.deliveryDays,
+            q.status,
+            q.scopeSummary,
+          ];
+        }),
+      };
+    }
 
     if (activeTab === 'projects') {
       return {
@@ -291,6 +416,10 @@ export function PartnerDashboardPanel({
   const handleSubmitQuote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedBrief || !activePartner || savingQuotation) return;
+    if (existingQuotation && !confirmRevisionSubmit) {
+      setConfirmRevisionSubmit(true);
+      return;
+    }
     setSavingQuotation(true);
     try {
       await submitOrReviseQuotation({
@@ -303,6 +432,7 @@ export function PartnerDashboardPanel({
         deliveryDays: Number(quoteDays) || 14,
       });
       standDraft.clear();
+      setConfirmRevisionSubmit(false);
       toast.success(existingQuotation ? 'Quotation revised' : 'Quotation submitted', { duration: 3000 });
       await loadData();
       closeQuotation();
@@ -310,6 +440,59 @@ export function PartnerDashboardPanel({
       notify.error(getErrorMessage(err));
     } finally {
       setSavingQuotation(false);
+    }
+  };
+
+  const applySingleProjectStage = async (project: StandProject, stage: ProjectStage) => {
+    if (busyId || project.stage === stage) return;
+    setBusyId(project.id);
+    try {
+      await updateProjectStage({
+        project,
+        stage,
+        actorUid: user.uid,
+        actorName: user.displayName || project.partnerName,
+      });
+      setProjects((current) =>
+        current.map((item) => (item.id === project.id ? { ...item, stage } : item))
+      );
+      setPendingStageConfirm(null);
+      notify.success('Project stage updated', `${project.exhibitorCompany} → ${stage}`);
+    } catch (err) {
+      notify.error(getErrorMessage(err));
+      await loadData();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleBulkStageApply = async () => {
+    const targets = projects.filter((p) => selectedProjectIds.includes(p.id));
+    if (targets.length === 0 || bulkUpdatingProjects) return;
+    setBulkUpdatingProjects(true);
+    try {
+      const result = await bulkUpdateProjectStages({
+        projects: targets,
+        stage: bulkTargetStage,
+        actorUid: user.uid,
+        actorName: user.displayName || activePartner?.companyName || 'Stand Builder',
+      });
+      setProjects((current) =>
+        current.map((item) =>
+          selectedProjectIds.includes(item.id) ? { ...item, stage: bulkTargetStage } : item
+        )
+      );
+      setConfirmBulkProjects(false);
+      setSelectedProjectIds([]);
+      notify.success(
+        `Updated ${formatPlural(result.updatedCount, 'project')} to ${bulkTargetStage}`,
+        result.skippedCount > 0 ? `${formatNumber(result.skippedCount)} already at ${bulkTargetStage}` : undefined
+      );
+    } catch (err) {
+      notify.error(getErrorMessage(err));
+      await loadData();
+    } finally {
+      setBulkUpdatingProjects(false);
     }
   };
 
@@ -340,6 +523,9 @@ export function PartnerDashboardPanel({
 
   const openCommissions = commissions.filter(c=>c.paymentStatus!=='Paid').length
   const activeBuilds = projects.filter(project=>project.stage!=='Completed').length
+  const unquotedBriefsCount = briefs.filter(
+    (b) => !activePartner || !quotations.some((q) => q.briefId === b.id && q.partnerId === activePartner.id)
+  ).length;
   const revised = quotations.filter(q=>q.status==='Revised').length
   const weekdays = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(label=>({label,count:0}))
   for (const quote of quotations) {
@@ -351,6 +537,82 @@ export function PartnerDashboardPanel({
   const totalContractValue = projects.reduce((s, p) => s + p.contractValue, 0);
   const totalCommissionDue = commissions.reduce((s, c) => s + c.commissionAmount, 0);
   const netBuilderRevenue = projects.reduce((s, p) => s + p.builderNetProceeds, 0);
+
+  const filteredBriefs = useMemo(() => {
+    const q = briefSearch.trim().toLowerCase();
+    return briefs.filter((b) => {
+      const hasQuote = activePartner
+        ? quotations.some((qt) => qt.briefId === b.id && qt.partnerId === activePartner.id)
+        : false;
+      if (briefStatusFilter === 'Needs quote' && hasQuote) return false;
+      if (briefStatusFilter === 'Quoted' && !hasQuote) return false;
+      if (!q) return true;
+      return (
+        b.companyName.toLowerCase().includes(q) ||
+        b.exhibitionName.toLowerCase().includes(q) ||
+        b.standDimensions.toLowerCase().includes(q) ||
+        b.designPreferences.toLowerCase().includes(q)
+      );
+    });
+  }, [briefs, quotations, activePartner, briefSearch, briefStatusFilter]);
+
+  const comparedBriefs = useMemo(
+    () => briefs.filter((b) => compareBriefIds.includes(b.id)).slice(0, 3),
+    [briefs, compareBriefIds]
+  );
+
+  const comparedQuotes = useMemo(
+    () => quotations.filter((q) => selectedQuoteIds.includes(q.id)).slice(0, 3),
+    [quotations, selectedQuoteIds]
+  );
+  const minComparedAmount = useMemo(
+    () => (comparedQuotes.length > 1 ? Math.min(...comparedQuotes.map((q) => q.amount)) : null),
+    [comparedQuotes]
+  );
+  const minComparedDays = useMemo(
+    () => (comparedQuotes.length > 1 ? Math.min(...comparedQuotes.map((q) => q.deliveryDays)) : null),
+    [comparedQuotes]
+  );
+
+  const filteredProjects = useMemo(() => {
+    const q = projectSearch.trim().toLowerCase();
+    return [...projects]
+      .filter((p) => {
+        if (projectStageFilter === 'Active' && p.stage === 'Completed') return false;
+        if (projectStageFilter === 'Completed' && p.stage !== 'Completed') return false;
+        if (!q) return true;
+        return (
+          p.exhibitorCompany.toLowerCase().includes(q) ||
+          p.exhibitionName.toLowerCase().includes(q) ||
+          p.stage.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => Number(a.stage === 'Completed') - Number(b.stage === 'Completed'));
+  }, [projects, projectSearch, projectStageFilter]);
+
+  const filteredCommissions = useMemo(() => {
+    return commissions.filter((c) => {
+      if (commissionStatusFilter === 'Open') return c.paymentStatus !== 'Paid';
+      if (commissionStatusFilter === 'Paid') return c.paymentStatus === 'Paid';
+      return true;
+    });
+  }, [commissions, commissionStatusFilter]);
+
+  const parseBriefBudgetTarget = (range: string): number | null => {
+    const matches = range.replace(/,/g, '').match(/\d+/g);
+    if (!matches || matches.length === 0) return null;
+    const nums = matches.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n >= 100);
+    if (nums.length === 0) return null;
+    if (nums.length === 1) return nums[0];
+    return Math.round((nums[0] + nums[nums.length - 1]) / 2);
+  };
+
+  const applyQuotePreset = (amount: number, days: number, scope: string) => {
+    setQuoteAmount(String(amount));
+    setQuoteDays(String(days));
+    setQuoteScope(scope);
+    setConfirmRevisionSubmit(false);
+  };
 
   return (
     <div className="space-y-6">
@@ -501,17 +763,34 @@ export function PartnerDashboardPanel({
               <div className="font-display text-3xl font-semibold tabular-nums">
                 <CountUp>{formatNumber(activeBuilds)}</CountUp>
               </div>
-              {activePartner && <div className="text-sm text-muted-foreground">
-                {formatPlural(activePartner.completedProjects ?? projects.filter(p=>p.stage==='Completed').length,'completed build')}
-                {activePartner.rating != null && ' · '+activePartner.rating.toFixed(1)+' rating'}
-              </div>}
+              <div className="text-sm text-muted-foreground space-y-2">
+                {activePartner && (
+                  <div>
+                    {formatPlural(activePartner.completedProjects ?? projects.filter(p=>p.stage==='Completed').length,'completed build')}
+                    {activePartner.rating != null && ' · '+activePartner.rating.toFixed(1)+' rating'}
+                  </div>
+                )}
+                {unquotedBriefsCount > 0 && (
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60">
+                    <span className="text-foreground font-medium">
+                      {formatPlural(unquotedBriefsCount, 'open brief')} awaiting your quote
+                    </span>
+                    <Button size="sm" variant="secondary" onClick={() => {
+                      setBriefStatusFilter('Needs quote');
+                      onTabChange('enquiries');
+                    }}>
+                      Review
+                    </Button>
+                  </div>
+                )}
+              </div>
             </SurfaceCard>
           </div>
         </StaggerGroup>
       ) : activeTab === 'enquiries' ? (
         <div className="space-y-6">
           {selectedBrief && (
-            <SurfaceCard>
+            <SurfaceCard className="space-y-4">
               <CardHeader
                 title={`${existingQuotation ? 'Revise quotation' : 'Quote'} for ${selectedBrief.companyName}`}
                 subtitle={`${selectedBrief.exhibitionName} · ${selectedBrief.standDimensions} · Target ${selectedBrief.budgetRange}`}
@@ -521,76 +800,419 @@ export function PartnerDashboardPanel({
                   </Button>
                 }
               />
-              <ValidatedForm key={selectedBrief.id} data-reveal="" onSubmit={handleSubmitQuote} className="max-w-2xl space-y-4">
-                {standDraft.notice()}
-                <div className="grid grid-cols-1 gap-4">
-                  <FormField label="Contract amount (USD)" hint="Enter a whole USD amount from 100 to 5,000,000.">
-                    <AmountInput
-                      id="q-amt" disabled={savingQuotation}
-                      type="number"
-                      min={100} max={5000000}
-                      step={1}
-                      required
-                      value={quoteAmount}
-                      onChange={(e) => setQuoteAmount(e.target.value)}
-                      className="w-full min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
-                    />
-                  </FormField>
-                  <FormField label="Turnaround (days)" hint="Enter 1 to 365 days.">
-                    <Input
-                      id="q-days" disabled={savingQuotation}
-                      type="number"
-                      min={1}
-                      max={365}
-                      required
-                      value={quoteDays}
-                      onChange={(e) => setQuoteDays(e.target.value)}
-                      className="w-full min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
-                    />
-                  </FormField>
-                </div>
-                <FormField label="Deliverables & scope summary" hint="Describe what the quotation includes in up to 300 characters.">
-                  <Textarea
-                    id="q-scope" disabled={savingQuotation}
-                    rows={3}
-                    maxLength={300}
-                    required
-                    value={quoteScope}
-                    onChange={(e) => setQuoteScope(e.target.value)}
-                    className="w-full p-4 rounded-lg border border-border bg-background text-sm"
-                  />
-                </FormField>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-4 kapt-panel p-4 text-sm text-muted-foreground">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                {/* Side-by-side brief specification & current offer comparison */}
+                <div className="lg:col-span-5 kapt-panel p-4 space-y-4 text-sm">
                   <div>
-                    Estimated builder net (90%):{' '}
-                    <span className="font-mono font-semibold text-foreground tabular-nums">
-                      {formatMoney(Math.round((Number(quoteAmount) || 0) * 0.9))}
-                    </span>
+                    <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Exhibitor brief specs
+                    </div>
+                    <div className="mt-2 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground">Exhibitor</span>
+                        <span className="font-semibold text-foreground">{selectedBrief.companyName}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground">Exhibition</span>
+                        <span className="font-medium text-foreground text-right">{selectedBrief.exhibitionName}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground">Stand dimensions</span>
+                        <span className="font-mono text-foreground">{selectedBrief.standDimensions}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground">Target budget</span>
+                        <span className="font-mono font-semibold text-foreground">{selectedBrief.budgetRange}</span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    <Button variant="secondary" size="sm" onClick={closeQuotation} disabled={savingQuotation}>
-                      Cancel
-                    </Button>
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      size="sm"
-                      loading={savingQuotation}
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      {existingQuotation ? 'Save revision' : 'Submit quotation'}
-                    </Button>
+                  <div className="pt-2 border-t border-border">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Design &amp; AV requirements
+                    </div>
+                    <p className="mt-2 text-sm text-foreground leading-relaxed">
+                      {selectedBrief.designPreferences}
+                    </p>
                   </div>
+                  {existingQuotation && (
+                    <div className="pt-2 border-t border-border space-y-2">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Current submitted offer
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground">Previous quote</span>
+                        <span className="font-mono font-semibold text-foreground tabular-nums">
+                          {formatMoney(existingQuotation.amount)} · {formatPlural(existingQuotation.deliveryDays, 'day')}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground">Status</span>
+                        <SemanticStatus
+                          tone={existingQuotation.status === 'Accepted' ? 'success' : existingQuotation.status === 'Declined' ? 'neutral' : 'info'}
+                          label={existingQuotation.status}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </ValidatedForm>
+
+                <ValidatedForm key={selectedBrief.id} data-reveal="" onSubmit={handleSubmitQuote} className="lg:col-span-7 space-y-4">
+                  {standDraft.notice()}
+                  {(() => {
+                    const targetBudget = parseBriefBudgetTarget(selectedBrief.budgetRange);
+                    return (
+                      <div className="rounded-xl border border-border bg-secondary/40 p-3 space-y-2">
+                        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          Quick quote presets
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {targetBudget !== null && (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              disabled={savingQuotation}
+                              onClick={() =>
+                                applyQuotePreset(
+                                  targetBudget,
+                                  14,
+                                  `Turnkey ${selectedBrief.standDimensions} build aligned to brief specs (${selectedBrief.designPreferences.slice(0, 120)}), lighting, installation & teardown.`
+                                )
+                              }
+                            >
+                              Match target ({formatMoney(targetBudget)})
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={savingQuotation}
+                            onClick={() =>
+                              applyQuotePreset(
+                                4800,
+                                10,
+                                'Economy modular framing, tension fabric graphics, standard lighting rig, installation & teardown.'
+                              )
+                            }
+                          >
+                            Economy ($4,800 · 10d)
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={savingQuotation}
+                            onClick={() =>
+                              applyQuotePreset(
+                                8500,
+                                14,
+                                'Custom structural framing, backlit graphics, AV mount integration, lighting rig, installation & teardown.'
+                              )
+                            }
+                          >
+                            Standard ($8,500 · 14d)
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={savingQuotation}
+                            onClick={() =>
+                              applyQuotePreset(
+                                16500,
+                                21,
+                                'Turnkey double-deck / flagship pavilion, LED wall integration, hospitality lounge, full logistics & teardown.'
+                              )
+                            }
+                          >
+                            Turnkey ($16,500 · 21d)
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField label="Contract amount (USD)" hint="Enter a whole USD amount from 100 to 5,000,000.">
+                      <AmountInput
+                        id="q-amt" disabled={savingQuotation}
+                        type="number"
+                        min={100} max={5000000}
+                        step={1}
+                        required
+                        value={quoteAmount}
+                        onChange={(e) => {
+                          setQuoteAmount(e.target.value);
+                          setConfirmRevisionSubmit(false);
+                        }}
+                        className="w-full min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
+                      />
+                    </FormField>
+                    <FormField label="Turnaround (days)" hint="Enter 1 to 365 days.">
+                      <Input
+                        id="q-days" disabled={savingQuotation}
+                        type="number"
+                        min={1}
+                        max={365}
+                        required
+                        value={quoteDays}
+                        onChange={(e) => {
+                          setQuoteDays(e.target.value);
+                          setConfirmRevisionSubmit(false);
+                        }}
+                        className="w-full min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
+                      />
+                    </FormField>
+                  </div>
+                  <FormField label="Deliverables & scope summary" hint="Describe what the quotation includes in up to 300 characters.">
+                    <Textarea
+                      id="q-scope" disabled={savingQuotation}
+                      rows={3}
+                      maxLength={300}
+                      required
+                      value={quoteScope}
+                      onChange={(e) => {
+                        setQuoteScope(e.target.value);
+                        setConfirmRevisionSubmit(false);
+                      }}
+                      className="w-full p-4 rounded-lg border border-border bg-background text-sm"
+                    />
+                  </FormField>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 kapt-panel p-4 text-sm text-muted-foreground">
+                    <div className="space-y-2">
+                      <div>
+                        Estimated builder net (90%):{' '}
+                        <span className="font-mono font-semibold text-foreground tabular-nums">
+                          {formatMoney(Math.round((Number(quoteAmount) || 0) * 0.9))}
+                        </span>
+                      </div>
+                      <div className="text-xs text-subtle tabular-nums">
+                        KAPT commission (10%): {formatMoney(Math.round((Number(quoteAmount) || 0) * 0.1))}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <Button variant="secondary" size="sm" onClick={closeQuotation} disabled={savingQuotation}>
+                        Cancel
+                      </Button>
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        size="sm"
+                        loading={savingQuotation}
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        {existingQuotation ? 'Review revision' : 'Submit quotation'}
+                      </Button>
+                    </div>
+                  </div>
+                  {existingQuotation && confirmRevisionSubmit && (
+                    <div
+                      role="alert"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-warning bg-warning-soft p-4 text-sm"
+                    >
+                      <span className="font-medium text-foreground">
+                        Replace your previous quote of {formatMoney(existingQuotation.amount)} with{' '}
+                        {formatMoney(Number(quoteAmount) || 5000)} ({formatPlural(Number(quoteDays) || 14, 'day')})?
+                        The exhibitor will be notified.
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={savingQuotation}
+                          onClick={() => setConfirmRevisionSubmit(false)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="submit"
+                          variant="primary"
+                          size="sm"
+                          loading={savingQuotation}
+                        >
+                          Confirm revision
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </ValidatedForm>
+              </div>
             </SurfaceCard>
           )}
 
-          <SurfaceCard>
+          {showBriefComparison && comparedBriefs.length >= 2 && (
+            <SurfaceCard className="space-y-4">
+              <CardHeader
+                title={`Side-by-side brief comparison (${formatNumber(comparedBriefs.length)})`}
+                subtitle="Compare dimensions, budget targets, and requirements side by side before submitting a quote."
+                action={
+                  <div className="flex items-center gap-2">
+                    <Button variant="ghost" size="sm" onClick={() => setShowBriefComparison(false)}>
+                      Hide comparison
+                    </Button>
+                  </div>
+                }
+              />
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {comparedBriefs.map((b) => {
+                  const existingQuote = activePartner
+                    ? quotations.find((q) => q.briefId === b.id && q.partnerId === activePartner.id)
+                    : undefined;
+                  return (
+                    <div key={b.id} className="rounded-xl border border-border bg-background p-4 flex flex-col justify-between gap-4">
+                      <div className="space-y-2 text-sm">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="font-semibold text-foreground">{b.companyName}</div>
+                            <div className="text-xs text-muted-foreground">{b.exhibitionName}</div>
+                          </div>
+                          <SemanticStatus
+                            tone={existingQuote ? 'info' : 'warning'}
+                            label={existingQuote ? 'Quoted' : 'Open'}
+                          />
+                        </div>
+                        <div className="pt-2 border-t border-border space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-subtle">Dimensions</span>
+                            <span className="font-mono font-medium text-foreground">{b.standDimensions}</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-subtle">Target budget</span>
+                            <span className="font-mono font-semibold text-foreground">{b.budgetRange}</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-subtle">Your quote</span>
+                            <span className="font-mono text-foreground">
+                              {existingQuote ? formatMoney(existingQuote.amount) : 'Not quoted yet'}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="pt-2 border-t border-border">
+                          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            Requirements
+                          </div>
+                          <p className="mt-1 text-sm text-muted-foreground leading-relaxed">{b.designPreferences}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-border">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setCompareBriefIds((ids) => ids.filter((id) => id !== b.id))}
+                        >
+                          Remove
+                        </Button>
+                        <Button
+                          type="button"
+                          variant={existingQuote ? 'secondary' : 'primary'}
+                          size="sm"
+                          disabled={!activePartner || !isVerifiedPartner || savingQuotation}
+                          onClick={(event) => openQuotation(b, event.currentTarget)}
+                        >
+                          <Hammer className="w-3.5 h-3.5" />
+                          {existingQuote ? 'Revise quote' : 'Quote brief'}
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </SurfaceCard>
+          )}
+
+          <SurfaceCard className="space-y-4">
             <CardHeader
               title="Open & quoted stand construction briefs"
-              subtitle="Review exhibitor dimensions and budget targets to submit or revise a binding quotation."
+              subtitle="Review exhibitor dimensions and budget targets, compare up to 3 briefs side by side, and submit binding quotations."
             />
+            {briefs.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-4 pb-2 border-b border-border/60">
+                <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+                  <div className="relative min-w-0 flex-1 basis-48 max-w-sm">
+                    <Search className="w-3.5 h-3.5 text-subtle absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                    <Input
+                      value={briefSearch}
+                      onChange={(e) => setBriefSearch(e.target.value)}
+                      placeholder="Search exhibitor, show, or specs..."
+                      aria-label="Search stand briefs"
+                      className="h-9 pl-8 pr-8 w-full rounded-lg border border-border bg-background text-sm"
+                    />
+                    {briefSearch && (
+                      <button
+                        type="button"
+                        aria-label="Clear brief search"
+                        onClick={() => setBriefSearch('')}
+                        className="absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                  <SegmentedTabs
+                    value={briefStatusFilter}
+                    onChange={setBriefStatusFilter}
+                    ariaLabel="Filter stand briefs"
+                    options={[
+                      { value: 'All', label: `All (${formatNumber(briefs.length)})` },
+                      { value: 'Needs quote', label: `Needs quote (${formatNumber(unquotedBriefsCount)})` },
+                      { value: 'Quoted', label: 'Quoted' },
+                    ]}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {unquotedBriefsCount >= 2 && compareBriefIds.length === 0 && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        const unquotedIds = briefs
+                          .filter((b) => !activePartner || !quotations.some((q) => q.briefId === b.id && q.partnerId === activePartner.id))
+                          .slice(0, 3)
+                          .map((b) => b.id);
+                        if (unquotedIds.length >= 2) {
+                          setCompareBriefIds(unquotedIds);
+                          setShowBriefComparison(true);
+                        }
+                      }}
+                    >
+                      <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      Compare unquoted (up to 3)
+                    </Button>
+                  )}
+                  {compareBriefIds.length > 0 && (
+                    <>
+                      <Button
+                        type="button"
+                        variant={showBriefComparison ? 'primary' : 'secondary'}
+                        size="sm"
+                        disabled={compareBriefIds.length < 2}
+                        onClick={() => setShowBriefComparison((v) => !v)}
+                      >
+                        <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        {showBriefComparison
+                          ? 'Hide comparison'
+                          : `Compare side by side (${formatNumber(compareBriefIds.length)}/3)`}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setCompareBriefIds([]);
+                          setShowBriefComparison(false);
+                        }}
+                      >
+                        Clear
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
             {briefs.length === 0 ? (
               <EmptyState
                 icon={<Hammer className="w-6 h-6" aria-hidden="true" />}
@@ -602,13 +1224,32 @@ export function PartnerDashboardPanel({
                   </Button>
                 }
               />
+            ) : filteredBriefs.length === 0 ? (
+              <EmptyState
+                icon={<Search className="w-6 h-6" aria-hidden="true" />}
+                title="No matching stand briefs"
+                description="Reset your brief search or filter to see all available stand construction requests."
+                action={
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setBriefSearch('');
+                      setBriefStatusFilter('All');
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                }
+              />
             ) : (
               <div className="divide-y divide-border/60 text-sm">
-                {briefs.map((b) => {
+                {filteredBriefs.map((b) => {
                   const existingQuote = activePartner
                     ? quotations.find((q) => q.briefId === b.id && q.partnerId === activePartner.id)
                     : undefined;
                   const isSelected = selectedBrief?.id === b.id;
+                  const isCompared = compareBriefIds.includes(b.id);
                   return (
                     <MovingRow as="div" key={b.id}>
                       <div
@@ -616,22 +1257,41 @@ export function PartnerDashboardPanel({
                           isSelected ? 'bg-secondary border border-border -mx-4 px-4 rounded-xl' : 'border border-transparent'
                         }`}
                       >
-                        <div className="space-y-2 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-foreground">
-                              {b.companyName} · {b.exhibitionName}
-                            </span>
-                            {existingQuote && (
-                              <SemanticStatus
-                                tone={existingQuote.status === 'Accepted' ? 'success' : existingQuote.status === 'Declined' ? 'neutral' : 'info'}
-                                label={`Quoted ${formatMoney(existingQuote.amount)}`}
-                              />
-                            )}
+                        <div className="flex items-start gap-4 min-w-0">
+                          <label className="pt-1 flex items-center cursor-pointer" title="Select to compare side by side (up to 3)">
+                            <Checkbox
+                              checked={isCompared}
+                              disabled={!isCompared && compareBriefIds.length >= 3}
+                              aria-label={`Select ${b.companyName} brief for comparison`}
+                              onCheckedChange={(checked) => {
+                                setCompareBriefIds((prev) => {
+                                  const next = checked
+                                    ? [...prev.filter((id) => id !== b.id), b.id].slice(0, 3)
+                                    : prev.filter((id) => id !== b.id);
+                                  if (next.length >= 2 && checked) setShowBriefComparison(true);
+                                  if (next.length < 2) setShowBriefComparison(false);
+                                  return next;
+                                });
+                              }}
+                            />
+                          </label>
+                          <div className="space-y-2 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-foreground">
+                                {b.companyName} · {b.exhibitionName}
+                              </span>
+                              {existingQuote && (
+                                <SemanticStatus
+                                  tone={existingQuote.status === 'Accepted' ? 'success' : existingQuote.status === 'Declined' ? 'neutral' : 'info'}
+                                  label={`Quoted ${formatMoney(existingQuote.amount)}`}
+                                />
+                              )}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              {b.standDimensions} · Target {b.budgetRange}
+                            </div>
+                            <div className="text-sm text-subtle">{b.designPreferences}</div>
                           </div>
-                          <div className="text-sm text-muted-foreground">
-                            {b.standDimensions} · Target {b.budgetRange}
-                          </div>
-                          <div className="text-sm text-subtle">{b.designPreferences}</div>
                         </div>
                         <Button
                           variant={existingQuote ? 'secondary' : 'primary'}
@@ -654,106 +1314,451 @@ export function PartnerDashboardPanel({
           </SurfaceCard>
         </div>
       ) : activeTab === 'quotations' ? (
-        <SurfaceCard>
-          {quotations.length === 0 ? (
-            <EmptyState
-              icon={<Send className="w-6 h-6" aria-hidden="true" />}
-              title="No quotations yet"
-              description="Open a stand brief to prepare and submit your first offer."
-              action={
-                <Button size="sm" variant="secondary" onClick={() => onTabChange('enquiries')}>
-                  View stand briefs
-                </Button>
-              }
-            />
-          ) : (
-            <RecordList preset={{label:"Accepted quotes",status:"Accepted"}} label="quotations" rows={quotations} name={r => {
-              const brief = briefs.find((b) => b.id === r.briefId);
-              return [brief?.companyName, brief?.exhibitionName, r.partnerName, r.scopeSummary].filter(Boolean).join(' ');
-            }} status={r=>r.status}>
-              {visible=><div className="kapt-table max-h-[70dvh] overflow-auto" tabIndex={0} role="region" aria-label="Table results">
-              <table role="table" className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr role="row" className="border-b border-border text-sm font-medium text-muted-foreground">
-                    <th role="columnheader" scope="col" className="py-2 pr-4">Exhibitor & Scope</th>
-                    <th role="columnheader" scope="col" className="py-2 px-4">Turnaround</th>
-                    <th role="columnheader" scope="col" className="py-2 px-4 text-right">Amount</th>
-                    <th role="columnheader" scope="col" className="py-2 px-4 text-right">Status</th>
-                    <th role="columnheader" scope="col" className="py-2 pl-4 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-secondary">
-                  {visible.map((q) => {
-                    const matchedBrief = briefs.find((b) => b.id === q.briefId);
-                    const canRevise = Boolean(matchedBrief && activePartner && isVerifiedPartner && (q.status === 'Submitted' || q.status === 'Revised'));
-                    return (
-                      <MovingRow as="tr" key={q.id}>
-                        <tr role="row" className="h-[52px]">
-                          <td role="cell" data-field="Exhibitor & Scope" className="py-4 pr-4">
-                            <div className="font-medium text-foreground">
-                              {matchedBrief ? `${matchedBrief.companyName} · ${matchedBrief.exhibitionName}` : q.partnerName}
-                            </div>
-                            <div className="text-sm text-muted-foreground">{q.scopeSummary}</div>
-                          </td>
-                          <td role="cell" data-field="Turnaround" className="py-4 px-4 font-mono text-sm tabular-nums text-muted-foreground">
-                            {formatPlural(q.deliveryDays, 'day')}
-                          </td>
-                          <td role="cell" data-field="Amount" className="py-4 px-4 text-right font-mono font-semibold text-foreground tabular-nums">
-                            {formatMoney(q.amount)}
-                          </td>
-                          <td role="cell" data-field="Status" className="py-4 px-4 text-right">
-                            <SemanticStatus
-                              tone={
-                                q.status === 'Accepted'
-                                  ? 'success'
-                                  : q.status === 'Declined'
-                                  ? 'danger'
-                                  : 'warning'
-                              }
-                              label={q.status}
-                            />
-                          </td>
-                          <td role="cell" data-field="Action" className="py-4 pl-4 text-right">
-                            {canRevise && matchedBrief && (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                disabled={savingQuotation}
-                                onClick={(event) => openQuotation(matchedBrief, event.currentTarget)}
-                              >
-                                Revise
-                              </Button>
-                            )}
-                          </td>
-                        </tr>
-                      </MovingRow>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>}
-            </RecordList>
-          )}
-        </SurfaceCard>
-      ) : activeTab === 'projects' ? (
-        <SurfaceCard>
-          {projects.length > 0 && (
-            <div className="mb-4 space-y-2">
-              <AvatarPresenceGroup
-                size="sm"
-                max={6}
-                ringClassName="ring-card"
-                className="items-start"
-                summaryLabel={`${formatNumber(activeBuilds)} active · ${formatNumber(projects.length - activeBuilds)} completed`}
-                people={projects.slice(0, 12).map((p) => ({
-                  name: p.exhibitorCompany,
-                  role: p.exhibitionName,
-                  status: p.stage === 'Completed' ? 'online' : 'away',
-                  statusLabel: p.stage,
-                }))}
+        <div className="space-y-6">
+          {showQuoteComparison && comparedQuotes.length >= 2 && (
+            <SurfaceCard className="space-y-4">
+              <CardHeader
+                title={`Side-by-side quotation comparison (${formatNumber(comparedQuotes.length)})`}
+                subtitle="Compare bid amounts, turnaround timelines, net builder payouts, and scope deliverables across your quotes."
+                action={
+                  <Button variant="ghost" size="sm" onClick={() => setShowQuoteComparison(false)}>
+                    Close comparison
+                  </Button>
+                }
               />
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {comparedQuotes.map((q) => {
+                  const matchedBrief = briefs.find((b) => b.id === q.briefId);
+                  const isLowest = minComparedAmount !== null && q.amount === minComparedAmount;
+                  const isFastest = minComparedDays !== null && q.deliveryDays === minComparedDays;
+                  const builderNet = Math.round(q.amount * 0.9);
+                  const commission = q.amount - builderNet;
+                  const canRevise = Boolean(matchedBrief && activePartner && isVerifiedPartner && (q.status === 'Submitted' || q.status === 'Revised'));
+                  return (
+                    <div key={q.id} className="rounded-xl border border-border bg-background p-4 flex flex-col justify-between gap-4">
+                      <div className="space-y-2 text-sm">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="font-semibold text-foreground">
+                              {matchedBrief ? matchedBrief.companyName : q.partnerName}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {matchedBrief ? `${matchedBrief.exhibitionName} · ${matchedBrief.standDimensions}` : 'Stand quotation'}
+                            </div>
+                          </div>
+                          <SemanticStatus
+                            tone={q.status === 'Accepted' ? 'success' : q.status === 'Declined' ? 'danger' : 'warning'}
+                            label={q.status}
+                          />
+                        </div>
+                        <div className="pt-2 border-t border-border space-y-2 tabular-nums">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-subtle">Contract quote</span>
+                            <span className="font-mono font-semibold text-foreground">
+                              {formatMoney(q.amount)}{isLowest ? ' · Lowest' : ''}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-subtle">Builder net (90%)</span>
+                            <span className="font-mono text-foreground">{formatMoney(builderNet)}</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-subtle">KAPT fee (10%)</span>
+                            <span className="font-mono text-muted-foreground">{formatMoney(commission)}</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-subtle">Turnaround</span>
+                            <span className="font-mono text-foreground">
+                              {formatPlural(q.deliveryDays, 'day')}{isFastest ? ' · Fastest' : ''}
+                            </span>
+                          </div>
+                          {matchedBrief && (
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-subtle">Brief target</span>
+                              <span className="font-mono text-muted-foreground">{matchedBrief.budgetRange}</span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="pt-2 border-t border-border">
+                          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            Deliverables scope
+                          </div>
+                          <p className="mt-1 text-sm text-muted-foreground leading-relaxed">{q.scopeSummary}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-border">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setSelectedQuoteIds((ids) => ids.filter((id) => id !== q.id))}
+                        >
+                          Remove
+                        </Button>
+                        {canRevise && matchedBrief && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={(event) => openQuotation(matchedBrief, event.currentTarget)}
+                          >
+                            Revise quote
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </SurfaceCard>
+          )}
+
+          <SurfaceCard className="space-y-4">
+            {quotations.length === 0 ? (
+              <EmptyState
+                icon={<Send className="w-6 h-6" aria-hidden="true" />}
+                title="No quotations yet"
+                description="Open a stand brief to prepare and submit your first offer."
+                action={
+                  <Button size="sm" variant="secondary" onClick={() => onTabChange('enquiries')}>
+                    View stand briefs
+                  </Button>
+                }
+              />
+            ) : (
+              <>
+                {selectedQuoteIds.length > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 p-4 rounded-xl bg-secondary border border-border text-sm">
+                    <span className="font-medium text-foreground tabular-nums">
+                      {formatPlural(selectedQuoteIds.length, 'quotation')} selected
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant={showQuoteComparison ? 'primary' : 'secondary'}
+                        size="sm"
+                        disabled={selectedQuoteIds.length < 2}
+                        onClick={() => setShowQuoteComparison((v) => !v)}
+                      >
+                        <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        {selectedQuoteIds.length < 2
+                          ? 'Select 2+ to compare'
+                          : showQuoteComparison
+                          ? 'Hide comparison'
+                          : `Compare (${formatNumber(Math.min(selectedQuoteIds.length, 3))})`}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          const rows = quotations
+                            .filter((q) => selectedQuoteIds.includes(q.id))
+                            .map((q) => {
+                              const brief = briefs.find((b) => b.id === q.briefId);
+                              return [
+                                brief?.companyName ?? q.partnerName,
+                                brief?.exhibitionName ?? '',
+                                q.amount,
+                                Math.round(q.amount * 0.9),
+                                q.deliveryDays,
+                                q.status,
+                                q.scopeSummary,
+                              ];
+                            });
+                          exportPartnerRowsCsv(
+                            'kapt-selected-quotations.csv',
+                            ['Exhibitor', 'Exhibition', 'Amount USD', 'Builder Net USD', 'Delivery Days', 'Status', 'Scope'],
+                            rows
+                          );
+                          notify.success('Selected quotations exported', formatPlural(rows.length, 'row'));
+                        }}
+                      >
+                        <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                        Export CSV
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedQuoteIds([]);
+                          setShowQuoteComparison(false);
+                        }}
+                      >
+                        Clear
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                <RecordList preset={{label:"Accepted quotes",status:"Accepted"}} label="quotations" rows={quotations} name={r => {
+                  const brief = briefs.find((b) => b.id === r.briefId);
+                  return [brief?.companyName, brief?.exhibitionName, r.partnerName, r.scopeSummary].filter(Boolean).join(' ');
+                }} status={r=>r.status}>
+                  {visible=><div className="kapt-table max-h-[70dvh] overflow-auto" tabIndex={0} role="region" aria-label="Table results">
+                  <table role="table" className="w-full text-left border-collapse text-sm">
+                    <thead>
+                      <tr role="row" className="border-b border-border text-sm font-medium text-muted-foreground">
+                        <th role="columnheader" scope="col" className="py-2 pr-2 w-8">
+                          <Checkbox
+                            aria-label="Select all visible quotations"
+                            checked={visible.length > 0 && visible.every((q) => selectedQuoteIds.includes(q.id))}
+                            onCheckedChange={(checked) => {
+                              if (checked) {
+                                setSelectedQuoteIds(visible.map((q) => q.id));
+                              } else {
+                                setSelectedQuoteIds([]);
+                                setShowQuoteComparison(false);
+                              }
+                            }}
+                          />
+                        </th>
+                        <th role="columnheader" scope="col" className="py-2 pr-4">Exhibitor &amp; Scope</th>
+                        <th role="columnheader" scope="col" className="py-2 px-4">Turnaround</th>
+                        <th role="columnheader" scope="col" className="py-2 px-4 text-right">Amount</th>
+                        <th role="columnheader" scope="col" className="py-2 px-4 text-right">Status</th>
+                        <th role="columnheader" scope="col" className="py-2 pl-4 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-secondary">
+                      {visible.map((q) => {
+                        const matchedBrief = briefs.find((b) => b.id === q.briefId);
+                        const canRevise = Boolean(matchedBrief && activePartner && isVerifiedPartner && (q.status === 'Submitted' || q.status === 'Revised'));
+                        const checked = selectedQuoteIds.includes(q.id);
+                        return (
+                          <MovingRow as="tr" key={q.id}>
+                            <tr role="row" className="h-[52px]">
+                              <td role="cell" data-field="Select" className="py-4 pr-2">
+                                <Checkbox
+                                  aria-label={`Select quotation for ${matchedBrief?.companyName ?? q.partnerName}`}
+                                  checked={checked}
+                                  onCheckedChange={(isChecked) => {
+                                    setSelectedQuoteIds((prev) => {
+                                      const next = isChecked
+                                        ? [...prev.filter((id) => id !== q.id), q.id]
+                                        : prev.filter((id) => id !== q.id);
+                                      if (next.length < 2) setShowQuoteComparison(false);
+                                      return next;
+                                    });
+                                  }}
+                                />
+                              </td>
+                              <td role="cell" data-field="Exhibitor & Scope" className="py-4 pr-4">
+                                <div className="font-medium text-foreground">
+                                  {matchedBrief ? `${matchedBrief.companyName} · ${matchedBrief.exhibitionName}` : q.partnerName}
+                                </div>
+                                <div className="text-sm text-muted-foreground">{q.scopeSummary}</div>
+                              </td>
+                              <td role="cell" data-field="Turnaround" className="py-4 px-4 font-mono text-sm tabular-nums text-muted-foreground">
+                                {formatPlural(q.deliveryDays, 'day')}
+                              </td>
+                              <td role="cell" data-field="Amount" className="py-4 px-4 text-right font-mono font-semibold text-foreground tabular-nums">
+                                {formatMoney(q.amount)}
+                              </td>
+                              <td role="cell" data-field="Status" className="py-4 px-4 text-right">
+                                <SemanticStatus
+                                  tone={
+                                    q.status === 'Accepted'
+                                      ? 'success'
+                                      : q.status === 'Declined'
+                                      ? 'danger'
+                                      : 'warning'
+                                  }
+                                  label={q.status}
+                                />
+                              </td>
+                              <td role="cell" data-field="Action" className="py-4 pl-4 text-right">
+                                {canRevise && matchedBrief && (
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    disabled={savingQuotation}
+                                    onClick={(event) => openQuotation(matchedBrief, event.currentTarget)}
+                                  >
+                                    Revise
+                                  </Button>
+                                )}
+                              </td>
+                            </tr>
+                          </MovingRow>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>}
+                </RecordList>
+              </>
+            )}
+          </SurfaceCard>
+        </div>
+      ) : activeTab === 'projects' ? (
+        <SurfaceCard className="space-y-4">
+          {projects.length > 0 && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <AvatarPresenceGroup
+                  size="sm"
+                  max={6}
+                  ringClassName="ring-card"
+                  className="items-start"
+                  summaryLabel={`${formatNumber(activeBuilds)} active · ${formatNumber(projects.length - activeBuilds)} completed`}
+                  people={projects.slice(0, 12).map((p) => ({
+                    name: p.exhibitorCompany,
+                    role: p.exhibitionName,
+                    status: p.stage === 'Completed' ? 'online' : 'away',
+                    statusLabel: p.stage,
+                  }))}
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative min-w-0 basis-44">
+                    <Search className="w-3.5 h-3.5 text-subtle absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                    <Input
+                      value={projectSearch}
+                      onChange={(e) => setProjectSearch(e.target.value)}
+                      placeholder="Search builds..."
+                      aria-label="Search stand projects"
+                      className="h-9 pl-8 pr-8 w-full rounded-lg border border-border bg-background text-sm"
+                    />
+                    {projectSearch && (
+                      <button
+                        type="button"
+                        aria-label="Clear project search"
+                        onClick={() => setProjectSearch('')}
+                        className="absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                  <SegmentedTabs
+                    value={projectStageFilter}
+                    onChange={setProjectStageFilter}
+                    ariaLabel="Filter project status"
+                    options={[
+                      { value: 'All', label: 'All' },
+                      { value: 'Active', label: `Active (${formatNumber(activeBuilds)})` },
+                      { value: 'Completed', label: 'Completed' },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              {filteredProjects.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 p-4 rounded-xl bg-secondary/50 border border-border text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Checkbox
+                      aria-label="Select all visible projects"
+                      checked={
+                        filteredProjects.length > 0 &&
+                        filteredProjects.every((p) => selectedProjectIds.includes(p.id))
+                      }
+                      onCheckedChange={(checked) => {
+                        setSelectedProjectIds(checked ? filteredProjects.map((p) => p.id) : []);
+                        setConfirmBulkProjects(false);
+                      }}
+                    />
+                    <span className="font-medium text-foreground tabular-nums">
+                      {selectedProjectIds.length > 0
+                        ? `${formatPlural(selectedProjectIds.length, 'project')} selected`
+                        : 'Select builds for bulk stage update'}
+                    </span>
+                    {activeBuilds > 0 && selectedProjectIds.length === 0 && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedProjectIds(
+                            projects.filter((p) => p.stage !== 'Completed').map((p) => p.id)
+                          );
+                          setConfirmBulkProjects(false);
+                        }}
+                      >
+                        Select all active ({formatNumber(activeBuilds)})
+                      </Button>
+                    )}
+                  </div>
+                  {selectedProjectIds.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        aria-label="Target bulk project stage"
+                        value={bulkTargetStage}
+                        disabled={bulkUpdatingProjects}
+                        onChange={(e) => {
+                          setBulkTargetStage(e.target.value as ProjectStage);
+                          setConfirmBulkProjects(false);
+                        }}
+                        className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground cursor-pointer"
+                      >
+                        {PROJECT_STAGES.map((st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        ))}
+                      </select>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        disabled={bulkUpdatingProjects}
+                        onClick={() => setConfirmBulkProjects(true)}
+                      >
+                        <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+                        Apply stage
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={bulkUpdatingProjects}
+                        onClick={() => {
+                          setSelectedProjectIds([]);
+                          setConfirmBulkProjects(false);
+                        }}
+                      >
+                        Clear
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {confirmBulkProjects && selectedProjectIds.length > 0 && (
+                <div
+                  role="alert"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-warning bg-warning-soft p-4 text-sm"
+                >
+                  <span className="font-medium text-foreground">
+                    Move {formatPlural(selectedProjectIds.length, 'selected project')} to{' '}
+                    <span className="font-semibold">{bulkTargetStage}</span>? Affected exhibitors will be notified and audit logs recorded.
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={bulkUpdatingProjects}
+                      onClick={() => setConfirmBulkProjects(false)}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      loading={bulkUpdatingProjects}
+                      onClick={() => void handleBulkStageApply()}
+                    >
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      Confirm bulk update
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
+
           {projects.length === 0 ? (
             <EmptyState
               icon={<Hammer className="w-6 h-6" aria-hidden="true" />}
@@ -765,74 +1770,354 @@ export function PartnerDashboardPanel({
                 </Button>
               }
             />
+          ) : filteredProjects.length === 0 ? (
+            <EmptyState
+              icon={<Search className="w-6 h-6" aria-hidden="true" />}
+              title="No matching stand projects"
+              description="Clear your search or stage filter to view all awarded stand builds."
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setProjectSearch('');
+                    setProjectStageFilter('All');
+                  }}
+                >
+                  Clear filters
+                </Button>
+              }
+            />
           ) : (
             <div className="divide-y divide-secondary text-sm">
-              {[...projects].sort((a, b) => Number(a.stage === 'Completed') - Number(b.stage === 'Completed')).map((p) => (
-                <MovingRow as="div" key={p.id}>
-                  <div
-                    className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
-                  >
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-foreground">
-                          {p.exhibitorCompany} · {p.exhibitionName}
-                        </span>
-                        <SemanticStatus
-                          tone={p.stage === 'Completed' ? 'success' : 'info'}
-                          label={p.stage}
-                        />
-                      </div>
-                      <div className="text-sm text-muted-foreground mt-1 tabular-nums">
-                        Contract {formatMoney(p.contractValue)} · Net proceeds{' '}
-                        {formatMoney(p.builderNetProceeds)} · KAPT commission{' '}
-                        {formatMoney(p.commissionAmount)}
-                      </div>
-                    </div>
+              {filteredProjects.map((p) => {
+                const stageIndex = PROJECT_STAGES.indexOf(p.stage);
+                const nextStage =
+                  stageIndex >= 0 && stageIndex < PROJECT_STAGES.length - 1
+                    ? PROJECT_STAGES[stageIndex + 1]
+                    : null;
+                const isSelected = selectedProjectIds.includes(p.id);
+                const isPendingConfirm = pendingStageConfirm?.projectId === p.id;
+                const isInspected = inspectedProjectId === p.id;
+                const sourceQuote = quotations.find((q) => q.id === p.quotationId);
+                const sourceBrief = briefs.find((b) => b.id === p.briefId);
+                return (
+                  <MovingRow as="div" key={p.id}>
+                    <div className="py-4 space-y-4">
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div className="flex items-start gap-4 min-w-0">
+                          <label className="pt-1 flex items-center cursor-pointer">
+                            <Checkbox
+                              checked={isSelected}
+                              disabled={busyId === p.id || bulkUpdatingProjects}
+                              aria-label={`Select ${p.exhibitorCompany} project`}
+                              onCheckedChange={(checked) => {
+                                setSelectedProjectIds((prev) =>
+                                  checked
+                                    ? [...prev.filter((id) => id !== p.id), p.id]
+                                    : prev.filter((id) => id !== p.id)
+                                );
+                                setConfirmBulkProjects(false);
+                              }}
+                            />
+                          </label>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-foreground">
+                                {p.exhibitorCompany} · {p.exhibitionName}
+                              </span>
+                              <SemanticStatus
+                                tone={p.stage === 'Completed' ? 'success' : 'info'}
+                                label={p.stage}
+                              />
+                            </div>
+                            <div className="text-sm text-muted-foreground mt-1 tabular-nums">
+                              Contract {formatMoney(p.contractValue)} · Net proceeds{' '}
+                              {formatMoney(p.builderNetProceeds)} · KAPT commission{' '}
+                              {formatMoney(p.commissionAmount)}
+                            </div>
+                          </div>
+                        </div>
 
-                    <select
-                      aria-label={`Project stage for ${p.exhibitorCompany}`}
-                      disabled={busyId === p.id}
-                      value={p.stage}
-                      onChange={async (e) => {
-                        setBusyId(p.id);
-                        try {
-                          const stage = e.target.value as ProjectStage;
-                          await updateProjectStage({
-                            project: p,
-                            stage,
-                            actorUid: user.uid,
-                            actorName: user.displayName || p.partnerName,
-                          });
-                          setProjects(current => current.map(project => project.id === p.id ? { ...project, stage } : project));
-                          notify.success('Project stage updated');
-                        } catch (err) {
-                          notify.error(getErrorMessage(err));
-                          await loadData();
-                        } finally {
-                          setBusyId(null);
-                        }
-                      }}
-                      className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
-                    >
-                      {PROJECT_STAGES.map((st) => (
-                        <option key={st} value={st}>
-                          {st}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </MovingRow>
-              ))}
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            aria-expanded={isInspected}
+                            onClick={() => setInspectedProjectId((prev) => (prev === p.id ? null : p.id))}
+                          >
+                            <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            {isInspected ? 'Hide details' : 'Details'}
+                          </Button>
+                          {nextStage && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={nextStage === 'Completed' ? 'secondary' : 'primary'}
+                              disabled={busyId === p.id || bulkUpdatingProjects}
+                              onClick={() => {
+                                if (nextStage === 'Completed') {
+                                  setPendingStageConfirm({ projectId: p.id, stage: nextStage });
+                                } else {
+                                  void applySingleProjectStage(p, nextStage);
+                                }
+                              }}
+                            >
+                              {nextStage === 'Completed' ? (
+                                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              ) : (
+                                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                              )}
+                              {nextStage === 'Completed' ? 'Mark completed' : `Advance to ${nextStage}`}
+                            </Button>
+                          )}
+                          <select
+                            aria-label={`Project stage for ${p.exhibitorCompany}`}
+                            disabled={busyId === p.id || bulkUpdatingProjects}
+                            value={p.stage}
+                            onChange={(e) => {
+                              const nextStageValue = e.target.value as ProjectStage;
+                              if (nextStageValue === 'Completed' && p.stage !== 'Completed') {
+                                setPendingStageConfirm({ projectId: p.id, stage: nextStageValue });
+                              } else {
+                                void applySingleProjectStage(p, nextStageValue);
+                              }
+                            }}
+                            className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+                          >
+                            {PROJECT_STAGES.map((st) => (
+                              <option key={st} value={st}>
+                                {st}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      {/* 5-stage visual delivery milestone bar */}
+                      <div className="grid grid-cols-5 gap-2 pl-8" aria-label={`Delivery progress: step ${stageIndex + 1} of ${PROJECT_STAGES.length}`}>
+                        {PROJECT_STAGES.map((step, idx) => {
+                          const reached = idx <= stageIndex;
+                          const current = idx === stageIndex;
+                          return (
+                            <div key={step} className="space-y-2 min-w-0">
+                              <div
+                                className={`h-1.5 rounded-full transition-colors duration-150 ${
+                                  p.stage === 'Completed'
+                                    ? 'bg-success'
+                                    : reached
+                                    ? 'bg-primary'
+                                    : 'bg-border'
+                                }`}
+                              />
+                              <div
+                                className={`text-xs truncate ${
+                                  current ? 'font-semibold text-foreground' : 'text-subtle'
+                                }`}
+                              >
+                                {step}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {isInspected && (
+                        <div className="ml-8 grid grid-cols-1 lg:grid-cols-2 gap-4 rounded-xl border border-border bg-background p-4 text-sm">
+                          <div className="space-y-2">
+                            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              Contract &amp; deliverables breakdown
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <span className="text-subtle">Exhibitor</span>
+                              <span className="font-semibold text-foreground">{p.exhibitorCompany}</span>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <span className="text-subtle">Contract value</span>
+                              <span className="font-mono tabular-nums text-foreground">{formatMoney(p.contractValue)}</span>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <span className="text-subtle">Builder net proceeds (90%)</span>
+                              <span className="font-mono font-semibold tabular-nums text-success">{formatMoney(p.builderNetProceeds)}</span>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <span className="text-subtle">KAPT fee (10%)</span>
+                              <span className="font-mono tabular-nums text-muted-foreground">{formatMoney(p.commissionAmount)}</span>
+                            </div>
+                            {sourceBrief && (
+                              <div className="flex justify-between gap-2">
+                                <span className="text-subtle">Stand dimensions</span>
+                                <span className="font-mono text-foreground">{sourceBrief.standDimensions}</span>
+                              </div>
+                            )}
+                            {sourceQuote && (
+                              <div className="pt-2 border-t border-border">
+                                <div className="text-xs text-subtle">
+                                  Awarded scope ({formatPlural(sourceQuote.deliveryDays, 'day')} turnaround)
+                                </div>
+                                <div className="text-foreground mt-1">{sourceQuote.scopeSummary}</div>
+                              </div>
+                            )}
+                          </div>
+                          <div className="space-y-2">
+                            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              Quick stage triage
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              {PROJECT_STAGES.map((st) => (
+                                <Button
+                                  key={st}
+                                  type="button"
+                                  size="sm"
+                                  variant={p.stage === st ? 'primary' : 'secondary'}
+                                  disabled={p.stage === st || busyId === p.id || bulkUpdatingProjects}
+                                  onClick={() => {
+                                    if (st === 'Completed') {
+                                      setPendingStageConfirm({ projectId: p.id, stage: st });
+                                    } else {
+                                      void applySingleProjectStage(p, st);
+                                    }
+                                  }}
+                                >
+                                  {st}
+                                </Button>
+                              ))}
+                            </div>
+                            <p className="text-xs text-muted-foreground pt-2 border-t border-border">
+                              Every stage change writes an audit log entry and sends an instant notification to {p.exhibitorCompany}.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {isPendingConfirm && pendingStageConfirm && (
+                        <div
+                          role="alert"
+                          className="ml-8 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-warning bg-warning-soft p-4 text-sm"
+                        >
+                          <span className="font-medium text-foreground">
+                            Mark <span className="font-semibold">{p.exhibitorCompany}</span> ({p.exhibitionName}) as{' '}
+                            <span className="font-semibold">{pendingStageConfirm.stage}</span>? The exhibitor will be notified and an audit log recorded.
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              disabled={busyId === p.id}
+                              onClick={() => setPendingStageConfirm(null)}
+                            >
+                              Keep {p.stage}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="primary"
+                              size="sm"
+                              loading={busyId === p.id}
+                              onClick={() => void applySingleProjectStage(p, pendingStageConfirm.stage)}
+                            >
+                              Confirm completed
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </MovingRow>
+                );
+              })}
             </div>
           )}
         </SurfaceCard>
       ) : activeTab === 'commissions' ? (
-        <SurfaceCard>
+        <SurfaceCard className="space-y-4">
           {commissions.length > 0 && (
-            <p className="text-sm text-muted-foreground mb-4 tabular-nums">
-              {formatMoney(totalCommissionDue)} total KAPT commission · {formatNumber(openCommissions)} awaiting settlement
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <p className="text-sm text-muted-foreground tabular-nums">
+                {formatMoney(totalCommissionDue)} total KAPT commission · {formatNumber(openCommissions)} awaiting settlement
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <SegmentedTabs
+                  value={commissionStatusFilter}
+                  onChange={(val) => {
+                    setCommissionStatusFilter(val);
+                    setSelectedCommissionIds([]);
+                  }}
+                  ariaLabel="Filter commission statements"
+                  options={[
+                    { value: 'All', label: `All (${formatNumber(commissions.length)})` },
+                    { value: 'Open', label: `Unpaid (${formatNumber(openCommissions)})` },
+                    { value: 'Paid', label: 'Paid' },
+                  ]}
+                />
+                {openCommissions > 0 && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setCommissionStatusFilter('Open');
+                      setSelectedCommissionIds(
+                        commissions.filter((c) => c.paymentStatus !== 'Paid').map((c) => c.id)
+                      );
+                    }}
+                  >
+                    Select unpaid ({formatNumber(openCommissions)})
+                  </Button>
+                )}
+              </div>
+            </div>
           )}
+
+          {selectedCommissionIds.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 p-4 rounded-xl bg-secondary border border-border text-sm">
+              <span className="font-medium text-foreground tabular-nums">
+                {formatPlural(selectedCommissionIds.length, 'statement')} selected ·{' '}
+                {formatMoney(
+                  commissions
+                    .filter((c) => selectedCommissionIds.includes(c.id))
+                    .reduce((s, c) => s + c.commissionAmount, 0)
+                )}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    const rows = commissions
+                      .filter((c) => selectedCommissionIds.includes(c.id))
+                      .map((c) => [
+                        c.invoiceNumber,
+                        c.exhibitionName,
+                        c.contractValue,
+                        c.commissionRatePercent,
+                        c.commissionAmount,
+                        c.paymentStatus,
+                      ]);
+                    exportPartnerRowsCsv(
+                      'kapt-selected-commissions.csv',
+                      ['Invoice', 'Exhibition', 'Contract Value USD', 'Rate %', 'Commission USD', 'Status'],
+                      rows
+                    );
+                    notify.success('Selected commissions exported', formatPlural(rows.length, 'statement'));
+                  }}
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  Export selected CSV
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelectedCommissionIds([])}
+                >
+                  Clear
+                </Button>
+              </div>
+            </div>
+          )}
+
           {commissions.length === 0 ? (
             <EmptyState
               icon={<Receipt className="w-6 h-6" aria-hidden="true" />}
@@ -844,12 +2129,32 @@ export function PartnerDashboardPanel({
                 </Button>
               }
             />
+          ) : filteredCommissions.length === 0 ? (
+            <EmptyState
+              icon={<Receipt className="w-6 h-6" aria-hidden="true" />}
+              title="No matching commission statements"
+              description="Switch back to All statements to review paid and open KAPT invoices."
+              action={
+                <Button size="sm" variant="secondary" onClick={() => setCommissionStatusFilter('All')}>
+                  Show all statements
+                </Button>
+              }
+            />
           ) : (
-            <RecordList preset={{label:"Overdue commissions",status:"Overdue"}} label="commissions" rows={commissions} name={r=>r.invoiceNumber} status={r=>r.paymentStatus}>
+            <RecordList preset={{label:"Overdue commissions",status:"Overdue"}} label="commissions" rows={filteredCommissions} name={r=>r.invoiceNumber} status={r=>r.paymentStatus}>
               {visible=><div className="kapt-table max-h-[70dvh] overflow-auto" tabIndex={0} role="region" aria-label="Table results">
               <table role="table" className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr role="row" className="border-b border-border text-sm font-medium text-muted-foreground">
+                    <th role="columnheader" scope="col" className="py-2 pr-2 w-8">
+                      <Checkbox
+                        aria-label="Select all visible commission statements"
+                        checked={visible.length > 0 && visible.every((c) => selectedCommissionIds.includes(c.id))}
+                        onCheckedChange={(checked) => {
+                          setSelectedCommissionIds(checked ? visible.map((c) => c.id) : []);
+                        }}
+                      />
+                    </th>
                     <th role="columnheader" scope="col" className="py-2 pr-4">Invoice & Exhibition</th>
                     <th role="columnheader" scope="col" className="py-2 px-4 text-right">Contract Value</th>
                     <th role="columnheader" scope="col" className="py-2 px-4 text-right">10% Commission</th>
@@ -857,9 +2162,24 @@ export function PartnerDashboardPanel({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-secondary">
-                  {visible.map((c) => (
+                  {visible.map((c) => {
+                    const checked = selectedCommissionIds.includes(c.id);
+                    return (
                     <MovingRow as="tr" key={c.id}>
                       <tr role="row" className="h-[52px]">
+                        <td role="cell" data-field="Select" className="py-4 pr-2">
+                          <Checkbox
+                            aria-label={`Select commission statement ${c.invoiceNumber}`}
+                            checked={checked}
+                            onCheckedChange={(isChecked) => {
+                              setSelectedCommissionIds((prev) =>
+                                isChecked
+                                  ? [...prev.filter((id) => id !== c.id), c.id]
+                                  : prev.filter((id) => id !== c.id)
+                              );
+                            }}
+                          />
+                        </td>
                         <td role="cell" data-field="Invoice & Exhibition" className="py-4 pr-4">
                           <div className="font-mono font-medium text-foreground flex items-center gap-2">
                             <Receipt className="w-3.5 h-3.5 text-muted-foreground" />
@@ -887,7 +2207,8 @@ export function PartnerDashboardPanel({
                         </td>
                       </tr>
                     </MovingRow>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>}

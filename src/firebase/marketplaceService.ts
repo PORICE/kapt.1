@@ -10,7 +10,9 @@ import {
 } from 'firebase/firestore';
 import type { Timestamp } from 'firebase/firestore';
 import { db } from './config';
-import { newAuditEntry, type ExhibitorWorkspace } from './kaptService';
+import { appendAuditLog, newAuditEntry, type ExhibitorWorkspace } from './kaptService';
+import { emitPlatformEvent } from './notificationService';
+import { formatMoneyCode } from '../utils/format';
 
 export const SERVICE_CATEGORIES = {
   accommodation: 'Hotels & accommodation',
@@ -110,6 +112,7 @@ export async function saveServiceListing(
     updatedAt: serverTimestamp(),
   };
   const keys = Object.keys(listingFields) as (keyof ServiceListingFields)[];
+  let notifySummary: { action: string; description: string } | null = null;
   await runTransaction(db, async transaction => {
     const details = ['Marketplace'];
     let action = 'Service listing created';
@@ -140,7 +143,35 @@ export async function saveServiceListing(
 
     const audit = newAuditEntry({ ...actor, action, targetType: 'product', targetId: listing.id, details: details.join(' · ') });
     transaction.set(audit.ref, audit.data);
+    notifySummary = {
+      action,
+      description: `${data.title} (${SERVICE_CATEGORIES[data.category]} · ${data.location}) — ${data.active ? 'Published in directory' : 'Hidden from directory'}.`,
+    };
   });
+
+  if (notifySummary && data.providerUid) {
+    const summary: { action: string; description: string } = notifySummary;
+    void emitPlatformEvent({
+      eventType: 'service_listing_updated',
+      eventKey: `service_listing:${listing.id}:${Math.floor(Date.now() / 60000)}`,
+      category: 'projects',
+      priority: 'informational',
+      title: summary.action,
+      description: summary.description,
+      actorUid: actor.actorUid,
+      actorName: actor.actorName,
+      recipientUids: [data.providerUid],
+      role: 'partner',
+      entityType: 'serviceListing',
+      entityId: listing.id,
+      destination: {
+        role: 'partner',
+        route: 'partner/service_quotes',
+        tab: 'service_quotes',
+        entityId: listing.id,
+      },
+    });
+  }
 }
 
 export async function createServiceQuoteRequest(
@@ -149,7 +180,8 @@ export async function createServiceQuoteRequest(
   requesterUid: string,
   details: string,
 ) {
-  await setDoc(doc(requests), {
+  const ref = doc(requests);
+  await setDoc(ref, {
     listingId: listing.id,
     serviceTitle: listing.title,
     providerName: listing.providerName,
@@ -163,16 +195,143 @@ export async function createServiceQuoteRequest(
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+
+  void appendAuditLog({
+    actorUid: requesterUid,
+    actorName: workspace.companyName,
+    action: 'Service quote requested',
+    targetType: 'product',
+    targetId: listing.id,
+    details: `${listing.title} · ${workspace.exhibitionName} (${listing.providerName})`,
+  }).catch(() => {});
+
+  if (listing.providerUid) {
+    void emitPlatformEvent({
+      eventType: 'service_quote_requested',
+      eventKey: `service_quote:${ref.id}:requested`,
+      category: 'projects',
+      priority: 'action_required',
+      actionStatus: 'pending',
+      title: 'New service quote request',
+      description: `${workspace.companyName} requested a quote for ${listing.title} (${workspace.exhibitionName}).`,
+      actorUid: requesterUid,
+      actorName: workspace.companyName,
+      recipientUids: [listing.providerUid],
+      role: 'partner',
+      exhibitionId: workspace.exhibitionId,
+      exhibitionName: workspace.exhibitionName,
+      entityType: 'serviceQuoteRequest',
+      entityId: ref.id,
+      destination: {
+        role: 'partner',
+        route: `partner/service_quotes/${ref.id}`,
+        tab: 'service_quotes',
+        entityId: ref.id,
+        exhibitionId: workspace.exhibitionId,
+      },
+    });
+  }
 }
 
-export function submitServiceQuote(id: string, quote: ServiceQuote) {
-  return updateDoc(doc(requests, id), {
+export async function submitServiceQuote(
+  id: string,
+  quote: ServiceQuote,
+  context?: {
+    request: ServiceQuoteRequest;
+    actorUid: string;
+    actorName: string;
+  }
+) {
+  const normalizedQuote = {
+    ...quote,
+    currency: quote.currency.trim().toUpperCase(),
+    terms: quote.terms.trim(),
+  };
+  await updateDoc(doc(requests, id), {
     status: 'Quoted',
-    quote: { ...quote, currency: quote.currency.trim().toUpperCase(), terms: quote.terms.trim() },
+    quote: normalizedQuote,
     updatedAt: serverTimestamp(),
   });
+
+  if (context) {
+    const { request, actorUid, actorName } = context;
+    void appendAuditLog({
+      actorUid,
+      actorName,
+      action: 'Service quote submitted',
+      targetType: 'product',
+      targetId: request.listingId || id,
+      details: `${request.serviceTitle} · ${request.companyName} · ${formatMoneyCode(normalizedQuote.amount, normalizedQuote.currency)}`,
+    }).catch(() => {});
+
+    void emitPlatformEvent({
+      eventType: 'service_quote_submitted',
+      eventKey: `service_quote:${id}:quoted`,
+      category: 'projects',
+      priority: 'action_required',
+      actionStatus: 'pending',
+      title: 'Service quote received',
+      description: `${actorName} quoted ${formatMoneyCode(normalizedQuote.amount, normalizedQuote.currency)} for ${request.serviceTitle}.`,
+      actorUid,
+      actorName,
+      recipientUids: [request.requesterUid],
+      role: 'exhibitor',
+      exhibitionName: request.exhibitionName,
+      entityType: 'serviceQuoteRequest',
+      entityId: id,
+      destination: {
+        role: 'exhibitor',
+        route: `exhibitor/exclusives/activity/${id}`,
+        tab: 'exclusives',
+        entityId: id,
+      },
+    });
+  }
 }
 
-export function withdrawServiceQuoteRequest(id: string) {
-  return updateDoc(doc(requests, id), { status: 'Withdrawn', updatedAt: serverTimestamp() });
+export async function withdrawServiceQuoteRequest(
+  id: string,
+  context?: {
+    request: ServiceQuoteRequest;
+    actorUid: string;
+    actorName: string;
+  }
+) {
+  await updateDoc(doc(requests, id), { status: 'Withdrawn', updatedAt: serverTimestamp() });
+
+  if (context) {
+    const { request, actorUid, actorName } = context;
+    void appendAuditLog({
+      actorUid,
+      actorName,
+      action: 'Service quote request withdrawn',
+      targetType: 'product',
+      targetId: request.listingId || id,
+      details: `${request.serviceTitle} · ${request.exhibitionName}`,
+    }).catch(() => {});
+
+    if (request.providerUid) {
+      void emitPlatformEvent({
+        eventType: 'service_quote_withdrawn',
+        eventKey: `service_quote:${id}:withdrawn`,
+        category: 'projects',
+        priority: 'informational',
+        title: 'Service quote request withdrawn',
+        description: `${request.companyName} withdrew the request for ${request.serviceTitle}.`,
+        actorUid,
+        actorName,
+        recipientUids: [request.providerUid],
+        role: 'partner',
+        exhibitionName: request.exhibitionName,
+        entityType: 'serviceQuoteRequest',
+        entityId: id,
+        destination: {
+          role: 'partner',
+          route: `partner/service_quotes/${id}`,
+          tab: 'service_quotes',
+          entityId: id,
+        },
+      });
+    }
+  }
 }

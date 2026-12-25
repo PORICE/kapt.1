@@ -377,6 +377,51 @@ export async function listMyRentalOrders(ownerUid: string): Promise<RentalOrder[
   }
 }
 
+export function subscribeMyRentalOrders(params: {
+  ownerUid: string;
+  onData: (rows: RentalOrder[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser || !params.ownerUid) {
+    params.onData([]);
+    return () => {};
+  }
+
+  const q = query(
+    collection(db, 'rentalOrders'),
+    where('ownerUid', '==', params.ownerUid),
+    limit(50)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows = snap.docs
+        .map((d) => d.data() as RentalOrder)
+        .filter((order) => order.ownerUid === params.ownerUid)
+        .sort(
+          (a, b) =>
+            (phase3TimestampMs(b.updatedAt) || phase3TimestampMs(b.createdAt)) -
+            (phase3TimestampMs(a.updatedAt) || phase3TimestampMs(a.createdAt))
+        );
+      params.onData(rows);
+    },
+    (error) => {
+      const errInfo = {
+        error: error instanceof Error ? error.message : String(error),
+        operationType: OperationType.LIST,
+        path: 'rentalOrders',
+        authInfo: {
+          userId: auth.currentUser?.uid,
+          email: auth.currentUser?.email,
+          emailVerified: auth.currentUser?.emailVerified,
+        },
+      };
+      console.error('Rental orders listener error:', JSON.stringify(errInfo));
+      params.onError?.(error);
+    }
+  );
+}
+
 export async function listAllRentalOrdersForAdmin(): Promise<RentalOrder[]> {
   try {
     const q = collection(db, 'rentalOrders');
@@ -458,6 +503,39 @@ export async function placeRentalOrder(params: {
       actorUid: params.ownerUid,
     });
 
+    await appendAuditLog({
+      actorUid: params.ownerUid,
+      actorName: clamp(params.workspace.companyName, 100),
+      action: `Rental order ${orderNumber} placed`,
+      targetType: 'rentalOrder',
+      targetId: id,
+      details: `${params.exhibition.name} · Stand ${params.workspace.standNumber || 'TBD'} · ${itemSummary} · Total ${formatMoney(totalAmount)}`,
+    });
+
+    void emitPlatformEvent({
+      eventType: 'rental_order_placed',
+      eventKey: `rental:${id}:placed`,
+      category: 'orders',
+      priority: 'informational',
+      title: `Rental order ${orderNumber} confirmed`,
+      description: `${itemSummary} reserved for ${params.exhibition.name} (${formatMoney(totalAmount)} synced to budget).`,
+      actorUid: params.ownerUid,
+      actorName: params.workspace.companyName,
+      recipientUids: [params.ownerUid],
+      role: 'exhibitor',
+      exhibitionId: params.exhibition.id,
+      exhibitionName: params.exhibition.name,
+      entityType: 'rentalOrder',
+      entityId: id,
+      destination: {
+        role: 'exhibitor',
+        route: 'exhibitor/orders',
+        tab: 'orders',
+        entityId: id,
+        exhibitionId: params.exhibition.id,
+      },
+    });
+
     return id;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `rentalOrders/${id}`);
@@ -523,9 +601,105 @@ export async function updateRentalOrderStatus(params: {
         status: params.status,
         updatedAt: serverTimestamp(),
       });
+      await appendAuditLog({
+        actorUid: params.actorUid,
+        actorName: params.actorName,
+        action: `Rental order ${params.order.orderNumber} receipt confirmed (${params.status})`,
+        targetType: 'rentalOrder',
+        targetId: id,
+        details: `${params.order.companyName} · Stand ${params.order.standNumber} · ${params.order.exhibitionName}`,
+      });
+
+      void emitPlatformEvent({
+        eventType: 'rental_order_status',
+        eventKey: `rental:${id}:receipt:${params.status}:${Math.floor(Date.now() / 60000)}`,
+        category: 'orders',
+        priority: 'informational',
+        title: `Order ${params.order.orderNumber} receipt confirmed`,
+        description: `${params.actorName} confirmed stand delivery for ${params.order.exhibitionName} (${params.status}).`,
+        actorUid: params.actorUid,
+        actorName: params.actorName,
+        recipientUids: [params.order.ownerUid],
+        role: 'exhibitor',
+        exhibitionId: params.order.exhibitionId,
+        exhibitionName: params.order.exhibitionName,
+        entityType: 'rentalOrder',
+        entityId: id,
+        destination: {
+          role: 'exhibitor',
+          route: 'exhibitor/orders',
+          tab: 'orders',
+          entityId: id,
+          exhibitionId: params.order.exhibitionId,
+        },
+      });
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `rentalOrders/${id}`);
+  }
+}
+
+export async function bulkConfirmRentalReceipts(params: {
+  orders: RentalOrder[];
+  actorUid: string;
+  actorName: string;
+}): Promise<{ confirmedCount: number; skippedCount: number }> {
+  const targets = params.orders.filter(
+    (order) => order.ownerUid === params.actorUid && order.status === 'Delivered'
+  );
+  const skippedCount = params.orders.length - targets.length;
+  if (targets.length === 0) {
+    return { confirmedCount: 0, skippedCount };
+  }
+
+  const batch = writeBatch(db);
+  for (const order of targets) {
+    const id = sanitizeId(order.id);
+    batch.update(doc(db, 'rentalOrders', id), {
+      status: 'In use',
+      updatedAt: serverTimestamp(),
+    });
+    const audit = newAuditEntry({
+      actorUid: params.actorUid,
+      actorName: params.actorName,
+      action: `Rental order ${order.orderNumber} receipt confirmed (In use)`,
+      targetType: 'rentalOrder',
+      targetId: id,
+      details: `Bulk receipt · ${order.companyName} · Stand ${order.standNumber} · ${order.exhibitionName}`,
+    });
+    batch.set(audit.ref, audit.data);
+  }
+
+  try {
+    await batch.commit();
+    for (const order of targets) {
+      void emitPlatformEvent({
+        eventType: 'rental_order_status',
+        eventKey: `rental:${sanitizeId(order.id)}:receipt:In_use:${Math.floor(Date.now() / 60000)}`,
+        category: 'orders',
+        priority: 'informational',
+        title: `Order ${order.orderNumber} receipt confirmed`,
+        description: `${params.actorName} confirmed stand delivery for ${order.exhibitionName} (In use).`,
+        actorUid: params.actorUid,
+        actorName: params.actorName,
+        recipientUids: [order.ownerUid],
+        role: 'exhibitor',
+        exhibitionId: order.exhibitionId,
+        exhibitionName: order.exhibitionName,
+        entityType: 'rentalOrder',
+        entityId: sanitizeId(order.id),
+        destination: {
+          role: 'exhibitor',
+          route: 'exhibitor/orders',
+          tab: 'orders',
+          entityId: sanitizeId(order.id),
+          exhibitionId: order.exhibitionId,
+        },
+      });
+    }
+    return { confirmedCount: targets.length, skippedCount };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, 'rentalOrders');
   }
 }
 
@@ -594,6 +768,35 @@ export async function upsertPartnerProfile(params: {
         updatedAt: serverTimestamp(),
       });
     }
+    void appendAuditLog({
+      actorUid: params.ownerUid,
+      actorName: clamp(params.companyName, 100),
+      action: params.id ? 'Partner profile updated' : 'Partner profile created',
+      targetType: 'user',
+      targetId: sanitizeId(params.ownerUid),
+      details: `${clamp(params.companyName, 80)} · ${clamp(params.serviceLocations, 120)}`,
+    }).catch(() => {});
+
+    void emitPlatformEvent({
+      eventType: params.id ? 'partner_profile_updated' : 'partner_profile_created',
+      eventKey: `partner:${id}:profile:${Math.floor(Date.now() / 60000)}`,
+      category: 'system',
+      priority: 'informational',
+      title: params.id ? 'Builder profile updated' : 'Builder profile saved',
+      description: `${clamp(params.companyName, 80)} directory locations and capabilities updated (${clamp(params.serviceLocations, 120)}).`,
+      actorUid: params.ownerUid,
+      actorName: clamp(params.companyName, 100),
+      recipientUids: [params.ownerUid],
+      role: 'partner',
+      entityType: 'partner',
+      entityId: id,
+      destination: {
+        role: 'partner',
+        route: 'partner/profile',
+        tab: 'profile',
+        entityId: id,
+      },
+    });
     return id;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `partners/${id}`);
@@ -756,9 +959,116 @@ export async function createStandBrief(params: {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+
+    void appendAuditLog({
+      actorUid: params.ownerUid,
+      actorName: clamp(params.workspace.companyName, 100),
+      action: 'Stand brief published',
+      targetType: 'workspace',
+      targetId: params.workspace.id,
+      details: `${params.workspace.exhibitionName} · ${clamp(params.standDimensions, 60)} · Budget ${clamp(params.budgetRange, 60)}`,
+    }).catch(() => {});
+
+    void (async () => {
+      try {
+        const partnerSnap = await getDocs(
+          query(collection(db, 'partners'), where('verified', '==', true), limit(25))
+        );
+        const recipientUids = partnerSnap.docs
+          .map((d) => (d.data() as PartnerProfile).ownerUid)
+          .filter((uid) => uid && uid !== params.ownerUid);
+        if (recipientUids.length === 0) return;
+        await emitPlatformEvent({
+          eventType: 'stand_brief_published',
+          eventKey: `brief:${id}:published`,
+          category: 'projects',
+          priority: 'action_required',
+          actionStatus: 'pending',
+          title: 'New stand brief open for quotes',
+          description: `${params.workspace.companyName} needs a ${params.standDimensions} stand for ${params.workspace.exhibitionName} (${params.budgetRange}).`,
+          actorUid: params.ownerUid,
+          actorName: params.workspace.companyName,
+          recipientUids,
+          role: 'partner',
+          exhibitionId: params.workspace.exhibitionId,
+          exhibitionName: params.workspace.exhibitionName,
+          entityType: 'standBrief',
+          entityId: id,
+          destination: {
+            role: 'partner',
+            route: 'partner/enquiries',
+            tab: 'enquiries',
+            entityId: id,
+            exhibitionId: params.workspace.exhibitionId,
+          },
+        });
+      } catch {
+        // non-blocking notification dispatch
+      }
+    })();
+
     return id;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `standBriefs/${id}`);
+  }
+}
+
+export async function cancelStandBrief(params: {
+  brief: StandBrief;
+  quotations: Quotation[];
+  actorUid: string;
+  actorName: string;
+}): Promise<void> {
+  const id = sanitizeId(params.brief.id);
+  try {
+    await updateDoc(doc(db, 'standBriefs', id), {
+      status: 'Cancelled',
+      updatedAt: serverTimestamp(),
+    });
+
+    await appendAuditLog({
+      actorUid: params.actorUid,
+      actorName: clamp(params.actorName, 100),
+      action: 'Stand brief cancelled',
+      targetType: 'workspace',
+      targetId: params.brief.workspaceId,
+      details: `${params.brief.exhibitionName} · ${params.brief.standDimensions} · Brief ${id}`,
+    });
+
+    const quotedPartnerUids = Array.from(
+      new Set(
+        params.quotations
+          .filter((q) => q.briefId === params.brief.id && q.partnerUid !== params.actorUid)
+          .map((q) => q.partnerUid)
+      )
+    );
+    if (quotedPartnerUids.length > 0) {
+      void emitPlatformEvent({
+        eventType: 'stand_brief_cancelled',
+        eventKey: `brief:${id}:cancelled`,
+        category: 'projects',
+        priority: 'informational',
+        title: 'Stand brief withdrawn by exhibitor',
+        description: `${params.brief.companyName} cancelled the stand brief for ${params.brief.exhibitionName} (${params.brief.standDimensions}).`,
+        actorUid: params.actorUid,
+        actorName: params.actorName,
+        recipientUids: quotedPartnerUids,
+        role: 'partner',
+        exhibitionId: params.brief.exhibitionId,
+        exhibitionName: params.brief.exhibitionName,
+        entityType: 'standBrief',
+        entityId: id,
+        destination: {
+          role: 'partner',
+          route: 'partner/enquiries',
+          tab: 'enquiries',
+          entityId: id,
+          exhibitionId: params.brief.exhibitionId,
+        },
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `standBriefs/${id}`);
   }
 }
 
@@ -792,6 +1102,37 @@ export async function listQuotationsForBriefOwner(briefOwnerUid: string): Promis
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'quotations');
   }
+}
+
+export function subscribeQuotationsForBriefOwner(params: {
+  briefOwnerUid: string;
+  onData: (rows: Quotation[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser || !params.briefOwnerUid) {
+    params.onData([]);
+    return () => {};
+  }
+
+  const q = query(
+    collection(db, 'quotations'),
+    where('briefOwnerUid', '==', params.briefOwnerUid),
+    limit(50)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows = snap.docs
+        .map((d) => d.data() as Quotation)
+        .filter((record) => record.briefOwnerUid === params.briefOwnerUid)
+        .sort((a, b) => a.amount - b.amount);
+      params.onData(rows);
+    },
+    (error) => {
+      console.error('Exhibitor quotations listener error:', error);
+      params.onError?.(error);
+    }
+  );
 }
 
 export async function listQuotationsForPartner(partnerUid: string): Promise<Quotation[]> {
@@ -912,6 +1253,15 @@ export async function submitOrReviseQuotation(params: {
       });
     }
 
+    void appendAuditLog({
+      actorUid: params.partnerUid,
+      actorName: clamp(params.partner.companyName, 100),
+      action: params.existingQuotationId ? 'Stand quotation revised' : 'Stand quotation submitted',
+      targetType: 'workspace',
+      targetId: params.brief.workspaceId,
+      details: `${params.brief.exhibitionName} · ${formatMoney(safeAmount)} (${formatPlural(params.deliveryDays, 'day')}) · Quote ID: ${id}`,
+    }).catch(() => {});
+
     void emitPlatformEvent({
       eventType: params.existingQuotationId ? 'quotation_revised' : 'quotation_submitted',
       eventKey: params.existingQuotationId
@@ -1023,6 +1373,16 @@ export async function acceptQuotationAndCreateProject(params: {
       updatedAt: serverTimestamp(),
     });
 
+    const awardAudit = newAuditEntry({
+      actorUid: params.actorUid,
+      actorName: clamp(params.brief.companyName, 100),
+      action: 'Stand contract awarded',
+      targetType: 'project',
+      targetId: projectId,
+      details: `${params.selectedQuotation.partnerName} · ${formatMoney(contractValue)} (${params.brief.exhibitionName})`,
+    });
+    batch.set(awardAudit.ref, awardAudit.data);
+
     await batch.commit();
 
     await logCentralEmail({
@@ -1060,6 +1420,44 @@ export async function acceptQuotationAndCreateProject(params: {
       },
     });
 
+    const declinedPartnerUids = Array.from(
+      new Set(
+        params.allBriefQuotations
+          .filter(
+            (q) =>
+              q.id !== params.selectedQuotation.id &&
+              q.partnerUid &&
+              q.partnerUid !== params.selectedQuotation.partnerUid
+          )
+          .map((q) => q.partnerUid)
+      )
+    );
+    if (declinedPartnerUids.length > 0) {
+      void emitPlatformEvent({
+        eventType: 'quotation_declined',
+        eventKey: `brief:${params.brief.id}:awarded_other`,
+        category: 'projects',
+        priority: 'informational',
+        title: 'Stand brief awarded to another builder',
+        description: `${params.brief.companyName} confirmed a builder for ${params.brief.exhibitionName}.`,
+        actorUid: params.actorUid,
+        actorName: params.brief.companyName,
+        recipientUids: declinedPartnerUids,
+        role: 'partner',
+        exhibitionId: params.brief.exhibitionId,
+        exhibitionName: params.brief.exhibitionName,
+        entityType: 'standBrief',
+        entityId: params.brief.id,
+        destination: {
+          role: 'partner',
+          route: 'partner/quotations',
+          tab: 'quotations',
+          entityId: params.brief.id,
+          exhibitionId: params.brief.exhibitionId,
+        },
+      });
+    }
+
     return projectId;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `projects/${projectId}`);
@@ -1080,6 +1478,41 @@ export async function listProjectsForExhibitor(exhibitorUid: string): Promise<St
   }
 }
 
+export function subscribeProjectsForExhibitor(params: {
+  exhibitorUid: string;
+  onData: (rows: StandProject[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser || !params.exhibitorUid) {
+    params.onData([]);
+    return () => {};
+  }
+
+  const q = query(
+    collection(db, 'projects'),
+    where('exhibitorUid', '==', params.exhibitorUid),
+    limit(30)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows = snap.docs
+        .map((d) => d.data() as StandProject)
+        .filter((record) => record.exhibitorUid === params.exhibitorUid)
+        .sort(
+          (a, b) =>
+            (phase3TimestampMs(b.updatedAt) || phase3TimestampMs(b.createdAt)) -
+            (phase3TimestampMs(a.updatedAt) || phase3TimestampMs(a.createdAt))
+        );
+      params.onData(rows);
+    },
+    (error) => {
+      console.error('Exhibitor projects listener error:', error);
+      params.onError?.(error);
+    }
+  );
+}
+
 export async function listProjectsForPartner(partnerUid: string): Promise<StandProject[]> {
   try {
     const q = query(
@@ -1092,6 +1525,41 @@ export async function listProjectsForPartner(partnerUid: string): Promise<StandP
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'projects');
   }
+}
+
+export function subscribeProjectsForPartner(params: {
+  partnerUid: string;
+  onData: (rows: StandProject[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser || !params.partnerUid) {
+    params.onData([]);
+    return () => {};
+  }
+
+  const q = query(
+    collection(db, 'projects'),
+    where('partnerUid', '==', params.partnerUid),
+    limit(30)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows = snap.docs
+        .map((d) => d.data() as StandProject)
+        .filter((record) => record.partnerUid === params.partnerUid)
+        .sort(
+          (a, b) =>
+            (phase3TimestampMs(b.updatedAt) || phase3TimestampMs(b.createdAt)) -
+            (phase3TimestampMs(a.updatedAt) || phase3TimestampMs(a.createdAt))
+        );
+      params.onData(rows);
+    },
+    (error) => {
+      console.error('Partner projects listener error:', error);
+      params.onError?.(error);
+    }
+  );
 }
 
 export async function listAllProjectsForAdmin(): Promise<StandProject[]> {
@@ -1160,6 +1628,68 @@ export async function updateProjectStage(params: {
   }
 }
 
+export async function bulkUpdateProjectStages(params: {
+  projects: StandProject[];
+  stage: ProjectStage;
+  actorUid: string;
+  actorName: string;
+}): Promise<{ updatedCount: number; skippedCount: number }> {
+  const targets = params.projects.filter(
+    (project) => project.partnerUid === params.actorUid && project.stage !== params.stage
+  );
+  const skippedCount = params.projects.length - targets.length;
+  if (targets.length === 0) {
+    return { updatedCount: 0, skippedCount };
+  }
+
+  const batch = writeBatch(db);
+  for (const project of targets) {
+    batch.update(doc(db, 'projects', project.id), {
+      stage: params.stage,
+      updatedAt: serverTimestamp(),
+    });
+    const audit = newAuditEntry({
+      actorUid: params.actorUid,
+      actorName: params.actorName,
+      action: 'Project stage updated',
+      targetType: 'project',
+      targetId: project.id,
+      details: `Partner Projects (Bulk) · Stage: ${project.stage} → ${params.stage}`,
+    });
+    batch.set(audit.ref, audit.data);
+  }
+
+  try {
+    await batch.commit();
+    for (const project of targets) {
+      void emitPlatformEvent({
+        eventType: 'project_stage_updated',
+        eventKey: `project:${project.id}:stage:${params.stage}:${Math.floor(Date.now() / 60000)}`,
+        category: 'projects',
+        priority: 'informational',
+        title: 'Stand project status updated',
+        description: `${params.actorName} moved ${project.exhibitionName} to ${params.stage}.`,
+        actorUid: params.actorUid,
+        actorName: params.actorName,
+        recipientUids: [project.exhibitorUid],
+        role: 'exhibitor',
+        exhibitionName: project.exhibitionName,
+        entityType: 'project',
+        entityId: project.id,
+        destination: {
+          role: 'exhibitor',
+          route: 'exhibitor/builders',
+          tab: 'builders',
+          entityId: project.id,
+        },
+      });
+    }
+    return { updatedCount: targets.length, skippedCount };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, 'projects');
+  }
+}
+
 export async function listCommissionsForPartner(partnerUid: string): Promise<Commission[]> {
   try {
     const q = query(
@@ -1172,6 +1702,41 @@ export async function listCommissionsForPartner(partnerUid: string): Promise<Com
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'commissions');
   }
+}
+
+export function subscribeCommissionsForPartner(params: {
+  partnerUid: string;
+  onData: (rows: Commission[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser || !params.partnerUid) {
+    params.onData([]);
+    return () => {};
+  }
+
+  const q = query(
+    collection(db, 'commissions'),
+    where('partnerUid', '==', params.partnerUid),
+    limit(40)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows = snap.docs
+        .map((d) => d.data() as Commission)
+        .filter((record) => record.partnerUid === params.partnerUid)
+        .sort(
+          (a, b) =>
+            (phase3TimestampMs(b.updatedAt) || phase3TimestampMs(b.createdAt)) -
+            (phase3TimestampMs(a.updatedAt) || phase3TimestampMs(a.createdAt))
+        );
+      params.onData(rows);
+    },
+    (error) => {
+      console.error('Partner commissions listener error:', error);
+      params.onError?.(error);
+    }
+  );
 }
 
 export async function listAllCommissionsForAdmin(): Promise<Commission[]> {

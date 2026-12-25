@@ -16,14 +16,15 @@ import {serviceProfile} from './ServiceGallery'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
-import { notify, useConfirm, useToast } from '../design-system/components/Feedback';
+import { notify, useToast } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import { formatMoneyCode } from '../utils/format';
+import { useCurrencyConverter } from '../utils/currencyConverter';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { onSnapshot } from 'firebase/firestore';
 import type { Query } from 'firebase/firestore';
-import { Inbox, AlertTriangle } from 'lucide-react';
+import { Inbox, AlertTriangle, CheckCircle2, ArrowRight, ArrowLeft } from 'lucide-react';
 import { EmptyState, ErrorState, Skeleton, Button, CardHeader, SemanticStatus, SurfaceCard } from '../design-system/components/Primitives';
 import type { UserProfile } from '../firebase/authContext';
 import type { ExhibitorWorkspace } from '../firebase/kaptService';
@@ -39,7 +40,7 @@ import {
   submitServiceQuote,
   withdrawServiceQuoteRequest,
 } from '../firebase/marketplaceService';
-import type { ServiceCategory, ServiceListing, ServiceQuoteRequest } from '../firebase/marketplaceService';
+import type { ServiceCategory, ServiceListing, ServiceListingFields, ServiceQuoteRequest } from '../firebase/marketplaceService';
 
 const fieldClass = 'min-h-11 w-full rounded-lg border border-border bg-card px-4 py-2 text-sm font-normal text-foreground';
 const labelClass = 'grid min-w-0 gap-2 text-sm font-medium text-muted-foreground';
@@ -179,7 +180,7 @@ function QuoteRequestsSkeleton() {
 }
 
 function QuoteRequestList({
-  feed, route, empty, emptyDescription, emptyAction, action, providerView = false,
+  feed, route, empty, emptyDescription, emptyAction, action, providerView = false, showCurrencyConversion = false,
 }: {
   feed: Feed<ServiceQuoteRequest>;
   route: string;
@@ -187,8 +188,10 @@ function QuoteRequestList({
   emptyDescription?: string;
   emptyAction?: ReactNode;
   providerView?: boolean;
+  showCurrencyConversion?: boolean;
   action?: (request: ServiceQuoteRequest) => ReactNode;
 }) {
+  const { formatConverted } = useCurrencyConverter();
   const [hash, setHash] = useState(() => window.location.hash);
   const heading = useRef<HTMLHeadingElement>(null);
   const labelStatus = ({ status }: ServiceQuoteRequest) =>
@@ -239,13 +242,21 @@ function QuoteRequestList({
                   />
                 </div>
                 <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{request.details}</p>
-                {request.quote && (
-                  <div className="kapt-panel p-4 text-sm">
-                    <p className={mutedClass}>Quoted amount</p>
-                    <p className="text-2xl font-semibold tabular-nums tracking-tight">{formatMoneyCode(request.quote.amount, request.quote.currency)}</p>
-                    <p className="mt-4 border-t border-border pt-4 whitespace-pre-wrap break-words text-muted-foreground">{request.quote.terms}</p>
-                  </div>
-                )}
+                {request.quote && (() => {
+                  const converted = showCurrencyConversion
+                    ? formatConverted(request.quote.amount, request.quote.currency)
+                    : null;
+                  return (
+                    <div className="kapt-panel p-4 text-sm">
+                      <p className={mutedClass}>Quoted amount</p>
+                      <p className="text-2xl font-semibold tabular-nums tracking-tight">{formatMoneyCode(request.quote.amount, request.quote.currency)}</p>
+                      {converted && (
+                        <p className="mt-1 text-sm font-medium text-muted-foreground tabular-nums">{converted} (live FX estimate)</p>
+                      )}
+                      <p className="mt-4 border-t border-border pt-4 whitespace-pre-wrap break-words text-muted-foreground">{request.quote.terms}</p>
+                    </div>
+                  );
+                })()}
                 {request.status === 'Requested' && action?.(request)}
               </li>
             </MovingRow>
@@ -258,8 +269,9 @@ function QuoteRequestList({
   );
 }
 
-function RequestEditor({ listing, initial, onDraft, onSend, busy, onCancel }: {
+function RequestEditor({ listing, workspace, initial, onDraft, onSend, busy, onCancel }: {
   listing: ServiceListing
+  workspace: ExhibitorWorkspace
   initial: string
   onDraft: (value: string) => void
   onSend: (details: string) => Promise<void>
@@ -281,46 +293,133 @@ function RequestEditor({ listing, initial, onDraft, onSend, busy, onCancel }: {
     return {selected:[] as string[], notes:initial}
   })
   const {selected,notes} = draft
+  const [step,setStep] = useState<1 | 2>(1)
   const [error,setError] = useState('')
   const [sending,setSending] = useState(false)
   const pending = busy || sending
+  const composedDetails = 'Requested services: '+selected.join(', ')+(notes.trim() ? '\n'+notes.trim() : '')
   function save(next:string[], note:string) {
     setDraft({selected:next,notes:note})
     setError('')
     onDraft(next.length || note ? JSON.stringify({selected:next,notes:note}) : '')
   }
+  function advanceToReview() {
+    if (pending) return
+    if (!selected.length) return setError('Select at least one service option to continue.')
+    if (composedDetails.length < 10) return setError('Add a bit more detail so the request is at least 10 characters.')
+    if (composedDetails.length > 2000) return setError('Shorten your notes to keep the request under 2,000 characters.')
+    setError('')
+    setStep(2)
+  }
   return (
-    <form data-reveal="" className="space-y-4 rounded-xl bg-background p-4" onSubmit={async event=>{
+    <form data-reveal="" className="space-y-4 rounded-xl border border-border bg-background p-4" onSubmit={async event=>{
       event.preventDefault()
       if (pending) return
-      if (!selected.length) return setError('Select at least one service.')
-      const details = 'Requested services: '+selected.join(', ')+(notes.trim() ? '\n'+notes.trim() : '')
-      if (details.length>2000) return setError('Shorten your notes to keep the request under 2,000 characters.')
+      if (step === 1) {
+        advanceToReview()
+        return
+      }
+      if (!selected.length || composedDetails.length < 10 || composedDetails.length > 2000) {
+        setStep(1)
+        setError('Check your selected services and notes before sending.')
+        return
+      }
       setSending(true)
-      try { await onSend(details) } finally { setSending(false) }
+      try { await onSend(composedDetails) } finally { setSending(false) }
     }}>
-      <fieldset disabled={pending} aria-describedby={id}>
-        <legend className="text-sm font-semibold">What do you need?</legend>
-        <p id={id} className="text-sm text-muted-foreground">Select one or more services.</p>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          {options.map(option=>glass ? <GlassCheckbox key={option} label={option} checked={selected.includes(option)}
-            disabled={pending} onChange={checked=>save(checked ? [...selected,option] : selected.filter(s=>s!==option),notes)} />
-            : <label key={option} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm has-[:checked]:border-primary">
-            <Checkbox checked={selected.includes(option)} onCheckedChange={checked=>
-              save(checked ? [...selected,option] : selected.filter(s=>s!==option),notes)}/>
-            {option}
-          </label>)}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2 text-xs font-medium">
+        <div className="flex items-center gap-2">
+          <span className={step === 1 ? 'text-foreground font-semibold' : 'text-success'}>
+            1. Scope &amp; requirements
+          </span>
+          <span className="text-subtle">→</span>
+          <span className={step === 2 ? 'text-foreground font-semibold' : 'text-muted-foreground'}>
+            2. Review &amp; send
+          </span>
         </div>
-      </fieldset>
-      <label className="block text-sm">Additional details (optional)
-        <Input className="mt-2" placeholder="Dates, quantities or special requirements" disabled={pending}
-          value={notes} maxLength={2000} onChange={event=>save(selected,event.target.value)}/>
-      </label>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button size="sm" variant="secondary" type="button" disabled={pending} onClick={onCancel}>Cancel</Button>
-        <Button size="sm" type="submit" loading={pending}>{pending ? 'Sending…' : 'Send quote request'}</Button>
+        <SemanticStatus tone={step === 2 ? 'info' : 'neutral'} label={`Step ${step} of 2`} />
       </div>
+
+      {step === 1 ? (
+        <>
+          <fieldset disabled={pending} aria-describedby={id}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <legend className="text-sm font-semibold">What do you need?</legend>
+              {options.length > 1 && (
+                <div className="flex items-center gap-2">
+                  <Button type="button" size="sm" variant="ghost" disabled={pending || selected.length === options.length}
+                    onClick={() => save([...options], notes)}>Select all</Button>
+                  <Button type="button" size="sm" variant="ghost" disabled={pending || selected.length === 0}
+                    onClick={() => save([], notes)}>Clear</Button>
+                </div>
+              )}
+            </div>
+            <p id={id} className="text-sm text-muted-foreground">Select one or more services to include in your brief.</p>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {options.map(option=>glass ? <GlassCheckbox key={option} label={option} checked={selected.includes(option)}
+                disabled={pending} onChange={checked=>save(checked ? [...selected,option] : selected.filter(s=>s!==option),notes)} />
+                : <label key={option} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm has-[:checked]:border-primary">
+                <Checkbox checked={selected.includes(option)} onCheckedChange={checked=>
+                  save(checked ? [...selected,option] : selected.filter(s=>s!==option),notes)}/>
+                {option}
+              </label>)}
+            </div>
+          </fieldset>
+          <label className="block text-sm">
+            <span>Additional details (optional · {notes.length}/2,000)</span>
+            <Input className="mt-2" placeholder="Dates, headcount, quantities, or venue timing" disabled={pending}
+              value={notes} maxLength={2000} onChange={event=>save(selected,event.target.value)}/>
+          </label>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button size="sm" variant="secondary" type="button" disabled={pending} onClick={onCancel}>Cancel</Button>
+            <Button size="sm" type="submit" disabled={pending}>
+              Next: Review request
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          </div>
+        </>
+      ) : (
+        <div className="space-y-4 text-sm">
+          <div className="rounded-xl border border-border bg-card p-4 space-y-2">
+            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Request confirmation summary
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-muted-foreground">Service</span>
+              <span className="font-semibold text-foreground text-right">{listing.title}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-muted-foreground">Provider</span>
+              <span className="text-foreground text-right">{listing.providerName} · {listing.location}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-muted-foreground">Exhibition</span>
+              <span className="text-foreground text-right">{workspace.exhibitionName} ({workspace.companyName})</span>
+            </div>
+            <div className="border-t border-border pt-2">
+              <span className="text-xs font-medium text-muted-foreground">Included services ({selected.length})</span>
+              <p className="mt-1 text-foreground">{selected.join(', ')}</p>
+              {notes.trim() && <p className="mt-1 text-muted-foreground">Notes: {notes.trim()}</p>}
+            </div>
+          </div>
+          <p className="flex items-start gap-2 rounded-lg bg-secondary/50 p-3 text-xs text-muted-foreground">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+            <span>Sending logs an audit entry and notifies {listing.providerName} immediately. No payment or booking is committed yet.</span>
+          </p>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <div className="flex flex-wrap justify-between gap-2">
+            <Button size="sm" variant="secondary" type="button" disabled={pending} onClick={() => setStep(1)}>
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Back to scope
+            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="ghost" type="button" disabled={pending} onClick={onCancel}>Cancel</Button>
+              <Button size="sm" type="submit" loading={pending}>{pending ? 'Sending…' : 'Confirm & send request'}</Button>
+            </div>
+          </div>
+        </div>
+      )}
     </form>
   )
 }
@@ -365,8 +464,8 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest, renta
   const samples = demo && verified ? examples.filter(sample=>!published.some(item=>item.category===sample.category)) : []
   const [previews,setPreviews] = useState<ServiceQuoteRequest[]>([])
   const [selected, setSelected] = useState<string>();
+  const [pendingWithdrawId, setPendingWithdrawId] = useState<string | null>(null);
   const { busy, notice, run, showError, clearNotice } = useMarketplaceWrite();
-  const confirm = useConfirm();
 
   const draft = useDraft('request.'+userId+'.'+workspace.id,{} as Record<string,string>)
   async function sendRequest(details: string, listing: ServiceListing) {
@@ -409,10 +508,10 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest, renta
       return <>
         <p className={mutedClass}>{samples.includes(listing)
           ? 'Demo only. This request stays in this preview and will not reach a provider.'
-          : 'Request a provider quote. No booking or payment is made.'}</p>
+          : 'Request a provider quote in 2 quick steps. No booking or payment is made.'}</p>
         {selected===listing.id ? <>
           {draft.notice(listing.id,()=>setSelected(undefined))}
-          <RequestEditor listing={listing} key={listing.id} busy={busy} initial={draft.field(listing.id)[0] ?? ''}
+          <RequestEditor listing={listing} workspace={workspace} key={listing.id} busy={busy} initial={draft.field(listing.id)[0] ?? ''}
             onDraft={draft.field(listing.id)[1]}
             onSend={details=>sendRequest(details,listing)} onCancel={()=>setSelected(undefined)} />
         </> : <Button disabled={busy} data-create="" aria-expanded={false} onClick={()=>setSelected(listing.id)}>{action}</Button>}
@@ -427,27 +526,43 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest, renta
       </SurfaceCard>}
       <SurfaceCard>
         <CardHeader title="My quote requests" />
-        <QuoteRequestList feed={requests} route={exhibitorQuoteRoute} empty="No quote requests for this exhibition yet"
+        <QuoteRequestList showCurrencyConversion feed={requests} route={exhibitorQuoteRoute} empty="No quote requests for this exhibition yet"
           emptyDescription="Requests appear here after you contact a provider from a service listing."
           emptyAction={<Button variant="secondary" size="sm" onClick={() => {
             window.location.hash = 'exhibitor/exclusives';
           }}>Browse services</Button>}
           action={canRequest ? (request) => (
-          <Button size="sm" variant="secondary" disabled={busy} onClick={async () => {
-            const result = await confirm({
-              title: 'Withdraw quote request',
-              description:
-                `Withdraw the request for “${request.serviceTitle}” from ${request.providerName}? The provider can no longer quote on this request.`,
-              confirmLabel: 'Withdraw request',
-              tone: 'danger',
-            });
-            if (!result.confirmed) return;
-            void run(
-              () => withdrawServiceQuoteRequest(request.id),
-              'Quote request withdrawn.',
-              'Could not withdraw the request. Its status may have changed.',
-            );
-          }}>Withdraw request</Button>
+            pendingWithdrawId === request.id ? (
+              <div role="alert" className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-warning bg-warning-soft p-4 text-sm">
+                <span className="font-medium text-foreground">
+                  Withdraw request for “{request.serviceTitle}” from {request.providerName}? The provider will be notified and an audit entry logged.
+                </span>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => setPendingWithdrawId(null)}>
+                    Keep request
+                  </Button>
+                  <Button type="button" size="sm" variant="danger" loading={busy} onClick={() => {
+                    void run(
+                      () => withdrawServiceQuoteRequest(request.id, {
+                        request,
+                        actorUid: userId,
+                        actorName: workspace.companyName,
+                      }),
+                      'Quote request withdrawn and logged.',
+                      'Could not withdraw the request. Its status may have changed.',
+                    ).then((ok) => {
+                      if (ok) setPendingWithdrawId(null);
+                    });
+                  }}>
+                    Confirm withdraw
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => setPendingWithdrawId(request.id)}>
+                Withdraw request
+              </Button>
+            )
         ) : undefined} />
       </SurfaceCard>
     </>}
@@ -455,21 +570,30 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest, renta
 }
 
 export function ProviderServiceQuotes({ userId }: { userId: string }) {
+  const { user, profile } = useAuth();
   const source = useMemo(() => providerServiceRequestsQuery(userId), [userId]);
   const requests = scopeQuoteRequests(useFeed<ServiceQuoteRequest>(source),
     request => request.providerUid === userId);
   useQuoteSearch(requests, providerQuoteRoute);
   const [selected, setSelected] = useState<string>();
+  const [pendingQuote, setPendingQuote] = useState<{
+    request: ServiceQuoteRequest;
+    amount: number;
+    currency: string;
+    terms: string;
+  } | null>(null);
   const { busy, notice, run, showError, clearNotice } = useMarketplaceWrite();
 
   function openResponse(id: string) {
     clearNotice();
+    setPendingQuote(null);
     setSelected(id);
     requestAnimationFrame(() => document.getElementById('service-quote-amount')?.focus());
   }
 
   function closeResponse(id: string) {
     clearNotice();
+    setPendingQuote(null);
     setSelected(undefined);
     requestAnimationFrame(() => document.getElementById('provider-quote-response-' + id)?.focus());
   }
@@ -477,10 +601,12 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
   const draft = useDraft('response.'+userId,{} as Record<string,{amount:string;currency:string;terms:string}>)
   function editDraft(id: string, field: 'amount' | 'currency' | 'terms', value: string) {
     const [current,update] = draft.field(id)
+    setPendingQuote(null);
     update({...current ?? {amount:'', currency:'',terms:''},[field]:value})
   }
-  async function sendQuote(event: FormEvent<HTMLFormElement>, request: ServiceQuoteRequest) {
+  function prepareQuote(event: FormEvent<HTMLFormElement>, request: ServiceQuoteRequest) {
     event.preventDefault();
+    clearNotice();
     const data = new FormData(event.currentTarget);
     const amount = Number(data.get('amount'));
     const currency = String(data.get('currency')).trim().toUpperCase();
@@ -489,11 +615,21 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
       showError('Enter a positive amount, a three-letter currency code, and at least 10 characters of terms.');
       return;
     }
+    setPendingQuote({ request, amount, currency, terms });
+  }
+  async function confirmSendQuote() {
+    if (!pendingQuote) return;
+    const { request, amount, currency, terms } = pendingQuote;
+    const actorName = profile?.organisationName || user?.displayName || request.providerName;
     if (await run(
-      () => submitServiceQuote(request.id, { amount, currency, terms }),
+      () => submitServiceQuote(request.id, { amount, currency, terms }, { request, actorUid: userId, actorName }),
       'Quote sent to ' + request.companyName + '.',
       'Could not send the quote. The request may have been withdrawn.',
-    )) { draft.clear(request.id); setSelected(undefined) }
+    )) {
+      draft.clear(request.id);
+      setPendingQuote(null);
+      setSelected(undefined);
+    }
   }
 
   return (
@@ -503,21 +639,68 @@ export function ProviderServiceQuotes({ userId }: { userId: string }) {
         emptyDescription="New enquiries appear here when exhibitors request a quote from one of your published listings."
         action={(request) => (
         selected === request.id ? (
-          <ValidatedForm key={request.id} data-reveal="" className="max-w-xl space-y-4 rounded-xl bg-background p-4" onSubmit={(event) => void sendQuote(event, request)}>
+          <ValidatedForm key={request.id} data-reveal="" className="max-w-xl space-y-4 rounded-xl border border-border bg-background p-4" onSubmit={(event) => prepareQuote(event, request)}>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2 text-xs font-medium">
+              <div className="flex items-center gap-2">
+                <span className={!pendingQuote ? 'text-foreground font-semibold' : 'text-success'}>
+                  1. Enter quote &amp; terms
+                </span>
+                <span className="text-subtle">→</span>
+                <span className={pendingQuote ? 'text-foreground font-semibold' : 'text-muted-foreground'}>
+                  2. Review &amp; notify exhibitor
+                </span>
+              </div>
+              <SemanticStatus tone={pendingQuote ? 'info' : 'neutral'} label={pendingQuote ? 'Step 2 of 2' : 'Step 1 of 2'} />
+            </div>
             {!busy && draft.notice(request.id, () => closeResponse(request.id))}
             <FormField label="Quote amount" hint="Enter 0.01 to 1,000,000,000 with up to two decimal places.">
               <AmountInput id="service-quote-amount" disabled={busy} currency={/^[A-Za-z]{3}$/.test(draft.field(request.id)[0]?.currency ?? '') ? draft.field(request.id)[0].currency : ''} value={draft.field(request.id)[0]?.amount ?? ''} onChange={event => editDraft(request.id, 'amount', event.target.value)} name="amount" type="number" className={fieldClass} required min="0.01" max="1000000000" step="0.01" />
             </FormField>
-            <FormField label="Currency" hint="Use a three-letter currency code, such as KES.">
-              <Input id="service-quote-currency" disabled={busy} title="Use a three-letter currency code, such as KES." value={draft.field(request.id)[0]?.currency ?? ''} onChange={event => editDraft(request.id, 'currency', event.target.value)} name="currency" className={fieldClass} required pattern="[A-Za-z]{3}" maxLength={3} placeholder="KES" />
+            <FormField label="Currency" hint="Use a three-letter currency code, such as USD or KES.">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {(['USD', 'KES', 'EUR'] as const).map((code) => (
+                    <Button
+                      key={code}
+                      type="button"
+                      size="sm"
+                      variant={(draft.field(request.id)[0]?.currency || '').toUpperCase() === code ? 'primary' : 'secondary'}
+                      disabled={busy}
+                      onClick={() => editDraft(request.id, 'currency', code)}
+                    >
+                      {code}
+                    </Button>
+                  ))}
+                </div>
+                <Input id="service-quote-currency" disabled={busy} title="Use a three-letter currency code, such as KES." value={draft.field(request.id)[0]?.currency ?? ''} onChange={event => editDraft(request.id, 'currency', event.target.value)} name="currency" className={fieldClass} required pattern="[A-Za-z]{3}" maxLength={3} placeholder="KES" />
+              </div>
             </FormField>
             <FormField label="Scope and terms" hint="Describe what is included and any payment or delivery terms in 10 to 2,000 characters.">
               <Textarea id="service-quote-terms" disabled={busy} value={draft.field(request.id)[0]?.terms ?? ''} onChange={event => editDraft(request.id, 'terms', event.target.value)} name="terms" className={fieldClass} required minLength={10} maxLength={2000} rows={4} />
             </FormField>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => closeResponse(request.id)}>Cancel</Button>
-              <Button type="submit" size="sm" loading={busy}>Send quote</Button>
-            </div>
+            {pendingQuote?.request.id === request.id ? (
+              <div className="space-y-2 rounded-lg border border-warning bg-warning-soft p-4 text-sm">
+                <p className="font-medium text-foreground">
+                  Send {formatMoneyCode(pendingQuote.amount, pendingQuote.currency)} quote to {request.companyName}?
+                </p>
+                <p className="text-muted-foreground">
+                  This notifies the exhibitor immediately and logs the quote to the activity trail.
+                </p>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => setPendingQuote(null)}>
+                    Edit quote
+                  </Button>
+                  <Button type="button" size="sm" loading={busy} onClick={() => { void confirmSendQuote(); }}>
+                    Confirm &amp; send
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => closeResponse(request.id)}>Cancel</Button>
+                <Button type="submit" size="sm" loading={busy}>Review quote</Button>
+              </div>
+            )}
           </ValidatedForm>
         ) : <Button id={'provider-quote-response-' + request.id} size="sm" disabled={busy} data-magnetic=""
           data-create="" aria-expanded={false} onClick={() => openResponse(request.id)}>Respond with quote</Button>
@@ -540,6 +723,21 @@ export function AdminServiceMarketplace() {
   const { busy, notice, run, showError } = useMarketplaceWrite();
 
   const [providerUid, setProviderUid] = useState('');
+  const [confirmAdminHide, setConfirmAdminHide] = useState<ServiceListingFields | null>(null);
+  async function executeSaveListing(fields: ServiceListingFields, form?: HTMLFormElement) {
+    if (!user || !isSuperAdmin) return;
+    if (await run(
+      () => saveServiceListing(fields, { actorUid: user.uid, actorName: user.displayName || 'Super Admin' }, editing),
+      'Service listing saved and provider notified.',
+      'Could not save the listing. Published listings require a verified provider.',
+    )) {
+      form?.reset();
+      setProviderUid('');
+      setEditing(undefined);
+      setShowForm(false);
+      setConfirmAdminHide(null);
+    }
+  }
   async function saveListing(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user || !isSuperAdmin) return;
@@ -557,27 +755,27 @@ export function AdminServiceMarketplace() {
       showError('Enter a service title, provider, location, and a description of at least 10 characters.');
       return;
     }
-    if (await run(
-      () => saveServiceListing({
-        title, providerName, location, description,
-        providerUid: editing?.providerUid ?? String(data.get('providerUid')),
-        category: data.get('category') as ServiceCategory,
-        active: data.has('active'),
-      }, { actorUid: user.uid, actorName: user.displayName || 'Super Admin' }, editing),
-      'Service listing saved.',
-      'Could not save the listing. Published listings require a verified provider.',
-    )) {
-      form.reset();
-      setProviderUid('');
-      setEditing(undefined);
-      setShowForm(false);
+    const fields: ServiceListingFields = {
+      title,
+      providerName,
+      location,
+      description,
+      providerUid: editing?.providerUid ?? String(data.get('providerUid')),
+      category: data.get('category') as ServiceCategory,
+      active: data.has('active'),
+    };
+    if (editing && editing.active && !fields.active) {
+      setConfirmAdminHide(fields);
+      return;
     }
+    await executeSaveListing(fields, form);
   }
 
   const formOpen = showForm || Boolean(editing);
   function closeEditor() {
     setEditing(undefined);
     setShowForm(false);
+    setConfirmAdminHide(null);
   }
 
   return (
@@ -621,8 +819,26 @@ export function AdminServiceMarketplace() {
               <Textarea id="service-listing-description" name="description" className={fieldClass} required minLength={10} maxLength={1000} rows={3} defaultValue={editing?.description} />
             </FormField>
             <label className="flex items-center gap-2 text-sm">
-              <Switch name="active" value="on" defaultChecked={editing?.active ?? true} /> Published in the directory
+              <Switch name="active" value="on" defaultChecked={editing?.active ?? true} onCheckedChange={() => setConfirmAdminHide(null)} /> Published in the directory
             </label>
+            {confirmAdminHide && (
+              <div role="alert" className="space-y-2 rounded-xl border border-warning bg-warning-soft p-4 text-sm">
+                <p className="font-medium text-foreground">
+                  Hide “{confirmAdminHide.title}” from the exhibitor directory?
+                </p>
+                <p className="text-muted-foreground">
+                  Existing quote requests stay accessible, an audit log is recorded, and the provider is notified.
+                </p>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => setConfirmAdminHide(null)}>
+                    Keep reviewing
+                  </Button>
+                  <Button type="button" size="sm" variant="primary" loading={busy} onClick={() => { void executeSaveListing(confirmAdminHide); }}>
+                    Confirm &amp; hide listing
+                  </Button>
+                </div>
+              </div>
+            )}
             <div className="flex flex-wrap justify-end gap-2">
               <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={closeEditor}>Cancel</Button>
               <Button type="submit" size="sm" loading={busy} disabled={!editing && !providers.length}>Save listing</Button>
@@ -644,6 +860,7 @@ export function AdminServiceMarketplace() {
                 onClick={() => {
                   setEditing(undefined);
                   setProviderUid('');
+                  setConfirmAdminHide(null);
                   setShowForm(true);
                 }}
               >
@@ -653,7 +870,19 @@ export function AdminServiceMarketplace() {
           }
         />
         {!formOpen && notice}
-        <FeedContents feed={listings} label="listings" empty="No services have been added yet.">
+        <FeedContents
+          feed={listings}
+          label="listings"
+          empty="No services have been added yet."
+          emptyDescription="Publish a verified partner service or experience to make it available in Exhibitor Exclusives."
+          emptyAction={
+            !formOpen ? (
+              <Button size="sm" variant="primary" onClick={() => { setEditing(undefined); setProviderUid(''); setShowForm(true); }}>
+                Add first listing
+              </Button>
+            ) : undefined
+          }
+        >
           {(records) => (
             <ul className="divide-y divide-border">
               {[...records].sort((a, b) => a.title.localeCompare(b.title)).map((listing) => (
@@ -667,7 +896,7 @@ export function AdminServiceMarketplace() {
                     <Button size="sm" variant="secondary" disabled={busy}
                       data-create={formOpen && editing?.id === listing.id ? undefined : ''}
                       aria-expanded={formOpen && editing?.id === listing.id}
-                      onClick={() => { setProviderUid(''); setEditing(listing); setShowForm(true); }}>Edit listing</Button>
+                      onClick={() => { setProviderUid(''); setConfirmAdminHide(null); setEditing(listing); setShowForm(true); }}>Edit listing</Button>
                   </li>
                 </MovingRow>
               ))}

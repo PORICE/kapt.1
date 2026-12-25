@@ -382,7 +382,11 @@ export function useSyncedNotifications({
           unread,
         };
       })
-      .sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0));
+      .sort((a, b) => {
+        const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+        if (pinDiff !== 0) return pinDiff;
+        return (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0);
+      });
   }, [announcements, exhibitionNameById, readTimes, dismissedIds]);
 
   const unreadAnnouncementsCount = useMemo(

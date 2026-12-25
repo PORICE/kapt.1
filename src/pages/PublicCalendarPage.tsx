@@ -28,7 +28,6 @@ import {
   Share2,
   Check,
   Building2,
-  Users,
   Clock,
   QrCode,
   Download,
@@ -37,6 +36,8 @@ import {
   Copy,
   RotateCcw,
   CalendarPlus,
+  AlertTriangle,
+  Trash2,
 } from 'lucide-react';
 import {
   Exhibition,
@@ -54,9 +55,12 @@ import {
   downloadAppointmentIcs,
   getVisitorSession,
   listBookedSlotsForWorkspace,
-  listPublicBookingProfilesByExhibition,
   recordQrLeadCheckIn,
+  removeVisitorBookedPass,
   saveVisitorSession,
+  subscribePublicBookedSlotsForWorkspace,
+  subscribePublicBookingProfilesByExhibition,
+  VisitorBookedPass,
   VisitorSession,
 } from '../firebase/phase4Service';
 import { useAuth } from '../firebase/authContext';
@@ -64,12 +68,12 @@ import { QrCodeSvg } from '../components/QrCodeSvg';
 import {
   Button,
   Drawer,
+  EmptyState,
   SegmentedTabs,
   SemanticStatus,
   SurfaceCard,
   ToolbarDropdown,
 } from '../design-system/components/Primitives';
-import { useConfirm } from '../design-system/components/Feedback';
 
 function readInitialFilterParam(key: string, fallback: string): string {
   if (typeof window === 'undefined') return fallback;
@@ -132,6 +136,78 @@ function exhibitionIcs(ex: Exhibition): string {
   ].join('\r\n');
 }
 
+type SlotAvailabilityKind = 'open' | 'booked' | 'past' | 'cutoff' | 'invalid';
+
+function classifySlotAvailability(
+  day: string,
+  slot: string,
+  zone: string,
+  bufferMinutes: number,
+  bookedSet: Set<string>,
+  nowMs: number
+): SlotAvailabilityKind {
+  if (bookedSet.has(slot)) return 'booked';
+  const instant = slotInstant(day, slot, zone);
+  if (!instant) return 'invalid';
+  const ms = instant.getTime();
+  if (ms <= nowMs) return 'past';
+  const bufferMs = Math.max(0, bufferMinutes || 0) * 60_000;
+  if (bufferMs > 0 && ms < nowMs + bufferMs) return 'cutoff';
+  return 'open';
+}
+
+function classifyExhibitionSchedule(
+  ex: Exhibition,
+  nowMs: number
+): { tone: 'success' | 'warning' | 'info' | 'neutral'; label: string } {
+  const startMs = Date.parse(`${ex.startDate}T00:00:00Z`);
+  const endMs = Date.parse(`${(ex.endDate || ex.startDate)}T23:59:59Z`);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
+    return { tone: ex.partnershipVerified ? 'success' : 'neutral', label: ex.status };
+  }
+  if (nowMs >= startMs && nowMs <= endMs) {
+    return { tone: 'success', label: 'Live now' };
+  }
+  if (nowMs < startMs) {
+    const days = Math.ceil((startMs - nowMs) / 86_400_000);
+    if (days <= 7) {
+      return { tone: 'warning', label: `Starts in ${formatPlural(days, 'day')}` };
+    }
+    return { tone: ex.partnershipVerified ? 'success' : 'info', label: ex.partnershipVerified ? 'Official Partner' : ex.status };
+  }
+  return { tone: 'neutral', label: 'Past event' };
+}
+
+function classifyVisitorPassStatus(
+  pass: VisitorBookedPass,
+  fallbackZone: string,
+  nowMs: number
+): { tone: 'success' | 'warning' | 'danger' | 'info' | 'neutral'; label: string; isUrgent: boolean } {
+  const zone = pass.timeZone || fallbackZone;
+  let startMs = pass.startsAt ? Date.parse(pass.startsAt) : NaN;
+  if (!Number.isFinite(startMs)) {
+    const instant = zone ? slotInstant(pass.slotDate, pass.slotTime, zone) : null;
+    startMs = instant ? instant.getTime() : Date.parse(`${pass.slotDate}T${pass.slotTime.padStart(5, '0')}:00`);
+  }
+  if (!Number.isFinite(startMs)) {
+    return { tone: 'info', label: 'Confirmed', isUrgent: false };
+  }
+  const endMs = startMs + Math.max(15, pass.durationMinutes || 30) * 60_000;
+  if (nowMs > endMs) {
+    return { tone: 'neutral', label: 'Window passed', isUrgent: false };
+  }
+  if (nowMs > startMs + 10 * 60_000) {
+    return { tone: 'danger', label: 'Check-in overdue', isUrgent: true };
+  }
+  if (nowMs >= startMs) {
+    return { tone: 'info', label: 'In session', isUrgent: true };
+  }
+  if (nowMs >= startMs - 60 * 60_000) {
+    return { tone: 'warning', label: 'Starting soon', isUrgent: true };
+  }
+  return { tone: 'success', label: 'Upcoming', isUrgent: false };
+}
+
 export function PublicCalendarPage({
   onNavigateWorkspace,
   onTriggerOnboarding,
@@ -147,9 +223,9 @@ export function PublicCalendarPage({
   initialWorkspaceId?: string;
   onClearInitialTarget?: () => void;
 }) {
-  const { user, profile, isSuperAdmin, signInWithGoogle } = useAuth();
-  const confirm = useConfirm();
+  const { user, profile, signInWithGoogle } = useAuth();
   const [exhibitions, setExhibitions] = useState<Exhibition[]>([]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [loading, setLoading] = useState(true);
   const exhibitionSearch = React.useRef<HTMLInputElement>(null);
   const [searchQuery, setSearchQuery] = useState(() => readInitialFilterParam('search', ''));
@@ -176,6 +252,8 @@ export function PublicCalendarPage({
   const [directoryError,setDirectoryError] = useState('')
   const [attempt,retryDirectory] = useState(0)
   const [bookingProfiles, setBookingProfiles] = useState<BookingProfile[]>([]);
+  const [standQuery, setStandQuery] = useState('');
+  const [standFilter, setStandFilter] = useState<'all' | 'qr' | 'visited'>('all');
   const [loadingDirectory, setLoadingDirectory] = useState(false);
   const [activeProfileId, setActiveProfileId] = useState<string>('');
   const [bookedSlots, setBookedSlots] = useState<BookedSlot[]>([]);
@@ -196,6 +274,8 @@ export function PublicCalendarPage({
 
   const [visitorSession, setVisitorSession] = useState<VisitorSession | null>(null);
   const [editingSession, setEditingSession] = useState(false);
+  const [confirmClearSessionInline, setConfirmClearSessionInline] = useState(false);
+  const [confirmRemovePassId, setConfirmRemovePassId] = useState<string | null>(null);
   const [submittingBooking, setSubmittingBooking] = useState(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
   /** Wizard step for appointment booking. */
@@ -266,7 +346,12 @@ export function PublicCalendarPage({
     }
   }, [exhibitions, initialExhibitionId, initialWorkspaceId]);
 
-  // Load participating exhibitor booking/QR profiles & visitor session when an exhibition is opened
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Load & subscribe live to participating exhibitor booking/QR profiles & visitor session when an exhibition is opened
   useEffect(() => {
     let active = true;
     if (!selectedExhibition) {
@@ -277,12 +362,18 @@ export function PublicCalendarPage({
       setConfirmedAppointment(null);
       setQrCheckInDone(null);
       setBookingError(null);
+      setStandQuery('');
+      setStandFilter('all');
+      setConfirmClearSessionInline(false);
+      setConfirmRemovePassId(null);
       return;
     }
 
     const session = getVisitorSession(selectedExhibition.id);
     setVisitorSession(session);
     setEditingSession(false);
+    setConfirmClearSessionInline(false);
+    setConfirmRemovePassId(null);
     if (session) {
       setVisitorName(session.fullName);
       setVisitorEmail(session.email);
@@ -302,31 +393,36 @@ export function PublicCalendarPage({
     setConfirmedAppointment(null);
     setQrCheckInDone(null);
     setBookingError(null);
-    setDirectoryError('')
+    setDirectoryError('');
     setLoadingDirectory(true);
 
-    listPublicBookingProfilesByExhibition(selectedExhibition.id)
-      .then((profiles) => {
+    const unsubscribe = subscribePublicBookingProfilesByExhibition({
+      exhibitionId: selectedExhibition.id,
+      onData: (profiles) => {
         if (!active) return;
         setBookingProfiles(profiles);
-        if (profiles.length > 0) {
-          const preferred =
-            (targetWorkspaceId && profiles.find((p) => p.workspaceId === targetWorkspaceId)) ||
-            profiles[0];
-          setActiveProfileId(preferred.workspaceId);
-        } else {
-          setActiveProfileId('');
-        }
-      })
-      .catch(err => {
-        if (active) {setDirectoryError(getErrorMessage(err)); setBookingProfiles([])}
-      })
-      .finally(() => {
-        if (active) setLoadingDirectory(false);
-      });
+        setLoadingDirectory(false);
+        setDirectoryError('');
+        setActiveProfileId((prev) => {
+          if (prev && profiles.some((p) => p.workspaceId === prev)) return prev;
+          if (targetWorkspaceId) {
+            const preferred = profiles.find((p) => p.workspaceId === targetWorkspaceId);
+            if (preferred) return preferred.workspaceId;
+          }
+          return profiles[0]?.workspaceId ?? '';
+        });
+      },
+      onError: (err) => {
+        if (!active) return;
+        setDirectoryError(getErrorMessage(err));
+        setBookingProfiles([]);
+        setLoadingDirectory(false);
+      },
+    });
 
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [selectedExhibition?.id, targetWorkspaceId, refreshNonce, attempt]);
 
@@ -335,9 +431,8 @@ export function PublicCalendarPage({
     [bookingProfiles, activeProfileId]
   );
 
-  // Load booked slots whenever selected exhibitor stand changes
+  // Subscribe live to booked slots whenever selected exhibitor stand changes
   useEffect(() => {
-    let active = true;
     if (!activeBookingProfile) {
       setBookedSlots([]);
       return;
@@ -357,17 +452,11 @@ export function PublicCalendarPage({
     setConfirmedAppointment(null);
     setQrCheckInDone(null);
 
-    listBookedSlotsForWorkspace(activeBookingProfile.workspaceId)
-      .then((slots) => {
-        if (active) setBookedSlots(slots);
-      })
-      .catch(() => {
-        if (active) setBookedSlots([]);
-      });
-
-    return () => {
-      active = false;
-    };
+    return subscribePublicBookedSlotsForWorkspace({
+      workspaceId: activeBookingProfile.workspaceId,
+      onData: setBookedSlots,
+      onError: () => setBookedSlots([]),
+    });
   }, [activeBookingProfile?.workspaceId]);
 
   const countries = useMemo(
@@ -435,6 +524,104 @@ export function PublicCalendarPage({
         .map((s) => s.slotTime)
     );
   }, [bookedSlots, selectedDate]);
+
+  const directoryStats = useMemo(() => {
+    const sharedSet = new Set(visitorSession?.sharedWorkspaceIds ?? []);
+    const qrReadyCount = bookingProfiles.filter((bp) => bp.qrEnabled).length;
+    const visitedCount = bookingProfiles.filter((bp) => sharedSet.has(bp.workspaceId)).length;
+    return {
+      totalCount: bookingProfiles.length,
+      qrReadyCount,
+      visitedCount,
+    };
+  }, [bookingProfiles, visitorSession]);
+
+  const filteredBookingProfiles = useMemo(() => {
+    const q = standQuery.trim().toLowerCase();
+    const sharedSet = new Set(visitorSession?.sharedWorkspaceIds ?? []);
+    return bookingProfiles.filter((bp) => {
+      if (standFilter === 'qr' && !bp.qrEnabled) return false;
+      if (standFilter === 'visited' && !sharedSet.has(bp.workspaceId)) return false;
+      if (q) {
+        const hay = `${bp.companyName} ${bp.standNumber} ${bp.tagline ?? ''} ${bp.meetingLocation}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [bookingProfiles, standFilter, standQuery, visitorSession]);
+
+  const timeZoneName = venueZone(selectedExhibition);
+  const slotQueueSummary = useMemo(() => {
+    if (!activeBookingProfile || !selectedDate) {
+      return {
+        statuses: new Map<string, SlotAvailabilityKind>(),
+        openCount: 0,
+        takenCount: 0,
+        cutoffOrPastCount: 0,
+        nextOpenDate: null as string | null,
+      };
+    }
+    const statuses = new Map<string, SlotAvailabilityKind>();
+    let openCount = 0;
+    let takenCount = 0;
+    let cutoffOrPastCount = 0;
+    for (const slot of activeBookingProfile.timeSlots) {
+      const kind = classifySlotAvailability(
+        selectedDate,
+        slot,
+        timeZoneName,
+        activeBookingProfile.bufferMinutes,
+        bookedTimesForSelectedDate,
+        nowMs
+      );
+      statuses.set(slot, kind);
+      if (kind === 'open') openCount += 1;
+      else if (kind === 'booked') takenCount += 1;
+      else cutoffOrPastCount += 1;
+    }
+
+    let nextOpenDate: string | null = null;
+    if (openCount === 0) {
+      for (const date of activeBookingProfile.availableDates) {
+        if (date === selectedDate) continue;
+        const bookedOnDate = new Set(
+          bookedSlots.filter((s) => s.slotDate === date && s.status === 'Booked').map((s) => s.slotTime)
+        );
+        if (bookedOnDate.size >= activeBookingProfile.maxDailyBookings) continue;
+        const hasOpen = activeBookingProfile.timeSlots.some(
+          (slot) =>
+            classifySlotAvailability(
+              date,
+              slot,
+              timeZoneName,
+              activeBookingProfile.bufferMinutes,
+              bookedOnDate,
+              nowMs
+            ) === 'open'
+        );
+        if (hasOpen) {
+          nextOpenDate = date;
+          break;
+        }
+      }
+    }
+
+    return { statuses, openCount, takenCount, cutoffOrPastCount, nextOpenDate };
+  }, [activeBookingProfile, selectedDate, timeZoneName, bookedTimesForSelectedDate, bookedSlots, nowMs]);
+
+  const savedPassesSummary = useMemo(() => {
+    const passes = visitorSession?.bookedPasses ?? [];
+    let urgentCount = 0;
+    let overdueCount = 0;
+    let upcomingCount = 0;
+    for (const pass of passes) {
+      const st = classifyVisitorPassStatus(pass, timeZoneName, nowMs);
+      if (st.tone === 'danger') overdueCount += 1;
+      if (st.isUrgent) urgentCount += 1;
+      if (st.tone === 'success' || st.tone === 'warning') upcomingCount += 1;
+    }
+    return { passes, urgentCount, overdueCount, upcomingCount };
+  }, [visitorSession?.bookedPasses, timeZoneName, nowMs]);
 
   /** Open an exhibition as a routed detail view, pushing a history entry. */
   const openExhibition = (ex: Exhibition) => {
@@ -533,7 +720,6 @@ export function PublicCalendarPage({
   // ------------------------------------------------------------------
   // Booking wizard helpers
   // ------------------------------------------------------------------
-  const timeZoneName = venueZone(selectedExhibition)
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const localSlot = (day:string,time:string) => {
     const instant = slotInstant(day,time,timeZoneName)
@@ -561,8 +747,13 @@ export function PublicCalendarPage({
         setBookingError('Please select an available date and time slot.');
         return;
       }
-      if (bookedTimesForSelectedDate.has(selectedTime)) {
-        setBookingError('That slot has just been booked. Please pick another time.');
+      const kind = slotQueueSummary.statuses.get(selectedTime);
+      if (kind && kind !== 'open') {
+        setBookingError(
+          kind === 'booked'
+            ? 'That slot has just been booked. Please pick another time.'
+            : 'That slot has passed or is inside the exhibitor cutoff window. Pick a later time.'
+        );
         return;
       }
       setBookingStep('details');
@@ -646,6 +837,23 @@ export function PublicCalendarPage({
         jobTitle: visitorJobTitle.trim(),
         phone: cleanPhone(visitorPhone),
         sharedWorkspaceId: activeBookingProfile.workspaceId,
+        bookedPass: {
+          id: apt.id,
+          workspaceId: apt.workspaceId,
+          companyName: apt.companyName,
+          standNumber: apt.standNumber,
+          passCode: apt.passCode,
+          slotDate: apt.slotDate,
+          slotTime: apt.slotTime,
+          durationMinutes: apt.durationMinutes,
+          timeZone: apt.timeZone,
+          startsAt: apt.startsAt,
+          assignedRep: apt.assignedRep,
+          meetingLocation: apt.meetingLocation,
+          visitorName: apt.visitorName,
+          visitorEmail: apt.visitorEmail,
+          visitorCompany: apt.visitorCompany,
+        },
       });
 
       setVisitorSession(updatedSession);
@@ -773,19 +981,13 @@ export function PublicCalendarPage({
     }
   };
 
-  const confirmClearVisitorSession = async () => {
+  const performClearVisitorSession = () => {
     if (!selectedExhibition) return;
-    const result = await confirm({
-      title: 'Clear visitor session',
-      description:
-        'This deletes the saved visitor pass for this exhibition, including the details you entered. The exhibitor will no longer see your details from this device.',
-      confirmLabel: 'Clear session',
-      tone: 'danger',
-    });
-    if (!result.confirmed) return;
     clearVisitorSession(selectedExhibition.id);
     setVisitorSession(null);
     setEditingSession(false);
+    setConfirmClearSessionInline(false);
+    setConfirmRemovePassId(null);
     setQrCheckInDone(null);
     setVisitorName('');
     setVisitorEmail('');
@@ -793,6 +995,7 @@ export function PublicCalendarPage({
     setVisitorJobTitle('');
     setVisitorPhone('');
     setQrConsent(false);
+    notify.success('Visitor pass cleared from this device.');
   };
 
   if (selectedExhibition) {
@@ -1003,65 +1206,143 @@ export function PublicCalendarPage({
           {loadingDirectory ? (
             <ListSkeleton rows={3} label="Loading participating exhibitor stands…" />
           ) : directoryError ? <LoadFailure operation="the exhibitor directory" error={directoryError} retry={()=>retryDirectory(n=>n+1)} /> : bookingProfiles.length === 0 ? (
-            <div className="py-6 text-center space-y-2">
-              <QrCode className="w-7 h-7 text-subtle mx-auto" />
-              <div className="text-base font-medium text-foreground">
-                No public stand booking links active yet
-              </div>
-              <p className="text-sm text-muted-foreground max-w-md mx-auto">
-                Exhibitors participating in {selectedExhibition.name} can enable public appointment booking and Stand QR check-in from the Connect module in their dashboard.
-              </p>
-            </div>
+            <EmptyState
+              icon={<QrCode aria-hidden="true" />}
+              title="No public stand booking links active yet"
+              description={`Exhibitors participating in ${selectedExhibition.name} can enable public appointment booking and Stand QR check-in from Connect in their workspace.`}
+              action={
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      closeExhibitionDetail();
+                      setTargetWorkspaceId('');
+                      onClearInitialTarget?.();
+                    }}
+                  >
+                    Browse other exhibitions
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => { void handleJoinAsExhibitor(selectedExhibition); }}
+                  >
+                    Activate your stand workspace
+                  </Button>
+                </div>
+              }
+            />
           ) : (
             <div className="space-y-6">
-              {/* Participating Exhibitor Selector (shown when multiple stands participate) */}
-              {bookingProfiles.length > 1 && (
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
+              {/* Live Participating Stand Directory & Saved Pass Bar */}
+              <div className="space-y-4">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium text-muted-foreground">
-                      Participating stands ({formatNumber(bookingProfiles.length)})
+                      Participating stands ({formatNumber(directoryStats.totalCount)})
                     </span>
+                    <SemanticStatus tone="success" label={`${directoryStats.qrReadyCount} QR active`} />
+                    {savedPassesSummary.passes.length > 0 && (
+                      <SemanticStatus
+                        tone={savedPassesSummary.overdueCount > 0 ? 'danger' : savedPassesSummary.urgentCount > 0 ? 'warning' : 'info'}
+                        label={`${formatPlural(savedPassesSummary.passes.length, 'saved pass')}${savedPassesSummary.urgentCount > 0 ? ` · ${savedPassesSummary.urgentCount} active` : ''}`}
+                      />
+                    )}
                     {visitorSession && (
                       <span className="text-sm text-success font-medium">
-                        Active exhibition pass: {visitorSession.firstName} ({visitorSession.company})
+                        Pass active: {visitorSession.firstName} ({visitorSession.company})
                       </span>
                     )}
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {bookingProfiles.map((bp) => {
-                      const selected = bp.workspaceId === activeBookingProfile?.workspaceId;
-                      const alreadyCheckedIn = visitorSession?.sharedWorkspaceIds.includes(bp.workspaceId);
-                      return (
-                        <UiButton variant="plain" size="custom"
-                          key={bp.workspaceId}
-                          type="button"
-                          onClick={() => setActiveProfileId(bp.workspaceId)}
-                          className={`text-left p-4 rounded-xl border transition-colors cursor-pointer ${
-                            selected
-                              ? 'border-foreground bg-background'
-                              : 'border-border bg-card hover:border-foreground/35'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-semibold text-foreground truncate">
-                              {bp.companyName}
-                            </span>
-                            <span className="font-mono text-sm font-semibold text-muted-foreground shrink-0">
-                              Stand {bp.standNumber}
-                            </span>
-                          </div>
-                          <div className="mt-2 flex items-center justify-between text-sm text-subtle">
-                            <span className="tabular-nums">{bp.durationMinutes} min slots</span>
-                            {alreadyCheckedIn && (
-                              <span className="text-success font-medium">Details shared</span>
-                            )}
-                          </div>
-                        </UiButton>
-                      );
-                    })}
-                  </div>
+
+                  {bookingProfiles.length > 1 && (
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                      <Input
+                        aria-label="Search participating stands"
+                        value={standQuery}
+                        onChange={(e) => setStandQuery(e.target.value)}
+                        placeholder="Search company or stand number..."
+                        className="h-9 px-4 rounded-lg border border-border bg-background text-sm sm:w-64"
+                      />
+                      <SegmentedTabs
+                        ariaLabel="Filter participating stands"
+                        value={standFilter}
+                        onChange={setStandFilter}
+                        options={[
+                          { value: 'all', label: `All (${directoryStats.totalCount})` },
+                          { value: 'qr', label: `QR active (${directoryStats.qrReadyCount})` },
+                          { value: 'visited', label: `Visited (${directoryStats.visitedCount})` },
+                        ]}
+                      />
+                    </div>
+                  )}
                 </div>
-              )}
+
+                {bookingProfiles.length > 1 && (
+                  filteredBookingProfiles.length === 0 ? (
+                    <EmptyState
+                      icon={<Search aria-hidden="true" />}
+                      title="No stands match your directory filter"
+                      description="Clear your stand search or switch back to all participating stands."
+                      action={
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            setStandQuery('');
+                            setStandFilter('all');
+                          }}
+                        >
+                          Show all stands ({directoryStats.totalCount})
+                        </Button>
+                      }
+                    />
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {filteredBookingProfiles.map((bp) => {
+                        const selected = bp.workspaceId === activeBookingProfile?.workspaceId;
+                        const alreadyCheckedIn = visitorSession?.sharedWorkspaceIds.includes(bp.workspaceId);
+                        return (
+                          <UiButton variant="plain" size="custom"
+                            key={bp.workspaceId}
+                            type="button"
+                            onClick={() => setActiveProfileId(bp.workspaceId)}
+                            className={`text-left p-4 rounded-xl border transition-colors cursor-pointer ${
+                              selected
+                                ? 'border-foreground bg-background'
+                                : 'border-border bg-card hover:border-foreground/35'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-sm font-semibold text-foreground truncate">
+                                {bp.companyName}
+                              </span>
+                              <span className="font-mono text-sm font-semibold text-muted-foreground shrink-0">
+                                Stand {bp.standNumber}
+                              </span>
+                            </div>
+                            <div className="mt-2 flex items-center justify-between gap-2 text-sm text-subtle">
+                              <span className="tabular-nums">{bp.durationMinutes} min slots</span>
+                              <div className="flex items-center gap-2">
+                                {bp.qrEnabled && (
+                                  <SemanticStatus tone="info" label="QR" />
+                                )}
+                                {alreadyCheckedIn && (
+                                  <SemanticStatus tone="success" label="Shared" />
+                                )}
+                              </div>
+                            </div>
+                          </UiButton>
+                        );
+                      })}
+                    </div>
+                  )
+                )}
+              </div>
 
               {activeBookingProfile && (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -1213,41 +1494,111 @@ export function PublicCalendarPage({
                               </div>
 
                               <div className="space-y-2">
-                                <div className="flex items-center justify-between">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
                                   <span className="text-sm font-medium text-muted-foreground">
                                     Select open meeting time
                                   </span>
-                                  <span className="text-sm text-subtle tabular-nums">
-                                    {bookedTimesForSelectedDate.size}/{activeBookingProfile.maxDailyBookings} booked on{' '}
-                                    {formatDate(selectedDate)}
-                                  </span>
-                                </div>
-                                {/* Timezone */}
-                                <p className="text-sm text-muted-foreground">
-                                  {timeZoneName ? 'Venue time · '+timeZoneName : 'Ask the organiser to confirm the venue time zone before booking.'}
-                                  {selectedTime && localSlot(selectedDate,selectedTime)}
-                                </p>
-                                {dailyCapReached ? (
-                                  <div className="p-4 rounded-lg bg-warning-soft border border-warning-soft text-sm text-warning">
-                                    Daily booking limit reached for {formatDate(selectedDate)}. Select another exhibition date above.
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <SemanticStatus
+                                      tone={
+                                        dailyCapReached || slotQueueSummary.openCount === 0
+                                          ? 'danger'
+                                          : slotQueueSummary.openCount <= 2
+                                          ? 'warning'
+                                          : 'success'
+                                      }
+                                      label={`${slotQueueSummary.openCount} open`}
+                                    />
+                                    <span className="text-sm text-subtle tabular-nums">
+                                      {bookedTimesForSelectedDate.size}/{activeBookingProfile.maxDailyBookings} booked on{' '}
+                                      {formatDate(selectedDate)}
+                                    </span>
                                   </div>
+                                </div>
+                                {/* Timezone & cutoff SLA notice */}
+                                <p className="text-sm text-muted-foreground">
+                                  {timeZoneName ? 'Venue time · ' + timeZoneName : 'Ask the organiser to confirm the venue time zone before booking.'}
+                                  {selectedTime && localSlot(selectedDate, selectedTime)}
+                                  {slotQueueSummary.cutoffOrPastCount > 0 && (
+                                    <span className="ml-2 text-warning font-medium">
+                                      · {formatPlural(slotQueueSummary.cutoffOrPastCount, 'earlier slot')} closed or within {activeBookingProfile.bufferMinutes}m cutoff
+                                    </span>
+                                  )}
+                                </p>
+                                {dailyCapReached || slotQueueSummary.openCount === 0 ? (
+                                  <EmptyState
+                                    icon={<Clock aria-hidden="true" />}
+                                    title={
+                                      dailyCapReached
+                                        ? `Daily booking limit reached for ${formatDate(selectedDate)}`
+                                        : `No remaining slots on ${formatDate(selectedDate)}`
+                                    }
+                                    description={
+                                      slotQueueSummary.nextOpenDate
+                                        ? `All slots on ${formatDate(selectedDate)} are taken or past cutoff. Jump to ${formatDate(slotQueueSummary.nextOpenDate)} or use Stand QR check-in.`
+                                        : 'All time slots for this day are unavailable. Choose another exhibition day or use instant Stand QR check-in.'
+                                    }
+                                    action={
+                                      <div className="flex flex-wrap items-center justify-center gap-2">
+                                        {slotQueueSummary.nextOpenDate && (
+                                          <Button
+                                            type="button"
+                                            variant="primary"
+                                            size="sm"
+                                            onClick={() => {
+                                              setSelectedDate(slotQueueSummary.nextOpenDate!);
+                                              setSelectedTime('');
+                                              setBookingError(null);
+                                            }}
+                                          >
+                                            Next open day ({formatDate(slotQueueSummary.nextOpenDate)})
+                                          </Button>
+                                        )}
+                                        {activeBookingProfile.qrEnabled && (
+                                          <Button
+                                            type="button"
+                                            variant="secondary"
+                                            size="sm"
+                                            onClick={() => {
+                                              setEngagementMode('qr');
+                                              setBookingError(null);
+                                            }}
+                                          >
+                                            <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
+                                            Use Stand QR check-in
+                                          </Button>
+                                        )}
+                                      </div>
+                                    }
+                                  />
                                 ) : (
                                   <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                                     {activeBookingProfile.timeSlots.map((slot) => {
-                                      const isBooked = bookedTimesForSelectedDate.has(slot) || !slotInstant(selectedDate,slot,timeZoneName);
+                                      const availability = slotQueueSummary.statuses.get(slot) ?? 'invalid';
+                                      const isUnavailable = availability !== 'open';
                                       const isSelected = selectedTime === slot;
+                                      const statusTag =
+                                        availability === 'booked'
+                                          ? 'Taken'
+                                          : availability === 'past'
+                                          ? 'Passed'
+                                          : availability === 'cutoff'
+                                          ? 'Cutoff'
+                                          : availability === 'invalid'
+                                          ? 'Unavailable'
+                                          : '';
                                       return (
                                         <UiButton variant="plain" size="custom"
                                           key={slot}
                                           type="button"
-                                          disabled={isBooked}
-                                          aria-label={`${slot} ${isBooked ? 'taken' : 'available'} ${timeZoneName}`}
+                                          disabled={isUnavailable}
+                                          aria-label={`${slot} ${isUnavailable ? statusTag.toLowerCase() : 'available'} ${timeZoneName}`}
                                           onClick={() => {
                                             setSelectedTime(slot);
                                             setBookingError(null);
                                           }}
                                           className={`min-h-11 rounded-lg border font-mono text-sm font-medium flex flex-col items-center justify-center gap-2 transition-colors ${
-                                            isBooked
+                                            isUnavailable
                                               ? 'bg-secondary text-subtle border-border line-through cursor-not-allowed'
                                               : isSelected
                                               ? 'bg-primary text-primary-foreground border-brand cursor-pointer'
@@ -1256,9 +1607,9 @@ export function PublicCalendarPage({
                                         >
                                           <span className="inline-flex items-center gap-2">
                                             <Clock className="w-3 h-3" />
-                                            <span>{isBooked ? `${slot} Taken` : slot}</span>
+                                            <span>{isUnavailable ? `${slot} ${statusTag}` : slot}</span>
                                           </span>
-                                          {!isBooked && timeZoneName && (
+                                          {!isUnavailable && timeZoneName && (
                                             <span className="text-sm font-normal leading-none">{timeZoneName}</span>
                                           )}
                                         </UiButton>
@@ -1503,8 +1854,8 @@ export function PublicCalendarPage({
                                   Back
                                 </Button>
                               ) : null}
-                              {visitorSession && (
-                                <Button type="button" variant="ghost" size="sm" onClick={() => { void confirmClearVisitorSession(); }}>
+                              {visitorSession && !confirmClearSessionInline && (
+                                <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmClearSessionInline(true)}>
                                   <RotateCcw className="w-3.5 h-3.5" />
                                   Clear visitor session
                                 </Button>
@@ -1514,7 +1865,7 @@ export function PublicCalendarPage({
                               <Button
                                 type="button"
                                 variant="primary"
-                                disabled={bookingStep === 'datetime' ? !selectedDate || !selectedTime || dailyCapReached : !detailsValid || !bookingConsent}
+                                disabled={bookingStep === 'datetime' ? !selectedDate || !selectedTime || dailyCapReached || slotQueueSummary.openCount === 0 : !detailsValid || !bookingConsent}
                                 onClick={advanceBooking}
                               >
                                 {bookingStep === 'datetime' ? 'Continue to details' : 'Review appointment'}
@@ -1525,6 +1876,35 @@ export function PublicCalendarPage({
                               </Button>
                             )}
                           </div>
+
+                          {visitorSession && confirmClearSessionInline && (
+                            <div
+                              role="alert"
+                              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-danger/30 bg-danger-soft p-4"
+                            >
+                              <span className="text-sm font-medium text-danger">
+                                Clear your saved visitor pass and booking references from this device?
+                              </span>
+                              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => setConfirmClearSessionInline(false)}
+                                >
+                                  Keep pass
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="danger"
+                                  size="sm"
+                                  onClick={performClearVisitorSession}
+                                >
+                                  Confirm clear
+                                </Button>
+                              </div>
+                            </div>
+                          )}
                         </form>
                     ) : !activeBookingProfile.qrEnabled ? (
                       <div className="p-6 kapt-panel text-sm text-muted-foreground">
@@ -1599,15 +1979,46 @@ export function PublicCalendarPage({
                           >
                             Edit my information
                           </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => { void confirmClearVisitorSession(); }}
-                          >
-                            Clear session
-                          </Button>
+                          {!confirmClearSessionInline && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setConfirmClearSessionInline(true)}
+                            >
+                              Clear session
+                            </Button>
+                          )}
                         </div>
+
+                        {confirmClearSessionInline && (
+                          <div
+                            role="alert"
+                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-danger/30 bg-danger-soft p-4"
+                          >
+                            <span className="text-sm font-medium text-danger">
+                              Delete saved visitor pass and clear your details from this device?
+                            </span>
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => setConfirmClearSessionInline(false)}
+                              >
+                                Keep pass
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="danger"
+                                size="sm"
+                                onClick={performClearVisitorSession}
+                              >
+                                Confirm clear
+                              </Button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     ) : (
                       /* First-time or Editing Visitor Stand QR Check-In Form (§14) */
@@ -1841,6 +2252,133 @@ export function PublicCalendarPage({
                         <p className="text-sm text-muted-foreground text-center leading-relaxed">
                           Scan this QR code or complete the booking form to generate a pass or activate 1-tap Stand QR check-in across {selectedExhibition.name}.
                         </p>
+                      </div>
+                    )}
+
+                    {/* Saved Visitor Pass & Live Check-In Queue */}
+                    {savedPassesSummary.passes.length > 0 && (
+                      <div className="kapt-panel p-4 space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-foreground">
+                            My saved stand passes ({savedPassesSummary.passes.length})
+                          </span>
+                          {savedPassesSummary.overdueCount > 0 ? (
+                            <SemanticStatus tone="danger" label={`${savedPassesSummary.overdueCount} check-in due`} />
+                          ) : savedPassesSummary.urgentCount > 0 ? (
+                            <SemanticStatus tone="warning" label={`${savedPassesSummary.urgentCount} active now`} />
+                          ) : (
+                            <SemanticStatus tone="info" label={`${savedPassesSummary.upcomingCount} upcoming`} />
+                          )}
+                        </div>
+
+                        {savedPassesSummary.overdueCount > 0 && (
+                          <div role="status" className="rounded-lg border border-danger/30 bg-danger-soft p-2 flex items-start gap-2 text-sm text-danger">
+                            <AlertTriangle className="w-4 h-4 mt-1 shrink-0" aria-hidden="true" />
+                            <span>
+                              {formatPlural(savedPassesSummary.overdueCount, 'meeting')} passed its start time—head to the stand or show your pass code below.
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="space-y-2">
+                          {savedPassesSummary.passes.map((pass) => {
+                            const status = classifyVisitorPassStatus(pass, timeZoneName, nowMs);
+                            const isConfirmingRemove = confirmRemovePassId === pass.id;
+                            return (
+                              <div key={pass.id} className="rounded-lg border border-border bg-card p-4 space-y-2 text-sm">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="font-semibold text-foreground truncate">
+                                    {pass.companyName} · Stand {pass.standNumber}
+                                  </span>
+                                  <SemanticStatus tone={status.tone} label={status.label} />
+                                </div>
+                                <div className="font-mono text-sm text-muted-foreground tabular-nums">
+                                  {formatDate(pass.slotDate)} · {pass.slotTime} · {pass.passCode}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="sm"
+                                    onClick={() => {
+                                      try {
+                                        downloadAppointmentIcs(
+                                          {
+                                            ...pass,
+                                            exhibitionId: selectedExhibition.id,
+                                            exhibitionName: selectedExhibition.name,
+                                            ownerUid: '',
+                                            organiserUid: '',
+                                            status: 'Scheduled',
+                                            source: 'public_link',
+                                          },
+                                          timeZoneName
+                                        );
+                                      } catch (err) {
+                                        notify.error(getErrorMessage(err));
+                                      }
+                                    }}
+                                  >
+                                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                                    .ics
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setActiveProfileId(pass.workspaceId)}
+                                  >
+                                    View stand
+                                  </Button>
+                                  {!isConfirmingRemove && (
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      aria-label={`Remove saved pass ${pass.passCode}`}
+                                      onClick={() => setConfirmRemovePassId(pass.id)}
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5 text-danger" aria-hidden="true" />
+                                    </Button>
+                                  )}
+                                </div>
+                                {isConfirmingRemove && (
+                                  <div
+                                    role="alert"
+                                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger/30 bg-danger-soft p-2"
+                                  >
+                                    <span className="text-sm text-danger font-medium">
+                                      Remove {pass.passCode} from saved passes?
+                                    </span>
+                                    <div className="flex items-center gap-2">
+                                      <Button
+                                        type="button"
+                                        variant="secondary"
+                                        size="sm"
+                                        onClick={() => setConfirmRemovePassId(null)}
+                                      >
+                                        Keep
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="danger"
+                                        size="sm"
+                                        onClick={() => {
+                                          const next = removeVisitorBookedPass(selectedExhibition.id, pass.id);
+                                          if (next) setVisitorSession(next);
+                                          setConfirmRemovePassId(null);
+                                          notify.success('Pass removed from this device.');
+                                        }}
+                                      >
+                                        Remove
+                                      </Button>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -2086,40 +2624,36 @@ export function PublicCalendarPage({
       {loadError ? <LoadFailure operation="exhibitions" error={loadError} retry={loadExhibitions} /> : loading ? (
         <CardGridSkeleton count={getSkeletonCount()} label="Loading exhibitions…" />
       ) : noMatchingExhibitions ? (
-        <SurfaceCard className="py-6 text-center space-y-4">
-          <CalendarIcon className="w-8 h-8 text-subtle mx-auto" />
-          <div className="space-y-2">
-            <h2 className="font-display text-xl font-semibold text-foreground">
-              {exhibitions.length === 0
-                ? 'No published exhibitions yet'
-                : 'No exhibitions match your filters'}
-            </h2>
-            <p className="text-sm text-muted-foreground max-w-md mx-auto">
-              {exhibitions.length === 0
-                ? 'New exhibitions are added regularly.'
-                : 'Clear your search query or reset country, industry, and date filters.'}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            {exhibitions.length > 0 && (
-              <Button
-                variant="secondary"
-                onClick={clearExhibitionFilters}
-              >
-                Clear filters
-              </Button>
-            )}
-            {exhibitions.length === 0 && (
-              <Button variant="primary" onClick={onNavigateWorkspace}>
-                Submit an exhibition
-              </Button>
-            )}
-          </div>
+        <SurfaceCard className="p-6">
+          <EmptyState
+            icon={<CalendarIcon aria-hidden="true" />}
+            title={exhibitions.length === 0 ? 'No published exhibitions yet' : 'No exhibitions match your filters'}
+            description={
+              exhibitions.length === 0
+                ? 'New exhibitions are added regularly. Submit an exhibition or open your workspace.'
+                : 'Clear your search query or reset country, industry, and date filters.'
+            }
+            action={
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {exhibitions.length > 0 && (
+                  <Button variant="secondary" onClick={clearExhibitionFilters}>
+                    Clear filters
+                  </Button>
+                )}
+                {exhibitions.length === 0 && (
+                  <Button variant="primary" onClick={onNavigateWorkspace}>
+                    Submit an exhibition
+                  </Button>
+                )}
+              </div>
+            }
+          />
         </SurfaceCard>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredExhibitions.map((ex) => {
             const fmt = formatMonthBadge(ex.startDate);
+            const scheduleBadge = classifyExhibitionSchedule(ex, nowMs);
             return (
               <MovingRow as="SurfaceCard" key={ex.id}>
                 <SurfaceCard animateEntrance={false} style={sharedCard(ex.id)}
@@ -2161,8 +2695,8 @@ export function PublicCalendarPage({
 
                   <div className="mt-4 pt-4 border-t border-secondary flex items-center justify-between gap-2">
                     <SemanticStatus
-                      tone={ex.partnershipVerified ? 'success' : 'neutral'}
-                      label={ex.partnershipVerified ? 'Official Partner' : ex.status}
+                      tone={scheduleBadge.tone}
+                      label={scheduleBadge.label}
                     />
                     <UiButton variant="outline" size="sm"
                       type="button"

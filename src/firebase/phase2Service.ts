@@ -1,6 +1,7 @@
 import { allocate } from '../utils/phase9'
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -92,7 +93,9 @@ export interface Announcement {
   organiserUid: string;
   title: string;
   body: string;
+  pinned?: boolean;
   createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
 export interface NotificationLog {
@@ -366,11 +369,20 @@ export async function getExhibitionById(exhibitionId: string): Promise<Exhibitio
   }
 }
 
+export function sortAnnouncements(items: Announcement[]): Announcement[] {
+  return [...items].sort((a, b) => {
+    const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+    if (pinDiff !== 0) return pinDiff;
+    return createdAtMillis(b.createdAt) - createdAtMillis(a.createdAt);
+  });
+}
+
 export async function publishAnnouncement(params: {
   exhibitionId: string;
   organiserUid: string;
   title: string;
   body: string;
+  pinned?: boolean;
 }): Promise<void> {
   const id = sanitizeId(`ann-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
   try {
@@ -380,7 +392,9 @@ export async function publishAnnouncement(params: {
       organiserUid: sanitizeId(params.organiserUid),
       title: clamp(params.title, 120),
       body: clamp(params.body, 600),
+      pinned: Boolean(params.pinned),
       createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     });
 
     // Deliver to the exhibition's exhibitors and verified participating partners only.
@@ -450,9 +464,87 @@ export async function listAnnouncementsForExhibition(exhibitionId: string): Prom
       limit(20)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as Announcement);
+    return sortAnnouncements(snap.docs.map((d) => d.data() as Announcement));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'announcements');
+  }
+}
+
+export async function updateAnnouncement(params: {
+  announcement: Announcement;
+  title: string;
+  body: string;
+  pinned?: boolean;
+  actorUid: string;
+  actorName: string;
+}): Promise<void> {
+  const id = sanitizeId(params.announcement.id);
+  const path = `announcements/${id}`;
+  try {
+    await updateDoc(doc(db, 'announcements', id), {
+      title: clamp(params.title, 120),
+      body: clamp(params.body, 600),
+      ...(params.pinned !== undefined ? { pinned: params.pinned } : {}),
+      updatedAt: serverTimestamp(),
+    });
+    await appendAuditLog({
+      actorUid: params.actorUid,
+      actorName: params.actorName,
+      action: 'Updated announcement',
+      targetType: 'exhibition',
+      targetId: params.announcement.exhibitionId,
+      details: `${clamp(params.title, 120)} · Announcement ID: ${id}`,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function toggleAnnouncementPin(params: {
+  announcement: Announcement;
+  pinned: boolean;
+  actorUid: string;
+  actorName: string;
+}): Promise<void> {
+  const id = sanitizeId(params.announcement.id);
+  const path = `announcements/${id}`;
+  try {
+    await updateDoc(doc(db, 'announcements', id), {
+      pinned: params.pinned,
+      updatedAt: serverTimestamp(),
+    });
+    await appendAuditLog({
+      actorUid: params.actorUid,
+      actorName: params.actorName,
+      action: params.pinned ? 'Pinned announcement' : 'Unpinned announcement',
+      targetType: 'exhibition',
+      targetId: params.announcement.exhibitionId,
+      details: `${params.announcement.title} · Announcement ID: ${id}`,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteAnnouncement(params: {
+  announcement: Announcement;
+  actorUid: string;
+  actorName: string;
+}): Promise<void> {
+  const id = sanitizeId(params.announcement.id);
+  const path = `announcements/${id}`;
+  try {
+    await deleteDoc(doc(db, 'announcements', id));
+    await appendAuditLog({
+      actorUid: params.actorUid,
+      actorName: params.actorName,
+      action: 'Deleted announcement',
+      targetType: 'exhibition',
+      targetId: params.announcement.exhibitionId,
+      details: `${params.announcement.title} · Announcement ID: ${id}`,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 
@@ -497,9 +589,7 @@ export function subscribeAnnouncements(params: {
         if (item?.id) byId.set(item.id, item);
       }
     }
-    const sorted = Array.from(byId.values())
-      .sort((a, b) => createdAtMillis(b.createdAt) - createdAtMillis(a.createdAt))
-      .slice(0, 50);
+    const sorted = sortAnnouncements(Array.from(byId.values())).slice(0, 50);
     params.onData(sorted);
   };
 
@@ -655,6 +745,36 @@ export async function listLicenceBatchesForOrganiser(organiserUid: string): Prom
   }
 }
 
+export function subscribeLicenceBatchesForOrganiser(params: {
+  organiserUid: string;
+  onData: (rows: LicenceBatch[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser || !params.organiserUid) {
+    params.onData([]);
+    return () => {};
+  }
+  const q = query(
+    collection(db, 'licenceBatches'),
+    where('organiserUid', '==', params.organiserUid),
+    limit(50)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows = snap.docs
+        .map((d) => d.data() as LicenceBatch)
+        .filter((record) => record.organiserUid === params.organiserUid)
+        .sort((a, b) => createdAtMillis(b.createdAt) - createdAtMillis(a.createdAt));
+      params.onData(rows);
+    },
+    (error) => {
+      console.error('Organiser licence batches listener error:', error);
+      params.onError?.(error);
+    }
+  );
+}
+
 export async function listAllLicenceBatchesForAdmin(): Promise<LicenceBatch[]> {
   try {
     const q = collection(db, 'licenceBatches');
@@ -722,6 +842,36 @@ export async function listInvitationsForOrganiser(organiserUid: string): Promise
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'invitations');
   }
+}
+
+export function subscribeInvitationsForOrganiser(params: {
+  organiserUid: string;
+  onData: (rows: Invitation[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser || !params.organiserUid) {
+    params.onData([]);
+    return () => {};
+  }
+  const q = query(
+    collection(db, 'invitations'),
+    where('organiserUid', '==', params.organiserUid),
+    limit(100)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows = snap.docs
+        .map((d) => d.data() as Invitation)
+        .filter((record) => record.organiserUid === params.organiserUid)
+        .sort((a, b) => createdAtMillis(b.createdAt) - createdAtMillis(a.createdAt));
+      params.onData(rows);
+    },
+    (error) => {
+      console.error('Organiser invitations listener error:', error);
+      params.onError?.(error);
+    }
+  );
 }
 
 export async function listPendingInvitationsForEmail(email: string): Promise<Invitation[]> {
@@ -897,6 +1047,39 @@ export async function recordInvitationReminder(
   }
 }
 
+export async function revokeExhibitorInvitation(
+  invitation: Invitation,
+  actor: { actorUid: string; actorName: string },
+): Promise<void> {
+  const path = 'invitations/' + invitation.id;
+  const ref = doc(db, 'invitations', invitation.id);
+  try {
+    await runTransaction(db, async (transaction) => {
+      const snapshot = await transaction.get(ref);
+      const current = snapshot.data() as Invitation | undefined;
+      if (
+        !current ||
+        current.organiserUid !== actor.actorUid ||
+        current.exhibitionId !== invitation.exhibitionId ||
+        current.status !== 'sent'
+      ) {
+        throw new Error('Only pending invitations can be revoked. Refresh the list to verify.');
+      }
+      const audit = newAuditEntry({
+        ...actor,
+        action: 'Revoked exhibitor invitation',
+        targetType: 'invitation',
+        targetId: invitation.id,
+        details: `${current.companyName} (${current.contactEmail}) · ${current.exhibitionName}`,
+      });
+      transaction.update(ref, { status: 'revoked', updatedAt: serverTimestamp() });
+      transaction.set(audit.ref, audit.data);
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function acceptInvitation(params: {
   invitation: Invitation;
   ownerUid: string;
@@ -948,6 +1131,32 @@ export async function listWorkspaceTasks(workspaceId: string): Promise<Workspace
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
+}
+
+export function subscribeWorkspaceTasks(params: {
+  workspaceId: string;
+  onData: (tasks: WorkspaceTask[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser || !params.workspaceId) {
+    params.onData([]);
+    return () => {};
+  }
+  const path = `workspaces/${params.workspaceId}/tasks`;
+  const q = query(collection(db, path), limit(50));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows = snap.docs
+        .map((d) => d.data() as WorkspaceTask)
+        .sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
+      params.onData(rows);
+    },
+    (error) => {
+      console.error('Workspace tasks listener error:', error);
+      params.onError?.(error);
+    }
+  );
 }
 
 type WorkspaceAuditActor = { actorUid: string; actorName: string };
@@ -1078,6 +1287,30 @@ export async function listWorkspaceExpenses(workspaceId: string): Promise<Worksp
   }
 }
 
+export function subscribeWorkspaceExpenses(params: {
+  workspaceId: string;
+  onData: (expenses: WorkspaceExpense[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser || !params.workspaceId) {
+    params.onData([]);
+    return () => {};
+  }
+  const path = `workspaces/${params.workspaceId}/expenses`;
+  const q = query(collection(db, path), limit(50));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows = snap.docs.map((d) => d.data() as WorkspaceExpense);
+      params.onData(rows);
+    },
+    (error) => {
+      console.error('Workspace expenses listener error:', error);
+      params.onError?.(error);
+    }
+  );
+}
+
 function addExpenseAudit(
   batch: ReturnType<typeof writeBatch>,
   actor: WorkspaceAuditActor,
@@ -1119,6 +1352,38 @@ export async function createWorkspaceExpense(
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `${path}/${id}`);
+  }
+}
+
+export async function updateWorkspaceExpense(
+  workspaceId: string,
+  expenseId: string,
+  updates: {
+    estimatedAmount?: number;
+    committedAmount?: number;
+    actualAmount?: number;
+  },
+  actor: WorkspaceAuditActor
+): Promise<void> {
+  const path = `workspaces/${workspaceId}/expenses/${expenseId}`;
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, path), {
+      ...(updates.estimatedAmount !== undefined
+        ? { estimatedAmount: Math.max(0, Number(updates.estimatedAmount) || 0) }
+        : {}),
+      ...(updates.committedAmount !== undefined
+        ? { committedAmount: Math.max(0, Number(updates.committedAmount) || 0) }
+        : {}),
+      ...(updates.actualAmount !== undefined
+        ? { actualAmount: Math.max(0, Number(updates.actualAmount) || 0) }
+        : {}),
+      updatedAt: serverTimestamp(),
+    });
+    addExpenseAudit(batch, actor, workspaceId, expenseId, 'Budget expense updated');
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

@@ -355,6 +355,31 @@ export async function updateExhibitionByAdmin(params: {
   }
 }
 
+export async function submitExhibitionForVerification(params: {
+  exhibition: Exhibition;
+  actorUid: string;
+  actorName: string;
+}): Promise<void> {
+  const id = sanitizeId(params.exhibition.id);
+  try {
+    await updateDoc(doc(db, 'exhibitions', id), {
+      status: 'Pending verification',
+      updatedAt: serverTimestamp(),
+    });
+
+    await appendAuditLog({
+      actorUid: params.actorUid,
+      actorName: params.actorName,
+      action: 'Submitted exhibition for verification',
+      targetType: 'exhibition',
+      targetId: id,
+      details: `${params.exhibition.name} · Draft → Pending verification`,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `exhibitions/${id}`);
+  }
+}
+
 export async function listMyWorkspaces(ownerUid: string): Promise<ExhibitorWorkspace[]> {
   const path = 'workspaces';
   try {
