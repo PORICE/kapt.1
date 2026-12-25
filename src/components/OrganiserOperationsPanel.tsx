@@ -24,6 +24,7 @@ import {
   formatNumber,
   formatPercent,
   formatPlural,
+  formatRelative,
 } from '../utils/format';
 import { useExportSource } from '../utils/viewExport';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -49,7 +50,10 @@ import {
   X,
   AlertTriangle,
   Ban,
+  Bell,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Send,
 } from 'lucide-react';
@@ -91,6 +95,11 @@ import {
   renewExhibitionNextEdition,
 } from '../firebase/phase5Service';
 import { useAuth } from '../firebase/authContext';
+import {
+  emitPlatformEvent,
+  type NotificationCategory,
+  type NotificationPriority,
+} from '../firebase/notificationService';
 import { useToast } from '../design-system/components/Feedback';
 import {
   Button,
@@ -147,6 +156,17 @@ const invitationStatuses = {
   revoked: { tone: 'neutral', label: 'Revoked' },
 } as const satisfies Record<Invitation['status'], React.ComponentProps<typeof SemanticStatus>>;
 
+interface OrganiserAuditEntry {
+  id: string;
+  action: string;
+  target: string;
+  actor: string;
+  at: number;
+  category: string;
+  exhibitionId?: string;
+  entityId?: string;
+}
+
 export type OrganiserTab =
   | 'overview'
   | 'exhibitions'
@@ -199,6 +219,76 @@ export function OrganiserOperationsPanel({
   const [verifyBusyId, setVerifyBusyId] = useState<string | null>(null);
   const [exhibitionStatusFilter, setExhibitionStatusFilter] = useState<string>('All');
   const [exhibitionLocationFilter, setExhibitionLocationFilter] = useState<string>('All');
+  const [exhibitionSlaOnly, setExhibitionSlaOnly] = useState(false);
+  const [inspectedExId, setInspectedExId] = useState<string | null>(null);
+  const [confirmNotifyComplianceExId, setConfirmNotifyComplianceExId] = useState<string | null>(null);
+  const [notifyBusyId, setNotifyBusyId] = useState<string | null>(null);
+  const [inspectedInvId, setInspectedInvId] = useState<string | null>(null);
+  const [confirmRemindOverdue, setConfirmRemindOverdue] = useState(false);
+  const [bulkReminding, setBulkReminding] = useState(false);
+  const [announcementPinFilter, setAnnouncementPinFilter] = useState<'all' | 'pinned' | 'selected'>('all');
+  const [inspectedAnnId, setInspectedAnnId] = useState<string | null>(null);
+  const [confirmBroadcastAnnId, setConfirmBroadcastAnnId] = useState<string | null>(null);
+  const [confirmDiscardAnnEdit, setConfirmDiscardAnnEdit] = useState(false);
+  const [broadcastingAnnId, setBroadcastingAnnId] = useState<string | null>(null);
+  const [opsAudit, setOpsAudit] = useState<OrganiserAuditEntry[]>([]);
+  const [opsAuditQuery, setOpsAuditQuery] = useState('');
+
+  const recordOrganiserEvent = (params: {
+    action: string;
+    target: string;
+    eventType: string;
+    category: NotificationCategory;
+    priority?: NotificationPriority;
+    description: string;
+    exhibitionId?: string;
+    exhibitionName?: string;
+    entityType?: string;
+    entityId?: string;
+    recipientUids?: string[];
+    route?: string;
+  }) => {
+    const actorName = user?.displayName || profile?.organisationName || 'Organiser';
+    setOpsAudit((prev) => [
+      {
+        id: `${params.eventType}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        action: params.action,
+        target: params.target,
+        actor: actorName,
+        at: Date.now(),
+        category: params.category,
+        exhibitionId: params.exhibitionId,
+        entityId: params.entityId,
+      },
+      ...prev.slice(0, 59),
+    ]);
+    if (!user?.uid) return;
+    const recipients = params.recipientUids && params.recipientUids.length > 0
+      ? params.recipientUids
+      : [user.uid];
+    void emitPlatformEvent({
+      eventType: params.eventType,
+      category: params.category,
+      priority: params.priority ?? 'informational',
+      title: params.action,
+      description: params.description,
+      actorUid: user.uid,
+      actorName,
+      recipientUids: recipients,
+      role: 'organiser',
+      exhibitionId: params.exhibitionId,
+      exhibitionName: params.exhibitionName,
+      entityType: params.entityType,
+      entityId: params.entityId,
+      destination: {
+        role: 'organiser',
+        route: params.route || 'organiser/operations',
+        exhibitionId: params.exhibitionId,
+        entityId: params.entityId,
+      },
+      actionStatus: params.priority === 'urgent' || params.priority === 'action_required' ? 'pending' : 'none',
+    }).catch(() => {});
+  };
 
   const availableLocations = useMemo(() => {
     const locs = new Set<string>();
@@ -210,6 +300,8 @@ export function OrganiserOperationsPanel({
   }, [exhibitions]);
 
   const filteredExhibitions = useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    const now = Date.now();
     return exhibitions.filter(ex => {
       const matchesStatus = exhibitionStatusFilter === 'All' || 
         (exhibitionStatusFilter === 'Verified'
@@ -220,9 +312,17 @@ export function OrganiserOperationsPanel({
       const matchesLocation = exhibitionLocationFilter === 'All' || 
         ex.city.toLowerCase() === exhibitionLocationFilter.toLowerCase() || 
         ex.country.toLowerCase() === exhibitionLocationFilter.toLowerCase();
-      return matchesStatus && matchesLocation;
+      if (!matchesStatus || !matchesLocation) return false;
+      if (exhibitionSlaOnly) {
+        const exBatches = all_batches.filter((b) => b.exhibitionId === ex.id && b.paymentStatus !== 'Cancelled');
+        const exInvites = all_invitations.filter((i) => i.exhibitionId === ex.id);
+        const hasOverdueInv = exInvites.some((i) => isInvitationOverdue(i, now));
+        const hasOverdueBatch = exBatches.some((b) => isBatchOverdue(b, today));
+        if (!hasOverdueInv && !hasOverdueBatch) return false;
+      }
+      return true;
     });
-  }, [exhibitions, exhibitionStatusFilter, exhibitionLocationFilter]);
+  }, [exhibitions, exhibitionStatusFilter, exhibitionLocationFilter, exhibitionSlaOnly, all_batches, all_invitations]);
 
   // Single invite state
   const inviteDraft = useDraft('invite.'+user?.uid+'.'+selectedExId, {companyName:'',contactName:'',contactEmail:'',standNumber:''})
@@ -272,6 +372,12 @@ export function OrganiserOperationsPanel({
       if (announcementExFilter !== 'all' && a.exhibitionId !== announcementExFilter) {
         return false;
       }
+      if (announcementPinFilter === 'pinned' && !a.pinned) {
+        return false;
+      }
+      if (announcementPinFilter === 'selected' && currentId && a.exhibitionId !== currentId) {
+        return false;
+      }
       if (!announcementQuery) return true;
       const exName = exhibitionNameById.get(a.exhibitionId) ?? '';
       return (
@@ -281,7 +387,7 @@ export function OrganiserOperationsPanel({
       );
     });
     return sortAnnouncements(matching);
-  }, [all_announcements, announcementExFilter, announcementQuery, exhibitionNameById]);
+  }, [all_announcements, announcementExFilter, announcementPinFilter, currentId, announcementQuery, exhibitionNameById]);
   const announcementTargetEx = useMemo(
     () =>
       (announcementExFilter !== 'all'
@@ -656,6 +762,17 @@ export function OrganiserOperationsPanel({
     }) } catch (err) { notify.error(getErrorMessage(err)); return } finally {setSending(false)}
     inviteDraft.clear()
     setInvitePanelOverride(false)
+    recordOrganiserEvent({
+      action: 'Invitation recorded',
+      target: `${companyName.trim()} (${standNumber.trim() || 'Stand TBD'})`,
+      eventType: 'organiser_invite_sent',
+      category: 'system',
+      description: `Recorded invitation for ${companyName.trim()} at ${selectedEx.name}.`,
+      exhibitionId: selectedEx.id,
+      exhibitionName: selectedEx.name,
+      entityType: 'invitation',
+      route: 'organiser/invitations',
+    });
     showSuccess('Invitation recorded in KAPT. No external email was sent.');
     await loadOperations(false);
   };
@@ -676,6 +793,17 @@ export function OrganiserOperationsPanel({
     setConfirmCsvImport(false);
     setInviteMode('single');
     setInvitePanelOverride(false);
+    recordOrganiserEvent({
+      action: 'Bulk CSV invitations imported',
+      target: `${formatPlural(count, 'invitation')} · ${selectedEx.name}`,
+      eventType: 'organiser_bulk_invite_imported',
+      category: 'system',
+      description: `Imported ${formatPlural(count, 'exhibitor invitation')} into ${selectedEx.name}.`,
+      exhibitionId: selectedEx.id,
+      exhibitionName: selectedEx.name,
+      entityType: 'invitation',
+      route: 'organiser/invitations',
+    });
     showSuccess(`Logged ${formatPlural(count, 'exhibitor invitation')} in KAPT. No external email was sent.`);
     await loadOperations(false);
   };
@@ -706,6 +834,18 @@ export function OrganiserOperationsPanel({
       });
       setConfirmBatchIssue(false);
       setShowBatchForm(false);
+      recordOrganiserEvent({
+        action: 'Licence batch invoice issued',
+        target: `${formatNumber(batchCount * 50)} licences · ${selectedEx.name}`,
+        eventType: 'organiser_licence_batch_issued',
+        category: 'payments',
+        priority: 'action_required',
+        description: `Issued invoice for ${formatNumber(batchCount * 50)} exhibitor licences for ${selectedEx.name}.`,
+        exhibitionId: selectedEx.id,
+        exhibitionName: selectedEx.name,
+        entityType: 'licence_batch',
+        route: 'organiser/licences',
+      });
       showSuccess(`Issued invoice for ${formatNumber(batchCount * 50)} exhibitor licences via billing@kapt.com.`);
       await loadOperations(false);
     } catch (err) {
@@ -727,18 +867,51 @@ export function OrganiserOperationsPanel({
     });
     await onExhibitionUpdated();
     brandDraft.clear()
+    recordOrganiserEvent({
+      action: 'Exhibition branding updated',
+      target: `${selectedEx.name} (${brandColor})`,
+      eventType: 'organiser_branding_updated',
+      category: 'system',
+      description: `Updated white-label branding and workspace theme for ${selectedEx.name}.`,
+      exhibitionId: selectedEx.id,
+      exhibitionName: selectedEx.name,
+      entityType: 'exhibition',
+      entityId: selectedEx.id,
+      route: 'organiser/branding',
+    });
     showSuccess('White-label exhibition branding updated across exhibitor workspaces.');
   };
 
   const handlePublishAnnouncement = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !announcementTargetEx || !annTitle.trim() || !annBody.trim()) return;
+    const recipientOwners = Array.from(
+      new Set(
+        portfolio
+          .filter((w) => w.exhibitionId === announcementTargetEx.id)
+          .map((w) => w.ownerUid)
+          .filter(Boolean)
+      )
+    );
     await publishAnnouncement({
       exhibitionId: announcementTargetEx.id,
       organiserUid: user.uid,
       title: annTitle.trim(),
       body: annBody.trim(),
       pinned: annPinned,
+    });
+    recordOrganiserEvent({
+      action: 'Announcement published',
+      target: `${annTitle.trim()} · ${announcementTargetEx.name}`,
+      eventType: 'organiser_announcement_published',
+      category: 'announcements',
+      priority: annPinned ? 'action_required' : 'informational',
+      description: annBody.trim().slice(0, 200),
+      exhibitionId: announcementTargetEx.id,
+      exhibitionName: announcementTargetEx.name,
+      entityType: 'announcement',
+      recipientUids: recipientOwners.length > 0 ? recipientOwners : [user.uid],
+      route: 'organiser/announcements',
     });
     announcementDraft.clear();
     setAnnPinned(false);
@@ -749,7 +922,10 @@ export function OrganiserOperationsPanel({
 
   const startEditingAnnouncement = (ann: Announcement) => {
     setConfirmDeleteAnnId(null);
+    setConfirmBroadcastAnnId(null);
+    setConfirmDiscardAnnEdit(false);
     setEditingAnnId(ann.id);
+    setInspectedAnnId(ann.id);
     setEditAnnTitle(ann.title);
     setEditAnnBody(ann.body);
     setEditAnnPinned(Boolean(ann.pinned));
@@ -767,7 +943,20 @@ export function OrganiserOperationsPanel({
         actorUid: user.uid,
         actorName: user.displayName || 'Organiser',
       });
+      recordOrganiserEvent({
+        action: 'Announcement updated',
+        target: `${editAnnTitle.trim()} · ${exhibitionNameById.get(ann.exhibitionId) || 'Exhibition'}`,
+        eventType: 'organiser_announcement_updated',
+        category: 'announcements',
+        description: `Edited announcement "${editAnnTitle.trim()}".`,
+        exhibitionId: ann.exhibitionId,
+        exhibitionName: exhibitionNameById.get(ann.exhibitionId),
+        entityType: 'announcement',
+        entityId: ann.id,
+        route: 'organiser/announcements',
+      });
       setEditingAnnId(null);
+      setConfirmDiscardAnnEdit(false);
       showSuccess('Announcement updated.');
     } catch (error) {
       notify.error(getErrorMessage(error));
@@ -787,6 +976,18 @@ export function OrganiserOperationsPanel({
         actorUid: user.uid,
         actorName: user.displayName || 'Organiser',
       });
+      recordOrganiserEvent({
+        action: nextPinned ? 'Announcement pinned' : 'Announcement unpinned',
+        target: ann.title,
+        eventType: 'organiser_announcement_pin_toggled',
+        category: 'announcements',
+        description: `${nextPinned ? 'Pinned' : 'Unpinned'} announcement "${ann.title}".`,
+        exhibitionId: ann.exhibitionId,
+        exhibitionName: exhibitionNameById.get(ann.exhibitionId),
+        entityType: 'announcement',
+        entityId: ann.id,
+        route: 'organiser/announcements',
+      });
       showSuccess(nextPinned ? 'Announcement pinned to top.' : 'Announcement unpinned.');
     } catch (error) {
       notify.error(getErrorMessage(error));
@@ -804,14 +1005,61 @@ export function OrganiserOperationsPanel({
         actorUid: user.uid,
         actorName: user.displayName || 'Organiser',
       });
+      recordOrganiserEvent({
+        action: 'Announcement deleted',
+        target: ann.title,
+        eventType: 'organiser_announcement_deleted',
+        category: 'announcements',
+        description: `Removed announcement "${ann.title}".`,
+        exhibitionId: ann.exhibitionId,
+        exhibitionName: exhibitionNameById.get(ann.exhibitionId),
+        entityType: 'announcement',
+        entityId: ann.id,
+        route: 'organiser/announcements',
+      });
       setConfirmDeleteAnnId(null);
       if (editingAnnId === ann.id) setEditingAnnId(null);
+      if (inspectedAnnId === ann.id) setInspectedAnnId(null);
       setAnnouncements((prev) => prev.filter((item) => item.id !== ann.id));
       showSuccess('Announcement deleted.');
     } catch (error) {
       notify.error(getErrorMessage(error));
     } finally {
       setAnnouncementBusyId(null);
+    }
+  };
+
+  const handleBroadcastAnnouncementAlert = async (ann: Announcement) => {
+    if (!user || broadcastingAnnId) return;
+    setBroadcastingAnnId(ann.id);
+    try {
+      const owners = Array.from(
+        new Set(
+          portfolio
+            .filter((w) => w.exhibitionId === ann.exhibitionId)
+            .map((w) => w.ownerUid)
+            .filter(Boolean)
+        )
+      );
+      const exName = exhibitionNameById.get(ann.exhibitionId) || 'Exhibition';
+      recordOrganiserEvent({
+        action: 'Urgent announcement broadcast',
+        target: `${ann.title} (${formatPlural(owners.length || 1, 'recipient')})`,
+        eventType: 'organiser_announcement_broadcast',
+        category: 'announcements',
+        priority: 'urgent',
+        description: `Urgent reminder for "${ann.title}": ${ann.body.slice(0, 180)}`,
+        exhibitionId: ann.exhibitionId,
+        exhibitionName: exName,
+        entityType: 'announcement',
+        entityId: ann.id,
+        recipientUids: owners.length > 0 ? owners : [user.uid],
+        route: 'organiser/announcements',
+      });
+      setConfirmBroadcastAnnId(null);
+      showSuccess(`Broadcast alert logged for "${ann.title}".`);
+    } finally {
+      setBroadcastingAnnId(null);
     }
   };
 
@@ -829,12 +1077,59 @@ export function OrganiserOperationsPanel({
         actorUid: user.uid,
         actorName: user.displayName || 'Organiser',
       });
+      recordOrganiserEvent({
+        action: 'Invitation reminder logged',
+        target: `${invitation.companyName} (${invitation.contactEmail})`,
+        eventType: 'organiser_invite_reminder',
+        category: 'system',
+        priority: isInvitationOverdue(invitation, nowMs) ? 'action_required' : 'informational',
+        description: `Recorded follow-up reminder for ${invitation.companyName} (${invitation.exhibitionName}).`,
+        exhibitionId: invitation.exhibitionId,
+        exhibitionName: invitation.exhibitionName,
+        entityType: 'invitation',
+        entityId: invitation.id,
+        route: 'organiser/invitations',
+      });
       showSuccess('Reminder recorded in KAPT', 'No external email was sent.');
     } catch (error) {
       notify.error(getErrorMessage(error));
     } finally {
       try { await loadOperations(false); }
       finally { setRemindingId(undefined); }
+    }
+  };
+
+  const handleRemindAllOverdue = async () => {
+    if (!user || bulkReminding || overdueInvites.length === 0) return;
+    setBulkReminding(true);
+    let logged = 0;
+    try {
+      for (const inv of overdueInvites.slice(0, 20)) {
+        await recordInvitationReminder(inv, {
+          actorUid: user.uid,
+          actorName: user.displayName || 'Organiser',
+        });
+        logged += 1;
+      }
+      recordOrganiserEvent({
+        action: 'Bulk overdue reminders logged',
+        target: `${formatPlural(logged, 'overdue invitation')} · ${selectedEx?.name || 'Exhibition'}`,
+        eventType: 'organiser_bulk_invite_reminder',
+        category: 'system',
+        priority: 'action_required',
+        description: `Logged follow-up reminders for ${formatPlural(logged, 'overdue invitation')}.`,
+        exhibitionId: selectedEx?.id,
+        exhibitionName: selectedEx?.name,
+        entityType: 'invitation',
+        route: 'organiser/invitations',
+      });
+      setConfirmRemindOverdue(false);
+      showSuccess(`Recorded reminders for ${formatPlural(logged, 'overdue invitation')}.`);
+      await loadOperations(false);
+    } catch (error) {
+      notify.error(getErrorMessage(error));
+    } finally {
+      setBulkReminding(false);
     }
   };
 
@@ -846,7 +1141,20 @@ export function OrganiserOperationsPanel({
         actorUid: user.uid,
         actorName: user.displayName || 'Organiser',
       });
+      recordOrganiserEvent({
+        action: 'Invitation revoked',
+        target: `${invitation.companyName} (${invitation.contactEmail})`,
+        eventType: 'organiser_invite_revoked',
+        category: 'system',
+        description: `Revoked pending invitation for ${invitation.companyName}.`,
+        exhibitionId: invitation.exhibitionId,
+        exhibitionName: invitation.exhibitionName,
+        entityType: 'invitation',
+        entityId: invitation.id,
+        route: 'organiser/invitations',
+      });
       setConfirmRevokeInvId(null);
+      if (inspectedInvId === invitation.id) setInspectedInvId(null);
       showSuccess(`Invitation for ${invitation.companyName} revoked.`);
     } catch (error) {
       notify.error(getErrorMessage(error));
@@ -863,6 +1171,19 @@ export function OrganiserOperationsPanel({
         exhibition: ex,
         actorUid: user.uid,
         actorName: orgName,
+      });
+      recordOrganiserEvent({
+        action: 'Exhibition submitted for verification',
+        target: ex.name,
+        eventType: 'organiser_verification_submitted',
+        category: 'system',
+        priority: 'action_required',
+        description: `Submitted ${ex.name} to KAPT operations for partnership verification.`,
+        exhibitionId: ex.id,
+        exhibitionName: ex.name,
+        entityType: 'exhibition',
+        entityId: ex.id,
+        route: 'organiser/exhibitions',
       });
       setConfirmVerifyExId(null);
       showSuccess(`${ex.name} submitted for partnership verification.`);
@@ -884,6 +1205,18 @@ export function OrganiserOperationsPanel({
         actorName: orgName,
         asAdmin: isSuperAdmin,
       });
+      recordOrganiserEvent({
+        action: 'Exhibition edition renewed',
+        target: ex.name,
+        eventType: 'organiser_exhibition_renewed',
+        category: 'system',
+        description: `Created next-year edition for ${ex.name} preserving branding and venue.`,
+        exhibitionId: newId,
+        exhibitionName: ex.name,
+        entityType: 'exhibition',
+        entityId: newId,
+        route: 'organiser/exhibitions',
+      });
       setConfirmRenewExId(null);
       setSelectedExId(newId);
       showSuccess(`Created next-year edition for ${ex.name} preserving branding and venue.`);
@@ -895,7 +1228,80 @@ export function OrganiserOperationsPanel({
     }
   };
 
+  const handleNotifyCompliance = async (ex: Exhibition) => {
+    if (!user || notifyBusyId) return;
+    setNotifyBusyId(ex.id);
+    try {
+      const comp = complianceByExhibitionId.get(ex.id);
+      const lowReadyOwners = portfolio
+        .filter((w) => w.exhibitionId === ex.id && w.readinessPercent < 50)
+        .map((w) => w.ownerUid)
+        .filter(Boolean);
+      const recipients = Array.from(new Set([user.uid, ...lowReadyOwners]));
+      recordOrganiserEvent({
+        action: 'Compliance SLA alert sent',
+        target: `${ex.name} (${comp ? `${comp.passedChecks}/${comp.checks.length}` : 'watch'})`,
+        eventType: 'organiser_compliance_alert',
+        category: 'system',
+        priority: 'urgent',
+        description: `Compliance alert raised for ${ex.name}: ${comp?.exOverdueInvoices.length || 0} overdue invoices, ${comp?.exOverdueInvites.length || 0} overdue invites, ${comp?.exLowReadiness.length || 0} stands below 50%.`,
+        exhibitionId: ex.id,
+        exhibitionName: ex.name,
+        entityType: 'exhibition',
+        entityId: ex.id,
+        recipientUids: recipients,
+        route: 'organiser/exhibitions',
+      });
+      setConfirmNotifyComplianceExId(null);
+      showSuccess(`Compliance alert logged for ${ex.name}.`);
+    } finally {
+      setNotifyBusyId(null);
+    }
+  };
+
   const showInvitePanel = invitePanelOverride ?? false;
+  const inspectedExIndex = filteredExhibitions.length === 0
+    ? -1
+    : Math.max(0, filteredExhibitions.findIndex((e) => e.id === (inspectedExId || selectedEx?.id)));
+  const inspectedEx = inspectedExIndex >= 0 ? filteredExhibitions[inspectedExIndex] : null;
+  const inspectedExComp = inspectedEx ? complianceByExhibitionId.get(inspectedEx.id) : undefined;
+  const inspectedExAudit = inspectedEx
+    ? opsAudit.filter((entry) => entry.exhibitionId === inspectedEx.id).slice(0, 6)
+    : [];
+
+  const inspectedInvIndex = invitations.length === 0
+    ? -1
+    : Math.max(0, invitations.findIndex((i) => i.id === inspectedInvId));
+  const inspectedInv = inspectedInvIndex >= 0 ? invitations[inspectedInvIndex] : null;
+  const inspectedInvAudit = inspectedInv
+    ? opsAudit.filter((entry) => entry.entityId === inspectedInv.id || entry.target.includes(inspectedInv.companyName)).slice(0, 5)
+    : [];
+
+  const pinnedAnnouncementsCount = all_announcements.filter((a) => Boolean(a.pinned)).length;
+  const inspectedAnnIndex = filteredAnnouncements.length === 0
+    ? -1
+    : Math.max(0, filteredAnnouncements.findIndex((a) => a.id === inspectedAnnId));
+  const inspectedAnn = inspectedAnnIndex >= 0 ? filteredAnnouncements[inspectedAnnIndex] : null;
+  const inspectedAnnExName = inspectedAnn
+    ? exhibitionNameById.get(inspectedAnn.exhibitionId) || 'Exhibition update'
+    : '';
+  const inspectedAnnRecipients = inspectedAnn
+    ? Array.from(new Set(portfolio.filter((w) => w.exhibitionId === inspectedAnn.exhibitionId).map((w) => w.ownerUid).filter(Boolean))).length
+    : 0;
+  const hasUnsavedAnnEdit = Boolean(
+    editingAnnId &&
+    filteredAnnouncements.some(
+      (a) =>
+        a.id === editingAnnId &&
+        (editAnnTitle !== a.title || editAnnBody !== a.body || editAnnPinned !== Boolean(a.pinned))
+    )
+  );
+  const opsAuditSearchTerm = opsAuditQuery.trim().toLowerCase();
+  const filteredAuditEntries = opsAudit.filter(
+    (entry) =>
+      !opsAuditSearchTerm ||
+      `${entry.action} ${entry.target} ${entry.actor} ${entry.category}`.toLowerCase().includes(opsAuditSearchTerm)
+  );
   const tabHeading =
     activeTab === 'overview'
       ? 'Overview'
@@ -1341,284 +1747,536 @@ export function OrganiserOperationsPanel({
       {activeTab === 'exhibitions' && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <SurfaceCard padding="p-4" className="space-y-2">
+            <button
+              type="button"
+              onClick={() => {
+                setExhibitionSlaOnly(false);
+                setExhibitionStatusFilter(exhibitionStatusFilter === 'Verified' ? 'All' : 'Verified');
+              }}
+              className={`text-left rounded-xl border p-4 space-y-2 transition-colors cursor-pointer ${
+                exhibitionStatusFilter === 'Verified' && !exhibitionSlaOnly
+                  ? 'border-foreground/40 bg-secondary/50'
+                  : 'border-border bg-card hover:bg-secondary/30'
+              }`}
+            >
               <div className="text-sm text-muted-foreground">Verified partnerships</div>
               <div className="font-display text-2xl font-semibold text-foreground tabular-nums">
                 {formatNumber(exhibitions.filter((e) => e.partnershipVerified).length)} / {formatNumber(exhibitions.length)}
               </div>
-            </SurfaceCard>
-            <SurfaceCard padding="p-4" className="space-y-2">
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setExhibitionSlaOnly(false);
+                setExhibitionStatusFilter(exhibitionStatusFilter === 'Pending approval' ? 'All' : 'Pending approval');
+              }}
+              className={`text-left rounded-xl border p-4 space-y-2 transition-colors cursor-pointer ${
+                exhibitionStatusFilter === 'Pending approval' && !exhibitionSlaOnly
+                  ? 'border-warning/60 bg-warning-soft'
+                  : 'border-border bg-card hover:bg-secondary/30'
+              }`}
+            >
               <div className="text-sm text-muted-foreground">Pending approvals</div>
               <div className={`font-display text-2xl font-semibold tabular-nums ${pendingApprovalsCount > 0 ? 'text-warning' : 'text-foreground'}`}>
                 {formatNumber(pendingApprovalsCount)}
               </div>
-            </SurfaceCard>
-            <SurfaceCard padding="p-4" className="space-y-2">
+            </button>
+            <button
+              type="button"
+              onClick={() => setExhibitionSlaOnly((prev) => !prev)}
+              className={`text-left rounded-xl border p-4 space-y-2 transition-colors cursor-pointer ${
+                exhibitionSlaOnly
+                  ? 'border-danger/60 bg-danger-soft'
+                  : 'border-border bg-card hover:bg-secondary/30'
+              }`}
+            >
               <div className="text-sm text-muted-foreground">Overdue invoice SLAs</div>
               <div className={`font-display text-2xl font-semibold tabular-nums ${totalPortfolioOverdueInvoices > 0 ? 'text-danger' : 'text-foreground'}`}>
                 {formatNumber(totalPortfolioOverdueInvoices)}
               </div>
-            </SurfaceCard>
-            <SurfaceCard padding="p-4" className="space-y-2">
+            </button>
+            <button
+              type="button"
+              onClick={() => setExhibitionSlaOnly((prev) => !prev)}
+              className={`text-left rounded-xl border p-4 space-y-2 transition-colors cursor-pointer ${
+                exhibitionSlaOnly
+                  ? 'border-danger/60 bg-danger-soft'
+                  : 'border-border bg-card hover:bg-secondary/30'
+              }`}
+            >
               <div className="text-sm text-muted-foreground">Overdue invite SLAs</div>
               <div className={`font-display text-2xl font-semibold tabular-nums ${totalPortfolioOverdueInvites > 0 ? 'text-danger' : 'text-foreground'}`}>
                 {formatNumber(totalPortfolioOverdueInvites)}
               </div>
-            </SurfaceCard>
+            </button>
           </div>
 
-          <SurfaceCard>
-            <div className="mb-4">
-              <FilterToolbar
-                primary={
-                  <p className="text-sm text-muted-foreground">
-                    {formatPlural(filteredExhibitions.length, 'exhibition')}
-                    {exhibitionsWithOverdueInvoices > 0 ? ` · ${formatNumber(exhibitionsWithOverdueInvoices)} with invoice SLA alerts` : ''}
-                    {exhibitionsWithOverdueInvites > 0 ? ` · ${formatNumber(exhibitionsWithOverdueInvites)} with overdue invites` : ''}
-                  </p>
-                }
-                active={[exhibitionStatusFilter !== 'All' && exhibitionStatusFilter, exhibitionLocationFilter !== 'All' && exhibitionLocationFilter]}
-                reset={() => { setExhibitionStatusFilter('All'); setExhibitionLocationFilter('All') }}>
-                <div className="flex min-w-0 items-center gap-2">
-                  <label htmlFor="org-ex-status" className="text-sm font-medium text-muted-foreground">Status:</label>
-                  <select
-                    id="org-ex-status"
-                    value={exhibitionStatusFilter}
-                    onChange={(e) => setExhibitionStatusFilter(e.target.value)}
-                    className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
-                  >
-                    <option value="All">All statuses</option>
-                    <option value="Pending approval">Pending approval ({formatNumber(pendingApprovalsCount)})</option>
-                    <option value="Draft">Draft</option>
-                    <option value="Pending verification">Pending verification</option>
-                    <option value="Preparing">Preparing</option>
-                    <option value="Live">Live / Active</option>
-                    <option value="Reporting">Reporting</option>
-                    <option value="Verified">Partnership Verified</option>
-                    <option value="Cancelled">Cancelled</option>
-                  </select>
-                </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <SurfaceCard className="lg:col-span-7">
+              <div className="mb-4">
+                <FilterToolbar
+                  primary={
+                    <p className="text-sm text-muted-foreground">
+                      {formatPlural(filteredExhibitions.length, 'exhibition')}
+                      {exhibitionsWithOverdueInvoices > 0 ? ` · ${formatNumber(exhibitionsWithOverdueInvoices)} with invoice SLA alerts` : ''}
+                      {exhibitionsWithOverdueInvites > 0 ? ` · ${formatNumber(exhibitionsWithOverdueInvites)} with overdue invites` : ''}
+                    </p>
+                  }
+                  active={[
+                    exhibitionStatusFilter !== 'All' && exhibitionStatusFilter,
+                    exhibitionLocationFilter !== 'All' && exhibitionLocationFilter,
+                    exhibitionSlaOnly && 'SLA breaches only',
+                  ]}
+                  reset={() => {
+                    setExhibitionStatusFilter('All');
+                    setExhibitionLocationFilter('All');
+                    setExhibitionSlaOnly(false);
+                  }}>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <label htmlFor="org-ex-status" className="text-sm font-medium text-muted-foreground">Status:</label>
+                    <select
+                      id="org-ex-status"
+                      value={exhibitionStatusFilter}
+                      onChange={(e) => setExhibitionStatusFilter(e.target.value)}
+                      className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+                    >
+                      <option value="All">All statuses</option>
+                      <option value="Pending approval">Pending approval ({formatNumber(pendingApprovalsCount)})</option>
+                      <option value="Draft">Draft</option>
+                      <option value="Pending verification">Pending verification</option>
+                      <option value="Preparing">Preparing</option>
+                      <option value="Live">Live / Active</option>
+                      <option value="Reporting">Reporting</option>
+                      <option value="Verified">Partnership Verified</option>
+                      <option value="Cancelled">Cancelled</option>
+                    </select>
+                  </div>
 
-                <div className="flex min-w-0 items-center gap-2">
-                  <label htmlFor="org-ex-loc" className="text-sm font-medium text-muted-foreground">Location:</label>
-                  <select
-                    id="org-ex-loc"
-                    value={exhibitionLocationFilter}
-                    onChange={(e) => setExhibitionLocationFilter(e.target.value)}
-                    className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
-                  >
-                    <option value="All">All locations</option>
-                    {availableLocations.map(loc => (
-                      <option key={loc} value={loc}>{loc}</option>
-                    ))}
-                  </select>
-                </div>
-              </FilterToolbar>
-            </div>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <label htmlFor="org-ex-loc" className="text-sm font-medium text-muted-foreground">Location:</label>
+                    <select
+                      id="org-ex-loc"
+                      value={exhibitionLocationFilter}
+                      onChange={(e) => setExhibitionLocationFilter(e.target.value)}
+                      className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+                    >
+                      <option value="All">All locations</option>
+                      {availableLocations.map(loc => (
+                        <option key={loc} value={loc}>{loc}</option>
+                      ))}
+                    </select>
+                  </div>
+                </FilterToolbar>
+              </div>
 
-            <div className="divide-y divide-border/60">
-              {filteredExhibitions.length === 0 ? (
-                <EmptyState
-                  icon={<CalendarPlus className="w-6 h-6" aria-hidden="true" />}
-                  title="No matching exhibitions"
-                  description="No exhibitions found matching the selected status or location filter."
-                  action={
-                    (exhibitionStatusFilter !== 'All' || exhibitionLocationFilter !== 'All') ? (
+              <div className="divide-y divide-border/60">
+                {filteredExhibitions.length === 0 ? (
+                  <EmptyState
+                    icon={<CalendarPlus className="w-6 h-6" aria-hidden="true" />}
+                    title="No matching exhibitions"
+                    description="No exhibitions found matching the selected status, location, or SLA filter."
+                    action={
+                      (exhibitionStatusFilter !== 'All' || exhibitionLocationFilter !== 'All' || exhibitionSlaOnly) ? (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            setExhibitionStatusFilter('All');
+                            setExhibitionLocationFilter('All');
+                            setExhibitionSlaOnly(false);
+                          }}
+                        >
+                          Clear filters
+                        </Button>
+                      ) : (
+                        <Button type="button" variant="primary" size="sm" onClick={onNewExhibition}>
+                          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                          New exhibition
+                        </Button>
+                      )
+                    }
+                  />
+                ) : (
+                  filteredExhibitions.map((ex) => {
+                    const comp = complianceByExhibitionId.get(ex.id);
+                    const isSelectedRow = inspectedEx?.id === ex.id;
+                    const isConfirmingRenew = confirmRenewExId === ex.id;
+                    const isConfirmingVerify = confirmVerifyExId === ex.id;
+                    const nextYear = String(Number(ex.startDate.slice(0, 4)) + 1 || new Date().getFullYear() + 1);
+                    return (
+                      <MovingRow as="div" key={ex.id}>
+                        <div
+                          className={`py-4 px-2 -mx-2 rounded-xl space-y-2 transition-colors ${
+                            isSelectedRow ? 'bg-secondary/40 ring-1 ring-inset ring-foreground/15' : ''
+                          }`}
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                            <button
+                              type="button"
+                              aria-pressed={isSelectedRow}
+                              onClick={() => {
+                                setInspectedExId(ex.id);
+                                setConfirmNotifyComplianceExId(null);
+                              }}
+                              className="min-w-0 flex-1 space-y-2 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+                            >
+                              <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-sm font-semibold text-foreground">{ex.name}</span>
+                                  <SemanticStatus
+                                    tone={
+                                      ex.partnershipVerified
+                                        ? 'success'
+                                        : ex.status === 'Cancelled'
+                                        ? 'danger'
+                                        : 'warning'
+                                    }
+                                    label={ex.status}
+                                  />
+                                  {comp?.isPendingApproval && (
+                                    <Badge variant="outline" className="h-auto border-warning/40 bg-warning-soft text-warning">
+                                      Pending approval
+                                    </Badge>
+                                  )}
+                                  {comp && comp.exOverdueInvoices.length > 0 && (
+                                    <Badge variant="outline" className="h-auto border-danger/40 bg-danger-soft text-danger tabular-nums">
+                                      <AlertTriangle aria-hidden="true" />
+                                      <span>Invoice SLA ({comp.exOverdueInvoices.length})</span>
+                                    </Badge>
+                                  )}
+                                  {comp && comp.exOverdueInvites.length > 0 && (
+                                    <Badge variant="outline" className="h-auto border-danger/40 bg-danger-soft text-danger tabular-nums">
+                                      <Clock aria-hidden="true" />
+                                      <span>Invite SLA ({comp.exOverdueInvites.length})</span>
+                                    </Badge>
+                                  )}
+                                </div>
+                                <div className="text-sm text-muted-foreground mt-1 tabular-nums">
+                                  {formatDateRange(ex.startDate, ex.endDate)} · {ex.city}, {ex.country} ·{' '}
+                                  {formatNumber(ex.expectedExhibitors)} expected
+                                </div>
+                              </div>
+
+                              {comp && (
+                                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                  <span className="inline-flex items-center gap-2 font-medium text-foreground tabular-nums">
+                                    <CheckCircle2 className="w-3.5 h-3.5 text-success" aria-hidden="true" />
+                                    Compliance {comp.passedChecks}/{comp.checks.length}
+                                  </span>
+                                  <span className="tabular-nums">
+                                    · {formatNumber(comp.assigned)}/{formatNumber(comp.purchased)} licences
+                                  </span>
+                                </div>
+                              )}
+                            </button>
+
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              {ex.status === 'Draft' && (
+                                <Button
+                                  variant="primary"
+                                  size="sm"
+                                  disabled={Boolean(verifyBusyId)}
+                                  onClick={() => {
+                                    setInspectedExId(ex.id);
+                                    setConfirmRenewExId(null);
+                                    setConfirmVerifyExId(isConfirmingVerify ? null : ex.id);
+                                  }}
+                                >
+                                  <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                                  Submit
+                                </Button>
+                              )}
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                disabled={Boolean(renewBusyId)}
+                                onClick={() => {
+                                  setInspectedExId(ex.id);
+                                  setConfirmVerifyExId(null);
+                                  setConfirmRenewExId(isConfirmingRenew ? null : ex.id);
+                                }}
+                              >
+                                <CalendarPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                                Renew
+                              </Button>
+                            </div>
+                          </div>
+
+                          {isConfirmingVerify && (
+                            <div
+                              role="alert"
+                              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-border bg-secondary/50 p-3"
+                            >
+                              <span className="text-sm font-medium text-foreground">
+                                Submit {ex.name} to KAPT operations for partnership verification?
+                              </span>
+                              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={verifyBusyId === ex.id}
+                                  onClick={() => setConfirmVerifyExId(null)}
+                                >
+                                  Cancel
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="primary"
+                                  size="sm"
+                                  loading={verifyBusyId === ex.id}
+                                  onClick={() => void handleSubmitVerification(ex)}
+                                >
+                                  Confirm submit
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+
+                          {isConfirmingRenew && (
+                            <div
+                              role="alert"
+                              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-border bg-secondary/50 p-3"
+                            >
+                              <span className="text-sm font-medium text-foreground">
+                                Create the {nextYear} edition of {ex.name}? Branding and venue settings will carry forward.
+                              </span>
+                              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={renewBusyId === ex.id}
+                                  onClick={() => setConfirmRenewExId(null)}
+                                >
+                                  Cancel
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="primary"
+                                  size="sm"
+                                  loading={renewBusyId === ex.id}
+                                  onClick={() => void handleRenewExhibition(ex)}
+                                >
+                                  Create {nextYear} edition
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </MovingRow>
+                    );
+                  })
+                )}
+              </div>
+            </SurfaceCard>
+
+            <div className="lg:col-span-5 lg:sticky lg:top-6">
+              <SurfaceCard className="space-y-4">
+                {inspectedEx && inspectedExComp ? (
+                  <>
+                    <div className="flex items-start justify-between gap-2 pb-4 border-b border-border/60">
+                      <div className="min-w-0 space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-display text-lg font-semibold text-foreground truncate">
+                            {inspectedEx.name}
+                          </h3>
+                          <SemanticStatus
+                            tone={
+                              inspectedEx.partnershipVerified
+                                ? 'success'
+                                : inspectedEx.status === 'Cancelled'
+                                ? 'danger'
+                                : 'warning'
+                            }
+                            label={inspectedEx.status}
+                          />
+                        </div>
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                          {formatDateRange(inspectedEx.startDate, inspectedEx.endDate)} · {inspectedEx.venue}, {inspectedEx.city}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          aria-label="Previous exhibition"
+                          disabled={inspectedExIndex <= 0}
+                          onClick={() => setInspectedExId(filteredExhibitions[inspectedExIndex - 1]?.id || null)}
+                        >
+                          <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          aria-label="Next exhibition"
+                          disabled={inspectedExIndex >= filteredExhibitions.length - 1}
+                          onClick={() => setInspectedExId(filteredExhibitions[inspectedExIndex + 1]?.id || null)}
+                        >
+                          <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="font-medium text-foreground">Compliance checklist</span>
+                        <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                          {inspectedExComp.passedChecks} / {inspectedExComp.checks.length} passed
+                        </span>
+                      </div>
+                      <div className="divide-y divide-border/60 rounded-xl border border-border bg-background px-4">
+                        {inspectedExComp.checks.map((chk) => (
+                          <div key={chk.label} className="py-2 flex items-center justify-between gap-2 text-sm">
+                            <span className="text-foreground">{chk.label}</span>
+                            <SemanticStatus tone={chk.ok ? 'success' : 'warning'} label={chk.ok ? 'Ready' : 'Action'} />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div className="rounded-xl border border-border bg-background p-3 space-y-2">
+                        <div className="text-xs text-muted-foreground">Licence pool</div>
+                        <div className="font-mono font-semibold text-foreground tabular-nums">
+                          {formatNumber(inspectedExComp.assigned)} / {formatNumber(inspectedExComp.purchased)}
+                        </div>
+                        <div className="text-xs text-muted-foreground tabular-nums">
+                          {formatNumber(inspectedExComp.freeLicences)} free
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-border bg-background p-3 space-y-2">
+                        <div className="text-xs text-muted-foreground">SLA alerts</div>
+                        <div className={`font-mono font-semibold tabular-nums ${inspectedExComp.hasSlaBreach ? 'text-danger' : 'text-success'}`}>
+                          {formatNumber(inspectedExComp.exOverdueInvoices.length + inspectedExComp.exOverdueInvites.length)}
+                        </div>
+                        <div className="text-xs text-muted-foreground tabular-nums">
+                          {formatNumber(inspectedExComp.exLowReadiness.length)} stands &lt;50%
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedExId(inspectedEx.id);
+                          onTabChange('invitations');
+                        }}
+                      >
+                        <Mail className="w-3.5 h-3.5" aria-hidden="true" />
+                        Invites
+                      </Button>
                       <Button
                         type="button"
                         variant="secondary"
                         size="sm"
-                        onClick={() => { setExhibitionStatusFilter('All'); setExhibitionLocationFilter('All'); }}
+                        onClick={() => {
+                          setSelectedExId(inspectedEx.id);
+                          onTabChange('licences');
+                        }}
                       >
-                        Clear filters
+                        <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
+                        Licences
                       </Button>
-                    ) : (
-                      <Button type="button" variant="primary" size="sm" onClick={onNewExhibition}>
-                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                        New exhibition
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedExId(inspectedEx.id);
+                          onTabChange('branding');
+                        }}
+                      >
+                        <Palette className="w-3.5 h-3.5" aria-hidden="true" />
+                        Branding
                       </Button>
-                    )
-                  }
-                />
-              ) : (
-                filteredExhibitions.map((ex) => {
-                  const comp = complianceByExhibitionId.get(ex.id);
-                  const isConfirmingRenew = confirmRenewExId === ex.id;
-                  const isConfirmingVerify = confirmVerifyExId === ex.id;
-                  const nextYear = String(Number(ex.startDate.slice(0, 4)) + 1 || new Date().getFullYear() + 1);
-                  return (
-                    <MovingRow as="div" key={ex.id}>
-                      <div className="py-4 space-y-2">
-                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                          <div className="min-w-0 flex-1 space-y-2">
-                            <div>
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-sm font-semibold text-foreground">{ex.name}</span>
-                                <SemanticStatus
-                                  tone={
-                                    ex.partnershipVerified
-                                      ? 'success'
-                                      : ex.status === 'Cancelled'
-                                      ? 'danger'
-                                      : 'warning'
-                                  }
-                                  label={ex.status}
-                                />
-                                {comp?.isPendingApproval && (
-                                  <Badge variant="outline" className="h-auto border-warning/40 bg-warning-soft text-warning">
-                                    Pending approval
-                                  </Badge>
-                                )}
-                                {comp && comp.exOverdueInvoices.length > 0 && (
-                                  <Badge variant="outline" className="h-auto border-danger/40 bg-danger-soft text-danger tabular-nums">
-                                    <AlertTriangle aria-hidden="true" />
-                                    <span>Invoice SLA overdue ({comp.exOverdueInvoices.length})</span>
-                                  </Badge>
-                                )}
-                                {comp && comp.exOverdueInvites.length > 0 && (
-                                  <Badge variant="outline" className="h-auto border-danger/40 bg-danger-soft text-danger tabular-nums">
-                                    <Clock aria-hidden="true" />
-                                    <span>Invite SLA overdue ({comp.exOverdueInvites.length})</span>
-                                  </Badge>
-                                )}
-                                {comp && comp.exLowReadiness.length > 0 && comp.daysToStart >= 0 && comp.daysToStart <= 14 && (
-                                  <Badge variant="outline" className="h-auto border-warning/40 bg-warning-soft text-warning tabular-nums">
-                                    <span>{comp.exLowReadiness.length} stands &lt;50% ready</span>
-                                  </Badge>
-                                )}
-                              </div>
-                              <div className="text-sm text-muted-foreground mt-1 tabular-nums">
-                                {formatDateRange(ex.startDate, ex.endDate)} · {ex.venue}, {ex.city}, {ex.country} ·{' '}
-                                {formatNumber(ex.expectedExhibitors)} expected
-                              </div>
-                            </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={Boolean(notifyBusyId)}
+                        onClick={() =>
+                          setConfirmNotifyComplianceExId(
+                            confirmNotifyComplianceExId === inspectedEx.id ? null : inspectedEx.id
+                          )
+                        }
+                      >
+                        <Bell className="w-3.5 h-3.5" aria-hidden="true" />
+                        Notify compliance
+                      </Button>
+                    </div>
 
-                            {comp && (
-                              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                                <span className="inline-flex items-center gap-2 font-medium text-foreground tabular-nums">
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-success" aria-hidden="true" />
-                                  Compliance {comp.passedChecks}/{comp.checks.length}
-                                </span>
-                                {comp.checks.map((chk) => (
-                                  <span
-                                    key={chk.label}
-                                    className={chk.ok ? 'text-muted-foreground' : 'font-medium text-warning'}
-                                  >
-                                    · {chk.ok ? '✓' : '!'} {chk.label}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-2 shrink-0">
-                            {ex.status === 'Draft' && (
-                              <Button
-                                variant="primary"
-                                size="sm"
-                                disabled={Boolean(verifyBusyId)}
-                                onClick={() => {
-                                  setConfirmRenewExId(null);
-                                  setConfirmVerifyExId(isConfirmingVerify ? null : ex.id);
-                                }}
-                              >
-                                <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                                Submit for verification
-                              </Button>
-                            )}
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              disabled={Boolean(renewBusyId)}
-                              onClick={() => {
-                                setConfirmVerifyExId(null);
-                                setConfirmRenewExId(isConfirmingRenew ? null : ex.id);
-                              }}
-                            >
-                              <CalendarPlus className="w-3.5 h-3.5" aria-hidden="true" />
-                              Renew +1 yr
-                            </Button>
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => {
-                                setSelectedExId(ex.id);
-                                onTabChange('branding');
-                              }}
-                            >
-                              Configure
-                            </Button>
-                          </div>
+                    {confirmNotifyComplianceExId === inspectedEx.id && (
+                      <div
+                        role="alert"
+                        className="flex flex-col gap-2 rounded-xl border border-warning/40 bg-warning-soft p-3"
+                      >
+                        <span className="text-sm font-medium text-foreground">
+                          Send a compliance SLA alert for {inspectedEx.name} to you and {formatPlural(inspectedExComp.exLowReadiness.length, 'low-readiness exhibitor')}?
+                        </span>
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={notifyBusyId === inspectedEx.id}
+                            onClick={() => setConfirmNotifyComplianceExId(null)}
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            loading={notifyBusyId === inspectedEx.id}
+                            onClick={() => void handleNotifyCompliance(inspectedEx)}
+                          >
+                            Send alert
+                          </Button>
                         </div>
-
-                        {isConfirmingVerify && (
-                          <div
-                            role="alert"
-                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-border bg-secondary/50 p-3"
-                          >
-                            <span className="text-sm font-medium text-foreground">
-                              Submit {ex.name} to KAPT operations for partnership verification?
-                            </span>
-                            <div className="flex flex-wrap items-center gap-2 shrink-0">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                disabled={verifyBusyId === ex.id}
-                                onClick={() => setConfirmVerifyExId(null)}
-                              >
-                                Cancel
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="primary"
-                                size="sm"
-                                loading={verifyBusyId === ex.id}
-                                onClick={() => void handleSubmitVerification(ex)}
-                              >
-                                Confirm submit
-                              </Button>
-                            </div>
-                          </div>
-                        )}
-
-                        {isConfirmingRenew && (
-                          <div
-                            role="alert"
-                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-border bg-secondary/50 p-3"
-                          >
-                            <span className="text-sm font-medium text-foreground">
-                              Create the {nextYear} edition of {ex.name}? Branding and venue settings will carry forward.
-                            </span>
-                            <div className="flex flex-wrap items-center gap-2 shrink-0">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                disabled={renewBusyId === ex.id}
-                                onClick={() => setConfirmRenewExId(null)}
-                              >
-                                Cancel
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="primary"
-                                size="sm"
-                                loading={renewBusyId === ex.id}
-                                onClick={() => void handleRenewExhibition(ex)}
-                              >
-                                Create {nextYear} edition
-                              </Button>
-                            </div>
-                          </div>
-                        )}
                       </div>
-                    </MovingRow>
-                  );
-                })
-              )}
+                    )}
+
+                    <div className="space-y-2 pt-2 border-t border-border/60">
+                      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                        Recent exhibition activity
+                      </div>
+                      {inspectedExAudit.length === 0 ? (
+                        <p className="text-xs text-muted-foreground">
+                          Actions taken on {inspectedEx.name} during this session will appear here.
+                        </p>
+                      ) : (
+                        <div className="space-y-2 text-xs">
+                          {inspectedExAudit.map((entry) => (
+                            <div key={entry.id} className="flex items-center justify-between gap-2">
+                              <span className="text-foreground truncate">
+                                <span className="font-medium">{entry.action}</span> · {entry.target}
+                              </span>
+                              <span className="text-muted-foreground tabular-nums shrink-0">
+                                {formatRelative(entry.at)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <EmptyState
+                    icon={<CalendarDays className="w-6 h-6" aria-hidden="true" />}
+                    title="Select an exhibition"
+                    description="Choose an exhibition on the left to review compliance checks, SLA alerts, and quick actions."
+                  />
+                )}
+              </SurfaceCard>
             </div>
-          </SurfaceCard>
+          </div>
         </div>
       )}
 
@@ -1653,6 +2311,17 @@ export function OrganiserOperationsPanel({
                         Overdue SLA: {formatNumber(overdueInvites.length)}
                       </Badge>
                     )}
+                    {overdueInvites.length > 0 && !confirmRemindOverdue && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={bulkReminding || Boolean(remindingId)}
+                        onClick={() => setConfirmRemindOverdue(true)}
+                      >
+                        <Bell className="w-3.5 h-3.5" aria-hidden="true" />
+                        Remind overdue ({formatNumber(overdueInvites.length)})
+                      </Button>
+                    )}
                     {availableLicences === 0 && (
                       <Button
                         size="sm"
@@ -1667,6 +2336,36 @@ export function OrganiserOperationsPanel({
                     )}
                   </div>
                 </div>
+                {confirmRemindOverdue && overdueInvites.length > 0 && (
+                  <div
+                    role="alert"
+                    className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-warning/40 bg-warning-soft p-3"
+                  >
+                    <span className="text-sm font-medium text-foreground">
+                      Log follow-up reminders for {formatPlural(Math.min(20, overdueInvites.length), 'overdue invitation')} in {selectedEx?.name}?
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={bulkReminding}
+                        onClick={() => setConfirmRemindOverdue(false)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        loading={bulkReminding}
+                        onClick={() => void handleRemindAllOverdue()}
+                      >
+                        Confirm reminders
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </SurfaceCard>
             )}
 
@@ -1835,161 +2534,319 @@ export function OrganiserOperationsPanel({
               </SurfaceCard>
             )}
 
-            <SurfaceCard>
-              <CardHeader
-                title="Recorded invitations & activation tracking"
-                subtitle={`${formatNumber(availableLicences)} of ${formatNumber(totalPurchased)} licences remaining · ${formatNumber(pendingInvites.length)} pending activation.`}
-              />
-              {loading ? (
-                <TableSkeleton label="Loading invitations…" />
-              ) : invitations.length === 0 ? (
-                <EmptyState
-                  icon={<Mail className="w-6 h-6" aria-hidden="true" />}
-                  title="No invitations recorded yet"
-                  description="Invite an exhibitor directly or import a CSV batch to start tracking workspace activations."
-                  action={
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="primary"
-                        size="sm"
-                        onClick={() => {
-                          setInviteMode('single');
-                          setInvitePanelOverride(true);
-                        }}
-                      >
-                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                        Invite exhibitor
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                          setInviteMode('csv');
-                          setInvitePanelOverride(true);
-                        }}
-                      >
-                        <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                        Import CSV
-                      </Button>
-                    </div>
-                  }
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <SurfaceCard className={invitations.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'}>
+                <CardHeader
+                  title="Recorded invitations & activation tracking"
+                  subtitle={`${formatNumber(availableLicences)} of ${formatNumber(totalPurchased)} licences remaining · ${formatNumber(pendingInvites.length)} pending activation.`}
                 />
-              ) : (
-                <>
-                  <AvatarPresenceGroup
-                    size="sm"
-                    max={6}
-                    ringClassName="ring-card"
-                    className="mb-4 items-start"
-                    summaryLabel={`${invitations.filter((i) => i.status === 'accepted').length} accepted · ${invitations.length} invited`}
-                    people={invitations.slice(0, 12).map((inv) => ({
-                      name: inv.contactName || inv.companyName,
-                      role: inv.companyName,
-                      status: inv.status === 'accepted' ? 'online' : inv.status === 'revoked' ? 'busy' : 'away',
-                      statusLabel: inv.status,
-                    }))}
+                {loading ? (
+                  <TableSkeleton label="Loading invitations…" />
+                ) : invitations.length === 0 ? (
+                  <EmptyState
+                    icon={<Mail className="w-6 h-6" aria-hidden="true" />}
+                    title="No invitations recorded yet"
+                    description="Invite an exhibitor directly or import a CSV batch to start tracking workspace activations."
+                    action={
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          onClick={() => {
+                            setInviteMode('single');
+                            setInvitePanelOverride(true);
+                          }}
+                        >
+                          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                          Invite exhibitor
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            setInviteMode('csv');
+                            setInvitePanelOverride(true);
+                          }}
+                        >
+                          <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                          Import CSV
+                        </Button>
+                      </div>
+                    }
                   />
-                  <RecordList preset={{label:"Awaiting acceptance",status:"sent"}} label="invitations" rows={invitations} name={r=>[r.companyName,r.contactEmail,r.standNumber].join(' ')} status={r=>r.status}
-                  statusLabel={r=>invitationStatuses[r.status].label}>
-                {visible=><div className="kapt-table max-h-[70dvh] overflow-auto" tabIndex={0} role="region" aria-label="Table results">
-                  <table role="table" className="w-full text-left border-collapse">
-                    <thead>
-                      <tr role="row" className="border-b border-border text-sm font-medium text-muted-foreground">
-                        <th role="columnheader" scope="col" className="py-2 pr-4">Company</th>
-                        <th role="columnheader" scope="col" className="py-2 px-4">Stand</th>
-                        <th role="columnheader" scope="col" className="py-2 px-4">Status</th>
-                        <th role="columnheader" scope="col" className="py-2 pl-4 text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-secondary text-sm">
-                      {visible.map((inv) => {
-                        const overdue = isInvitationOverdue(inv, nowMs);
-                        const ageDays = invitationAgeDays(inv, nowMs);
-                        const isConfirmingRevoke = confirmRevokeInvId === inv.id;
-                        return (
-                          <MovingRow as="tr" key={inv.id}>
-                            <tr role="row" className="h-[46px]">
-                              <td role="cell" data-field="Company" className="py-2 pr-4">
-                                <div className="font-medium text-foreground">{inv.companyName}</div>
-                                <div className="text-sm text-subtle">{inv.contactEmail}</div>
-                              </td>
-                              <td role="cell" data-field="Stand" className="py-2 px-4 text-muted-foreground">{inv.standNumber || 'TBD'}</td>
-                              <td role="cell" data-field="Status" className="py-2 px-4">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <SemanticStatus {...invitationStatuses[inv.status]} />
-                                  {overdue && (
-                                    <Badge variant="outline" className="h-auto border-danger/40 bg-danger-soft text-danger tabular-nums">
-                                      <Clock aria-hidden="true" />
-                                      <span>Overdue SLA · {ageDays}d</span>
-                                    </Badge>
+                ) : (
+                  <>
+                    <AvatarPresenceGroup
+                      size="sm"
+                      max={6}
+                      ringClassName="ring-card"
+                      className="mb-4 items-start"
+                      summaryLabel={`${invitations.filter((i) => i.status === 'accepted').length} accepted · ${invitations.length} invited`}
+                      people={invitations.slice(0, 12).map((inv) => ({
+                        name: inv.contactName || inv.companyName,
+                        role: inv.companyName,
+                        status: inv.status === 'accepted' ? 'online' : inv.status === 'revoked' ? 'busy' : 'away',
+                        statusLabel: inv.status,
+                      }))}
+                    />
+                    <RecordList preset={{label:"Awaiting acceptance",status:"sent"}} label="invitations" rows={invitations} name={r=>[r.companyName,r.contactEmail,r.standNumber].join(' ')} status={r=>r.status}
+                    statusLabel={r=>invitationStatuses[r.status].label}>
+                  {visible=><div className="kapt-table max-h-[70dvh] overflow-auto" tabIndex={0} role="region" aria-label="Table results">
+                    <table role="table" className="w-full text-left border-collapse">
+                      <thead>
+                        <tr role="row" className="border-b border-border text-sm font-medium text-muted-foreground">
+                          <th role="columnheader" scope="col" className="py-2 pr-4">Company</th>
+                          <th role="columnheader" scope="col" className="py-2 px-4">Stand</th>
+                          <th role="columnheader" scope="col" className="py-2 px-4">Status</th>
+                          <th role="columnheader" scope="col" className="py-2 pl-4 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-secondary text-sm">
+                        {visible.map((inv) => {
+                          const overdue = isInvitationOverdue(inv, nowMs);
+                          const ageDays = invitationAgeDays(inv, nowMs);
+                          const isConfirmingRevoke = confirmRevokeInvId === inv.id;
+                          const isInspected = inspectedInv?.id === inv.id;
+                          return (
+                            <MovingRow as="tr" key={inv.id}>
+                              <tr
+                                role="row"
+                                onClick={() => setInspectedInvId(inv.id)}
+                                className={`h-[46px] cursor-pointer transition-colors ${isInspected ? 'bg-secondary/40' : 'hover:bg-secondary/20'}`}
+                              >
+                                <td role="cell" data-field="Company" className="py-2 pr-4">
+                                  <div className="font-medium text-foreground">{inv.companyName}</div>
+                                  <div className="text-sm text-subtle">{inv.contactEmail}</div>
+                                </td>
+                                <td role="cell" data-field="Stand" className="py-2 px-4 text-muted-foreground">{inv.standNumber || 'TBD'}</td>
+                                <td role="cell" data-field="Status" className="py-2 px-4">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <SemanticStatus {...invitationStatuses[inv.status]} />
+                                    {overdue && (
+                                      <Badge variant="outline" className="h-auto border-danger/40 bg-danger-soft text-danger tabular-nums">
+                                        <Clock aria-hidden="true" />
+                                        <span>Overdue SLA · {ageDays}d</span>
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  <p className="text-sm text-muted-foreground">{formatPlural(inv.sentCount, 'message')} recorded</p>
+                                </td>
+                                <td role="cell" data-field="Action" className="py-2 pl-4 text-right" onClick={(e) => e.stopPropagation()}>
+                                  {inv.status === 'sent' && (
+                                    isConfirmingRevoke ? (
+                                      <div role="alert" className="inline-flex flex-wrap items-center justify-end gap-2 rounded-lg border border-danger/30 bg-danger-soft p-2 text-left">
+                                        <span className="text-xs font-medium text-danger">Revoke invite?</span>
+                                        <Button
+                                          type="button"
+                                          variant="secondary"
+                                          size="sm"
+                                          disabled={revokingId === inv.id}
+                                          onClick={() => setConfirmRevokeInvId(null)}
+                                        >
+                                          Keep
+                                        </Button>
+                                        <Button
+                                          type="button"
+                                          variant="danger"
+                                          size="sm"
+                                          loading={revokingId === inv.id}
+                                          onClick={() => void handleRevokeInvitation(inv)}
+                                        >
+                                          Confirm revoke
+                                        </Button>
+                                      </div>
+                                    ) : (
+                                      <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                                        <Button
+                                          variant="secondary"
+                                          size="sm"
+                                          aria-label={'Log reminder for ' + inv.companyName}
+                                          loading={remindingId === inv.id}
+                                          disabled={Boolean(remindingId) || Boolean(revokingId) || inv.sentCount >= 100}
+                                          onClick={() => void logReminder(inv)}
+                                        >
+                                          <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                                          Remind
+                                        </Button>
+                                        <Button
+                                          variant="ghost"
+                                          size="sm"
+                                          aria-label={'Revoke invitation for ' + inv.companyName}
+                                          disabled={Boolean(remindingId) || Boolean(revokingId)}
+                                          onClick={() => setConfirmRevokeInvId(inv.id)}
+                                        >
+                                          <Ban className="w-3.5 h-3.5 text-danger" aria-hidden="true" />
+                                          Revoke
+                                        </Button>
+                                      </div>
+                                    )
                                   )}
+                                </td>
+                              </tr>
+                            </MovingRow>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>}
+                </RecordList>
+                  </>
+                )}
+              </SurfaceCard>
+
+              {invitations.length > 0 && (
+                <div className="lg:col-span-5 lg:sticky lg:top-6">
+                  <SurfaceCard className="space-y-4">
+                    {inspectedInv ? (
+                      <>
+                        <div className="flex items-start justify-between gap-2 pb-4 border-b border-border/60">
+                          <div className="min-w-0 space-y-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="font-display text-lg font-semibold text-foreground truncate">
+                                {inspectedInv.companyName}
+                              </h3>
+                              <SemanticStatus {...invitationStatuses[inspectedInv.status]} />
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              {inspectedInv.contactName || 'Primary contact'} · {inspectedInv.contactEmail}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              aria-label="Previous invitation"
+                              disabled={inspectedInvIndex <= 0}
+                              onClick={() => setInspectedInvId(invitations[inspectedInvIndex - 1]?.id || null)}
+                            >
+                              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              aria-label="Next invitation"
+                              disabled={inspectedInvIndex >= invitations.length - 1}
+                              onClick={() => setInspectedInvId(invitations[inspectedInvIndex + 1]?.id || null)}
+                            >
+                              <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                            </Button>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 text-sm">
+                          <div className="rounded-xl border border-border bg-background p-3 space-y-2">
+                            <div className="text-xs text-muted-foreground">Stand</div>
+                            <div className="font-mono font-semibold text-foreground">
+                              {inspectedInv.standNumber || 'TBD'}
+                            </div>
+                          </div>
+                          <div className="rounded-xl border border-border bg-background p-3 space-y-2">
+                            <div className="text-xs text-muted-foreground">Messages logged</div>
+                            <div className="font-mono font-semibold text-foreground tabular-nums">
+                              {formatNumber(inspectedInv.sentCount)}
+                            </div>
+                          </div>
+                        </div>
+
+                        {isInvitationOverdue(inspectedInv, nowMs) && (
+                          <div className="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm text-danger">
+                            Waiting {invitationAgeDays(inspectedInv, nowMs)} days for activation (SLA target: {INVITATION_SLA_DAYS} days).
+                          </div>
+                        )}
+
+                        {inspectedInv.status === 'sent' && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="primary"
+                              size="sm"
+                              loading={remindingId === inspectedInv.id}
+                              disabled={Boolean(remindingId) || Boolean(revokingId) || inspectedInv.sentCount >= 100}
+                              onClick={() => void logReminder(inspectedInv)}
+                            >
+                              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                              Log follow-up reminder
+                            </Button>
+                            {confirmRevokeInvId === inspectedInv.id ? (
+                              <div role="alert" className="w-full flex flex-col gap-2 rounded-xl border border-danger/30 bg-danger-soft p-3">
+                                <span className="text-sm font-medium text-danger">
+                                  Revoke invitation for {inspectedInv.companyName}?
+                                </span>
+                                <div className="flex justify-end gap-2">
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="sm"
+                                    disabled={revokingId === inspectedInv.id}
+                                    onClick={() => setConfirmRevokeInvId(null)}
+                                  >
+                                    Keep
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="danger"
+                                    size="sm"
+                                    loading={revokingId === inspectedInv.id}
+                                    onClick={() => void handleRevokeInvitation(inspectedInv)}
+                                  >
+                                    Confirm revoke
+                                  </Button>
                                 </div>
-                                <p className="text-sm text-muted-foreground">{formatPlural(inv.sentCount, 'message')} recorded</p>
-                              </td>
-                              <td role="cell" data-field="Action" className="py-2 pl-4 text-right">
-                                {inv.status === 'sent' && (
-                                  isConfirmingRevoke ? (
-                                    <div role="alert" className="inline-flex flex-wrap items-center justify-end gap-2 rounded-lg border border-danger/30 bg-danger-soft p-2 text-left">
-                                      <span className="text-xs font-medium text-danger">Revoke invite?</span>
-                                      <Button
-                                        type="button"
-                                        variant="secondary"
-                                        size="sm"
-                                        disabled={revokingId === inv.id}
-                                        onClick={() => setConfirmRevokeInvId(null)}
-                                      >
-                                        Keep
-                                      </Button>
-                                      <Button
-                                        type="button"
-                                        variant="danger"
-                                        size="sm"
-                                        loading={revokingId === inv.id}
-                                        onClick={() => void handleRevokeInvitation(inv)}
-                                      >
-                                        Confirm revoke
-                                      </Button>
-                                    </div>
-                                  ) : (
-                                    <div className="inline-flex flex-wrap items-center justify-end gap-2">
-                                      <Button
-                                        variant="secondary"
-                                        size="sm"
-                                        aria-label={'Log reminder for ' + inv.companyName}
-                                        loading={remindingId === inv.id}
-                                        disabled={Boolean(remindingId) || Boolean(revokingId) || inv.sentCount >= 100}
-                                        onClick={() => void logReminder(inv)}
-                                      >
-                                        <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                                        Log reminder
-                                      </Button>
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        aria-label={'Revoke invitation for ' + inv.companyName}
-                                        disabled={Boolean(remindingId) || Boolean(revokingId)}
-                                        onClick={() => setConfirmRevokeInvId(inv.id)}
-                                      >
-                                        <Ban className="w-3.5 h-3.5 text-danger" aria-hidden="true" />
-                                        Revoke
-                                      </Button>
-                                    </div>
-                                  )
-                                )}
-                              </td>
-                            </tr>
-                          </MovingRow>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>}
-              </RecordList>
-                </>
+                              </div>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={Boolean(remindingId) || Boolean(revokingId)}
+                                onClick={() => setConfirmRevokeInvId(inspectedInv.id)}
+                              >
+                                <Ban className="w-3.5 h-3.5 text-danger" aria-hidden="true" />
+                                Revoke invite
+                              </Button>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="space-y-2 pt-2 border-t border-border/60">
+                          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                            Invitation audit trail
+                          </div>
+                          {inspectedInvAudit.length === 0 ? (
+                            <p className="text-xs text-muted-foreground">
+                              Reminders and status updates for {inspectedInv.companyName} appear here.
+                            </p>
+                          ) : (
+                            <div className="space-y-2 text-xs">
+                              {inspectedInvAudit.map((entry) => (
+                                <div key={entry.id} className="flex items-center justify-between gap-2">
+                                  <span className="text-foreground truncate">
+                                    <span className="font-medium">{entry.action}</span> · {entry.actor}
+                                  </span>
+                                  <span className="text-muted-foreground tabular-nums shrink-0">
+                                    {formatRelative(entry.at)}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </>
+                    ) : (
+                      <EmptyState
+                        icon={<Mail className="w-6 h-6" aria-hidden="true" />}
+                        title="Select an invitation"
+                        description="Click any invitation row to inspect SLA status, log a reminder, or review its audit trail."
+                      />
+                    )}
+                  </SurfaceCard>
+                </div>
               )}
-            </SurfaceCard>
+            </div>
           </div>
         );
       })()}
@@ -2450,317 +3307,603 @@ export function OrganiserOperationsPanel({
             </SurfaceCard>
           )}
 
-          <SurfaceCard>
-            <CardHeader
-              title="Published announcements"
-              subtitle="Displayed inside every linked exhibitor workspace."
-              action={
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative min-w-0 flex-1 sm:min-w-56">
-                    <Search
-                      className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    <Input
-                      type="text"
-                      role="searchbox"
-                      aria-label="Search announcements by title or content"
-                      value={announcementSearch}
-                      onChange={(e) => setAnnouncementSearch(e.target.value)}
-                      placeholder="Search title or content…"
-                      className="min-h-11 w-full bg-card pl-8 pr-8 text-sm"
-                    />
-                    {announcementSearch && (
-                      <button
-                        type="button"
-                        aria-label="Clear announcement search"
-                        onClick={() => setAnnouncementSearch('')}
-                        className="absolute right-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <X className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <SurfaceCard className="lg:col-span-7 space-y-4">
+              <CardHeader
+                title="Published announcements"
+                subtitle="Displayed inside every linked exhibitor workspace."
+                action={
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative min-w-0 flex-1 sm:min-w-48">
+                      <Search
+                        className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                      <Input
+                        type="text"
+                        role="searchbox"
+                        aria-label="Search announcements by title or content"
+                        value={announcementSearch}
+                        onChange={(e) => setAnnouncementSearch(e.target.value)}
+                        placeholder="Search title or content…"
+                        className="min-h-11 w-full bg-card pl-8 pr-8 text-sm"
+                      />
+                      {announcementSearch && (
+                        <button
+                          type="button"
+                          aria-label="Clear announcement search"
+                          onClick={() => setAnnouncementSearch('')}
+                          className="absolute right-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <X className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
 
-                  <select
-                    aria-label="Filter announcements by exhibition"
-                    value={announcementExFilter}
-                    onChange={(e) => setAnnouncementExFilter(e.target.value)}
-                    className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
-                  >
-                    <option value="all">
-                      All exhibitions ({formatNumber(all_announcements.length)})
-                    </option>
-                    {exhibitions.map((ex) => (
-                      <option key={ex.id} value={ex.id}>
-                        {ex.name} ({formatNumber(announcementCountByExhibition.get(ex.id) ?? 0)})
+                    <select
+                      aria-label="Filter announcements by exhibition"
+                      value={announcementExFilter}
+                      onChange={(e) => setAnnouncementExFilter(e.target.value)}
+                      className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+                    >
+                      <option value="all">
+                        All exhibitions ({formatNumber(all_announcements.length)})
                       </option>
-                    ))}
-                  </select>
+                      {exhibitions.map((ex) => (
+                        <option key={ex.id} value={ex.id}>
+                          {ex.name} ({formatNumber(announcementCountByExhibition.get(ex.id) ?? 0)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                }
+              />
+
+              <SegmentedTabs
+                value={announcementPinFilter}
+                onChange={(val) => setAnnouncementPinFilter(val as 'all' | 'pinned' | 'selected')}
+                options={[
+                  { value: 'all', label: `All (${formatNumber(all_announcements.length)})` },
+                  { value: 'pinned', label: `Pinned (${formatNumber(pinnedAnnouncementsCount)})` },
+                  {
+                    value: 'selected',
+                    label: `Current show (${formatNumber(currentId ? announcementCountByExhibition.get(currentId) ?? 0 : 0)})`,
+                  },
+                ]}
+              />
+
+              {filteredAnnouncements.length === 0 ? (
+                <EmptyState
+                  icon={<Megaphone className="w-6 h-6" aria-hidden="true" />}
+                  title={
+                    announcementQuery
+                      ? 'No matching announcements'
+                      : announcementPinFilter === 'pinned'
+                      ? 'No pinned announcements'
+                      : announcementExFilter !== 'all' || announcementPinFilter === 'selected'
+                      ? 'No announcements for this exhibition'
+                      : 'No announcements published'
+                  }
+                  description={
+                    announcementQuery
+                      ? `No announcements match “${announcementSearch.trim()}”.`
+                      : announcementPinFilter === 'pinned'
+                      ? 'Pin critical build-up rules or deadlines to keep them highlighted at the top.'
+                      : announcementExFilter !== 'all' || announcementPinFilter === 'selected'
+                      ? 'Switch back to All exhibitions to view announcements from other events.'
+                      : 'Post logistics or deadline updates for exhibitors.'
+                  }
+                  action={
+                    announcementQuery || announcementExFilter !== 'all' || announcementPinFilter !== 'all' ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {announcementQuery && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setAnnouncementSearch('')}
+                          >
+                            Clear search
+                          </Button>
+                        )}
+                        {(announcementExFilter !== 'all' || announcementPinFilter !== 'all') && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              setAnnouncementExFilter('all');
+                              setAnnouncementPinFilter('all');
+                            }}
+                          >
+                            Show all announcements
+                          </Button>
+                        )}
+                      </div>
+                    ) : !showAnnouncementForm ? (
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={() => setShowAnnouncementForm(true)}
+                      >
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        Publish announcement
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              ) : (
+                <div className="divide-y divide-secondary">
+                  {filteredAnnouncements.map((a) => {
+                    const isHighlighted = highlightedAnnouncementId === a.id;
+                    const isInspected = inspectedAnn?.id === a.id;
+                    const isBusy = announcementBusyId === a.id;
+                    const canManage = isSuperAdmin || a.organiserUid === user?.uid;
+                    const exName = exhibitionNameById.get(a.exhibitionId) || 'Exhibition update';
+                    return (
+                      <MovingRow as="div" key={a.id}>
+                        <div
+                          id={`announcement-${a.id}`}
+                          className={`py-4 px-2 -mx-2 rounded-xl transition-colors ${
+                            isHighlighted
+                              ? 'bg-secondary/50 ring-2 ring-foreground/30'
+                              : isInspected
+                              ? 'bg-secondary/40 ring-1 ring-inset ring-foreground/15'
+                              : ''
+                          }`}
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                            <button
+                              type="button"
+                              aria-pressed={isInspected}
+                              onClick={() => {
+                                if (hasUnsavedAnnEdit && editingAnnId !== a.id) {
+                                  setConfirmDiscardAnnEdit(true);
+                                  return;
+                                }
+                                setInspectedAnnId(a.id);
+                                setConfirmDeleteAnnId(null);
+                                setConfirmBroadcastAnnId(null);
+                              }}
+                              className="min-w-0 flex-1 text-left space-y-2 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-display text-base font-semibold text-foreground">
+                                  {a.title}
+                                </span>
+                                {a.pinned && (
+                                  <Badge
+                                    variant="outline"
+                                    className="h-auto border-border bg-card text-foreground"
+                                  >
+                                    <Pin aria-hidden="true" />
+                                    <span>Pinned</span>
+                                  </Badge>
+                                )}
+                                <Badge
+                                  variant="secondary"
+                                  className="h-auto max-w-full border-border bg-secondary/80 text-foreground"
+                                >
+                                  <CalendarDays aria-hidden="true" />
+                                  <span className="truncate">{exName}</span>
+                                </Badge>
+                              </div>
+                              <p className="text-sm text-muted-foreground line-clamp-2">{a.body}</p>
+                            </button>
+
+                            {canManage && (
+                              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  disabled={isBusy}
+                                  aria-label={a.pinned ? `Unpin "${a.title}"` : `Pin "${a.title}"`}
+                                  onClick={() => void handleTogglePinAnnouncement(a)}
+                                >
+                                  {a.pinned ? (
+                                    <PinOff className="w-3.5 h-3.5" aria-hidden="true" />
+                                  ) : (
+                                    <Pin className="w-3.5 h-3.5" aria-hidden="true" />
+                                  )}
+                                  {a.pinned ? 'Unpin' : 'Pin'}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  disabled={isBusy}
+                                  aria-label={`Edit "${a.title}"`}
+                                  onClick={() => startEditingAnnouncement(a)}
+                                >
+                                  <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                                  Edit
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </MovingRow>
+                    );
+                  })}
+                </div>
+              )}
+            </SurfaceCard>
+
+            <div className="lg:col-span-5 lg:sticky lg:top-6">
+              <SurfaceCard className="space-y-4">
+                {inspectedAnn ? (
+                  editingAnnId === inspectedAnn.id ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void handleSaveAnnouncementEdit(inspectedAnn);
+                      }}
+                      className="space-y-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/60">
+                        <span className="font-display text-base font-semibold text-foreground">
+                          Edit announcement
+                        </span>
+                        <Badge
+                          variant="secondary"
+                          className="h-auto max-w-full border-border bg-secondary/80 text-foreground"
+                        >
+                          <CalendarDays aria-hidden="true" />
+                          <span className="truncate">{inspectedAnnExName}</span>
+                        </Badge>
+                      </div>
+                      <FormField label="Headline">
+                        <Input
+                          required
+                          minLength={2}
+                          maxLength={120}
+                          value={editAnnTitle}
+                          onChange={(e) => setEditAnnTitle(e.target.value)}
+                          className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
+                        />
+                      </FormField>
+                      <FormField label="Message">
+                        <Textarea
+                          rows={4}
+                          required
+                          minLength={2}
+                          maxLength={600}
+                          value={editAnnBody}
+                          onChange={(e) => setEditAnnBody(e.target.value)}
+                          className="w-full p-4 rounded-lg border border-border bg-background text-sm"
+                        />
+                      </FormField>
+                      <label className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={editAnnPinned}
+                          onChange={(e) => setEditAnnPinned(e.target.checked)}
+                          className="h-4 w-4 rounded border-border accent-foreground cursor-pointer"
+                        />
+                        <Pin className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                        <span>Pinned to top</span>
+                      </label>
+                      {confirmDiscardAnnEdit && (
+                        <div role="alert" className="rounded-xl border border-warning/40 bg-warning-soft p-3 space-y-2">
+                          <span className="text-sm font-medium text-foreground block">
+                            Discard unsaved edits to this announcement?
+                          </span>
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setConfirmDiscardAnnEdit(false)}
+                            >
+                              Keep editing
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="danger"
+                              size="sm"
+                              onClick={() => {
+                                setEditingAnnId(null);
+                                setConfirmDiscardAnnEdit(false);
+                              }}
+                            >
+                              Discard changes
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={announcementBusyId === inspectedAnn.id}
+                          onClick={() => {
+                            if (hasUnsavedAnnEdit) {
+                              setConfirmDiscardAnnEdit(true);
+                            } else {
+                              setEditingAnnId(null);
+                            }
+                          }}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="submit"
+                          variant="primary"
+                          size="sm"
+                          loading={announcementBusyId === inspectedAnn.id}
+                        >
+                          Save changes
+                        </Button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <div className="flex items-start justify-between gap-2 pb-4 border-b border-border/60">
+                        <div className="min-w-0 space-y-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {inspectedAnn.pinned ? (
+                              <Badge variant="outline" className="h-auto border-border bg-card text-foreground">
+                                <Pin aria-hidden="true" />
+                                <span>Pinned</span>
+                              </Badge>
+                            ) : (
+                              <SemanticStatus tone="info" label="Published" />
+                            )}
+                            <Badge variant="secondary" className="h-auto border-border bg-secondary/80 text-foreground">
+                              <CalendarDays aria-hidden="true" />
+                              <span className="truncate">{inspectedAnnExName}</span>
+                            </Badge>
+                          </div>
+                          <h3 className="font-display text-lg font-semibold text-foreground">
+                            {inspectedAnn.title}
+                          </h3>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            aria-label="Previous announcement"
+                            disabled={inspectedAnnIndex <= 0}
+                            onClick={() => setInspectedAnnId(filteredAnnouncements[inspectedAnnIndex - 1]?.id || null)}
+                          >
+                            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            aria-label="Next announcement"
+                            disabled={inspectedAnnIndex >= filteredAnnouncements.length - 1}
+                            onClick={() => setInspectedAnnId(filteredAnnouncements[inspectedAnnIndex + 1]?.id || null)}
+                          >
+                            <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-border bg-background p-4">
+                        <p className="text-sm text-foreground whitespace-pre-line leading-relaxed">
+                          {inspectedAnn.body}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
+                        <span>
+                          {formatPlural(inspectedAnnRecipients || 1, 'linked recipient')}
+                        </span>
+                        {asDate(inspectedAnn.createdAt) && (
+                          <span>Posted {formatDate(asDate(inspectedAnn.createdAt)!)}</span>
+                        )}
+                      </div>
+
+                      {(isSuperAdmin || inspectedAnn.organiserUid === user?.uid) && (
+                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/60">
+                          <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            disabled={Boolean(broadcastingAnnId)}
+                            onClick={() => {
+                              setConfirmDeleteAnnId(null);
+                              setConfirmBroadcastAnnId(
+                                confirmBroadcastAnnId === inspectedAnn.id ? null : inspectedAnn.id
+                              );
+                            }}
+                          >
+                            <Bell className="w-3.5 h-3.5" aria-hidden="true" />
+                            Broadcast alert
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={announcementBusyId === inspectedAnn.id}
+                            onClick={() => void handleTogglePinAnnouncement(inspectedAnn)}
+                          >
+                            {inspectedAnn.pinned ? (
+                              <PinOff className="w-3.5 h-3.5" aria-hidden="true" />
+                            ) : (
+                              <Pin className="w-3.5 h-3.5" aria-hidden="true" />
+                            )}
+                            {inspectedAnn.pinned ? 'Unpin' : 'Pin'}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={announcementBusyId === inspectedAnn.id}
+                            onClick={() => startEditingAnnouncement(inspectedAnn)}
+                          >
+                            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                            Edit
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={announcementBusyId === inspectedAnn.id}
+                            onClick={() => {
+                              setConfirmBroadcastAnnId(null);
+                              setConfirmDeleteAnnId(
+                                confirmDeleteAnnId === inspectedAnn.id ? null : inspectedAnn.id
+                              );
+                            }}
+                          >
+                            <Trash2 className="w-3.5 h-3.5 text-danger" aria-hidden="true" />
+                            Delete
+                          </Button>
+                        </div>
+                      )}
+
+                      {confirmBroadcastAnnId === inspectedAnn.id && (
+                        <div
+                          role="alert"
+                          className="flex flex-col gap-2 rounded-xl border border-warning/40 bg-warning-soft p-3"
+                        >
+                          <span className="text-sm font-medium text-foreground">
+                            Send an urgent notification for “{inspectedAnn.title}” to {formatPlural(inspectedAnnRecipients || 1, 'recipient')}?
+                          </span>
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={broadcastingAnnId === inspectedAnn.id}
+                              onClick={() => setConfirmBroadcastAnnId(null)}
+                            >
+                              Cancel
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="primary"
+                              size="sm"
+                              loading={broadcastingAnnId === inspectedAnn.id}
+                              onClick={() => void handleBroadcastAnnouncementAlert(inspectedAnn)}
+                            >
+                              Confirm broadcast
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+
+                      {confirmDeleteAnnId === inspectedAnn.id && (
+                        <div
+                          role="alert"
+                          className="flex flex-col gap-2 rounded-xl border border-danger/30 bg-danger-soft p-3"
+                        >
+                          <span className="text-sm font-medium text-danger">
+                            Delete this announcement? Exhibitors and partners will no longer see it.
+                          </span>
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              disabled={announcementBusyId === inspectedAnn.id}
+                              onClick={() => setConfirmDeleteAnnId(null)}
+                            >
+                              Keep
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="danger"
+                              size="sm"
+                              loading={announcementBusyId === inspectedAnn.id}
+                              onClick={() => void handleDeleteAnnouncement(inspectedAnn)}
+                            >
+                              Delete announcement
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )
+                ) : (
+                  <EmptyState
+                    icon={<Megaphone className="w-6 h-6" aria-hidden="true" />}
+                    title="Select an announcement"
+                    description="Choose an announcement on the left to inspect its full body, send an urgent alert, edit, or delete it."
+                  />
+                )}
+              </SurfaceCard>
+            </div>
+          </div>
+
+          <SurfaceCard className="space-y-4">
+            <CardHeader
+              title="Operations & broadcast audit log"
+              subtitle="Live trail of announcements, invites, compliance alerts, and updates made during this session."
+              action={
+                <div className="relative min-w-0 sm:w-64">
+                  <Search
+                    className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    type="text"
+                    role="searchbox"
+                    aria-label="Search operations audit log"
+                    value={opsAuditQuery}
+                    onChange={(e) => setOpsAuditQuery(e.target.value)}
+                    placeholder="Filter activity…"
+                    className="min-h-11 w-full bg-card pl-8 pr-8 text-sm"
+                  />
+                  {opsAuditQuery && (
+                    <button
+                      type="button"
+                      aria-label="Clear audit search"
+                      onClick={() => setOpsAuditQuery('')}
+                      className="absolute right-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
               }
             />
-            {filteredAnnouncements.length === 0 ? (
+            {filteredAuditEntries.length === 0 ? (
               <EmptyState
-                icon={<Megaphone className="w-6 h-6" aria-hidden="true" />}
-                title={
-                  announcementQuery
-                    ? 'No matching announcements'
-                    : announcementExFilter !== 'all'
-                    ? 'No announcements for this exhibition'
-                    : 'No announcements published'
-                }
+                icon={<Clock className="w-6 h-6" aria-hidden="true" />}
+                title={opsAuditQuery ? 'No matching audit entries' : 'No organiser activity logged yet'}
                 description={
-                  announcementQuery
-                    ? `No announcements match “${announcementSearch.trim()}”.`
-                    : announcementExFilter !== 'all'
-                    ? 'Select All exhibitions to view announcements from other events.'
-                    : 'Post logistics or deadline updates for exhibitors.'
+                  opsAuditQuery
+                    ? `No audit events match “${opsAuditQuery.trim()}”.`
+                    : 'Publishing announcements, sending invitations, issuing licence batches, or raising compliance alerts automatically records entries here.'
                 }
                 action={
-                  announcementQuery ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setAnnouncementSearch('')}
-                      >
-                        Clear search
-                      </Button>
-                      {announcementExFilter !== 'all' && (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => setAnnouncementExFilter('all')}
-                        >
-                          Show all exhibitions
-                        </Button>
-                      )}
-                    </div>
-                  ) : announcementExFilter !== 'all' ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setAnnouncementExFilter('all')}
-                    >
-                      Show all exhibitions
+                  opsAuditQuery ? (
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setOpsAuditQuery('')}>
+                      Clear search
                     </Button>
-                  ) : !showAnnouncementForm ? (
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="sm"
-                      onClick={() => setShowAnnouncementForm(true)}
-                    >
+                  ) : (
+                    <Button type="button" variant="primary" size="sm" onClick={() => setShowAnnouncementForm(true)}>
                       <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                       Publish announcement
                     </Button>
-                  ) : undefined
+                  )
                 }
               />
             ) : (
-              <div className="divide-y divide-secondary">
-                {filteredAnnouncements.map((a) => {
-                  const isHighlighted = highlightedAnnouncementId === a.id;
-                  const isEditing = editingAnnId === a.id;
-                  const isConfirmingDelete = confirmDeleteAnnId === a.id;
-                  const isBusy = announcementBusyId === a.id;
-                  const canManage = isSuperAdmin || a.organiserUid === user?.uid;
-                  const exName = exhibitionNameById.get(a.exhibitionId) || 'Exhibition update';
-                  return (
-                    <MovingRow as="div" key={a.id}>
-                      <div
-                        id={`announcement-${a.id}`}
-                        className={`py-4 transition-colors ${isHighlighted ? 'rounded-xl bg-secondary/50 px-3 ring-2 ring-foreground/30' : ''}`}
-                      >
-                        {isEditing ? (
-                          <form
-                            onSubmit={(e) => {
-                              e.preventDefault();
-                              void handleSaveAnnouncementEdit(a);
-                            }}
-                            className="space-y-4 rounded-xl border border-border bg-background p-4"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-sm font-semibold text-foreground">
-                                Edit announcement
-                              </span>
-                              <Badge
-                                variant="secondary"
-                                className="h-auto max-w-full border-border bg-secondary/80 text-foreground"
-                              >
-                                <CalendarDays aria-hidden="true" />
-                                <span className="truncate">{exName}</span>
-                              </Badge>
-                            </div>
-                            <FormField label="Headline">
-                              <Input
-                                required
-                                minLength={2}
-                                maxLength={120}
-                                value={editAnnTitle}
-                                onChange={(e) => setEditAnnTitle(e.target.value)}
-                                className="w-full min-h-11 px-4 rounded-lg border border-border bg-card text-sm"
-                              />
-                            </FormField>
-                            <FormField label="Message">
-                              <Textarea
-                                rows={3}
-                                required
-                                minLength={2}
-                                maxLength={600}
-                                value={editAnnBody}
-                                onChange={(e) => setEditAnnBody(e.target.value)}
-                                className="w-full p-4 rounded-lg border border-border bg-card text-sm"
-                              />
-                            </FormField>
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <label className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
-                                <input
-                                  type="checkbox"
-                                  checked={editAnnPinned}
-                                  onChange={(e) => setEditAnnPinned(e.target.checked)}
-                                  className="h-4 w-4 rounded border-border accent-foreground cursor-pointer"
-                                />
-                                <Pin className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                                <span>Pinned to top</span>
-                              </label>
-                              <div className="flex flex-wrap items-center gap-2">
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  disabled={isBusy}
-                                  onClick={() => setEditingAnnId(null)}
-                                >
-                                  Cancel
-                                </Button>
-                                <Button
-                                  type="submit"
-                                  variant="primary"
-                                  size="sm"
-                                  loading={isBusy}
-                                >
-                                  Save changes
-                                </Button>
-                              </div>
-                            </div>
-                          </form>
-                        ) : (
-                          <>
-                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                              <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className="font-display text-base font-semibold text-foreground">
-                                    {a.title}
-                                  </span>
-                                  {a.pinned && (
-                                    <Badge
-                                      variant="outline"
-                                      className="h-auto border-border bg-card text-foreground"
-                                    >
-                                      <Pin aria-hidden="true" />
-                                      <span>Pinned</span>
-                                    </Badge>
-                                  )}
-                                  <Badge
-                                    variant="secondary"
-                                    className="h-auto max-w-full border-border bg-secondary/80 text-foreground"
-                                  >
-                                    <CalendarDays aria-hidden="true" />
-                                    <span className="truncate">{exName}</span>
-                                  </Badge>
-                                </div>
-                                <p className="text-sm text-muted-foreground mt-1">{a.body}</p>
-                              </div>
-
-                              {canManage && (
-                                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                  <Button
-                                    type="button"
-                                    variant="secondary"
-                                    size="sm"
-                                    disabled={isBusy}
-                                    aria-label={a.pinned ? `Unpin "${a.title}"` : `Pin "${a.title}"`}
-                                    onClick={() => void handleTogglePinAnnouncement(a)}
-                                  >
-                                    {a.pinned ? (
-                                      <>
-                                        <PinOff className="w-3.5 h-3.5" aria-hidden="true" />
-                                        Unpin
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Pin className="w-3.5 h-3.5" aria-hidden="true" />
-                                        Pin
-                                      </>
-                                    )}
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="secondary"
-                                    size="sm"
-                                    disabled={isBusy}
-                                    aria-label={`Edit "${a.title}"`}
-                                    onClick={() => startEditingAnnouncement(a)}
-                                  >
-                                    <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                                    Edit
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    disabled={isBusy}
-                                    aria-label={`Delete "${a.title}"`}
-                                    onClick={() => setConfirmDeleteAnnId(isConfirmingDelete ? null : a.id)}
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5 text-danger" aria-hidden="true" />
-                                    Delete
-                                  </Button>
-                                </div>
-                              )}
-                            </div>
-
-                            {isConfirmingDelete && (
-                              <div
-                                role="alert"
-                                className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-danger/30 bg-danger-soft p-3"
-                              >
-                                <span className="text-sm font-medium text-danger">
-                                  Delete this announcement? Exhibitors and partners will no longer see it.
-                                </span>
-                                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                  <Button
-                                    type="button"
-                                    variant="secondary"
-                                    size="sm"
-                                    disabled={isBusy}
-                                    onClick={() => setConfirmDeleteAnnId(null)}
-                                  >
-                                    Keep
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="danger"
-                                    size="sm"
-                                    loading={isBusy}
-                                    onClick={() => void handleDeleteAnnouncement(a)}
-                                  >
-                                    Delete announcement
-                                  </Button>
-                                </div>
-                              </div>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </MovingRow>
-                  );
-                })}
+              <div className="divide-y divide-border/60 text-sm">
+                {filteredAuditEntries.slice(0, 20).map((entry) => (
+                  <div key={entry.id} className="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="font-medium text-foreground">{entry.action}</span>
+                      <span className="text-muted-foreground"> · {entry.target}</span>
+                      <span className="text-xs text-muted-foreground"> · {entry.actor}</span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0 text-xs text-muted-foreground tabular-nums">
+                      <Badge variant="outline" className="h-auto border-border bg-card text-muted-foreground">
+                        {entry.category}
+                      </Badge>
+                      <span>{formatRelative(entry.at)}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </SurfaceCard>
@@ -2790,6 +3933,18 @@ export function OrganiserOperationsPanel({
                         batches,
                         engagementStats,
                       });
+                      recordOrganiserEvent({
+                        action: 'Analytics CSV exported',
+                        target: selectedEx.name,
+                        eventType: 'organiser_analytics_csv_exported',
+                        category: 'reports',
+                        description: `Exported non-PII CSV performance report for ${selectedEx.name}.`,
+                        exhibitionId: selectedEx.id,
+                        exhibitionName: selectedEx.name,
+                        entityType: 'exhibition',
+                        entityId: selectedEx.id,
+                        route: 'organiser/analytics',
+                      });
                       showSuccess(`Exported non-PII CSV report for ${selectedEx.name}.`);
                     }}
                   >
@@ -2805,6 +3960,18 @@ export function OrganiserOperationsPanel({
                         orgWorkspaces,
                         batches,
                         engagementStats,
+                      });
+                      recordOrganiserEvent({
+                        action: 'Performance report exported',
+                        target: selectedEx.name,
+                        eventType: 'organiser_analytics_html_exported',
+                        category: 'reports',
+                        description: `Downloaded aggregate HTML performance report for ${selectedEx.name}.`,
+                        exhibitionId: selectedEx.id,
+                        exhibitionName: selectedEx.name,
+                        entityType: 'exhibition',
+                        entityId: selectedEx.id,
+                        route: 'organiser/analytics',
                       });
                       showSuccess(`Downloaded aggregate HTML report for ${selectedEx.name}.`);
                     }}

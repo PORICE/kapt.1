@@ -19,14 +19,17 @@ import { formatDate, formatNumber, formatPlural } from '../utils/format';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  BellRing,
   Calendar,
   Check,
   Clock,
   Copy,
   Download,
   ExternalLink,
+  History,
   Plus,
   QrCode,
+  RefreshCw,
   Save,
   SlidersHorizontal,
   UserCheck,
@@ -34,6 +37,7 @@ import {
   Ellipsis,
 } from 'lucide-react';
 import { ExhibitorWorkspace } from '../firebase/kaptService';
+import { emitPlatformEvent } from '../firebase/notificationService';
 import { ExhibitionBranding } from '../firebase/phase2Service';
 import {
   Appointment,
@@ -146,6 +150,11 @@ export function ExhibitorConnectPanel({
   const [engagementStat, setEngagementStat] = useState<EngagementStat | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState(0);
+  const [auditEntries, setAuditEntries] = useState<{ action: string; target: string; actor: string; at: number }[]>([]);
+  const [confirmEscalateQueue, setConfirmEscalateQueue] = useState(false);
+  const [escalatingQueue, setEscalatingQueue] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'All' | AppointmentStatus>('All');
@@ -208,10 +217,52 @@ export function ExhibitorConnectPanel({
     setManRep(bp.representatives[0] ?? 'Stand Lead');
   };
 
+  const recordConnectEvent = (params: {
+    action: string;
+    target: string;
+    eventType: string;
+    category: 'appointments' | 'system';
+    priority?: 'informational' | 'action_required' | 'urgent';
+    description: string;
+    entityId?: string;
+    eventKey?: string;
+  }) => {
+    const actorName = actor?.actorName || 'Workspace member';
+    setAuditEntries((prev) => [
+      { action: params.action, target: params.target, actor: actorName, at: Date.now() },
+      ...prev.slice(0, 29),
+    ]);
+    if (!user?.uid) return;
+    void emitPlatformEvent({
+      eventType: params.eventType,
+      category: params.category,
+      priority: params.priority ?? 'informational',
+      title: params.action,
+      description: params.description,
+      actorUid: user.uid,
+      actorName,
+      recipientUids: [user.uid],
+      role: 'exhibitor',
+      exhibitionId: workspace.exhibitionId,
+      exhibitionName: workspace.exhibitionName,
+      entityType: 'appointment',
+      entityId: params.entityId,
+      eventKey: params.eventKey,
+      actionStatus: params.priority === 'urgent' || params.priority === 'action_required' ? 'pending' : 'none',
+      destination: {
+        role: 'exhibitor',
+        route: 'exhibitor/leads',
+        exhibitionId: workspace.exhibitionId,
+        entityId: params.entityId,
+      },
+    }).catch(() => {});
+  };
+
   const [loadError,setLoadError] = useState('')
-  const loadConnect = async () => {
+  const loadConnect = async (isManual = false) => {
     setLoadError('')
-    setLoading(true);
+    if (isManual) setRefreshing(true);
+    else setLoading(true);
     try {
       const [bp, slots] = await Promise.all([
         getOrInitBookingProfile(workspace, exhibition, user?.displayName || 'Stand Lead'),
@@ -219,11 +270,13 @@ export function ExhibitorConnectPanel({
       ]);
       setProfile(bp);
       setBookedSlots(slots);
+      setLastSyncedAt(Date.now());
       hydrateForm(bp);
     } catch (err) {
       setLoadError(getErrorMessage(err));
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -235,7 +288,10 @@ export function ExhibitorConnectPanel({
     if (!user?.uid || !workspace.id) return;
     return subscribeBookedSlotsForWorkspace({
       workspaceId: workspace.id,
-      onData: setBookedSlots,
+      onData: (slots) => {
+        setBookedSlots(slots);
+        setLastSyncedAt(Date.now());
+      },
     });
   }, [user?.uid, workspace.id]);
 
@@ -246,6 +302,7 @@ export function ExhibitorConnectPanel({
       onData: (liveProfile) => {
         if (!liveProfile) return;
         setProfile(liveProfile);
+        setLastSyncedAt(Date.now());
         if (!showSettingsForm) {
           hydrateForm(liveProfile);
         }
@@ -477,6 +534,17 @@ export function ExhibitorConnectPanel({
       setProfile(saved);
       hydrateForm(saved);
       setConfirmPauseSave(false);
+      const accessChanged = profile.bookingEnabled !== bookingEnabled || profile.qrEnabled !== qrEnabled;
+      recordConnectEvent({
+        action: accessChanged
+          ? (!bookingEnabled || !qrEnabled ? 'Visitor booking/QR paused' : 'Visitor booking/QR enabled')
+          : 'Booking settings updated',
+        target: `Stand ${saved.standNumber}`,
+        eventType: 'connect_settings_updated',
+        category: 'system',
+        priority: !bookingEnabled || !qrEnabled ? 'action_required' : 'informational',
+        description: `Stand ${saved.standNumber} booking=${saved.bookingEnabled ? 'on' : 'paused'}, QR=${saved.qrEnabled ? 'on' : 'paused'}.`,
+      });
       notify.success('Booking and QR settings updated.');
       setShowSettingsForm(false);
     } catch (err) {
@@ -525,12 +593,21 @@ export function ExhibitorConnectPanel({
         actorUid: user?.uid ?? null,
         actorName: actor?.actorName,
       });
+      const bookedName = manName.trim();
+      const bookedCompany = manCompany.trim();
       setManName('');
       setManEmail('');
       setManCompany('');
       setManNotes('');
       setShowManualForm(false);
-      notify.success('Meeting booked', manName.trim());
+      recordConnectEvent({
+        action: 'Meeting booked',
+        target: `${bookedName} · ${manDate} ${bookingTime}`,
+        eventType: 'connect_meeting_booked',
+        category: 'appointments',
+        description: `${bookedName} (${bookedCompany}) scheduled for ${manDate} at ${bookingTime}.`,
+      });
+      notify.success('Meeting booked', bookedName);
       await Promise.all([loadConnect(), onMutated()]);
     } catch (err) {
       setBookingError(err instanceof Error ? err.message : 'Unable to book slot.');
@@ -545,6 +622,15 @@ export function ExhibitorConnectPanel({
     setUpdatingId(apt.id);
     try {
       await updateAppointmentDetails({ actor, appointment: apt, status: nextStatus });
+      recordConnectEvent({
+        action: `Meeting ${nextStatus.toLowerCase()}`,
+        target: `${apt.visitorName} · ${apt.slotDate} ${apt.slotTime}`,
+        eventType: `connect_meeting_${nextStatus.toLowerCase().replace(/\s+/g, '_')}`,
+        category: 'appointments',
+        priority: nextStatus === 'Cancelled' ? 'action_required' : 'informational',
+        description: `${apt.visitorName} (${apt.visitorCompany}) marked ${nextStatus}.`,
+        entityId: apt.id,
+      });
       notify.success(nextStatus === 'Cancelled' ? 'Appointment cancelled' :
         nextStatus === 'Completed' ? 'Appointment completed' : 'Visitor checked in', apt.visitorName);
       await Promise.all([loadConnect(), onMutated()]);
@@ -552,6 +638,35 @@ export function ExhibitorConnectPanel({
       notify.error(getErrorMessage(error));
     } finally {
       setUpdatingId(undefined);
+    }
+  };
+
+  const handleEscalateOverdueMeetings = async () => {
+    if (escalatingQueue) return;
+    const overdueList = appointments.filter((apt) => {
+      const s = slaByAppointmentId.get(apt.id);
+      return s === 'overdue_checkin' || s === 'overdue_wrapup';
+    });
+    if (overdueList.length === 0) return;
+    setEscalatingQueue(true);
+    try {
+      for (const apt of overdueList.slice(0, 8)) {
+        const state = slaByAppointmentId.get(apt.id);
+        recordConnectEvent({
+          action: state === 'overdue_wrapup' ? 'Overdue wrap-up alert' : 'Overdue check-in alert',
+          target: `${apt.visitorName} · ${apt.slotDate} ${apt.slotTime}`,
+          eventType: 'connect_sla_escalation',
+          category: 'appointments',
+          priority: 'urgent',
+          description: `${apt.visitorName} (${apt.visitorCompany}) requires immediate attention (${state === 'overdue_wrapup' ? 'wrap-up overdue' : 'check-in overdue'}).`,
+          entityId: apt.id,
+          eventKey: `apt-sla:${apt.id}:${state}`,
+        });
+      }
+      setConfirmEscalateQueue(false);
+      notify.success('SLA alerts sent', formatPlural(Math.min(8, overdueList.length), 'overdue meeting'));
+    } finally {
+      setEscalatingQueue(false);
     }
   };
 
@@ -582,6 +697,18 @@ export function ExhibitorConnectPanel({
         slotTime: rescheduleTime,
         status: slotChanged ? 'Rescheduled' : selectedAppointment.status,
       });
+      recordConnectEvent({
+        action: slotChanged ? 'Meeting rescheduled' : 'Meeting notes updated',
+        target: `${selectedAppointment.visitorName} · ${rescheduleDate} ${rescheduleTime}`,
+        eventType: slotChanged ? 'connect_meeting_rescheduled' : 'connect_meeting_notes_updated',
+        category: 'appointments',
+        priority: slotChanged ? 'action_required' : 'informational',
+        description: slotChanged
+          ? `Moved ${selectedAppointment.visitorName} to ${rescheduleDate} at ${rescheduleTime}.`
+          : `Updated meeting notes for ${selectedAppointment.visitorName}.`,
+        entityId: selectedAppointment.id,
+      });
+      notify.success(slotChanged ? 'Appointment rescheduled' : 'Appointment updated', selectedAppointment.visitorName);
       await Promise.all([loadConnect(), onMutated()]);
     } catch (err) {
       notify.error(getErrorMessage(err));
@@ -1066,13 +1193,23 @@ export function ExhibitorConnectPanel({
           <SurfaceCard className="space-y-4">
             <CardHeader
               title="Appointment calendar"
-              subtitle="Live stand queue with venue-time SLA tracking, check-ins, .ics invites, and notes."
+              subtitle={`Live stand queue with venue-time SLA tracking${lastSyncedAt ? ` · Updated ${new Date(lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''}.`}
               action={
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {queueCounts.overdueTotal > 0 && (
                     <SemanticStatus tone="danger" label={`${queueCounts.overdueTotal} overdue`} />
                   )}
                   <span className="text-sm text-muted-foreground tabular-nums">{filteredAppointments.length} shown</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    loading={refreshing}
+                    onClick={() => void Promise.all([loadConnect(true), onMutated()])}
+                  >
+                    <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                    Refresh
+                  </Button>
                 </div>
               }
             />
@@ -1131,22 +1268,61 @@ export function ExhibitorConnectPanel({
                       </div>
                     </div>
                   </div>
-                  {queueCounts.needsAction > 0 && timeView !== 'Needs action' && (
-                    <Button
-                      type="button"
-                      variant={queueCounts.overdueTotal > 0 ? 'danger' : 'secondary'}
-                      size="sm"
-                      className="shrink-0"
-                      onClick={() => {
-                        setTimeView('Needs action');
-                        setStatusFilter('All');
-                        setDateFilter('All dates');
-                      }}
-                    >
-                      Review queue ({queueCounts.needsAction})
-                    </Button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {queueCounts.overdueTotal > 0 && !confirmEscalateQueue && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setConfirmEscalateQueue(true)}
+                      >
+                        <BellRing className="w-4 h-4" aria-hidden="true" />
+                        Notify overdue ({queueCounts.overdueTotal})
+                      </Button>
+                    )}
+                    {queueCounts.needsAction > 0 && timeView !== 'Needs action' && (
+                      <Button
+                        type="button"
+                        variant={queueCounts.overdueTotal > 0 ? 'danger' : 'secondary'}
+                        size="sm"
+                        onClick={() => {
+                          setTimeView('Needs action');
+                          setStatusFilter('All');
+                          setDateFilter('All dates');
+                        }}
+                      >
+                        Review queue ({queueCounts.needsAction})
+                      </Button>
+                    )}
+                  </div>
                 </div>
+                {confirmEscalateQueue && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-2 text-sm">
+                    <span className="text-foreground">
+                      Log SLA escalation alerts for {formatPlural(queueCounts.overdueTotal, 'overdue meeting')}?
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="danger"
+                        loading={escalatingQueue}
+                        onClick={() => void handleEscalateOverdueMeetings()}
+                      >
+                        Send alerts
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={escalatingQueue}
+                        onClick={() => setConfirmEscalateQueue(false)}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1510,6 +1686,34 @@ export function ExhibitorConnectPanel({
                         );
                       })}
                     </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </SurfaceCard>
+
+          <SurfaceCard className="space-y-4">
+            <CardHeader
+              title="Meeting & booking activity log"
+              subtitle="Recorded bookings, check-ins, reschedules, pauses, and SLA escalations."
+            />
+            {auditEntries.length === 0 ? (
+              <EmptyState
+                icon={<History className="w-6 h-6" aria-hidden="true" />}
+                title="No meeting activity logged yet"
+                description="Booking meetings, updating statuses, or escalating overdue SLAs automatically records notifications and audit entries here."
+              />
+            ) : (
+              <div className="divide-y divide-secondary text-sm">
+                {auditEntries.slice(0, 10).map((entry, idx) => (
+                  <div key={`${entry.at}-${idx}`} className="py-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-medium text-foreground">{entry.action}</div>
+                      <div className="text-muted-foreground [overflow-wrap:anywhere]">{entry.actor} · {entry.target}</div>
+                    </div>
+                    <span className="text-muted-foreground shrink-0 tabular-nums">
+                      {new Date(entry.at).toLocaleString()}
+                    </span>
                   </div>
                 ))}
               </div>

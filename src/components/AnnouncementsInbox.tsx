@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, m as motion } from 'motion/react';
 import {
   CalendarDays,
   Check,
   CheckCheck,
-  ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Circle,
+  Clock,
   Megaphone,
   Pin,
   Search,
@@ -26,6 +26,14 @@ import {
   SurfaceCard,
 } from '@/design-system/components/Primitives';
 import { formatDate, formatNumber, formatPlural, formatRelative } from '@/utils/format';
+
+interface InboxActivityEntry {
+  id: string;
+  action: string;
+  title: string;
+  exhibitionName: string;
+  at: number;
+}
 
 export function AnnouncementsInbox({
   announcements,
@@ -51,18 +59,34 @@ export function AnnouncementsInbox({
   onSelectExhibitionInbox?: () => void;
 }) {
   const reducedMotion = useMotionPreference();
-  const [filterMode, setFilterMode] = useState<'all' | 'unread'>('all');
+  const [filterMode, setFilterMode] = useState<'all' | 'unread' | 'pinned'>('all');
   const [exhibitionFilter, setExhibitionFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeHighlightId, setActiveHighlightId] = useState<string | null>(null);
+  const [confirmMarkAll, setConfirmMarkAll] = useState(false);
+  const [activityLog, setActivityLog] = useState<InboxActivityEntry[]>([]);
+  const [showActivityLog, setShowActivityLog] = useState(false);
+
+  const pushActivity = (action: string, item: Pick<SyncedAnnouncement, 'id' | 'title' | 'exhibitionName'>) => {
+    setActivityLog((prev) => [
+      {
+        id: `${item.id}-${Date.now()}`,
+        action,
+        title: item.title,
+        exhibitionName: item.exhibitionName,
+        at: Date.now(),
+      },
+      ...prev.slice(0, 29),
+    ]);
+  };
 
   useEffect(() => {
     if (!highlightedAnnouncementId) return;
     setFilterMode('all');
     setExhibitionFilter('all');
     setSearchQuery('');
-    setExpandedIds((prev) => ({ ...prev, [highlightedAnnouncementId]: true }));
+    setSelectedId(highlightedAnnouncementId);
     setActiveHighlightId(highlightedAnnouncementId);
     const scrollTimer = window.setTimeout(() => {
       document
@@ -80,8 +104,11 @@ export function AnnouncementsInbox({
     announcements.map((a) => ({
       label: `Announcements · ${a.title} · ${a.exhibitionName}`,
       run: () => {
-        setExpandedIds((prev) => ({ ...prev, [a.id]: true }));
-        if (a.unread) onMarkRead([a.id]);
+        setSelectedId(a.id);
+        if (a.unread) {
+          onMarkRead([a.id]);
+          pushActivity('Marked read from search', a);
+        }
         onSelectExhibitionInbox?.();
       },
     }))
@@ -142,45 +169,78 @@ export function AnnouncementsInbox({
     [bySearch]
   );
 
+  const scopedPinnedCount = useMemo(
+    () => bySearch.filter((a) => Boolean(a.pinned)).length,
+    [bySearch]
+  );
+
   const visibleAnnouncements = useMemo(() => {
     if (filterMode === 'unread') {
       return bySearch.filter((a) => a.unread);
     }
+    if (filterMode === 'pinned') {
+      return bySearch.filter((a) => Boolean(a.pinned));
+    }
     return bySearch;
   }, [bySearch, filterMode]);
 
-  const allExpanded =
-    visibleAnnouncements.length > 0 &&
-    visibleAnnouncements.every((a) => Boolean(expandedIds[a.id]));
+  useEffect(() => {
+    if (visibleAnnouncements.length === 0) {
+      setSelectedId(null);
+      return;
+    }
+    if (!selectedId || !visibleAnnouncements.some((a) => a.id === selectedId)) {
+      setSelectedId(visibleAnnouncements[0].id);
+    }
+  }, [visibleAnnouncements, selectedId]);
 
-  const toggleExpand = (item: SyncedAnnouncement) => {
-    const nextExpanded = !expandedIds[item.id];
-    setExpandedIds((prev) => ({ ...prev, [item.id]: nextExpanded }));
-    if (nextExpanded && item.unread) {
+  const selectedIndex = useMemo(
+    () => (selectedId ? visibleAnnouncements.findIndex((a) => a.id === selectedId) : -1),
+    [visibleAnnouncements, selectedId]
+  );
+
+  const selectedItem = selectedIndex >= 0 ? visibleAnnouncements[selectedIndex] : null;
+
+  const handleSelectAnnouncement = (item: SyncedAnnouncement) => {
+    setSelectedId(item.id);
+    if (item.unread) {
       onMarkRead([item.id]);
+      pushActivity('Opened & marked read', item);
     }
   };
 
-  const toggleExpandAll = () => {
-    if (allExpanded) {
-      const next = { ...expandedIds };
-      for (const a of visibleAnnouncements) {
-        delete next[a.id];
-      }
-      setExpandedIds(next);
-    } else {
-      const next = { ...expandedIds };
-      const unreadToMark: string[] = [];
-      for (const a of visibleAnnouncements) {
-        next[a.id] = true;
-        if (a.unread) unreadToMark.push(a.id);
-      }
-      setExpandedIds(next);
-      if (unreadToMark.length > 0) {
-        onMarkRead(unreadToMark);
-      }
-    }
+  const handleStep = (delta: number) => {
+    if (selectedIndex < 0) return;
+    const next = visibleAnnouncements[selectedIndex + delta];
+    if (!next) return;
+    handleSelectAnnouncement(next);
   };
+
+  const handleToggleItemRead = (item: SyncedAnnouncement) => {
+    const nextAction = item.unread ? 'Marked as read' : 'Marked as unread';
+    onToggleRead(item.id);
+    pushActivity(nextAction, item);
+  };
+
+  const handleConfirmMarkAll = () => {
+    const ids = bySearch.filter((a) => a.unread).map((a) => a.id);
+    if (ids.length === 0) {
+      setConfirmMarkAll(false);
+      return;
+    }
+    onMarkAllRead(ids);
+    pushActivity(`Marked ${formatPlural(ids.length, 'notice')} read`, {
+      id: 'bulk',
+      title: `${formatNumber(ids.length)} notices acknowledged`,
+      exhibitionName:
+        exhibitionFilter === 'all'
+          ? 'All exhibitions'
+          : exhibitionOptions.find((o) => o.id === exhibitionFilter)?.name || 'Current view',
+    });
+    setConfirmMarkAll(false);
+  };
+
+  const hasFilters = Boolean(normalizedQuery) || filterMode !== 'all' || exhibitionFilter !== 'all';
 
   return (
     <div className="space-y-4">
@@ -207,22 +267,27 @@ export function AnnouncementsInbox({
               ) : (
                 <SemanticStatus tone="success" label="All caught up" />
               )}
-              {visibleAnnouncements.length > 0 && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={toggleExpandAll}
-                >
-                  {allExpanded ? 'Collapse all' : 'Expand history'}
-                </Button>
-              )}
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowActivityLog((prev) => !prev)}
+              >
+                <Clock className="w-4 h-4" aria-hidden="true" />
+                Activity ({formatNumber(activityLog.length)})
+              </Button>
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
                 disabled={scopedUnreadCount === 0}
-                onClick={() => onMarkAllRead(bySearch.filter((a) => a.unread).map((a) => a.id))}
+                onClick={() => {
+                  if (scopedUnreadCount > 1) {
+                    setConfirmMarkAll((prev) => !prev);
+                  } else {
+                    handleConfirmMarkAll();
+                  }
+                }}
               >
                 <CheckCheck className="w-4 h-4" aria-hidden="true" />
                 Mark all read
@@ -231,13 +296,43 @@ export function AnnouncementsInbox({
           }
         />
 
+        {confirmMarkAll && scopedUnreadCount > 0 && (
+          <div
+            role="alert"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-warning/40 bg-warning-soft p-4"
+          >
+            <span className="text-sm font-medium text-foreground">
+              Mark {formatPlural(scopedUnreadCount, 'unread announcement')} in this view as read?
+            </span>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setConfirmMarkAll(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={handleConfirmMarkAll}
+              >
+                Confirm mark read
+              </Button>
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
           <SegmentedTabs
             value={filterMode}
-            onChange={(val) => setFilterMode(val as 'all' | 'unread')}
+            onChange={(val) => setFilterMode(val as 'all' | 'unread' | 'pinned')}
             options={[
-              { value: 'all', label: `All history (${formatNumber(bySearch.length)})` },
+              { value: 'all', label: `All (${formatNumber(bySearch.length)})` },
               { value: 'unread', label: `Unread (${formatNumber(scopedUnreadCount)})` },
+              { value: 'pinned', label: `Pinned (${formatNumber(scopedPinnedCount)})` },
             ]}
           />
 
@@ -289,6 +384,21 @@ export function AnnouncementsInbox({
                   </option>
                 ))}
             </select>
+
+            {hasFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery('');
+                  setFilterMode('all');
+                  setExhibitionFilter('all');
+                }}
+              >
+                Reset
+              </Button>
+            )}
           </div>
         </div>
 
@@ -300,33 +410,39 @@ export function AnnouncementsInbox({
                 ? 'No matching announcements'
                 : filterMode === 'unread' && bySearch.length > 0
                 ? 'No unread announcements'
+                : filterMode === 'pinned' && bySearch.length > 0
+                ? 'No pinned announcements'
                 : exhibitionFilter !== 'all'
                 ? 'No announcements for this exhibition'
                 : 'No announcements yet'
             }
             description={
-              normalizedQuery && filterMode === 'unread' && bySearch.length > 0
-                ? 'No unread notices match your search. Switch to All history or clear the search.'
+              normalizedQuery && filterMode !== 'all' && bySearch.length > 0
+                ? `No ${filterMode} notices match your search. Switch to All or clear the search.`
                 : normalizedQuery
                 ? `No announcements match “${searchQuery.trim()}”.`
                 : filterMode === 'unread' && bySearch.length > 0
-                ? 'Switch to All history to read past organiser updates and deadlines.'
+                ? 'Switch to All to read past organiser updates and deadlines.'
+                : filterMode === 'pinned' && bySearch.length > 0
+                ? 'Organiser-pinned notices will appear here. Switch to All to browse every update.'
                 : exhibitionFilter !== 'all'
                 ? 'Select All exhibitions to see updates across other shows.'
                 : 'Organiser schedules, build-up rules, and deadlines appear here live.'
             }
             action={
-              normalizedQuery ? (
+              hasFilters ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setSearchQuery('')}
-                  >
-                    Clear search
-                  </Button>
-                  {filterMode === 'unread' && bySearch.length > 0 && (
+                  {normalizedQuery && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setSearchQuery('')}
+                    >
+                      Clear search
+                    </Button>
+                  )}
+                  {filterMode !== 'all' && bySearch.length > 0 && (
                     <Button
                       type="button"
                       variant="secondary"
@@ -336,170 +452,271 @@ export function AnnouncementsInbox({
                       View full history
                     </Button>
                   )}
+                  {exhibitionFilter !== 'all' && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setExhibitionFilter('all')}
+                    >
+                      Show all exhibitions
+                    </Button>
+                  )}
                 </div>
-              ) : filterMode === 'unread' && bySearch.length > 0 ? (
-                <Button type="button" variant="secondary" size="sm" onClick={() => setFilterMode('all')}>
-                  View full history
-                </Button>
-              ) : exhibitionFilter !== 'all' ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setExhibitionFilter('all')}
-                >
-                  Show all exhibitions
-                </Button>
               ) : undefined
             }
           />
         ) : (
-          <div className="divide-y divide-border/60">
-            {visibleAnnouncements.map((item) => {
-              const isExpanded = Boolean(expandedIds[item.id]);
-              const isHighlighted = activeHighlightId === item.id;
-              const isCurrentShow = Boolean(
-                scopedExhibitionId && item.exhibitionId === scopedExhibitionId
-              );
-              const relative = item.createdAtMs ? formatRelative(item.createdAtMs) : null;
-              const formattedDate = item.createdAtMs ? formatDate(new Date(item.createdAtMs)) : null;
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div className="lg:col-span-5 divide-y divide-border/60 rounded-xl border border-border bg-background overflow-hidden">
+              {visibleAnnouncements.map((item) => {
+                const isSelected = selectedItem?.id === item.id;
+                const isHighlighted = activeHighlightId === item.id;
+                const relative = item.createdAtMs ? formatRelative(item.createdAtMs) : null;
 
-              return (
-                <div
-                  key={item.id}
-                  id={`inbox-ann-${item.id}`}
-                  className={`py-4 transition-colors ${
-                    isHighlighted ? 'rounded-xl bg-secondary/50 px-3 -mx-3 ring-2 ring-foreground/25' : ''
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <button
-                      type="button"
-                      aria-expanded={isExpanded}
-                      onClick={() => toggleExpand(item)}
-                      className="flex min-w-0 flex-1 items-start gap-2 text-left cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <span className="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground">
-                        <Megaphone className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {item.unread && (
+                return (
+                  <div
+                    key={item.id}
+                    id={`inbox-ann-${item.id}`}
+                    className={`p-4 transition-colors ${
+                      isSelected
+                        ? 'bg-card ring-1 ring-inset ring-foreground/20'
+                        : 'hover:bg-secondary/40'
+                    } ${isHighlighted ? 'ring-2 ring-inset ring-foreground/40 bg-secondary/50' : ''}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => handleSelectAnnouncement(item)}
+                        className="flex min-w-0 flex-1 items-start gap-2 text-left cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <span className="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground">
+                          <Megaphone className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1">
+                            {item.unread && (
+                              <span
+                                className="inline-block size-2 shrink-0 rounded-full bg-[#ef4444]"
+                                aria-label="Unread"
+                              />
+                            )}
                             <span
-                              className="inline-block size-2 shrink-0 rounded-full bg-[#ef4444]"
-                              aria-label="Unread"
-                            />
-                          )}
-                          <span
-                            className={`text-sm ${
-                              item.unread
-                                ? 'font-semibold text-foreground'
-                                : 'font-medium text-muted-foreground'
-                            }`}
-                          >
-                            {item.title}
-                          </span>
-                          {item.unread && (
-                            <span className="inline-flex items-center rounded-full bg-[#ef4444]/15 px-2 py-1 text-xs font-semibold text-[#ef4444]">
-                              New
-                            </span>
-                          )}
-                          {item.pinned && (
-                            <Badge
-                              variant="outline"
-                              className="h-auto border-border bg-card text-foreground"
+                              className={`text-sm truncate ${
+                                item.unread
+                                  ? 'font-semibold text-foreground'
+                                  : 'font-medium text-muted-foreground'
+                              }`}
                             >
-                              <Pin aria-hidden="true" />
-                              <span>Pinned</span>
-                            </Badge>
-                          )}
-                          <Badge
-                            variant="secondary"
-                            className="h-auto max-w-full border-border bg-secondary/80 text-foreground"
-                          >
-                            <CalendarDays aria-hidden="true" />
+                              {item.title}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                            {item.pinned && (
+                              <Badge
+                                variant="outline"
+                                className="h-auto border-border bg-card text-foreground"
+                              >
+                                <Pin aria-hidden="true" />
+                                <span>Pinned</span>
+                              </Badge>
+                            )}
                             <span className="truncate">{item.exhibitionName}</span>
-                          </Badge>
-                          {isCurrentShow && (
-                            <SemanticStatus tone="info" label="Current show" />
+                            {relative && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="tabular-nums">{relative}</span>
+                              </>
+                            )}
+                          </div>
+                          {item.body && (
+                            <p className="text-xs text-muted-foreground line-clamp-2">
+                              {item.body}
+                            </p>
                           )}
                         </div>
+                      </button>
 
-                        {(relative || formattedDate) && (
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                            {relative && <span>{relative}</span>}
-                            {relative && formattedDate && <span aria-hidden="true">·</span>}
-                            {formattedDate && <span>{formattedDate}</span>}
-                          </div>
-                        )}
-
-                        {!isExpanded && item.body && (
-                          <p className="text-sm text-muted-foreground line-clamp-1">
-                            {item.body}
-                          </p>
-                        )}
-                      </div>
-                      <span className="mt-2 shrink-0 text-muted-foreground">
-                        {isExpanded ? (
-                          <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                      <button
+                        type="button"
+                        aria-label={item.unread ? `Mark "${item.title}" as read` : `Mark "${item.title}" as unread`}
+                        title={item.unread ? 'Mark as read' : 'Mark as unread'}
+                        onClick={() => handleToggleItemRead(item)}
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {item.unread ? (
+                          <Check className="h-4 w-4" aria-hidden="true" />
                         ) : (
-                          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                          <Circle className="h-3 w-3" aria-hidden="true" />
                         )}
-                      </span>
-                    </button>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
 
-                    <button
-                      type="button"
-                      aria-label={item.unread ? `Mark "${item.title}" as read` : `Mark "${item.title}" as unread`}
-                      title={item.unread ? 'Mark as read' : 'Mark as unread'}
-                      onClick={() => onToggleRead(item.id)}
-                      className="mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {item.unread ? (
-                        <Check className="h-4 w-4" aria-hidden="true" />
+            <div className="lg:col-span-7 lg:sticky lg:top-4">
+              {selectedItem ? (
+                <div className="rounded-xl border border-border bg-background p-4 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-border/60">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {selectedItem.unread ? (
+                        <SemanticStatus tone="warning" label="Unread" />
                       ) : (
-                        <Circle className="h-3 w-3" aria-hidden="true" />
+                        <SemanticStatus tone="success" label="Read" />
                       )}
-                    </button>
+                      {selectedItem.pinned && (
+                        <Badge
+                          variant="outline"
+                          className="h-auto border-border bg-card text-foreground"
+                        >
+                          <Pin aria-hidden="true" />
+                          <span>Pinned</span>
+                        </Badge>
+                      )}
+                      {scopedExhibitionId && selectedItem.exhibitionId === scopedExhibitionId && (
+                        <SemanticStatus tone="info" label="Current show" />
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        aria-label="Previous announcement"
+                        disabled={selectedIndex <= 0}
+                        onClick={() => handleStep(-1)}
+                      >
+                        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                        Prev
+                      </Button>
+                      <span className="px-2 text-xs text-muted-foreground tabular-nums">
+                        {formatNumber(selectedIndex + 1)} / {formatNumber(visibleAnnouncements.length)}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        aria-label="Next announcement"
+                        disabled={selectedIndex >= visibleAnnouncements.length - 1}
+                        onClick={() => handleStep(1)}
+                      >
+                        Next
+                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </div>
                   </div>
 
-                  <AnimatePresence initial={false}>
-                    {isExpanded && (
-                      <motion.div
-                        initial={reducedMotion ? { opacity: 1 } : { opacity: 0, height: 0 }}
-                        animate={reducedMotion ? { opacity: 1 } : { opacity: 1, height: 'auto' }}
-                        exit={reducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                        transition={{ duration: reducedMotion ? 0 : 0.18 }}
-                        className="overflow-hidden"
+                  <div className="space-y-2">
+                    <h3 className="font-display text-lg font-semibold text-foreground">
+                      {selectedItem.title}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                      <Badge
+                        variant="secondary"
+                        className="h-auto max-w-full border-border bg-secondary/80 text-foreground"
                       >
-                        <div className="mt-3 ml-8 rounded-xl border border-border bg-background p-4 space-y-2">
-                          <p className="text-sm text-foreground whitespace-pre-line leading-relaxed">
-                            {item.body || 'No additional details provided.'}
-                          </p>
-                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60 text-xs text-muted-foreground">
-                            <span>
-                              {item.exhibitionName}
-                              {formattedDate ? ` · Posted ${formattedDate}` : ''}
-                            </span>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => onToggleRead(item.id)}
-                            >
-                              {item.unread ? 'Mark as read' : 'Mark as unread'}
-                            </Button>
-                          </div>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                        <CalendarDays aria-hidden="true" />
+                        <span className="truncate">{selectedItem.exhibitionName}</span>
+                      </Badge>
+                      {selectedItem.createdAtMs && (
+                        <span>Posted {formatDate(new Date(selectedItem.createdAtMs))}</span>
+                      )}
+                      {selectedItem.createdAtMs && (
+                        <span>({formatRelative(selectedItem.createdAtMs)})</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-border bg-card p-4">
+                    <p className="text-sm text-foreground whitespace-pre-line leading-relaxed">
+                      {selectedItem.body || 'No additional details provided.'}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
+                    <span className="text-xs text-muted-foreground">
+                      Viewing announcement {formatNumber(selectedIndex + 1)} of {formatNumber(visibleAnnouncements.length)} in current filter.
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant={selectedItem.unread ? 'primary' : 'secondary'}
+                        size="sm"
+                        onClick={() => handleToggleItemRead(selectedItem)}
+                      >
+                        {selectedItem.unread ? (
+                          <>
+                            <Check className="h-4 w-4" aria-hidden="true" />
+                            Mark as read
+                          </>
+                        ) : (
+                          <>
+                            <Circle className="h-3 w-3" aria-hidden="true" />
+                            Mark as unread
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </div>
                 </div>
-              );
-            })}
+              ) : (
+                <EmptyState
+                  icon={<Megaphone className="w-6 h-6" aria-hidden="true" />}
+                  title="Select an announcement"
+                  description="Choose a notice on the left to inspect its full instructions and deadline details."
+                />
+              )}
+            </div>
           </div>
         )}
       </SurfaceCard>
+
+      {showActivityLog && (
+        <SurfaceCard className="space-y-4">
+          <CardHeader
+            title="Inbox triage activity"
+            subtitle="Read and acknowledgement actions recorded during this session."
+            action={
+              activityLog.length > 0 ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setActivityLog([])}
+                >
+                  Clear log
+                </Button>
+              ) : undefined
+            }
+          />
+          {activityLog.length === 0 ? (
+            <EmptyState
+              icon={<Clock className="w-6 h-6" aria-hidden="true" />}
+              title="No triage activity yet"
+              description="Open an announcement or toggle its read state to log acknowledgements here."
+            />
+          ) : (
+            <div className="divide-y divide-border/60 text-sm">
+              {activityLog.map((entry) => (
+                <div key={entry.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="font-medium text-foreground">{entry.action}</span>
+                    <span className="text-muted-foreground"> · {entry.title}</span>
+                    <span className="text-xs text-muted-foreground"> ({entry.exhibitionName})</span>
+                  </div>
+                  <span className="text-xs text-muted-foreground tabular-nums shrink-0">
+                    {formatRelative(entry.at)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </SurfaceCard>
+      )}
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import { formatMoney, formatMoneyCode, formatNumber, formatPlural } from '../utils/format';
-import { useCurrencyConverter } from '../utils/currencyConverter';
+import { useCurrencyConverter, notifyCurrencyConversionUpdate } from '../utils/currencyConverter';
 import { CurrencyConverterBar } from './CurrencyConverterBar';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Hammer, Send, CheckCircle2, Star, MapPin, ShieldCheck, Plus, FileText, Gavel, CircleDollarSign, Columns2, ArrowRight, ArrowLeft, Search, X } from 'lucide-react';
@@ -344,6 +344,7 @@ export function StandMarketplacePanel({
           setBriefStepError(null);
           setBriefFormOverride(true);
           setBriefStep(2);
+          notifyCurrencyConversionUpdate({ source: 'amount', label: 'Budget updated from calculator' });
           requestAnimationFrame(() => document.getElementById('rfq-budget')?.focus());
         }}
       />
@@ -507,6 +508,7 @@ export function StandMarketplacePanel({
                             onClick={() => {
                               setBudgetRange(preset);
                               setBriefStepError(null);
+                              notifyCurrencyConversionUpdate({ source: 'amount', label: 'Stand budget preset applied' });
                             }}
                           >
                             {preset}
@@ -524,6 +526,7 @@ export function StandMarketplacePanel({
                           onChange={(e) => {
                             setBudgetRange(e.target.value);
                             setBriefStepError(null);
+                            notifyCurrencyConversionUpdate({ source: 'amount', label: 'Stand budget updated' });
                           }}
                           placeholder="$8,000 - $14,000"
                           className="min-h-11 w-full rounded-lg border border-border bg-background px-4 text-sm"

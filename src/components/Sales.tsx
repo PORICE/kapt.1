@@ -33,11 +33,26 @@ import {
   Percent,
   ChartColumn,
   Settings as SettingsIcon,
+  AlertTriangle,
+  Clock,
+  RefreshCw,
+  BellRing,
+  X,
+  History,
+  ScanLine,
 } from 'lucide-react'
 import { auth, db } from '../firebase/config'
 import { useAuth } from '../firebase/authContext'
 import { salesRole, localCareEnabled } from '../localCare'
-import { Button, SurfaceCard, CardHeader, EmptyState, Skeleton } from '../design-system/components/Primitives'
+import {
+  Button,
+  SurfaceCard,
+  CardHeader,
+  EmptyState,
+  Skeleton,
+  SemanticStatus,
+  type SemanticTone,
+} from '../design-system/components/Primitives'
 import { StaffShell, StaffNavigation } from './StaffShell'
 import { Progress } from './ui/progress'
 import { Chart3D } from './ui/chart-3d'
@@ -45,7 +60,13 @@ import { Input } from './ui/input'
 import { Textarea } from './ui/textarea'
 import { QrCodeSvg } from './QrCodeSvg'
 import { buildPublicStandUrl } from '../firebase/phase4Service'
+import {
+  emitPlatformEvent,
+  type NotificationCategory,
+  type NotificationPriority,
+} from '../firebase/notificationService'
 import { salesPages, salesPath } from './salesNav'
+import type { ScanCardResult } from './salesScan'
 
 type Params = Record<string, unknown>
 type Agent = {
@@ -175,8 +196,246 @@ const cash = (n: number, currency = 'USD') =>
     minimumFractionDigits: 0,
   }).format(n / scale(currency))
 const sum = (sales: Client[], key: 'usd' | 'commission' | 'total') => sales.reduce((n, t) => n + t[key], 0)
+const DAY_MS = 86400000
+const HOUR_MS = 3600000
 const date = (n: number) => new Date(n).toLocaleString()
+const timeOfDay = (n: number) =>
+  new Date(n).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 const today = () => new Date().setHours(0, 0, 0, 0)
+const todayIso = () => {
+  const d = new Date()
+  return [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, '0'),
+    String(d.getDate()).padStart(2, '0'),
+  ].join('-')
+}
+const formatAge = (ms: number) => {
+  const diff = Math.max(0, Date.now() - ms)
+  if (diff < 60000) return 'just now'
+  if (diff < HOUR_MS) return Math.floor(diff / 60000) + 'm ago'
+  if (diff < DAY_MS) return Math.floor(diff / HOUR_MS) + 'h ago'
+  return Math.floor(diff / DAY_MS) + 'd ago'
+}
+type AuditEntry = { op: string; target: string; email: string; at: number }
+type SlaFlag = {
+  code:
+    | 'followOverdue'
+    | 'followToday'
+    | 'verificationSla'
+    | 'verificationPending'
+    | 'unpaidSla'
+    | 'activationExpired'
+    | 'activationExpiring'
+    | 'transferPending'
+    | 'cashRemitSla'
+  tone: SemanticTone
+  label: string
+  detail: string
+  severity: number
+}
+function getClientSla(t: Client, now = Date.now()): {
+  flags: SlaFlag[]
+  primary?: SlaFlag
+  hasOverdue: boolean
+  hasWarning: boolean
+  isFollowOverdue: boolean
+  isFollowToday: boolean
+  isPaymentSla: boolean
+  isLinkRisk: boolean
+  isTransferPending: boolean
+} {
+  const flags: SlaFlag[] = []
+  const todayStr = todayIso()
+  const isFollowOverdue = Boolean(t.follow && t.follow < todayStr)
+  const isFollowToday = Boolean(t.follow && t.follow === todayStr)
+  if (isFollowOverdue) {
+    const overdueDays = Math.max(
+      1,
+      Math.round((new Date(todayStr + 'T00:00:00').getTime() - new Date(t.follow + 'T00:00:00').getTime()) / DAY_MS),
+    )
+    flags.push({
+      code: 'followOverdue',
+      tone: 'danger',
+      label: `Overdue ${overdueDays}d`,
+      detail: `Follow-up was scheduled for ${t.follow}.`,
+      severity: 5,
+    })
+  } else if (isFollowToday) {
+    flags.push({
+      code: 'followToday',
+      tone: 'warning',
+      label: 'Due today',
+      detail: 'Scheduled follow-up is due today.',
+      severity: 3,
+    })
+  }
+
+  let isPaymentSla = false
+  if (t.status === 'Awaiting verification') {
+    const ageHours = (now - t.created) / HOUR_MS
+    if (ageHours >= 24) {
+      isPaymentSla = true
+      flags.push({
+        code: 'verificationSla',
+        tone: 'danger',
+        label: 'Verify SLA > 24h',
+        detail: `Bank transfer has awaited verification since ${date(t.created)}.`,
+        severity: 5,
+      })
+    } else {
+      flags.push({
+        code: 'verificationPending',
+        tone: 'warning',
+        label: 'Awaiting verification',
+        detail: `Submitted ${formatAge(t.created)} for finance verification.`,
+        severity: 2,
+      })
+    }
+  } else if (t.status === 'Unpaid' && now - t.created >= 24 * HOUR_MS) {
+    isPaymentSla = true
+    flags.push({
+      code: 'unpaidSla',
+      tone: 'warning',
+      label: 'Unpaid > 24h',
+      detail: `Payment has remained unpaid since ${date(t.created)}.`,
+      severity: 3,
+    })
+  }
+
+  let isLinkRisk = false
+  if (t.paid && !t.activated && t.expires > now) {
+    if (t.validUntil <= now) {
+      isLinkRisk = true
+      flags.push({
+        code: 'activationExpired',
+        tone: 'danger',
+        label: 'Link expired',
+        detail: 'Private activation link expired before the client activated.',
+        severity: 4,
+      })
+    } else if (t.validUntil - now <= 6 * HOUR_MS) {
+      isLinkRisk = true
+      flags.push({
+        code: 'activationExpiring',
+        tone: 'warning',
+        label: 'Link expiring',
+        detail: `Activation link expires at ${date(t.validUntil)}.`,
+        severity: 3,
+      })
+    }
+  }
+
+  const isTransferPending = Boolean(t.transferRequest)
+  if (isTransferPending) {
+    flags.push({
+      code: 'transferPending',
+      tone: 'info',
+      label: 'Transfer pending',
+      detail: t.transferRequest || 'Transfer request awaiting review.',
+      severity: 2,
+    })
+  }
+
+  if (t.method === 'Cash' && t.paid && !t.remittance && !t.remitted && now - (t.paidAt || t.created) >= 24 * HOUR_MS) {
+    flags.push({
+      code: 'cashRemitSla',
+      tone: 'warning',
+      label: 'Remit cash > 24h',
+      detail: `Cash collected ${formatAge(t.paidAt || t.created)} has not been remitted.`,
+      severity: 3,
+    })
+  }
+
+  flags.sort((a, b) => b.severity - a.severity)
+  const primary = flags[0]
+  return {
+    flags,
+    primary,
+    hasOverdue: flags.some((f) => f.tone === 'danger'),
+    hasWarning: flags.some((f) => f.tone === 'danger' || f.tone === 'warning'),
+    isFollowOverdue,
+    isFollowToday,
+    isPaymentSla,
+    isLinkRisk,
+    isTransferPending,
+  }
+}
+
+const AUDIT_LABELS: Record<string, string> = {
+  register: 'Client registered',
+  collect: 'Payment collected',
+  verify: 'Bank transfer verified',
+  rotate: 'Activation link replaced',
+  passcode: 'Temporary password issued',
+  edit: 'Client updated',
+  requestTransfer: 'Transfer requested',
+  transfer: 'Client transferred',
+  refund: 'Refund recorded',
+  dispute: 'Dispute recorded',
+  remit: 'Cash remittance submitted',
+  withdraw: 'Payout requested',
+  approve: 'Cash receipt confirmed',
+  payout: 'Payout confirmed',
+  coverage: 'Stand coverage updated',
+  plan: 'Floor plan saved',
+  settings: 'Sales settings updated',
+  agent: 'Agent profile saved',
+  exhibition: 'Exhibition created',
+  teamTarget: 'Agent target updated',
+  slaEscalation: 'SLA alert escalated',
+}
+const humanAuditOp = (op: string) => AUDIT_LABELS[op] || op
+function mergeAudit(server: AuditEntry[], local: AuditEntry[]): AuditEntry[] {
+  const seen = new Set<string>()
+  return [...local, ...server]
+    .sort((a, b) => b.at - a.at)
+    .filter((item) => {
+      const bucket = Math.floor(item.at / 5000)
+      const k = `${item.op}|${item.target}|${item.email}|${bucket}`
+      if (seen.has(k)) return false
+      seen.add(k)
+      return true
+    })
+}
+function notifySalesEvent(params: {
+  eventType: string
+  category: NotificationCategory
+  priority?: NotificationPriority
+  title: string
+  description: string
+  entityId?: string
+  exhibitionId?: string
+  exhibitionName?: string
+  eventKey?: string
+  actorName?: string
+}) {
+  const uid = auth.currentUser?.uid
+  if (!uid || salesRole) return
+  void emitPlatformEvent({
+    eventType: params.eventType,
+    category: params.category,
+    priority: params.priority ?? 'informational',
+    title: params.title,
+    description: params.description,
+    actorUid: uid,
+    actorName: params.actorName || auth.currentUser?.displayName || auth.currentUser?.email || 'Sales',
+    recipientUids: [uid],
+    role: 'sales',
+    exhibitionId: params.exhibitionId,
+    exhibitionName: params.exhibitionName,
+    entityType: 'sales_client',
+    entityId: params.entityId,
+    eventKey: params.eventKey,
+    actionStatus: params.priority === 'urgent' || params.priority === 'action_required' ? 'pending' : 'none',
+    destination: {
+      role: 'sales',
+      route: 'sales/clients',
+      entityId: params.entityId,
+      exhibitionId: params.exhibitionId,
+    },
+  }).catch(() => {})
+}
 const options = 'w-full min-h-11 rounded-xl border border-border bg-card px-3 text-foreground'
 const grid = 'grid gap-4 sm:grid-cols-2'
 const label = 'grid min-w-0 content-start gap-2 text-sm font-medium'
@@ -234,6 +493,9 @@ function Action({
   children,
   title,
   done,
+  confirm,
+  confirmLabel,
+  confirmTone = 'primary',
 }: {
   run: Run
   op: string
@@ -241,10 +503,30 @@ function Action({
   children?: React.ReactNode
   title: string
   done?: (r: Result) => void
+  confirm?: string
+  confirmLabel?: string
+  confirmTone?: 'danger' | 'primary'
 }) {
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState('')
+    [error, setError] = useState(''),
+    [pendingParams, setPendingParams] = useState<Params | null>(null)
   const retry = useRef({ body: '', key: '' })
+  const execute = async (params: Params) => {
+    const body = JSON.stringify(params)
+    if (retry.current.body !== body) retry.current = { body, key: crypto.randomUUID() }
+    setBusy(true)
+    setError('')
+    try {
+      const result = await run(op, { ...params, key: retry.current.key })
+      retry.current.body = ''
+      setPendingParams(null)
+      done?.(result)
+    } catch (e) {
+      setError(message(e))
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <form
       className="space-y-3"
@@ -267,19 +549,12 @@ function Action({
             .forEach((k) => (rates[k.slice(3)] = params[k]))
           params.rates = rates
         }
-        const body = JSON.stringify(params)
-        if (retry.current.body !== body) retry.current = { body, key: crypto.randomUUID() }
-        setBusy(true)
-        setError('')
-        try {
-          const result = await run(op, { ...params, key: retry.current.key })
-          retry.current.body = ''
-          done?.(result)
-        } catch (e) {
-          setError(message(e))
-        } finally {
-          setBusy(false)
+        if (confirm) {
+          setError('')
+          setPendingParams(params)
+          return
         }
+        await execute(params)
       }}
     >
       {children}
@@ -288,9 +563,42 @@ function Action({
           {error}
         </p>
       )}
-      <Button type="submit" loading={busy}>
-        {title}
-      </Button>
+      {pendingParams ? (
+        <div
+          role="alertdialog"
+          aria-label="Confirm action"
+          className="space-y-2 rounded-xl border border-border bg-secondary p-3"
+        >
+          <p className="flex items-start gap-2 text-sm font-medium">
+            <AlertTriangle size={16} className={confirmTone === 'danger' ? 'mt-1 shrink-0 text-danger' : 'mt-1 shrink-0 text-warning'} />
+            <span>{confirm}</span>
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={confirmTone === 'danger' ? 'danger' : 'primary'}
+              loading={busy}
+              onClick={() => void execute(pendingParams)}
+            >
+              {confirmLabel || title}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setPendingParams(null)}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <Button type="submit" variant={confirmTone === 'danger' && confirm ? 'outline' : 'primary'} loading={busy}>
+          {title}
+        </Button>
+      )}
     </form>
   )
 }
@@ -379,6 +687,43 @@ function Registration({
     }
   }, [draft, online, busy, existing?.id, event.id])
   const [scan, setScan] = useState('')
+  const [scanResult, setScanResult] = useState<ScanCardResult | null>(null)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const hasDraftContent = Boolean(
+    !existing && (draft.company || draft.contact || draft.phone || draft.email || draft.stand || draft.notes),
+  )
+  function discardDraft() {
+    localStorage.removeItem(key)
+    setDraft({
+      company: '',
+      email: '',
+      hall: me.hall,
+      stand: '',
+      method: p.methods[0],
+      currency: 'USD',
+      discount: '0',
+    })
+    setScan('')
+    setScanResult(null)
+    setError('')
+    setSyncNote('Draft discarded')
+    setConfirmDiscard(false)
+    setStep(1)
+  }
+  function applyScanFields(overwrite = false) {
+    if (!scanResult) return
+    const next = {
+      ...draft,
+      updated: String(Date.now()),
+      company: overwrite ? scanResult.company || draft.company : draft.company || scanResult.company || '',
+      contact: overwrite ? scanResult.contact || draft.contact : draft.contact || scanResult.contact || '',
+      email: overwrite ? scanResult.email || draft.email : draft.email || scanResult.email || '',
+      phone: overwrite ? scanResult.phone || draft.phone : draft.phone || scanResult.phone || '',
+    }
+    localStorage.setItem(key, JSON.stringify(next))
+    setDraft(next)
+    setScan(overwrite ? 'All detected fields applied. Verify before continuing.' : 'Empty fields filled from card scan.')
+  }
   function imageInput(k: string, title: string) {
     return (
       <label className={label}>
@@ -398,16 +743,30 @@ function Registration({
               if (file.size > 12000000) throw Error('Choose a photo smaller than 12 MB')
               if (k === 'card') {
                 setScan('Reading card on this device…')
+                setScanResult(null)
                 const result = await (await import('./salesScan')).scanCard(file)
+                setScanResult(result)
                 const next = {
                   ...draft,
                   updated: String(Date.now()),
+                  company: draft.company || result.company || '',
+                  contact: draft.contact || result.contact || '',
                   email: draft.email || result.email || '',
                   phone: draft.phone || result.phone || '',
                 }
                 localStorage.setItem(key, JSON.stringify(next))
                 setDraft(next)
-                setScan('Check the email and phone before continuing. Existing entries were preserved.')
+                const filled = [
+                  !draft.company && result.company ? 'company' : '',
+                  !draft.contact && result.contact ? 'contact' : '',
+                  !draft.email && result.email ? 'email' : '',
+                  !draft.phone && result.phone ? 'phone' : '',
+                ].filter(Boolean)
+                setScan(
+                  filled.length
+                    ? `Scanned (${result.confidence}% clarity). Pre-filled: ${filled.join(', ')}. Existing values were preserved.`
+                    : `Scanned (${result.confidence}% clarity). Review detected details below.`,
+                )
                 return
               }
               const bitmap = await createImageBitmap(file)
@@ -530,7 +889,70 @@ function Registration({
               placeholder="https://"
               onChange={(e) => change('brochure', e.target.value)}
             />
-            {scan && <p role="status">{scan}</p>}
+            {scan && (
+              <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground sm:col-span-2">
+                <ScanLine size={16} className="shrink-0" />
+                <span>{scan}</span>
+              </p>
+            )}
+            {scanResult && (
+              <div className="space-y-2 rounded-xl border border-border bg-secondary p-3 text-sm sm:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="flex items-center gap-2">
+                    <ScanLine size={16} />
+                    Business card preview
+                  </strong>
+                  <SemanticStatus
+                    tone={scanResult.confidence >= 75 ? 'success' : scanResult.confidence >= 55 ? 'warning' : 'danger'}
+                    label={`${scanResult.confidence}% clarity`}
+                  />
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <p>
+                    <span className="text-muted-foreground">Company:</span>{' '}
+                    <strong>{scanResult.company || 'Not detected'}</strong>
+                  </p>
+                  <p>
+                    <span className="text-muted-foreground">Contact:</span>{' '}
+                    <strong>{scanResult.contact || 'Not detected'}</strong>
+                  </p>
+                  <p className="break-all">
+                    <span className="text-muted-foreground">Email:</span>{' '}
+                    <strong>{scanResult.email || 'Not detected'}</strong>
+                  </p>
+                  <p>
+                    <span className="text-muted-foreground">Phone:</span>{' '}
+                    <strong>{scanResult.phone || 'Not detected'}</strong>
+                  </p>
+                </div>
+                {scanResult.warnings.map((w, i) => (
+                  <p key={i} className="flex items-center gap-2 text-warning">
+                    <AlertTriangle size={14} className="shrink-0" />
+                    <span>{w}</span>
+                  </p>
+                ))}
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" size="sm" variant="secondary" onClick={() => applyScanFields(false)}>
+                    Fill empty fields
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => applyScanFields(true)}>
+                    Replace with scan
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setScanResult(null)
+                      setScan('')
+                    }}
+                  >
+                    <X size={14} />
+                    Clear scan
+                  </Button>
+                </div>
+              </div>
+            )}
             {field('country', 'Country')}
             {field('industry', 'Industry')}
             <label className={label + ' sm:col-span-2'}>
@@ -653,20 +1075,52 @@ function Registration({
             {error}
           </p>
         )}
-        <div className="flex flex-wrap justify-between gap-3">
-          {step > 1 && !existing && (
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={busy}
-              onClick={() => {
-                setStep(step - 1)
-                setError('')
-              }}
-            >
-              Back
-            </Button>
-          )}
+        {confirmDiscard && (
+          <div
+            role="alertdialog"
+            aria-label="Discard draft confirmation"
+            className="space-y-2 rounded-xl border border-border bg-secondary p-3"
+          >
+            <p className="flex items-center gap-2 text-sm font-medium">
+              <AlertTriangle size={16} className="shrink-0 text-danger" />
+              Discard this unsaved registration draft and clear all entered fields?
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant="danger" onClick={discardDraft}>
+                Discard draft
+              </Button>
+              <Button type="button" size="sm" variant="secondary" onClick={() => setConfirmDiscard(false)}>
+                Keep editing
+              </Button>
+            </div>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            {step > 1 && !existing && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  setStep(step - 1)
+                  setError('')
+                }}
+              >
+                Back
+              </Button>
+            )}
+            {hasDraftContent && !confirmDiscard && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setConfirmDiscard(true)}
+              >
+                Discard draft
+              </Button>
+            )}
+          </div>
           <Button type="submit" loading={busy}>
             {step < 3
               ? 'Continue'
@@ -701,16 +1155,29 @@ function Detail({
   run,
   collect,
   again,
+  audit = [],
+  onEscalate,
 }: {
   t: Client
   feed: Feed
   run: Run
   collect: () => void
   again: () => void
+  audit?: AuditEntry[]
+  onEscalate?: (t: Client) => Promise<void>
 }) {
   const [temp, showTemp] = useState('')
   const [notice, setNotice] = useState('')
+  const [escalating, setEscalating] = useState(false)
   const [images, setImages] = useState<{ logo?: string; photo?: string }>({})
+  const sla = getClientSla(t)
+  const clientAudit = audit.filter(
+    (item) =>
+      item.target === t.id ||
+      (t.receipt && item.target === t.receipt) ||
+      (t.company && item.target.toLowerCase().includes(t.company.toLowerCase())) ||
+      (t.stand && item.target === t.stand),
+  )
   useEffect(() => {
     if (t.hasMedia)
       void api<typeof images>('media', { id: t.id }).then(setImages, () => setNotice('Could not load images'))
@@ -814,7 +1281,46 @@ function Detail({
                 ? 'Activated'
                 : 'Ready for activation'}
           </span>
+          {sla.primary && <SemanticStatus tone={sla.primary.tone} label={sla.primary.label} />}
         </div>
+        {sla.flags.length > 0 && (
+          <div
+            role="status"
+            className="space-y-2 rounded-xl border border-border bg-secondary p-3 text-sm"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="flex items-center gap-2">
+                <AlertTriangle size={16} className={sla.hasOverdue ? 'text-danger' : 'text-warning'} />
+                SLA & follow-up alerts ({sla.flags.length})
+              </strong>
+              {onEscalate && sla.hasWarning && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  loading={escalating}
+                  onClick={async () => {
+                    setEscalating(true)
+                    try {
+                      await onEscalate(t)
+                      setNotice('SLA alert logged and notification sent.')
+                    } finally {
+                      setEscalating(false)
+                    }
+                  }}
+                >
+                  <BellRing size={14} />
+                  Send SLA alert
+                </Button>
+              )}
+            </div>
+            {sla.flags.map((f) => (
+              <div key={f.code} className="flex flex-wrap items-center gap-2">
+                <SemanticStatus tone={f.tone} label={f.label} />
+                <span className="text-muted-foreground">{f.detail}</span>
+              </div>
+            ))}
+          </div>
+        )}
         {t.hasMedia && (
           <div className="flex gap-2">
             {Object.entries(images).map(
@@ -882,6 +1388,8 @@ function Detail({
                         title={
                           t.requiresCode ? 'Regenerate temporary password' : 'Generate temporary password'
                         }
+                        confirm="Generating a temporary password immediately replaces the current activation link. Continue?"
+                        confirmLabel="Generate password"
                         data={{ id: t.id }}
                         done={(r) => showTemp(r.passcode || '')}
                       />
@@ -899,6 +1407,9 @@ function Detail({
                     data={{ id: t.id }}
                     run={run}
                     title="Replace activation link"
+                    confirm="The previous activation link and any temporary password will stop working immediately. Replace now?"
+                    confirmLabel="Replace link"
+                    confirmTone="danger"
                     done={() => {
                       showTemp('')
                       setNotice('Previous link and temporary password disabled')
@@ -988,7 +1499,14 @@ function Detail({
         )}
         {feed.admin && (
           <>
-            <Action run={run} op="transfer" data={{ id: t.id }} title="Transfer client">
+            <Action
+              run={run}
+              op="transfer"
+              data={{ id: t.id }}
+              title="Transfer client"
+              confirm="Transferring reassigns ownership of this client and logs the handover in the audit trail. Continue?"
+              confirmLabel="Confirm transfer"
+            >
               <Select
                 required
                 aria-label="New agent"
@@ -1004,6 +1522,8 @@ function Detail({
                 op="verify"
                 data={{ id: t.id, eventId: t.eventId }}
                 title="Confirm funds received"
+                confirm="Mark this bank transfer as verified and unlock activation for the client?"
+                confirmLabel="Verify funds"
               >
                 <p>{t.bankReference}</p>
                 <Field title="Verified bank reference" required name="reference" />
@@ -1012,14 +1532,48 @@ function Detail({
             {t.paid && (
               <details>
                 <summary className="cursor-pointer">Refund or dispute</summary>
-                {['refund', 'dispute'].map((op) => (
-                  <Action key={op} op={op} data={{ id: t.id }} run={run} title={'Record ' + op}>
+                {(['refund', 'dispute'] as const).map((op) => (
+                  <Action
+                    key={op}
+                    op={op}
+                    data={{ id: t.id }}
+                    run={run}
+                    title={'Record ' + op}
+                    confirm={`This will permanently record a ${op} for ${t.company} and notify the sales trail. Continue?`}
+                    confirmLabel={'Record ' + op}
+                    confirmTone="danger"
+                  >
                     <Field required name="reason" title="Reason and external reference" />
                   </Action>
                 ))}
               </details>
             )}
           </>
+        )}
+      </SurfaceCard>
+      <SurfaceCard className="space-y-3">
+        <CardHeader
+          title="Activity & audit trail"
+          subtitle={`Recorded events for ${t.company}`}
+        />
+        {!clientAudit.length ? (
+          <EmptyState
+            icon={<History />}
+            title="No audit events matched yet"
+            description="Updates, link rotations, escalations, and payment verifications will appear here."
+          />
+        ) : (
+          clientAudit.slice(0, 12).map((item, i) => (
+            <div key={i} className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2 text-sm">
+              <div className="min-w-0">
+                <strong>{humanAuditOp(item.op)}</strong>
+                <span className="block break-words text-muted-foreground">
+                  {item.email} · {item.target}
+                </span>
+              </div>
+              <span className="shrink-0 text-muted-foreground">{date(item.at)}</span>
+            </div>
+          ))
         )}
       </SurfaceCard>
     </div>
@@ -1029,41 +1583,157 @@ function Directory({
   rows,
   open,
   initial = 'All clients',
+  onRegister,
+  lastSyncedAt,
+  onRefresh,
+  refreshing,
+  onEscalateAll,
 }: {
   initial?: string
   rows: Client[]
   open: (id: string) => void
+  onRegister?: () => void
+  lastSyncedAt?: number
+  onRefresh?: () => void
+  refreshing?: boolean
+  onEscalateAll?: (overdue: Client[]) => Promise<void>
 }) {
   const [search, setSearch] = useState(''),
-    [state, setState] = useState(initial)
+    [state, setState] = useState(initial),
+    [escalating, setEscalating] = useState(false),
+    [confirmEscalate, setConfirmEscalate] = useState(false)
+  const now = Date.now()
+  const slaRows = rows.map((t) => ({ t, sla: getClientSla(t, now) }))
+  const overdueFollowups = slaRows.filter((x) => x.sla.isFollowOverdue)
+  const paymentSla = slaRows.filter((x) => x.sla.isPaymentSla || x.t.status === 'Awaiting verification')
+  const expiringLinks = slaRows.filter((x) => x.sla.isLinkRisk)
+  const pendingTransfers = slaRows.filter((x) => x.sla.isTransferPending)
+  const attentionRows = slaRows.filter((x) => x.sla.hasWarning)
+
   const filters: Record<string, (t: Client) => boolean> = {
     'All clients': () => true,
+    'SLA & overdue': (t) => getClientSla(t, now).hasWarning,
+    'Overdue follow-ups': (t) => getClientSla(t, now).isFollowOverdue,
+    'Due today': (t) => getClientSla(t, now).isFollowToday,
+    'Expiring links': (t) => getClientSla(t, now).isLinkRisk,
     Registered: (t) => !!t.created,
-    'My QR codes': (t) => t.paid && t.expires > Date.now(),
+    'My QR codes': (t) => t.paid && t.expires > now,
     'Transfer requests': (t) => !!t.transferRequest,
-    Trial: (t) => t.method === 'Complimentary' && t.paid && t.expires > Date.now(),
+    Trial: (t) => t.method === 'Complimentary' && t.paid && t.expires > now,
     'Payment pending': (t) => ['Unpaid', 'Awaiting verification'].includes(t.status),
-    Active: (t) => !!t.activated && t.expires > Date.now() && t.paid,
-    'Awaiting activation': (t) => !t.activated && t.paid && t.expires > Date.now(),
+    Active: (t) => !!t.activated && t.expires > now && t.paid,
+    'Awaiting activation': (t) => !t.activated && t.paid && t.expires > now,
     Paid: (t) => t.paid,
     Unpaid: (t) => t.status === 'Unpaid',
     Cash: (t) => t.method === 'Cash',
     'Pending verification': (t) => t.status === 'Awaiting verification',
     'Follow-up required': (t) => !!t.follow,
-    'Expired accounts': (t) => t.expires < Date.now(),
+    'Expired accounts': (t) => t.expires < now,
   }
-  const visible = rows
+  const activeFilter = filters[state] ? state : 'All clients'
+  const visible = slaRows
     .filter(
-      (t) =>
-        filters[state](t) &&
+      ({ t }) =>
+        filters[activeFilter](t) &&
         [t.company, t.contact, t.stand, t.email, t.receipt]
           .join(' ')
           .toLowerCase()
           .includes(search.toLowerCase()),
     )
-    .sort((a, b) => b.created - a.created)
+    .sort((a, b) => {
+      const sevDiff = (b.sla.primary?.severity || 0) - (a.sla.primary?.severity || 0)
+      if (activeFilter === 'SLA & overdue' || activeFilter === 'Overdue follow-ups') {
+        return sevDiff || b.t.created - a.t.created
+      }
+      return b.t.created - a.t.created
+    })
+
+  const queueChips: { label: string; filter: string; count: number; tone: SemanticTone }[] = [
+    { label: 'Overdue follow-ups', filter: 'Overdue follow-ups', count: overdueFollowups.length, tone: overdueFollowups.length ? 'danger' : 'neutral' },
+    { label: 'Verification & SLA', filter: 'Payment pending', count: paymentSla.length, tone: paymentSla.some((x) => x.sla.hasOverdue) ? 'danger' : paymentSla.length ? 'warning' : 'neutral' },
+    { label: 'Expiring links', filter: 'Expiring links', count: expiringLinks.length, tone: expiringLinks.some((x) => x.sla.hasOverdue) ? 'danger' : expiringLinks.length ? 'warning' : 'neutral' },
+    { label: 'Transfers', filter: 'Transfer requests', count: pendingTransfers.length, tone: pendingTransfers.length ? 'info' : 'neutral' },
+  ]
+
   return (
     <SurfaceCard className="space-y-4">
+      <div className="space-y-3 rounded-xl border border-border bg-secondary p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Clock size={16} className="text-muted-foreground" />
+            <strong>Live queue</strong>
+            {lastSyncedAt ? (
+              <span className="text-muted-foreground">Updated {timeOfDay(lastSyncedAt)}</span>
+            ) : (
+              <span className="text-muted-foreground">Syncing…</span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {onEscalateAll && attentionRows.some((x) => x.sla.hasOverdue) && !confirmEscalate && (
+              <Button size="sm" variant="secondary" onClick={() => setConfirmEscalate(true)}>
+                <BellRing size={14} />
+                Notify overdue ({attentionRows.filter((x) => x.sla.hasOverdue).length})
+              </Button>
+            )}
+            {onRefresh && (
+              <Button size="sm" variant="ghost" loading={refreshing} onClick={onRefresh}>
+                <RefreshCw size={14} />
+                Refresh
+              </Button>
+            )}
+          </div>
+        </div>
+        {confirmEscalate && onEscalateAll && (
+          <div role="alertdialog" aria-label="Confirm SLA escalation" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-2 text-sm">
+            <span className="flex items-center gap-2">
+              <AlertTriangle size={14} className="text-danger" />
+              Send notification alerts for {attentionRows.filter((x) => x.sla.hasOverdue).length} overdue client records?
+            </span>
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                loading={escalating}
+                onClick={async () => {
+                  setEscalating(true)
+                  try {
+                    await onEscalateAll(attentionRows.filter((x) => x.sla.hasOverdue).map((x) => x.t))
+                    setConfirmEscalate(false)
+                  } finally {
+                    setEscalating(false)
+                  }
+                }}
+              >
+                Send alerts
+              </Button>
+              <Button size="sm" variant="secondary" disabled={escalating} onClick={() => setConfirmEscalate(false)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+          {queueChips.map((chip) => {
+            const selected = activeFilter === chip.filter
+            return (
+              <button
+                key={chip.filter}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setState(selected ? 'All clients' : chip.filter)}
+                className={
+                  'flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors ' +
+                  (selected
+                    ? 'border-primary bg-card font-semibold text-foreground'
+                    : 'border-border bg-card/70 text-foreground hover:bg-card')
+                }
+              >
+                <SemanticStatus tone={chip.tone} label={chip.label} />
+                <strong className="tabular-nums">{chip.count}</strong>
+              </button>
+            )
+          })}
+        </div>
+      </div>
       <div className={grid}>
         <Input
           type="search"
@@ -1075,32 +1745,73 @@ function Directory({
         <Select
           aria-label="Client status"
           values={Object.keys(filters)}
-          value={state}
+          value={activeFilter}
           onChange={(e) => setState(e.target.value)}
         />
       </div>
-      {!visible.length && <EmptyState title="No matching clients" />}
-      {visible.map((t) => (
+      {!visible.length && (
+        <EmptyState
+          icon={<Search />}
+          title={rows.length ? 'No matching clients in this queue' : 'No clients registered yet'}
+          description={
+            rows.length
+              ? `No records matched "${search || activeFilter}". Try clearing filters or checking another live queue.`
+              : 'Start registering exhibitors on the floor to track payments, activation links, and follow-up SLAs.'
+          }
+          action={
+            <>
+              {(search || activeFilter !== 'All clients') && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setSearch('')
+                    setState('All clients')
+                  }}
+                >
+                  Clear filters
+                </Button>
+              )}
+              {overdueFollowups.length > 0 && activeFilter !== 'Overdue follow-ups' && (
+                <Button size="sm" variant="outline" onClick={() => setState('Overdue follow-ups')}>
+                  Show overdue ({overdueFollowups.length})
+                </Button>
+              )}
+              {onRegister && (
+                <Button size="sm" onClick={onRegister}>
+                  <Plus size={14} />
+                  Register new client
+                </Button>
+              )}
+            </>
+          }
+        />
+      )}
+      {visible.map(({ t, sla }) => (
         <button
           key={t.id}
           onClick={() => open(t.id)}
           className="flex w-full items-center justify-between gap-2 border-t border-border py-3 text-left"
         >
-          <span className="min-w-0 break-words">
-            <strong>{t.company}</strong>
+          <span className="min-w-0 space-y-2 break-words">
+            <span className="flex flex-wrap items-center gap-2">
+              <strong>{t.company}</strong>
+              {sla.primary && <SemanticStatus tone={sla.primary.tone} label={sla.primary.label} />}
+            </span>
             <span className="block text-sm text-muted-foreground">
               {t.event} · {t.hall} · {t.stand} · {t.status}{' '}
-              {t.expires <= Date.now()
+              {t.expires <= now
                 ? '· Expired'
                 : t.paid
                   ? t.activated
                     ? '· Active'
                     : '· Awaiting activation'
                   : ''}
-              {t.transferRequest ? ' · Transfer requested' : ''}
+              {t.follow ? ` · Follow-up ${t.follow}` : ''}
+              {` · ${formatAge(t.created)}`}
             </span>
           </span>
-          <span className="flex items-center gap-2">
+          <span className="flex shrink-0 items-center gap-2">
             {cash(t.total, t.currency)}
             <ChevronRight size={16} />
           </span>
@@ -1115,7 +1826,13 @@ function Settings({ feed, run }: { feed: Feed; run: Run }) {
   const p = feed.policy
   return (
     <SurfaceCard>
-      <Action op="settings" run={run} title="Save sales settings">
+      <Action
+        op="settings"
+        run={run}
+        title="Save sales settings"
+        confirm="Apply these pricing, payment method, and exchange rate changes for upcoming registrations?"
+        confirmLabel="Save settings"
+      >
         <CardHeader
           title="Participation pricing"
           subtitle="Amounts in USD. Exchange rates are manual estimates until configured."
@@ -1347,7 +2064,17 @@ function Settlements({ feed, run, kind }: { feed: Feed; run: Run; kind: string }
             </Action>
           )
         })}
-      {!pending.length && !rows.length && <p>No transactions to reconcile.</p>}
+      {!pending.length && !rows.length && (
+        <EmptyState
+          icon={<Receipt />}
+          title={remit ? 'No cash to reconcile' : 'No payout requests yet'}
+          description={
+            remit
+              ? 'Collected cash registrations awaiting handover will appear here automatically.'
+              : 'Available commissions meeting the minimum payout threshold will appear here.'
+          }
+        />
+      )}
       {rows.map((r) => (
         <div className="space-y-2 border-t border-border py-3 break-words" key={r.id}>
           <strong>
@@ -1362,6 +2089,12 @@ function Settlements({ feed, run, kind }: { feed: Feed; run: Run; kind: string }
               run={run}
               data={{ id: r.id }}
               title={remit ? 'Confirm receipt' : 'Confirm payout sent'}
+              confirm={
+                remit
+                  ? `Confirm ${cash(r.amount, r.currency)} cash receipt from ${r.agent}?`
+                  : `Confirm ${cash(r.amount, r.currency)} payout sent to ${r.agent}?`
+              }
+              confirmLabel={remit ? 'Confirm receipt' : 'Mark payout sent'}
             >
               <Field title="Finance reference" required name="reference" />
             </Action>
@@ -1428,8 +2161,25 @@ function Admin({
   eventId,
   setEvent,
   open,
-}: Props & { page: string; eventId: string; setEvent: (id: string) => void; open: (id: string) => void }) {
+  auditEntries,
+  lastSyncedAt,
+  onRefresh,
+  refreshing,
+  onEscalateAll,
+}: Props & {
+  page: string
+  eventId: string
+  setEvent: (id: string) => void
+  open: (id: string) => void
+  auditEntries: AuditEntry[]
+  lastSyncedAt?: number
+  onRefresh?: () => void
+  refreshing?: boolean
+  onEscalateAll?: (overdue: Client[]) => Promise<void>
+}) {
   const [filters, set] = useState<Record<string, string>>({})
+  const [auditQuery, setAuditQuery] = useState('')
+  const [auditOp, setAuditOp] = useState('All')
   const rows = feed.sales.filter(
     (t) =>
       (!eventId || t.eventId === eventId) &&
@@ -1566,26 +2316,110 @@ function Admin({
             </div>
           )}
           {page === 'Commissions' ? (
-            <SurfaceCard>
-              {rows.map((t) => (
-                <p key={t.id} className="py-3">
-                  {t.company} · {t.seller} · {cash(t.commission)} · {t.commissionState}
-                </p>
-              ))}
+            <SurfaceCard className="space-y-3">
+              {!rows.length ? (
+                <EmptyState
+                  icon={<Percent />}
+                  title="No commission records match"
+                  description="Adjust your exhibition or filter selections to inspect sales commissions."
+                  action={
+                    <Button size="sm" variant="secondary" onClick={() => set({})}>
+                      Reset filters
+                    </Button>
+                  }
+                />
+              ) : (
+                rows.map((t) => (
+                  <p key={t.id} className="border-t border-border py-3 first:border-t-0">
+                    {t.company} · {t.seller} · {cash(t.commission)} · {t.commissionState}
+                  </p>
+                ))
+              )}
             </SurfaceCard>
           ) : (
-            <Directory rows={rows} open={open} />
+            <Directory
+              rows={rows}
+              open={open}
+              lastSyncedAt={lastSyncedAt}
+              onRefresh={onRefresh}
+              refreshing={refreshing}
+              onEscalateAll={onEscalateAll}
+            />
           )}
-          {page === 'Transactions' && (
-            <SurfaceCard>
-              <h3>Latest activity</h3>
-              {feed.audit.map((item, i) => (
-                <p className="break-words border-b border-border py-3" key={i}>
-                  {date(item.at)} · {item.email} · {item.op} · {item.target}
-                </p>
-              ))}
-            </SurfaceCard>
-          )}
+          {page === 'Transactions' && (() => {
+            const ops = ['All', ...Array.from(new Set(auditEntries.map((a) => a.op)))]
+            const filteredAudit = auditEntries.filter(
+              (item) =>
+                (auditOp === 'All' || item.op === auditOp) &&
+                [item.op, humanAuditOp(item.op), item.email, item.target]
+                  .join(' ')
+                  .toLowerCase()
+                  .includes(auditQuery.toLowerCase()),
+            )
+            return (
+              <SurfaceCard className="space-y-3">
+                <CardHeader
+                  title="Audit log & activity"
+                  subtitle={`${filteredAudit.length} of ${auditEntries.length} recorded actions`}
+                />
+                <div className={grid}>
+                  <Input
+                    type="search"
+                    aria-label="Search audit log"
+                    placeholder="Search actor, action, or target"
+                    value={auditQuery}
+                    onChange={(e) => setAuditQuery(e.target.value)}
+                  />
+                  <select
+                    aria-label="Filter audit operation"
+                    className={options}
+                    value={auditOp}
+                    onChange={(e) => setAuditOp(e.target.value)}
+                  >
+                    {ops.map((o) => (
+                      <option key={o} value={o}>
+                        {o === 'All' ? 'All actions' : humanAuditOp(o)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {!filteredAudit.length ? (
+                  <EmptyState
+                    icon={<History />}
+                    title="No audit entries matched"
+                    description="Clear your search or operation filter to view all recorded sales actions."
+                    action={
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setAuditQuery('')
+                          setAuditOp('All')
+                        }}
+                      >
+                        Show all activity
+                      </Button>
+                    }
+                  />
+                ) : (
+                  filteredAudit.map((item, i) => (
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-2 break-words border-b border-border py-3 text-sm"
+                      key={i}
+                    >
+                      <div className="min-w-0">
+                        <strong>{humanAuditOp(item.op)}</strong>
+                        <span className="block break-words text-muted-foreground">
+                          {item.email} · {item.target}
+                        </span>
+                      </div>
+                      <span className="shrink-0 text-muted-foreground">{date(item.at)}</span>
+                    </div>
+                  ))
+                )}
+              </SurfaceCard>
+            )
+          })()}
         </>
       )}
     </>
@@ -1695,22 +2529,38 @@ function Earnings({ feed, run }: Props) {
             'Current rate ' + (feed.me.rate ?? feed.policy.commission) + '% · Daily target ' + feed.me.target
           }
         />
-        {paid.map((t) => (
-          <p key={t.id}>
-            {t.company || t.event} · {cash(t.commission)} · {t.commissionState}
-          </p>
-        ))}
+        {!paid.length ? (
+          <EmptyState
+            icon={<Wallet />}
+            title="No commission earnings yet"
+            description="Paid registrations assigned to you will appear here with their payout status."
+          />
+        ) : (
+          paid.map((t) => (
+            <p key={t.id}>
+              {t.company || t.event} · {cash(t.commission)} · {t.commissionState}
+            </p>
+          ))
+        )}
       </SurfaceCard>
       <SurfaceCard className="space-y-3">
         <CardHeader title="Exhibition leaderboard" subtitle="Paying exhibitors at your assigned event" />
-        {feed.leaderboard.map((row, i) => (
-          <div key={i} className="flex justify-between">
-            <span>
-              {i + 1}. {row.name}
-            </span>
-            <strong>{row.count}</strong>
-          </div>
-        ))}
+        {!feed.leaderboard.length ? (
+          <EmptyState
+            icon={<Trophy />}
+            title="Leaderboard will populate after first payment"
+            description="Paying registrations at this exhibition automatically rank here."
+          />
+        ) : (
+          feed.leaderboard.map((row, i) => (
+            <div key={i} className="flex justify-between">
+              <span>
+                {i + 1}. {row.name}
+              </span>
+              <strong>{row.count}</strong>
+            </div>
+          ))
+        )}
       </SurfaceCard>
       <Settlements feed={feed} run={run} kind="remit" />
       <Settlements feed={feed} run={run} kind="withdraw" />
@@ -1740,6 +2590,13 @@ function HomePanel({
     .filter((t) => t.agent === a.email && t.eventId === event.id)
     .sort((a, b) => b.created - a.created)
     .slice(0, 4)
+  const myQueue = feed.sales.filter((t) => t.agent === a.email && t.eventId === event.id)
+  const mySla = myQueue.map((t) => ({ t, sla: getClientSla(t) }))
+  const overdueCount = mySla.filter((x) => x.sla.isFollowOverdue).length
+  const dueTodayCount = mySla.filter((x) => x.sla.isFollowToday).length
+  const paymentSlaCount = mySla.filter((x) => x.sla.isPaymentSla || x.t.status === 'Awaiting verification').length
+  const expiringCount = mySla.filter((x) => x.sla.isLinkRisk).length
+  const hasQueueAlerts = overdueCount + dueTodayCount + paymentSlaCount + expiringCount > 0
   return (
     <>
       <SurfaceCard className="space-y-3">
@@ -1772,6 +2629,48 @@ function HomePanel({
           value={Math.min(100,100*count/a.target)}
         />}
       </SurfaceCard>
+      {hasQueueAlerts && (
+        <SurfaceCard className="space-y-3">
+          <CardHeader
+            title="Live SLA & follow-up alerts"
+            subtitle="Open a queue to triage overdue items first"
+          />
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            <button
+              type="button"
+              onClick={() => shortcut('Clients', 'Overdue follow-ups')}
+              className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border bg-secondary px-3 py-2 text-sm"
+            >
+              <SemanticStatus tone={overdueCount ? 'danger' : 'neutral'} label="Overdue" />
+              <strong className="tabular-nums">{overdueCount}</strong>
+            </button>
+            <button
+              type="button"
+              onClick={() => shortcut('Clients', 'Due today')}
+              className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border bg-secondary px-3 py-2 text-sm"
+            >
+              <SemanticStatus tone={dueTodayCount ? 'warning' : 'neutral'} label="Due today" />
+              <strong className="tabular-nums">{dueTodayCount}</strong>
+            </button>
+            <button
+              type="button"
+              onClick={() => shortcut('Clients', 'Payment pending')}
+              className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border bg-secondary px-3 py-2 text-sm"
+            >
+              <SemanticStatus tone={paymentSlaCount ? 'warning' : 'neutral'} label="Payment SLA" />
+              <strong className="tabular-nums">{paymentSlaCount}</strong>
+            </button>
+            <button
+              type="button"
+              onClick={() => shortcut('Clients', 'Expiring links')}
+              className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border bg-secondary px-3 py-2 text-sm"
+            >
+              <SemanticStatus tone={expiringCount ? 'danger' : 'neutral'} label="Links at risk" />
+              <strong className="tabular-nums">{expiringCount}</strong>
+            </button>
+          </div>
+        </SurfaceCard>
+      )}
       <Metrics
         items={{
           'Registered today': day.length,
@@ -1810,22 +2709,40 @@ function HomePanel({
       </div>
       <SurfaceCard className="space-y-3">
         <CardHeader title="Recent registrations" />
-        {!recent.length && <p>No clients registered yet.</p>}
-        {recent.map((t) => (
-          <button
-            className="flex min-h-11 w-full items-center justify-between gap-2 text-left"
-            key={t.id}
-            onClick={() => open(t.id)}
-          >
-            <span className="min-w-0 break-words">
-              {t.company}
-              <small className="block">
-                {t.stand} · {t.status}
-              </small>
-            </span>
-            <ChevronRight />
-          </button>
-        ))}
+        {!recent.length && (
+          <EmptyState
+            icon={<Users />}
+            title="No clients registered yet"
+            description="Register your first stand visit or scan a business card to get started."
+            action={
+              <Button size="sm" onClick={() => register('')}>
+                <Plus size={14} />
+                Register New Client
+              </Button>
+            }
+          />
+        )}
+        {recent.map((t) => {
+          const sla = getClientSla(t)
+          return (
+            <button
+              className="flex min-h-11 w-full items-center justify-between gap-2 text-left"
+              key={t.id}
+              onClick={() => open(t.id)}
+            >
+              <span className="min-w-0 break-words">
+                <span className="flex flex-wrap items-center gap-2">
+                  <strong>{t.company}</strong>
+                  {sla.primary && <SemanticStatus tone={sla.primary.tone} label={sla.primary.label} />}
+                </span>
+                <small className="block text-muted-foreground">
+                  {t.stand} · {t.status} · {formatAge(t.created)}
+                </small>
+              </span>
+              <ChevronRight />
+            </button>
+          )
+        })}
       </SurfaceCard>
       <Coverage eventId={event.id} run={run} feed={feed} register={register} />
     </>
@@ -1843,15 +2760,20 @@ function Board() {
     [stand, setStand] = useState('')
   const [version, setVersion] = useState(0)
   const [filter, setFilter] = useState('All clients')
+  const [lastSyncedAt, setLastSyncedAt] = useState<number>(0)
+  const [refreshing, setRefreshing] = useState(false)
+  const [sessionAudit, setSessionAudit] = useState<AuditEntry[]>([])
   const activation = hash.startsWith('#sales/activate/')
   const uid = user?.uid
   const revision = useRef(0)
   const reload = async () => {
     const n = ++revision.current
+    setRefreshing(true)
     try {
       const next = await api<Feed>('list', { eventId })
       if (n === revision.current) {
         setFeed(next)
+        setLastSyncedAt(Date.now())
         setError('')
       }
     } catch (e) {
@@ -1859,6 +2781,8 @@ function Board() {
         setError(message(e))
         if (navigator.onLine) setFeed(undefined)
       }
+    } finally {
+      if (n === revision.current) setRefreshing(false)
     }
   }
   useEffect(() => {
@@ -1909,6 +2833,55 @@ function Board() {
   const run: Run = async (op, data = {}) => {
     const result = await api<Result>(op, { key: crypto.randomUUID(), ...data })
     if (op !== 'check' && op !== 'activate') {
+      const target = String(
+        data.company || data.stand || data.id || data.agent || data.currency || eventId || 'sales',
+      )
+      setSessionAudit((prev) => [
+        { op, target, email: feed?.me?.email || user?.email || 'sales', at: Date.now() },
+        ...prev.slice(0, 49),
+      ])
+      if (['register', 'collect', 'verify', 'refund', 'dispute', 'remit', 'withdraw', 'approve', 'payout'].includes(op)) {
+        notifySalesEvent({
+          eventType: `sales_${op}`,
+          category: 'payments',
+          priority: op === 'refund' || op === 'dispute' ? 'urgent' : op === 'remit' || op === 'withdraw' ? 'action_required' : 'informational',
+          title: humanAuditOp(op),
+          description: `${humanAuditOp(op)} for ${target}.`,
+          entityId: typeof data.id === 'string' ? data.id : result.id,
+          exhibitionId: typeof data.eventId === 'string' ? data.eventId : feed?.me?.eventId,
+          actorName: feed?.me?.name,
+        })
+      } else if (op === 'requestTransfer' || op === 'transfer') {
+        notifySalesEvent({
+          eventType: `sales_${op}`,
+          category: 'leads',
+          priority: op === 'requestTransfer' ? 'action_required' : 'informational',
+          title: humanAuditOp(op),
+          description: `${humanAuditOp(op)} for ${target}.`,
+          entityId: typeof data.id === 'string' ? data.id : undefined,
+          actorName: feed?.me?.name,
+        })
+      } else if (op === 'rotate' || op === 'passcode') {
+        notifySalesEvent({
+          eventType: `sales_${op}`,
+          category: 'system',
+          priority: 'action_required',
+          title: humanAuditOp(op),
+          description: `Activation credentials rotated for ${target}.`,
+          entityId: typeof data.id === 'string' ? data.id : undefined,
+          actorName: feed?.me?.name,
+        })
+      } else if (op === 'edit' && data.follow) {
+        notifySalesEvent({
+          eventType: 'sales_followup_scheduled',
+          category: 'appointments',
+          priority: 'informational',
+          title: 'Follow-up date updated',
+          description: `Follow-up scheduled for ${String(data.follow)} (${target}).`,
+          entityId: typeof data.id === 'string' ? data.id : undefined,
+          actorName: feed?.me?.name,
+        })
+      }
       await reload()
       setStatus(op === 'register' || op === 'collect' ? 'Registration saved' : 'Changes saved')
     }
@@ -2026,6 +2999,33 @@ function Board() {
     setStand(stand)
     setVersion((v) => v + 1)
   }
+  const mergedAudit = mergeAudit(feed.audit, sessionAudit)
+  const handleEscalateClient = async (client: Client) => {
+    const sla = getClientSla(client)
+    notifySalesEvent({
+      eventType: 'sales_sla_escalation',
+      category: 'leads',
+      priority: 'urgent',
+      title: `SLA escalation · ${client.company}`,
+      description: sla.primary ? `${sla.primary.label}: ${sla.primary.detail}` : 'Follow-up requires attention.',
+      entityId: client.id,
+      exhibitionId: client.eventId,
+      exhibitionName: client.event,
+      eventKey: `sla:${client.id}:${sla.primary?.code || 'alert'}`,
+      actorName: me.name,
+    })
+    setSessionAudit((prev) => [
+      { op: 'slaEscalation', target: `${client.company} (${client.stand})`, email: me.email, at: Date.now() },
+      ...prev.slice(0, 49),
+    ])
+    setStatus(`SLA alert logged for ${client.company}`)
+  }
+  const handleEscalateOverdue = async (overdue: Client[]) => {
+    for (const c of overdue.slice(0, 10)) {
+      await handleEscalateClient(c)
+    }
+    setStatus(`Sent SLA alerts for ${Math.min(10, overdue.length)} overdue client${overdue.length === 1 ? '' : 's'}`)
+  }
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2084,6 +3084,8 @@ function Board() {
             t={current}
             feed={feed}
             run={run}
+            audit={mergedAudit}
+            onEscalate={handleEscalateClient}
             again={() => register('')}
             collect={() => {
               go('Register')
@@ -2097,6 +3099,11 @@ function Board() {
           feed={feed}
           run={run}
           eventId={eventId}
+          auditEntries={mergedAudit}
+          lastSyncedAt={lastSyncedAt}
+          onRefresh={() => void reload()}
+          refreshing={refreshing}
+          onEscalateAll={handleEscalateOverdue}
           setEvent={(id) => {
             setFeed(undefined)
             setEvent(id)
@@ -2104,7 +3111,10 @@ function Board() {
           open={open}
         />
       ) : !event ? (
-        <EmptyState title="No assigned exhibition" />
+        <EmptyState
+          title="No assigned exhibition"
+          description="Contact your sales administrator to assign an active exhibition before registering clients."
+        />
       ) : page === 'Home' ? (
         <HomePanel
           open={open}
@@ -2133,6 +3143,11 @@ function Board() {
           initial={filter}
           rows={feed.sales.filter((t) => t.agent === me.email)}
           open={open}
+          onRegister={() => register('')}
+          lastSyncedAt={lastSyncedAt}
+          onRefresh={() => void reload()}
+          refreshing={refreshing}
+          onEscalateAll={handleEscalateOverdue}
         />
       ) : page === 'Earnings' ? (
         <Earnings feed={feed} run={run} />
@@ -2475,7 +3490,18 @@ function Coverage({
           </Button>
         ))}
       </div>
-      {query && !list.length && <p>No matching stands</p>}
+      {query && !list.length && (
+        <EmptyState
+          icon={<Search />}
+          title="No matching stands"
+          description={`No stand numbers matched "${query}".`}
+          action={
+            <Button size="sm" variant="secondary" onClick={() => search('')}>
+              Clear search
+            </Button>
+          }
+        />
+      )}
     </SurfaceCard>
   )
 }

@@ -56,11 +56,15 @@ import {
   ChevronRight,
   Pin,
   AlertTriangle,
+  BellRing,
   CheckCircle2,
   Clock,
+  History,
+  RefreshCw,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { ExhibitorWorkspace, PUBLIC_EXHIBITION_STATUSES } from '../firebase/kaptService';
+import { emitPlatformEvent, type NotificationCategory, type NotificationPriority } from '../firebase/notificationService';
 import {
   addWorkspaceDocument,
   Announcement,
@@ -249,6 +253,13 @@ export function ExhibitorPlanWorkspace({
   const [taskFilter, setTaskFilter] = useState<'all' | 'open' | 'overdue' | 'completed'>('all');
   const [confirmDeleteTaskId, setConfirmDeleteTaskId] = useState<string | null>(null);
   const [confirmRemoveExpenseId, setConfirmRemoveExpenseId] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [confirmEscalateWorkspace, setConfirmEscalateWorkspace] = useState(false);
+  const [escalatingWorkspace, setEscalatingWorkspace] = useState(false);
+  const [workspaceAudit, setWorkspaceAudit] = useState<{ action: string; target: string; actor: string; at: number; scope?: 'orders' | 'documents' | 'workspace' }[]>([]);
+  const [pendingDocApproval, setPendingDocApproval] = useState<{ doc: WorkspaceDocument; nextStatus: WorkspaceDocument['approvalStatus'] } | null>(null);
+  const [updatingDocId, setUpdatingDocId] = useState<string | null>(null);
 
   // Task creation state
   useSearchSource(()=>[
@@ -317,9 +328,10 @@ export function ExhibitorPlanWorkspace({
   }, [workspace.id, workspace.readinessPercent]);
 
   const [loadError,setLoadError] = useState('')
-  const loadAll = async () => {
+  const loadAll = async (isManual = false) => {
     setLoadError('')
-    setLoading(true);
+    if (isManual) setRefreshing(true);
+    else setLoading(true);
     try {
       const [
         exData,
@@ -360,10 +372,12 @@ export function ExhibitorPlanWorkspace({
       setStandProjects(myProjects);
       setAppointments(wsAppointments);
       setLeads(wsLeads);
+      setLastSyncedAt(Date.now());
     } catch (err) {
       setLoadError(getErrorMessage(err));
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -642,12 +656,63 @@ export function ExhibitorPlanWorkspace({
   const taskLocked = lifecycleWindow.isReadOnly || !!pendingTask;
   const workspaceActor = user && { actorUid: user.uid, actorName: user.displayName || 'Workspace member' };
 
+  const recordWorkspaceEvent = (params: {
+    action: string;
+    target: string;
+    eventType: string;
+    category: NotificationCategory;
+    priority?: NotificationPriority;
+    description: string;
+    routeTab?: ExhibitorTab;
+    entityId?: string;
+    eventKey?: string;
+    scope?: 'orders' | 'documents' | 'workspace';
+  }) => {
+    const actorName = workspaceActor?.actorName || workspace.companyName;
+    setWorkspaceAudit((prev) => [
+      { action: params.action, target: params.target, actor: actorName, at: Date.now(), scope: params.scope ?? 'workspace' },
+      ...prev.slice(0, 49),
+    ]);
+    if (!user?.uid) return;
+    void emitPlatformEvent({
+      eventType: params.eventType,
+      category: params.category,
+      priority: params.priority ?? 'informational',
+      title: params.action,
+      description: params.description,
+      actorUid: user.uid,
+      actorName,
+      recipientUids: [user.uid],
+      role: 'exhibitor',
+      exhibitionId: workspace.exhibitionId,
+      exhibitionName: workspace.exhibitionName,
+      entityType: 'workspace',
+      entityId: params.entityId || workspace.id,
+      eventKey: params.eventKey,
+      actionStatus: params.priority === 'urgent' || params.priority === 'action_required' ? 'pending' : 'none',
+      destination: {
+        role: 'exhibitor',
+        route: `exhibitor/${params.routeTab || activeTab}`,
+        exhibitionId: workspace.exhibitionId,
+        entityId: params.entityId || workspace.id,
+      },
+    }).catch(() => {});
+  };
+
   const addTasks = async (items: Omit<WorkspaceTask, 'id' | 'createdAt' | 'updatedAt'>[]) => {
     if (taskLocked || !workspaceActor) return;
     setPendingTask('creating');
     try {
       await trackSync(createWorkspaceTasks(workspace.id, items, tasks, workspaceActor));
       if (items.length === 1) setTaskTitle('');
+      recordWorkspaceEvent({
+        action: items.length === 1 ? 'Task added' : 'Starter checklist added',
+        target: items.length === 1 ? items[0].title : formatPlural(items.length, 'task'),
+        eventType: 'workspace_task_created',
+        category: 'projects',
+        description: items.length === 1 ? `Added task "${items[0].title}".` : `Loaded ${formatPlural(items.length, 'starter task')}.`,
+        routeTab: 'tasks',
+      });
       notify.success(items.length === 1 ? 'Task added' : 'Starter checklist added',
         items.length === 1 ? items[0].title : formatPlural(items.length, 'task'));
       setReadiness(Math.round(tasks.filter(t => t.completed).length * 100 / (tasks.length + items.length)));
@@ -699,6 +764,17 @@ export function ExhibitorPlanWorkspace({
       setReadiness(await trackSync(toggleWorkspaceTask(workspace.id, t, tasks, workspaceActor)));
       const version = (revisions.current.get(t.id) ?? 0) + 1;
       revisions.current.set(t.id, version);
+      if (!undo) {
+        recordWorkspaceEvent({
+          action: t.completed ? 'Task reopened' : 'Task completed',
+          target: t.title,
+          eventType: t.completed ? 'workspace_task_reopened' : 'workspace_task_completed',
+          category: 'projects',
+          description: `${t.completed ? 'Reopened' : 'Completed'} task "${t.title}".`,
+          routeTab: 'tasks',
+          entityId: t.id,
+        });
+      }
       if (undo) notify.success('Task change undone', t.title);
       else notify.successWithAction(t.completed ? 'Task reopened' : 'Task completed', {
         label: 'Undo',
@@ -729,6 +805,16 @@ export function ExhibitorPlanWorkspace({
     try {
       setReadiness(await trackSync(deleteWorkspaceTask(workspace.id, taskId, tasks, workspaceActor)));
       setTasks(prev => prev.filter(item => item.id !== taskId));
+      recordWorkspaceEvent({
+        action: 'Task deleted',
+        target: task.title,
+        eventType: 'workspace_task_deleted',
+        category: 'projects',
+        priority: 'action_required',
+        description: `Deleted task "${task.title}".`,
+        routeTab: 'tasks',
+        entityId: taskId,
+      });
       notify.success('Task deleted', task.title);
     } catch (error) {
       notify.error(getErrorMessage(error));
@@ -773,6 +859,14 @@ export function ExhibitorPlanWorkspace({
         actualAmount: Number(expActual) || 0,
         source: 'manual',
       }, workspaceActor));
+      recordWorkspaceEvent({
+        action: 'Expense added',
+        target: `${expTitle.trim()} · ${formatMoney(Number(expCommitted) || 0)}`,
+        eventType: 'workspace_expense_added',
+        category: 'payments',
+        description: `Logged expense "${expTitle.trim()}" (${expCat}).`,
+        routeTab: 'budget',
+      });
       setExpTitle('');
       notify.success('Expense added');
       await loadAll();
@@ -795,6 +889,15 @@ export function ExhibitorPlanWorkspace({
           workspaceActor
         )
       );
+      recordWorkspaceEvent({
+        action: 'Expense marked paid',
+        target: `${expense.title} · ${formatMoney(expense.committedAmount)}`,
+        eventType: 'workspace_expense_paid',
+        category: 'payments',
+        description: `Marked "${expense.title}" as paid (${formatMoney(expense.committedAmount)}).`,
+        routeTab: 'budget',
+        entityId: expense.id,
+      });
       notify.success('Expense marked paid', `${expense.title} (${formatMoney(expense.committedAmount)})`);
     } catch (error) {
       notify.error(getErrorMessage(error));
@@ -810,6 +913,16 @@ export function ExhibitorPlanWorkspace({
     try {
       await trackSync(deleteWorkspaceExpense(workspace.id, expense.id, workspaceActor));
       setExpenses(current => current.filter(item => item.id !== expense.id));
+      recordWorkspaceEvent({
+        action: 'Expense removed',
+        target: `${expense.title} · ${formatMoney(expense.committedAmount)}`,
+        eventType: 'workspace_expense_removed',
+        category: 'payments',
+        priority: 'action_required',
+        description: `Removed expense "${expense.title}" from workspace budget.`,
+        routeTab: 'budget',
+        entityId: expense.id,
+      });
       notify.success('Expense removed');
     } catch (error) {
       notify.error(getErrorMessage(error));
@@ -827,20 +940,82 @@ export function ExhibitorPlanWorkspace({
       actorName: user.displayName || workspace.companyName,
       isAdminAction: false,
     });
+    recordWorkspaceEvent({
+      action: 'Rental receipt confirmed',
+      target: `${order.orderNumber} · Stand ${order.standNumber}`,
+      eventType: 'rental_receipt_confirmed',
+      category: 'orders',
+      description: `Confirmed stand receipt for ${order.orderNumber} (${order.itemSummary}).`,
+      routeTab: 'orders',
+      entityId: order.id,
+      scope: 'orders',
+    });
     notify.success('Delivery receipt confirmed', `${order.orderNumber} is now marked In use.`);
+  };
+
+  const handleEscalateRentalOrder = async (order: RentalOrder) => {
+    if (!user) return;
+    recordWorkspaceEvent({
+      action: 'Rental dispatch SLA alert',
+      target: `${order.orderNumber} · Stand ${order.standNumber}`,
+      eventType: 'rental_sla_escalation',
+      category: 'orders',
+      priority: 'urgent',
+      description: `Order ${order.orderNumber} (${order.status}, start ${order.startDate}) escalated for dispatch review.`,
+      routeTab: 'orders',
+      entityId: order.id,
+      eventKey: `rental-sla:${order.id}:${order.status}`,
+      scope: 'orders',
+    });
+    notify.success('SLA alert logged', order.orderNumber);
+  };
+
+  const handleEscalateWorkspaceAlerts = async () => {
+    if (escalatingWorkspace) return;
+    setEscalatingWorkspace(true);
+    try {
+      const parts: string[] = [];
+      if (overdueTasks.length > 0) parts.push(formatPlural(overdueTasks.length, 'overdue task'));
+      if (isOverBudget) parts.push(`over budget by ${formatMoney(overBudgetAmount)}`);
+      if (deliveredRentalsCount > 0) parts.push(formatPlural(deliveredRentalsCount, 'delivered rental awaiting receipt'));
+      recordWorkspaceEvent({
+        action: 'Workspace SLA alert sent',
+        target: workspace.exhibitionName,
+        eventType: 'workspace_sla_escalation',
+        category: 'projects',
+        priority: 'urgent',
+        description: parts.length ? `Attention needed: ${parts.join(', ')}.` : 'Workspace SLA check triggered.',
+        routeTab: 'overview',
+        eventKey: `ws-sla:${workspace.id}`,
+      });
+      setConfirmEscalateWorkspace(false);
+      notify.success('Workspace SLA alert sent');
+    } finally {
+      setEscalatingWorkspace(false);
+    }
   };
 
   const handleInviteTeam = async (e: React.FormEvent) => {
     e.preventDefault();
     if (lifecycleWindow.isReadOnly || !user || !memberName.trim() || !memberEmail.trim()) return;
+    const invitedName = memberName.trim();
+    const invitedEmail = memberEmail.trim();
     await inviteWorkspaceTeamMember({
       workspaceId: workspace.id,
       exhibitionName: workspace.exhibitionName,
       companyName: workspace.companyName,
-      name: memberName.trim(),
-      email: memberEmail.trim(),
+      name: invitedName,
+      email: invitedEmail,
       roleTitle: memberRole.trim() || 'Team Member',
       actorUid: user.uid,
+    });
+    recordWorkspaceEvent({
+      action: 'Team member invited',
+      target: `${invitedName} (${invitedEmail})`,
+      eventType: 'workspace_team_invited',
+      category: 'system',
+      description: `Invited ${invitedName} as ${memberRole.trim() || 'Team Member'}.`,
+      routeTab: 'team',
     });
     setMemberName('');
     setMemberEmail('');
@@ -851,16 +1026,53 @@ export function ExhibitorPlanWorkspace({
   const handleAddDocument = async (e: React.FormEvent) => {
     e.preventDefault();
     if (lifecycleWindow.isReadOnly || !docTitle.trim() || !docUrl.trim()) return;
+    const title = docTitle.trim();
     await addWorkspaceDocument(workspace.id, {
-      title: docTitle.trim(),
+      title,
       category: docCat,
       referenceUrl: docUrl.trim(),
       approvalStatus: 'Submitted',
+    });
+    recordWorkspaceEvent({
+      action: 'Document submitted',
+      target: `${title} · ${docCat}`,
+      eventType: 'workspace_document_submitted',
+      category: 'projects',
+      priority: 'action_required',
+      description: `Submitted "${title}" (${docCat}) for organiser sign-off.`,
+      routeTab: 'documents',
+      scope: 'documents',
     });
     setDocTitle('');
     setDocUrl('');
     setShowAddDocForm(false);
     await loadAll();
+  };
+
+  const commitDocApprovalStatus = async (docItem: WorkspaceDocument, nextStatus: WorkspaceDocument['approvalStatus']) => {
+    if (updatingDocId) return;
+    setUpdatingDocId(docItem.id);
+    try {
+      await updateDocumentApprovalStatus(workspace.id, docItem.id, nextStatus);
+      recordWorkspaceEvent({
+        action: `Document marked ${nextStatus}`,
+        target: `${docItem.title} · ${docItem.category}`,
+        eventType: 'workspace_document_status',
+        category: 'projects',
+        priority: nextStatus === 'Approved' ? 'informational' : 'action_required',
+        description: `"${docItem.title}" approval status changed from ${docItem.approvalStatus} to ${nextStatus}.`,
+        routeTab: 'documents',
+        entityId: docItem.id,
+        scope: 'documents',
+      });
+      setPendingDocApproval(null);
+      notify.success('Document status updated', `${docItem.title} · ${nextStatus}`);
+      await loadAll();
+    } catch (err) {
+      notify.error(getErrorMessage(err));
+    } finally {
+      setUpdatingDocId(null);
+    }
   };
 
   const activeProject = workspaceProjects[0] ?? null;
@@ -1035,11 +1247,45 @@ export function ExhibitorPlanWorkspace({
       ) : activeTab === 'overview' ? (
         <StaggerGroup className="space-y-6">
           {(overdueTasks.length > 0 || isOverBudget || isNearBudgetLimit || deliveredRentalsCount > 0) && (
-            <SurfaceCard padding="p-4" className="space-y-2 border-warning/40 bg-warning/5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <AlertTriangle className="h-4 w-4 text-warning shrink-0" aria-hidden="true" />
-                <span>Live SLA &amp; workspace alerts</span>
+            <SurfaceCard padding="p-4" className="space-y-4 border-warning/40 bg-warning/5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <AlertTriangle className="h-4 w-4 text-warning shrink-0" aria-hidden="true" />
+                  <span>Live SLA &amp; workspace alerts</span>
+                  {lastSyncedAt > 0 && (
+                    <span className="font-normal text-muted-foreground">
+                      · Updated {new Date(lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {!confirmEscalateWorkspace && (
+                    <Button type="button" size="sm" variant="secondary" onClick={() => setConfirmEscalateWorkspace(true)}>
+                      <BellRing className="h-4 w-4" aria-hidden="true" />
+                      Notify overdue
+                    </Button>
+                  )}
+                  <Button type="button" size="sm" variant="ghost" loading={refreshing} onClick={() => void loadAll(true)}>
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                    Refresh
+                  </Button>
+                </div>
               </div>
+              {confirmEscalateWorkspace && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-4 text-sm">
+                  <span className="text-foreground">
+                    Log an SLA notification alert for this workspace’s overdue tasks, budget, and delivery items?
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button type="button" size="sm" variant="danger" loading={escalatingWorkspace} onClick={() => void handleEscalateWorkspaceAlerts()}>
+                      Send alert
+                    </Button>
+                    <Button type="button" size="sm" variant="secondary" disabled={escalatingWorkspace} onClick={() => setConfirmEscalateWorkspace(false)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              )}
               <div className="flex flex-wrap gap-2">
                 {overdueTasks.length > 0 && (
                   <Button
@@ -2127,6 +2373,11 @@ export function ExhibitorPlanWorkspace({
           onOpenExclusives={() => onTabChange('exclusives')}
           onOpenBuilders={() => onTabChange('builders')}
           onConfirmReceipt={lifecycleWindow.isReadOnly ? undefined : handleConfirmRentalReceipt}
+          onEscalateOrder={handleEscalateRentalOrder}
+          onRefresh={() => loadAll(true)}
+          lastSyncedAt={lastSyncedAt}
+          refreshing={refreshing}
+          auditEntries={workspaceAudit.filter((a) => a.scope === 'orders')}
         />
       ) : activeTab === 'exclusives' ? (
         <ExclusivesCatalogPanel
@@ -2159,6 +2410,7 @@ export function ExhibitorPlanWorkspace({
           <ExhibitorLeadsPanel
             workspace={workspace}
             leads={leads}
+            appointments={appointments}
             showStats={false}
             onMutated={async () => {
               // Keep the selected contact and filters mounted when the list refreshes.
@@ -2278,6 +2530,36 @@ export function ExhibitorPlanWorkspace({
               </form>
             )}
 
+            {pendingDocApproval && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background p-4 text-sm">
+                <span className="text-foreground">
+                  Change <span className="font-medium">{pendingDocApproval.doc.title}</span> status from{' '}
+                  <span className="font-medium">{pendingDocApproval.doc.approvalStatus}</span> to{' '}
+                  <span className="font-medium">{pendingDocApproval.nextStatus}</span>?
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={Boolean(updatingDocId)}
+                    onClick={() => setPendingDocApproval(null)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={pendingDocApproval.nextStatus === 'Approved' ? 'primary' : 'danger'}
+                    loading={updatingDocId === pendingDocApproval.doc.id}
+                    onClick={() => void commitDocApprovalStatus(pendingDocApproval.doc, pendingDocApproval.nextStatus)}
+                  >
+                    Confirm change
+                  </Button>
+                </div>
+              </div>
+            )}
+
             {documents.length === 0 ? (
               <EmptyState
                 icon={<FileText className="w-6 h-6" aria-hidden="true" />}
@@ -2308,7 +2590,7 @@ export function ExhibitorPlanWorkspace({
                                 ? 'warning'
                                 : 'neutral'
                             }
-                            label={d.approvalStatus}
+                            label={d.approvalStatus === 'Submitted' ? 'Awaiting sign-off' : d.approvalStatus}
                           />
                         </div>
                         <div className="text-sm text-muted-foreground truncate mt-1">
@@ -2318,13 +2600,15 @@ export function ExhibitorPlanWorkspace({
                       <select
                         aria-label={`Approval status for ${d.title}`}
                         value={d.approvalStatus}
-                        onChange={async (e) => {
-                          await updateDocumentApprovalStatus(
-                            workspace.id,
-                            d.id,
-                            e.target.value as WorkspaceDocument['approvalStatus']
-                          );
-                          await loadAll();
+                        disabled={Boolean(updatingDocId)}
+                        onChange={(e) => {
+                          const nextStatus = e.target.value as WorkspaceDocument['approvalStatus'];
+                          if (nextStatus === d.approvalStatus) return;
+                          if (nextStatus === 'Approved' || d.approvalStatus === 'Approved') {
+                            setPendingDocApproval({ doc: d, nextStatus });
+                          } else {
+                            void commitDocApprovalStatus(d, nextStatus);
+                          }
                         }}
                         className="min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer shrink-0"
                       >
@@ -2334,6 +2618,34 @@ export function ExhibitorPlanWorkspace({
                       </select>
                     </div>
                   </MovingRow>
+                ))}
+              </div>
+            )}
+          </SurfaceCard>
+
+          <SurfaceCard className="space-y-4">
+            <CardHeader
+              title="Document & workspace activity log"
+              subtitle="Recorded submissions, approvals, invitations, and SLA alerts."
+            />
+            {workspaceAudit.length === 0 ? (
+              <EmptyState
+                icon={<History className="w-6 h-6" aria-hidden="true" />}
+                title="No workspace activity logged yet"
+                description="Document updates, task changes, rental receipts, and SLA escalations appear here automatically."
+              />
+            ) : (
+              <div className="divide-y divide-secondary text-sm">
+                {workspaceAudit.slice(0, 12).map((entry, idx) => (
+                  <div key={`${entry.at}-${idx}`} className="py-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-medium text-foreground">{entry.action}</div>
+                      <div className="text-muted-foreground [overflow-wrap:anywhere]">{entry.actor} · {entry.target}</div>
+                    </div>
+                    <span className="text-muted-foreground shrink-0 tabular-nums">
+                      {new Date(entry.at).toLocaleString()}
+                    </span>
+                  </div>
                 ))}
               </div>
             )}

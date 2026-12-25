@@ -88,6 +88,68 @@ export function normalizeLeadTags(tags?: readonly Partial<LeadTag>[] | null): Le
   return normalized;
 }
 
+export const LEAD_SECTOR_TAG_PRESETS: readonly LeadTag[] = [
+  { label: 'Manufacturing', color: 'slate' },
+  { label: 'Healthcare', color: 'emerald' },
+  { label: 'FinTech', color: 'sky' },
+  { label: 'Aerospace', color: 'sky' },
+  { label: 'Logistics', color: 'amber' },
+  { label: 'Energy & CleanTech', color: 'emerald' },
+  { label: 'Retail & Consumer', color: 'violet' },
+] as const;
+
+export const LEAD_BOOTH_INTEREST_PRESETS: readonly LeadTag[] = [
+  { label: 'Live Demo', color: 'amber' },
+  { label: 'Pricing Quote', color: 'rose' },
+  { label: 'Custom Stand', color: 'violet' },
+  { label: 'Bulk Order', color: 'emerald' },
+  { label: 'Sample Request', color: 'sky' },
+  { label: 'Partnership', color: 'violet' },
+  { label: 'Technical Spec', color: 'slate' },
+] as const;
+
+export const LEAD_BUYER_TAG_PRESETS: readonly LeadTag[] = [
+  { label: 'VIP Buyer', color: 'amber' },
+  { label: 'Ready to Buy', color: 'emerald' },
+  { label: 'Enterprise', color: 'sky' },
+  { label: 'Distributor', color: 'violet' },
+  { label: 'Urgent Follow-up', color: 'rose' },
+  { label: 'Media / Press', color: 'slate' },
+] as const;
+
+export function mergeLeadTags(
+  existing: readonly LeadTag[] | undefined,
+  additions: readonly LeadTag[]
+): { tags: LeadTag[]; added: number; capped: boolean } {
+  const base = normalizeLeadTags(existing);
+  const seen = new Set(base.map((t) => t.label.toLowerCase()));
+  const next = [...base];
+  let added = 0;
+  let capped = false;
+  for (const raw of additions) {
+    const label = raw.label.trim().slice(0, 32);
+    if (!label) continue;
+    const key = label.toLowerCase();
+    if (seen.has(key)) continue;
+    if (next.length >= 8) {
+      capped = true;
+      break;
+    }
+    seen.add(key);
+    next.push({ label, color: raw.color });
+    added += 1;
+  }
+  return { tags: next, added, capped };
+}
+
+export function removeLeadTagByLabel(
+  existing: readonly LeadTag[] | undefined,
+  label: string
+): LeadTag[] {
+  const key = label.trim().toLowerCase();
+  return normalizeLeadTags(existing).filter((t) => t.label.toLowerCase() !== key);
+}
+
 export interface BookingProfile {
   id: string;
   workspaceId: string;
@@ -1353,6 +1415,31 @@ export async function createManualLead(params: {
     const audit = leadAudit(params.actor, wsId, leadId, 'Lead created', 'Manual entry');
     batch.set(audit.ref, audit.data);
     await batch.commit();
+
+    void emitPlatformEvent({
+      eventType: 'lead_created',
+      eventKey: `lead:${leadId}:created`,
+      category: 'leads',
+      priority: params.rating === 'Hot' || priorityTag === 'VIP' ? 'action_required' : 'informational',
+      title: params.rating === 'Hot' || priorityTag === 'VIP' ? `New ${priorityTag === 'VIP' ? 'VIP' : 'Hot'} lead captured` : 'New lead captured',
+      description: `${clamp(params.fullName, 100)} (${clamp(params.company, 120)}) added to Stand ${params.workspace.standNumber || 'pipeline'}.`,
+      actorUid: params.actor.actorUid,
+      actorName: params.actor.actorName,
+      recipientUids: [params.workspace.ownerUid],
+      role: 'exhibitor',
+      exhibitionId: params.workspace.exhibitionId,
+      exhibitionName: params.workspace.exhibitionName,
+      entityType: 'lead',
+      entityId: leadId,
+      destination: {
+        role: 'exhibitor',
+        route: 'exhibitor/leads',
+        tab: 'leads',
+        entityId: leadId,
+        exhibitionId: params.workspace.exhibitionId,
+      },
+    });
+
     return { status: 'created', leadId };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `workspaces/${wsId}/leads/${leadId}`);
@@ -1431,6 +1518,28 @@ export async function bulkImportLeadsCsv(params: {
 
   try {
     await batch.commit();
+    void emitPlatformEvent({
+      eventType: 'leads_imported',
+      eventKey: `ws:${wsId}:leads_import:${Date.now().toString(36)}`,
+      category: 'leads',
+      priority: 'informational',
+      title: `Imported ${uniqueRows.length} lead${uniqueRows.length === 1 ? '' : 's'}`,
+      description: `CSV intake added ${uniqueRows.length} contact${uniqueRows.length === 1 ? '' : 's'} for ${params.workspace.exhibitionName}${duplicatesSkipped > 0 ? ` (${duplicatesSkipped} duplicate${duplicatesSkipped === 1 ? '' : 's'} skipped)` : ''}.`,
+      actorUid: params.actor.actorUid,
+      actorName: params.actor.actorName,
+      recipientUids: [params.workspace.ownerUid],
+      role: 'exhibitor',
+      exhibitionId: params.workspace.exhibitionId,
+      exhibitionName: params.workspace.exhibitionName,
+      entityType: 'workspace',
+      entityId: wsId,
+      destination: {
+        role: 'exhibitor',
+        route: 'exhibitor/leads',
+        tab: 'leads',
+        exhibitionId: params.workspace.exhibitionId,
+      },
+    });
     return { imported: uniqueRows.length, duplicatesSkipped };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `workspaces/${wsId}/leads`);
@@ -1462,6 +1571,7 @@ export async function updateWorkspaceLead(params: {
   leadId: string;
   actor: WorkspaceAuditActor;
   changes: LeadQualificationPatch;
+  ownerUid?: string;
 }): Promise<void> {
   const wsId = sanitizeId(params.workspaceId);
   const leadId = sanitizeId(params.leadId);
@@ -1476,6 +1586,14 @@ export async function updateWorkspaceLead(params: {
   if (assignedTo !== undefined) patch.assignedTo = clamp(assignedTo, 80);
   if (followUpDate !== undefined) patch.followUpDate = /^\d{4}-\d{2}-\d{2}$/.test(followUpDate) ? followUpDate : '';
   if (notes !== undefined) patch.notes = clamp(notes, 600);
+
+  let notifyMeta: {
+    lead: WorkspaceLead;
+    ratingEscalated: boolean;
+    priorityEscalated: boolean;
+    followUpChanged: boolean;
+    changedCount: number;
+  } | null = null;
 
   try {
     await runTransaction(db, async transaction => {
@@ -1512,7 +1630,60 @@ export async function updateWorkspaceLead(params: {
           transaction.set(audit.ref, audit.data);
         }
       }
+
+      const nextPriority = priorityTag !== undefined ? normalizeLeadPriorityTag(priorityTag) : normalizeLeadPriorityTag(lead.priorityTag);
+      const prevPriority = normalizeLeadPriorityTag(lead.priorityTag);
+      notifyMeta = {
+        lead,
+        ratingEscalated: rating !== undefined && rating !== lead.rating && rating === 'Hot',
+        priorityEscalated: priorityTag !== undefined && nextPriority !== prevPriority && (nextPriority === 'VIP' || nextPriority === 'Urgent'),
+        followUpChanged: followUpDate !== undefined && followUpDate !== (lead.followUpDate ?? ''),
+        changedCount: changes.length,
+      };
     });
+
+    if (notifyMeta && params.ownerUid) {
+      const meta = notifyMeta as {
+        lead: WorkspaceLead;
+        ratingEscalated: boolean;
+        priorityEscalated: boolean;
+        followUpChanged: boolean;
+        changedCount: number;
+      };
+      const title = meta.priorityEscalated
+        ? `Lead flagged as ${normalizeLeadPriorityTag(priorityTag)}`
+        : meta.ratingEscalated
+        ? 'Lead promoted to Hot'
+        : meta.followUpChanged
+        ? 'Lead follow-up updated'
+        : 'Lead qualification updated';
+      const detail = meta.followUpChanged && followUpDate
+        ? `${meta.lead.fullName} (${meta.lead.company}) follow-up set to ${followUpDate}.`
+        : `${meta.lead.fullName} (${meta.lead.company}) updated (${meta.changedCount} field${meta.changedCount === 1 ? '' : 's'}).`;
+      void emitPlatformEvent({
+        eventType: meta.priorityEscalated || meta.ratingEscalated ? 'lead_triaged' : 'lead_updated',
+        eventKey: `lead:${leadId}:update:${Date.now().toString(36)}`,
+        category: 'leads',
+        priority: meta.priorityEscalated || meta.ratingEscalated ? 'action_required' : 'informational',
+        title,
+        description: detail,
+        actorUid: params.actor.actorUid,
+        actorName: params.actor.actorName,
+        recipientUids: [params.ownerUid],
+        role: 'exhibitor',
+        exhibitionId: meta.lead.exhibitionId,
+        exhibitionName: meta.lead.exhibitionName,
+        entityType: 'lead',
+        entityId: leadId,
+        destination: {
+          role: 'exhibitor',
+          route: 'exhibitor/leads',
+          tab: 'leads',
+          entityId: leadId,
+          exhibitionId: meta.lead.exhibitionId,
+        },
+      });
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `workspaces/${wsId}/leads/${leadId}`);
   }
@@ -1522,6 +1693,10 @@ export async function deleteWorkspaceLead(params: {
   workspaceId: string;
   leadId: string;
   actor: WorkspaceAuditActor;
+  ownerUid?: string;
+  leadName?: string;
+  exhibitionId?: string;
+  exhibitionName?: string;
 }): Promise<void> {
   const wsId = sanitizeId(params.workspaceId);
   const leadId = sanitizeId(params.leadId);
@@ -1532,6 +1707,31 @@ export async function deleteWorkspaceLead(params: {
     const audit = leadAudit(params.actor, wsId, leadId, 'Lead removed', 'Pipeline cleanup');
     batch.set(audit.ref, audit.data);
     await batch.commit();
+
+    if (params.ownerUid) {
+      void emitPlatformEvent({
+        eventType: 'lead_removed',
+        eventKey: `lead:${leadId}:removed`,
+        category: 'leads',
+        priority: 'informational',
+        title: 'Lead removed from pipeline',
+        description: `${params.leadName || 'Lead'} was removed during pipeline cleanup.`,
+        actorUid: params.actor.actorUid,
+        actorName: params.actor.actorName,
+        recipientUids: [params.ownerUid],
+        role: 'exhibitor',
+        exhibitionId: params.exhibitionId,
+        exhibitionName: params.exhibitionName,
+        entityType: 'workspace',
+        entityId: wsId,
+        destination: {
+          role: 'exhibitor',
+          route: 'exhibitor/leads',
+          tab: 'leads',
+          exhibitionId: params.exhibitionId,
+        },
+      });
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

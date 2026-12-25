@@ -13,42 +13,72 @@ import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import { formatDate, formatMoney, formatNumber, formatPlural } from '../utils/format';
 import { useExportSource } from '../utils/viewExport';
+import { LeadSectorAnalyticsWidget } from './LeadSectorAnalyticsWidget';
+import { LeadConversionFunnelWidget } from './LeadConversionFunnelWidget';
+import { ExhibitorLeadsKanban } from './ExhibitorLeadsKanban';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpDown,
   CalendarClock,
   Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
   Crown,
   Download,
   FileSpreadsheet,
   Flame,
+  Mail,
   Plus,
+  RotateCcw,
   Save,
   Search,
   ShieldCheck,
   Star,
+  StickyNote,
   Tag,
   Trash2,
   UserPlus,
   Wallet,
   X,
 } from 'lucide-react';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from './ui/sheet';
+import {
+  buildMailtoHref,
+  getLeadEmailTemplate,
+  LEAD_FOLLOW_UP_EMAIL_TEMPLATES,
+  LeadFollowUpEmailTemplateId,
+  renderLeadEmailTemplate,
+} from '../utils/leadEmailTemplates';
 import { ExhibitorWorkspace } from '../firebase/kaptService';
 import { useAuth } from '../firebase/authContext';
 import {
+  Appointment,
   bulkImportLeadsCsv,
   createManualLead,
   deleteWorkspaceLead,
   exportLeadsToCsv,
+  LEAD_BOOTH_INTEREST_PRESETS,
+  LEAD_BUYER_TAG_PRESETS,
   LEAD_PRIORITY_TAGS,
+  LEAD_SECTOR_TAG_PRESETS,
   LEAD_TAG_COLORS,
   LeadPriorityTag,
   LeadRating,
   LeadSource,
   LeadTag,
   LeadTagColor,
+  mergeLeadTags,
   normalizeLeadPriorityTag,
   normalizeLeadTags,
+  removeLeadTagByLabel,
   updateWorkspaceLead,
   saveLeadNotes,
   WorkspaceLead,
@@ -74,6 +104,15 @@ type FollowUpFilter = 'All follow-ups' | 'Due & overdue' | 'Unscheduled' | 'Sche
 type PriorityFilter = 'All priorities' | 'VIP' | 'Any priority' | 'Decision Maker' | 'Key Account' | 'Urgent';
 
 const EMPTY_LEAD_TAGS: LeadTag[] = [];
+
+const QUICK_TAKEAWAY_PRESETS: readonly string[] = [
+  'Requested pricing quote',
+  'Needs live demo',
+  'Sent brochure & specs',
+  'Looping in decision maker',
+  'Budget approved',
+  'Follow up post-show',
+];
 
 const TAG_COLOR_STYLES: Record<
   LeadTagColor,
@@ -127,14 +166,16 @@ const PRIORITY_TAG_STYLES: Record<
   'Key Account': { chip: 'bg-sky-50 text-sky-900 border-sky-300 font-medium' },
 };
 
-const PRESET_CUSTOM_TAGS: readonly LeadTag[] = [
-  { label: 'VIP Buyer', color: 'amber' },
-  { label: 'Ready to Buy', color: 'emerald' },
-  { label: 'Enterprise', color: 'sky' },
-  { label: 'Distributor', color: 'violet' },
-  { label: 'Urgent Follow-up', color: 'rose' },
-  { label: 'Media / Press', color: 'slate' },
+type TagGroupKey = 'sector' | 'interest' | 'buyer';
+
+const TAG_PRESET_GROUPS: readonly { key: TagGroupKey; label: string; tags: readonly LeadTag[] }[] = [
+  { key: 'sector', label: 'Industry sector', tags: LEAD_SECTOR_TAG_PRESETS },
+  { key: 'interest', label: 'Booth interest', tags: LEAD_BOOTH_INTEREST_PRESETS },
+  { key: 'buyer', label: 'Buyer & status', tags: LEAD_BUYER_TAG_PRESETS },
 ];
+
+const SECTOR_LABEL_SET = new Set(LEAD_SECTOR_TAG_PRESETS.map((t) => t.label.toLowerCase()));
+const INTEREST_LABEL_SET = new Set(LEAD_BOOTH_INTEREST_PRESETS.map((t) => t.label.toLowerCase()));
 
 function PriorityTagBadge({ tag }: { tag?: LeadPriorityTag }) {
   const normalized = normalizeLeadPriorityTag(tag);
@@ -142,7 +183,8 @@ function PriorityTagBadge({ tag }: { tag?: LeadPriorityTag }) {
   const style = PRIORITY_TAG_STYLES[normalized];
   return (
     <span
-      className={`inline-flex items-center gap-2 px-2 py-1 rounded-md border text-xs leading-none shrink-0 ${style.chip}`}
+      key={normalized}
+      className={`kapt-badge-in inline-flex items-center gap-2 px-2 py-1 rounded-md border text-xs leading-none shrink-0 ${style.chip}`}
     >
       {normalized === 'VIP' && <Crown className="w-3 h-3" aria-hidden="true" />}
       {normalized === 'Urgent' && <Flame className="w-3 h-3" aria-hidden="true" />}
@@ -167,7 +209,7 @@ function LeadTagChip({
   const style = TAG_COLOR_STYLES[tag.color] ?? TAG_COLOR_STYLES.slate;
   return (
     <span
-      className={`inline-flex items-center gap-2 px-2 py-1 rounded-md border text-xs font-medium leading-none ${style.chip}`}
+      className={`kapt-badge-in inline-flex items-center gap-2 px-2 py-1 rounded-md border text-xs font-medium leading-none transition-colors duration-150 ${style.chip}`}
     >
       {onCycleColor ? (
         <button
@@ -214,6 +256,7 @@ function LeadTagEditor({
 }) {
   const [draftLabel, setDraftLabel] = useState('');
   const [draftColor, setDraftColor] = useState<LeadTagColor>('amber');
+  const [activeGroup, setActiveGroup] = useState<TagGroupKey>('sector');
 
   const commitDraftTag = () => {
     const clean = draftLabel.trim().slice(0, 32);
@@ -351,28 +394,39 @@ function LeadTagEditor({
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {PRESET_CUSTOM_TAGS.map((preset) => {
-            const active = tags.some((t) => t.label.toLowerCase() === preset.label.toLowerCase());
-            const style = TAG_COLOR_STYLES[preset.color];
-            return (
-              <button
-                key={preset.label}
-                type="button"
-                disabled={disabled || (!active && tags.length >= 8)}
-                onClick={() => togglePresetTag(preset)}
-                className={`inline-flex items-center gap-2 px-2 py-1 rounded-md border text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 disabled:cursor-not-allowed ${
-                  active
-                    ? style.chip
-                    : 'border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary'
-                }`}
-              >
-                <span className={`w-2 h-2 rounded-full shrink-0 ${style.dot}`} aria-hidden="true" />
-                <span>{preset.label}</span>
-                {active && <Check className="w-3 h-3" aria-hidden="true" />}
-              </button>
-            );
-          })}
+        <div className="space-y-2">
+          <SegmentedTabs
+            value={activeGroup}
+            onChange={(next) => setActiveGroup(next as TagGroupKey)}
+            options={TAG_PRESET_GROUPS.map((group) => ({
+              value: group.key,
+              label: group.label,
+            }))}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            {(TAG_PRESET_GROUPS.find((g) => g.key === activeGroup)?.tags ?? LEAD_SECTOR_TAG_PRESETS).map((preset) => {
+              const active = tags.some((t) => t.label.toLowerCase() === preset.label.toLowerCase());
+              const style = TAG_COLOR_STYLES[preset.color];
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  aria-pressed={active}
+                  disabled={disabled || (!active && tags.length >= 8)}
+                  onClick={() => togglePresetTag(preset)}
+                  className={`inline-flex items-center gap-2 px-2 py-1 rounded-md border text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 disabled:cursor-not-allowed ${
+                    active
+                      ? style.chip
+                      : 'border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary'
+                  }`}
+                >
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${style.dot}`} aria-hidden="true" />
+                  <span>{preset.label}</span>
+                  {active && <Check className="w-3 h-3" aria-hidden="true" />}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>
@@ -388,12 +442,14 @@ function offsetIsoDate(days: number): string {
 export function ExhibitorLeadsPanel({
   workspace,
   leads,
+  appointments = [],
   onMutated,
   showStats = true,
   initialTarget,
 }: {
   workspace: ExhibitorWorkspace;
   leads: WorkspaceLead[];
+  appointments?: Appointment[];
   onMutated: () => Promise<void>;
   showStats?: boolean;
   initialTarget?: { id: string | null; create: boolean } | null;
@@ -405,11 +461,37 @@ export function ExhibitorLeadsPanel({
   const [searchQuery, setSearchQuery] = useState('');
   const [ratingFilter, setRatingFilter] = useState<'All' | LeadRating>('All');
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>('All priorities');
-  const [tagFilter, setTagFilter] = useState<string>('All tags');
+  const [selectedTagFilters, setSelectedTagFilters] = useState<string[]>([]);
+  const [tagMatchMode, setTagMatchMode] = useState<'any' | 'all'>('any');
+  const [showTagFilterPanel, setShowTagFilterPanel] = useState(false);
+  const [tagFilterQuery, setTagFilterQuery] = useState('');
   const [sourceFilter, setSourceFilter] = useState<'All sources' | LeadSource>('All sources');
   const [followUpFilter, setFollowUpFilter] = useState<FollowUpFilter>('All follow-ups');
   const [sortBy, setSortBy] = useState<'Newest' | 'Hot' | 'Value' | 'Follow-up'>('Newest');
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(initialTarget?.id ?? null);
+  const [pipelineView, setPipelineView] = useState<'list' | 'kanban'>('list');
+  const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
+  const [bulkActionTab, setBulkActionTab] = useState<'status' | 'tags'>('status');
+  const [bulkStatusRating, setBulkStatusRating] = useState<'' | LeadRating>('');
+  const [bulkStatusPriority, setBulkStatusPriority] = useState<'' | LeadPriorityTag>('');
+  const [bulkStatusFollowUpMode, setBulkStatusFollowUpMode] = useState<'keep' | 'date' | 'clear'>('keep');
+  const [bulkStatusFollowUpDate, setBulkStatusFollowUpDate] = useState('');
+  const [bulkStatusAssignee, setBulkStatusAssignee] = useState('');
+  const [confirmBulkStatus, setConfirmBulkStatus] = useState(false);
+  const [bulkStatusBusy, setBulkStatusBusy] = useState(false);
+  const [bulkTagSelection, setBulkTagSelection] = useState<LeadTag[]>([]);
+  const [bulkTagGroup, setBulkTagGroup] = useState<TagGroupKey>('sector');
+  const [bulkDraftLabel, setBulkDraftLabel] = useState('');
+  const [bulkDraftColor, setBulkDraftColor] = useState<LeadTagColor>('sky');
+  const [bulkTagBusy, setBulkTagBusy] = useState(false);
+  const [confirmBulkRemoveTag, setConfirmBulkRemoveTag] = useState<string | null>(null);
+  const [quickNoteLeadId, setQuickNoteLeadId] = useState<string | null>(null);
+  const [quickNoteMode, setQuickNoteMode] = useState<'append' | 'replace'>('append');
+  const [quickNoteDraft, setQuickNoteDraft] = useState('');
+  const [quickNoteFullDraft, setQuickNoteFullDraft] = useState('');
+  const [quickNoteFollowUp, setQuickNoteFollowUp] = useState('');
+  const [quickNoteBusy, setQuickNoteBusy] = useState(false);
+  const [confirmDiscardQuickNote, setConfirmDiscardQuickNote] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   useEffect(() => {
     if (!initialTarget) return;
@@ -440,6 +522,22 @@ export function ExhibitorLeadsPanel({
   const [manNotes, setManNotes] = leadDraft.field('manNotes');
   const [savingLead, setSavingLead] = useState(false);
 
+  // Post-scan follow-up email template state inside lead capture form
+  const [showEmailTemplateComposer, setShowEmailTemplateComposer] = useState(true);
+  const [emailTemplateId, setEmailTemplateId] = useState<LeadFollowUpEmailTemplateId>('thank-you');
+  const [emailSubjectOverride, setEmailSubjectOverride] = useState<string | null>(null);
+  const [emailBodyOverride, setEmailBodyOverride] = useState<string | null>(null);
+  const [attachEmailTemplateNote, setAttachEmailTemplateNote] = useState(true);
+  const [copiedEmailTemplate, setCopiedEmailTemplate] = useState(false);
+  const [lastCapturedLeadEmail, setLastCapturedLeadEmail] = useState<{
+    fullName: string;
+    email: string;
+    company: string;
+    templateLabel: string;
+    subject: string;
+    body: string;
+  } | null>(null);
+
   // CSV bulk import state
   const [csvText, setCsvText] = useState('');
   const [importingCsv, setImportingCsv] = useState(false);
@@ -455,24 +553,68 @@ export function ExhibitorLeadsPanel({
   const [editFollowUp, setEditFollowUp] = useState('');
   const [editNotes, setEditNotes] = useState('');
   const [updatingDetail, setUpdatingDetail] = useState(false);
+  const [triagingLeadId, setTriagingLeadId] = useState<string | null>(null);
   const [deletingLeadId, setDeletingLeadId] = useState<string | null>(null);
   const [confirmDeleteLeadId, setConfirmDeleteLeadId] = useState<string | null>(null);
+  const [confirmDiscardDirty, setConfirmDiscardDirty] = useState(false);
+  const [pendingLeadSwitchId, setPendingLeadSwitchId] = useState<string | null>(null);
+  const [copiedContactField, setCopiedContactField] = useState<'email' | 'phone' | null>(null);
   const [savedQualificationVersion, setSavedQualificationVersion] = useState(0);
   const today = new Date().toISOString().slice(0, 10);
 
-  const availableTagLabels = useMemo(() => {
-    const map = new Map<string, string>();
+  const tagCatalog = useMemo(() => {
+    const countByKey = new Map<string, number>();
+    const metaByKey = new Map<string, LeadTag>();
+    for (const preset of [...LEAD_SECTOR_TAG_PRESETS, ...LEAD_BOOTH_INTEREST_PRESETS, ...LEAD_BUYER_TAG_PRESETS]) {
+      const key = preset.label.toLowerCase();
+      metaByKey.set(key, preset);
+      countByKey.set(key, 0);
+    }
     for (const lead of leads) {
+      const seenOnLead = new Set<string>();
       for (const t of lead.tags ?? []) {
-        const key = t.label.trim().toLowerCase();
-        if (key && !map.has(key)) map.set(key, t.label.trim());
+        const clean = t.label.trim();
+        const key = clean.toLowerCase();
+        if (!key || seenOnLead.has(key)) continue;
+        seenOnLead.add(key);
+        if (!metaByKey.has(key)) {
+          metaByKey.set(key, { label: clean, color: t.color });
+        }
+        countByKey.set(key, (countByKey.get(key) ?? 0) + 1);
       }
     }
-    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
-  }, [leads]);
+    const q = tagFilterQuery.trim().toLowerCase();
+    const matches = (tag: LeadTag) => !q || tag.label.toLowerCase().includes(q);
+    const sector = LEAD_SECTOR_TAG_PRESETS.filter(matches).map((t) => ({
+      ...t,
+      count: countByKey.get(t.label.toLowerCase()) ?? 0,
+    }));
+    const interest = LEAD_BOOTH_INTEREST_PRESETS.filter(matches).map((t) => ({
+      ...t,
+      count: countByKey.get(t.label.toLowerCase()) ?? 0,
+    }));
+    const other: (LeadTag & { count: number })[] = [];
+    for (const [key, tag] of metaByKey.entries()) {
+      if (SECTOR_LABEL_SET.has(key) || INTEREST_LABEL_SET.has(key)) continue;
+      if (!matches(tag)) continue;
+      other.push({ ...tag, count: countByKey.get(key) ?? 0 });
+    }
+    other.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    return { sector, interest, other, countByKey, metaByKey };
+  }, [leads, tagFilterQuery]);
+
+  const toggleTagFilter = (label: string) => {
+    const key = label.trim().toLowerCase();
+    setSelectedTagFilters((prev) =>
+      prev.some((item) => item.toLowerCase() === key)
+        ? prev.filter((item) => item.toLowerCase() !== key)
+        : [...prev, label.trim()]
+    );
+  };
 
   const filteredLeads = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const activeFilterKeys = selectedTagFilters.map((label) => label.toLowerCase());
     const matching = leads.filter((l) => {
       if (ratingFilter !== 'All' && l.rating !== ratingFilter) return false;
       const pTag = normalizeLeadPriorityTag(l.priorityTag);
@@ -480,11 +622,13 @@ export function ExhibitorLeadsPanel({
       if (priorityFilter !== 'All priorities' && priorityFilter !== 'Any priority' && pTag !== priorityFilter) {
         return false;
       }
-      if (
-        tagFilter !== 'All tags' &&
-        !(l.tags ?? []).some((t) => t.label.toLowerCase() === tagFilter.toLowerCase())
-      ) {
-        return false;
+      if (activeFilterKeys.length > 0) {
+        const leadKeys = new Set((l.tags ?? []).map((t) => t.label.trim().toLowerCase()));
+        const matchesTags =
+          tagMatchMode === 'all'
+            ? activeFilterKeys.every((key) => leadKeys.has(key))
+            : activeFilterKeys.some((key) => leadKeys.has(key));
+        if (!matchesTags) return false;
       }
       if (sourceFilter !== 'All sources' && l.source !== sourceFilter) return false;
       if (followUpFilter === 'Due & overdue') {
@@ -520,7 +664,85 @@ export function ExhibitorLeadsPanel({
       }
       return (b.captureDay || '').localeCompare(a.captureDay || '');
     });
-  }, [leads, ratingFilter, priorityFilter, tagFilter, sourceFilter, followUpFilter, searchQuery, sortBy, today]);
+  }, [leads, ratingFilter, priorityFilter, selectedTagFilters, tagMatchMode, sourceFilter, followUpFilter, searchQuery, sortBy, today]);
+
+  const selectedBulkLeads = useMemo(
+    () => leads.filter((l) => selectedLeadIds.includes(l.id)),
+    [leads, selectedLeadIds]
+  );
+
+  const selectedBulkSummary = useMemo(() => {
+    let hot = 0;
+    let warm = 0;
+    let cold = 0;
+    let vip = 0;
+    let overdue = 0;
+    for (const lead of selectedBulkLeads) {
+      if (lead.rating === 'Hot') hot += 1;
+      else if (lead.rating === 'Warm') warm += 1;
+      else cold += 1;
+      if (normalizeLeadPriorityTag(lead.priorityTag) === 'VIP') vip += 1;
+      if (lead.followUpDate && lead.followUpDate < today) overdue += 1;
+    }
+    return { hot, warm, cold, vip, overdue };
+  }, [selectedBulkLeads, today]);
+
+  const bulkStatusPreview = useMemo(() => {
+    const items: string[] = [];
+    if (bulkStatusRating) items.push(`Rating → ${bulkStatusRating}`);
+    if (bulkStatusPriority) items.push(`Priority → ${bulkStatusPriority}`);
+    if (bulkStatusFollowUpMode === 'clear') items.push('Follow-up → Cleared');
+    else if (bulkStatusFollowUpMode === 'date' && bulkStatusFollowUpDate) {
+      items.push(`Follow-up → ${formatDate(bulkStatusFollowUpDate)}`);
+    }
+    const cleanAssignee = bulkStatusAssignee.trim();
+    if (cleanAssignee) items.push(`Owner → ${cleanAssignee}`);
+
+    let affectedCount = 0;
+    for (const lead of selectedBulkLeads) {
+      const ratingDiff = Boolean(bulkStatusRating && lead.rating !== bulkStatusRating);
+      const priorityDiff = Boolean(
+        bulkStatusPriority &&
+          normalizeLeadPriorityTag(lead.priorityTag) !== bulkStatusPriority
+      );
+      const followUpDiff =
+        (bulkStatusFollowUpMode === 'clear' && Boolean(lead.followUpDate)) ||
+        (bulkStatusFollowUpMode === 'date' &&
+          Boolean(bulkStatusFollowUpDate) &&
+          (lead.followUpDate ?? '') !== bulkStatusFollowUpDate);
+      const assigneeDiff = Boolean(
+        cleanAssignee && (lead.assignedTo ?? '').trim() !== cleanAssignee
+      );
+      if (ratingDiff || priorityDiff || followUpDiff || assigneeDiff) {
+        affectedCount += 1;
+      }
+    }
+    return {
+      items,
+      hasSelection: items.length > 0,
+      affectedCount,
+    };
+  }, [
+    bulkStatusRating,
+    bulkStatusPriority,
+    bulkStatusFollowUpMode,
+    bulkStatusFollowUpDate,
+    bulkStatusAssignee,
+    selectedBulkLeads,
+  ]);
+
+  const tagsOnSelectedBulkLeads = useMemo(() => {
+    const map = new Map<string, LeadTag & { count: number }>();
+    for (const lead of selectedBulkLeads) {
+      for (const t of lead.tags ?? []) {
+        const key = t.label.toLowerCase();
+        const prev = map.get(key);
+        if (prev) prev.count += 1;
+        else map.set(key, { ...t, count: 1 });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  }, [selectedBulkLeads]);
 
   const selectedLead = useMemo(
     () =>
@@ -529,6 +751,121 @@ export function ExhibitorLeadsPanel({
       null,
     [filteredLeads, leads, selectedLeadId]
   );
+
+  const quickNoteLead = useMemo(
+    () => (quickNoteLeadId ? leads.find((l) => l.id === quickNoteLeadId) ?? null : null),
+    [leads, quickNoteLeadId]
+  );
+
+  const quickNoteExisting = (quickNoteLead?.notes ?? '').trim();
+  const quickNoteCombinedPreview = useMemo(() => {
+    if (!quickNoteLead) return '';
+    if (quickNoteMode === 'replace') return quickNoteFullDraft.trim().slice(0, 600);
+    const addition = quickNoteDraft.trim();
+    if (!addition) return quickNoteExisting;
+    const stamped = `[${formatDate(today)}] ${addition}`;
+    return [quickNoteExisting, stamped].filter(Boolean).join('\n').slice(0, 600);
+  }, [quickNoteLead, quickNoteMode, quickNoteFullDraft, quickNoteDraft, quickNoteExisting, today]);
+
+  const isQuickNoteDirty = useMemo(() => {
+    if (!quickNoteLead) return false;
+    const noteChanged =
+      quickNoteMode === 'append'
+        ? quickNoteDraft.trim().length > 0
+        : quickNoteFullDraft.trim() !== quickNoteExisting;
+    const followUpChanged = quickNoteFollowUp !== (quickNoteLead.followUpDate ?? '');
+    return noteChanged || followUpChanged;
+  }, [quickNoteLead, quickNoteMode, quickNoteDraft, quickNoteFullDraft, quickNoteExisting, quickNoteFollowUp]);
+
+  const openQuickNoteDrawer = (lead: WorkspaceLead) => {
+    setQuickNoteLeadId(lead.id);
+    setQuickNoteMode('append');
+    setQuickNoteDraft('');
+    setQuickNoteFullDraft(lead.notes ?? '');
+    setQuickNoteFollowUp(lead.followUpDate ?? '');
+    setConfirmDiscardQuickNote(false);
+  };
+
+  const requestCloseQuickNoteDrawer = () => {
+    if (quickNoteBusy) return;
+    if (isQuickNoteDirty && !confirmDiscardQuickNote) {
+      setConfirmDiscardQuickNote(true);
+      return;
+    }
+    setQuickNoteLeadId(null);
+    setQuickNoteDraft('');
+    setConfirmDiscardQuickNote(false);
+  };
+
+  const handleAppendTakeawayPreset = (preset: string) => {
+    if (quickNoteMode === 'append') {
+      setQuickNoteDraft((prev) => {
+        const trimmed = prev.trim();
+        if (!trimmed) return preset;
+        if (trimmed.toLowerCase().includes(preset.toLowerCase())) return prev;
+        return `${trimmed}. ${preset}`;
+      });
+    } else {
+      setQuickNoteFullDraft((prev) => {
+        const trimmed = prev.trim();
+        const stamped = `[${formatDate(today)}] ${preset}`;
+        if (trimmed.toLowerCase().includes(preset.toLowerCase())) return prev;
+        return [trimmed, stamped].filter(Boolean).join('\n').slice(0, 600);
+      });
+    }
+    setConfirmDiscardQuickNote(false);
+  };
+
+  const handleSaveQuickNote = async () => {
+    if (!actor || !quickNoteLead || quickNoteBusy) return;
+    if (!navigator.onLine) {
+      notify.error('Reconnect before saving lead notes or reminders.');
+      return;
+    }
+    const nextNotes = quickNoteCombinedPreview;
+    const noteChanged = nextNotes !== quickNoteExisting;
+    const followUpChanged = quickNoteFollowUp !== (quickNoteLead.followUpDate ?? '');
+    if (!noteChanged && !followUpChanged) {
+      setQuickNoteLeadId(null);
+      return;
+    }
+    setQuickNoteBusy(true);
+    try {
+      if (noteChanged && !followUpChanged) {
+        await saveLeadNotes(workspace.id, quickNoteLead.id, nextNotes, actor);
+      } else {
+        await updateWorkspaceLead({
+          workspaceId: workspace.id,
+          leadId: quickNoteLead.id,
+          actor,
+          ownerUid: workspace.ownerUid,
+          changes: {
+            ...(noteChanged ? { notes: nextNotes } : {}),
+            ...(followUpChanged ? { followUpDate: quickNoteFollowUp } : {}),
+          },
+        });
+      }
+      if (selectedLead?.id === quickNoteLead.id) {
+        if (noteChanged) setEditNotes(nextNotes);
+        if (followUpChanged) setEditFollowUp(quickNoteFollowUp);
+      }
+      await onMutated();
+      setSavedQualificationVersion((v) => v + 1);
+      notify.success(
+        'Quick note saved',
+        followUpChanged && quickNoteFollowUp
+          ? `${quickNoteLead.fullName} · reminder set for ${formatDate(quickNoteFollowUp)}.`
+          : `${quickNoteLead.fullName} · conversation takeaway logged.`
+      );
+      setQuickNoteLeadId(null);
+      setQuickNoteDraft('');
+      setConfirmDiscardQuickNote(false);
+    } catch (err) {
+      notify.error(getErrorMessage(err));
+    } finally {
+      setQuickNoteBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (selectedLead) {
@@ -542,6 +879,9 @@ export function ExhibitorLeadsPanel({
       setEditFollowUp(selectedLead.followUpDate ?? '');
       setEditNotes(selectedLead.notes ?? '');
       setConfirmDeleteLeadId(null);
+      setConfirmDiscardDirty(false);
+      setPendingLeadSwitchId(null);
+      setCopiedContactField(null);
     }
   }, [selectedLead?.id, savedQualificationVersion]);
 
@@ -591,7 +931,9 @@ export function ExhibitorLeadsPanel({
     if (searchQuery.trim()) filters.push(`Search: "${searchQuery.trim()}"`);
     if (ratingFilter !== 'All') filters.push(`Rating: ${ratingFilter}`);
     if (priorityFilter !== 'All priorities') filters.push(`Priority: ${priorityFilter}`);
-    if (tagFilter !== 'All tags') filters.push(`Tag: ${tagFilter}`);
+    if (selectedTagFilters.length > 0) {
+      filters.push(`Tags (${tagMatchMode}): ${selectedTagFilters.join(', ')}`);
+    }
     if (sourceFilter !== 'All sources') filters.push(`Source: ${sourceFilter}`);
     const scope = `${workspace.companyName} · Stand ${workspace.standNumber} · ${workspace.exhibitionName}`;
     return {
@@ -626,7 +968,9 @@ export function ExhibitorLeadsPanel({
     setSearchQuery('');
     setRatingFilter('All');
     setPriorityFilter('All priorities');
-    setTagFilter('All tags');
+    setSelectedTagFilters([]);
+    setTagMatchMode('any');
+    setTagFilterQuery('');
     setSourceFilter('All sources');
     setFollowUpFilter('All follow-ups');
     setSortBy('Newest');
@@ -648,6 +992,65 @@ export function ExhibitorLeadsPanel({
     input.setCustomValidity(duplicate ? 'This email is already on your lead list. Open the existing lead or enter another email.' : '');
   }
 
+  const renderedEmailTemplate = useMemo(
+    () =>
+      renderLeadEmailTemplate(emailTemplateId, {
+        fullName: cleanName(manName),
+        company: manCompany.trim(),
+        jobTitle: manJobTitle.trim(),
+        interestCategory: manCategory.trim(),
+        rating: manRating,
+        priorityTag: manPriority,
+        tags: manTags.map((t) => t.label),
+        followUpDateLabel: manFollowUp ? formatDate(manFollowUp) : undefined,
+        exhibitionName: workspace.exhibitionName,
+        standNumber: workspace.standNumber,
+        exhibitorCompany: workspace.companyName,
+        senderName: actor?.actorName || workspace.companyName,
+      }),
+    [
+      emailTemplateId,
+      manName,
+      manCompany,
+      manJobTitle,
+      manCategory,
+      manRating,
+      manPriority,
+      manTags,
+      manFollowUp,
+      workspace.exhibitionName,
+      workspace.standNumber,
+      workspace.companyName,
+      actor?.actorName,
+    ]
+  );
+
+  const activeEmailTemplate = useMemo(
+    () => getLeadEmailTemplate(emailTemplateId),
+    [emailTemplateId]
+  );
+  const effectiveEmailSubject = emailSubjectOverride ?? renderedEmailTemplate.subject;
+  const effectiveEmailBody = emailBodyOverride ?? renderedEmailTemplate.body;
+  const hasCustomEmailDraft = emailSubjectOverride !== null || emailBodyOverride !== null;
+  const validCaptureEmail = cleanEmail(manEmail);
+  const captureMailtoHref = buildMailtoHref(
+    validCaptureEmail,
+    effectiveEmailSubject,
+    effectiveEmailBody
+  );
+
+  const handleCopyFollowUpEmail = async (subject: string, body: string) => {
+    const text = `Subject: ${subject}\n\n${body}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedEmailTemplate(true);
+      notify.success('Email draft copied', 'Ready to paste into your email client.');
+      window.setTimeout(() => setCopiedEmailTemplate(false), 1800);
+    } catch {
+      notify.error('Could not copy draft. Select and copy the text manually.');
+    }
+  };
+
   const handleCreateManualLead = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!actor || !cleanName(manName) || !cleanEmail(manEmail) || !manCompany.trim()) return;
@@ -655,13 +1058,23 @@ export function ExhibitorLeadsPanel({
     setBannerMsg('');
     setSavingLead(true);
     try {
+      const capturedName = cleanName(manName);
+      const capturedEmail = cleanEmail(manEmail);
+      const capturedCompany = manCompany.trim();
+      const baseNotes = manNotes.trim();
+      const templateLine = `Follow-up email prepared: ${activeEmailTemplate.label}`;
+      const mergedNotes =
+        attachEmailTemplateNote && !baseNotes.includes(templateLine)
+          ? (baseNotes ? `${baseNotes}\n${templateLine}` : templateLine).slice(0, 600)
+          : baseNotes;
+
       const res = await createManualLead({
         workspace,
         actor,
         existingLeads: leads,
-        fullName: cleanName(manName),
-        email: cleanEmail(manEmail),
-        company: manCompany.trim(),
+        fullName: capturedName,
+        email: capturedEmail,
+        company: capturedCompany,
         jobTitle: manJobTitle.trim(),
         phone: cleanPhone(manPhone),
         rating: manRating,
@@ -671,15 +1084,25 @@ export function ExhibitorLeadsPanel({
         estimatedValue: Number(manValue) || 0,
         assignedTo: actor.actorName,
         followUpDate: manFollowUp,
-        notes: manNotes.trim(),
+        notes: mergedNotes,
       });
       if (res.status === 'duplicate') {
-        setErrorMsg(`Duplicate detected: ${cleanEmail(manEmail).toLowerCase()} is already saved in this stand's lead list.`);
+        setErrorMsg(`Duplicate detected: ${capturedEmail.toLowerCase()} is already saved in this stand's lead list.`);
         return;
       }
-      leadDraft.clear()
+      setLastCapturedLeadEmail({
+        fullName: capturedName,
+        email: capturedEmail,
+        company: capturedCompany,
+        templateLabel: activeEmailTemplate.label,
+        subject: effectiveEmailSubject,
+        body: effectiveEmailBody,
+      });
+      leadDraft.clear();
+      setEmailSubjectOverride(null);
+      setEmailBodyOverride(null);
       setShowAddForm(false);
-      notify.success('Lead saved', cleanName(manName));
+      notify.success('Lead saved', `${capturedName} · follow-up email ready`);
       if (res.leadId) setSelectedLeadId(res.leadId);
       await onMutated();
     } catch (err) {
@@ -796,6 +1219,7 @@ export function ExhibitorLeadsPanel({
           workspaceId: workspace.id,
           leadId: selectedLead.id,
           actor,
+          ownerUid: workspace.ownerUid,
           changes: { ...changes, ...(notesChanged && { notes: editNotes }) },
         });
       }
@@ -807,6 +1231,90 @@ export function ExhibitorLeadsPanel({
     } finally {
       setUpdatingDetail(false);
     }
+  };
+
+  const resetDetailFormToLead = (lead: WorkspaceLead) => {
+    setEditRating(lead.rating);
+    setEditPriorityTag(normalizeLeadPriorityTag(lead.priorityTag));
+    setEditTags(normalizeLeadTags(lead.tags));
+    setEditCategory(lead.interestCategory ?? '');
+    setEditValue(String(lead.estimatedValue ?? 0));
+    setEditAssignee(lead.assignedTo ?? '');
+    setEditFollowUp(lead.followUpDate ?? '');
+    setEditNotes(lead.notes ?? '');
+    setConfirmDiscardDirty(false);
+    setPendingLeadSwitchId(null);
+  };
+
+  const requestSelectLead = (nextId: string | null) => {
+    if (nextId === selectedLeadId) return;
+    if (isDetailDirty && selectedLead) {
+      setPendingLeadSwitchId(nextId ?? '__CLOSE__');
+      setConfirmDiscardDirty(false);
+      setConfirmDeleteLeadId(null);
+      return;
+    }
+    setSelectedLeadId(nextId);
+  };
+
+  const handleQuickTriage = async (
+    lead: WorkspaceLead,
+    changes: { rating?: LeadRating; priorityTag?: LeadPriorityTag; followUpDate?: string; notes?: string },
+    successMessage: string
+  ) => {
+    if (!actor || triagingLeadId || updatingDetail) return;
+    if (!navigator.onLine) {
+      notify.error('Reconnect before running quick triage actions.');
+      return;
+    }
+    setTriagingLeadId(lead.id);
+    setErrorMsg('');
+    try {
+      await updateWorkspaceLead({
+        workspaceId: workspace.id,
+        leadId: lead.id,
+        actor,
+        ownerUid: workspace.ownerUid,
+        changes,
+      });
+      notify.success(successMessage, `${lead.fullName} · audit log & alert updated.`);
+      await onMutated();
+      if (selectedLead?.id === lead.id) {
+        if (changes.rating !== undefined) setEditRating(changes.rating);
+        if (changes.priorityTag !== undefined) setEditPriorityTag(changes.priorityTag);
+        if (changes.followUpDate !== undefined) setEditFollowUp(changes.followUpDate);
+        if (changes.notes !== undefined) setEditNotes(changes.notes);
+        setSavedQualificationVersion((version) => version + 1);
+      }
+    } catch (err) {
+      notify.error(getErrorMessage(err));
+    } finally {
+      setTriagingLeadId(null);
+    }
+  };
+
+  const handleCopyContact = async (field: 'email' | 'phone', value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedContactField(field);
+      notify.success(`${field === 'email' ? 'Email' : 'Phone'} copied`, value);
+      setTimeout(() => {
+        setCopiedContactField((current) => (current === field ? null : current));
+      }, 1800);
+    } catch {
+      notify.error(`Could not copy ${field}.`);
+    }
+  };
+
+  const selectedIndex = selectedLead
+    ? filteredLeads.findIndex((lead) => lead.id === selectedLead.id)
+    : -1;
+
+  const stepSelectedLead = (delta: -1 | 1) => {
+    if (filteredLeads.length === 0) return;
+    const base = selectedIndex >= 0 ? selectedIndex : 0;
+    const nextIdx = (base + delta + filteredLeads.length) % filteredLeads.length;
+    requestSelectLead(filteredLeads[nextIdx].id);
   };
 
   const handleMarkFollowUpDone = async () => {
@@ -825,6 +1333,7 @@ export function ExhibitorLeadsPanel({
         workspaceId: workspace.id,
         leadId: selectedLead.id,
         actor,
+        ownerUid: workspace.ownerUid,
         changes: {
           followUpDate: nextFollowUp,
           notes: mergedNotes,
@@ -843,6 +1352,215 @@ export function ExhibitorLeadsPanel({
     }
   };
 
+  const toggleBulkLeadSelection = (leadId: string) => {
+    setSelectedLeadIds((prev) =>
+      prev.includes(leadId) ? prev.filter((id) => id !== leadId) : [...prev, leadId]
+    );
+    setConfirmBulkRemoveTag(null);
+    setConfirmBulkStatus(false);
+  };
+
+  const resetBulkStatusDraft = () => {
+    setBulkStatusRating('');
+    setBulkStatusPriority('');
+    setBulkStatusFollowUpMode('keep');
+    setBulkStatusFollowUpDate('');
+    setBulkStatusAssignee('');
+    setConfirmBulkStatus(false);
+  };
+
+  const handleBulkUpdateStatus = async () => {
+    if (!actor || bulkStatusBusy || bulkTagBusy || selectedBulkLeads.length === 0) return;
+    if (!bulkStatusPreview.hasSelection) return;
+    if (!navigator.onLine) {
+      notify.error('Reconnect before updating multiple leads.');
+      return;
+    }
+    const cleanAssignee = bulkStatusAssignee.trim();
+    const followUpPatch =
+      bulkStatusFollowUpMode === 'clear'
+        ? ''
+        : bulkStatusFollowUpMode === 'date' && bulkStatusFollowUpDate
+        ? bulkStatusFollowUpDate
+        : undefined;
+
+    setBulkStatusBusy(true);
+    let updatedCount = 0;
+    let skippedCount = 0;
+    let failedCount = 0;
+    try {
+      for (const lead of selectedBulkLeads) {
+        const changes: {
+          rating?: LeadRating;
+          priorityTag?: LeadPriorityTag;
+          followUpDate?: string;
+          assignedTo?: string;
+        } = {};
+        if (bulkStatusRating && lead.rating !== bulkStatusRating) {
+          changes.rating = bulkStatusRating;
+        }
+        if (
+          bulkStatusPriority &&
+          normalizeLeadPriorityTag(lead.priorityTag) !== bulkStatusPriority
+        ) {
+          changes.priorityTag = bulkStatusPriority;
+        }
+        if (
+          followUpPatch !== undefined &&
+          (lead.followUpDate ?? '') !== followUpPatch
+        ) {
+          changes.followUpDate = followUpPatch;
+        }
+        if (cleanAssignee && (lead.assignedTo ?? '').trim() !== cleanAssignee) {
+          changes.assignedTo = cleanAssignee;
+        }
+        if (Object.keys(changes).length === 0) {
+          skippedCount += 1;
+          continue;
+        }
+        try {
+          await updateWorkspaceLead({
+            workspaceId: workspace.id,
+            leadId: lead.id,
+            actor,
+            ownerUid: workspace.ownerUid,
+            changes,
+          });
+          updatedCount += 1;
+          if (selectedLead?.id === lead.id) {
+            if (changes.rating !== undefined) setEditRating(changes.rating);
+            if (changes.priorityTag !== undefined) setEditPriorityTag(changes.priorityTag);
+            if (changes.followUpDate !== undefined) setEditFollowUp(changes.followUpDate);
+            if (changes.assignedTo !== undefined) setEditAssignee(changes.assignedTo);
+          }
+        } catch {
+          failedCount += 1;
+        }
+      }
+
+      await onMutated();
+      if (updatedCount > 0) {
+        setSavedQualificationVersion((v) => v + 1);
+      }
+      resetBulkStatusDraft();
+      if (failedCount > 0) {
+        notify.error(
+          `Updated ${formatPlural(updatedCount, 'lead')}, ${formatPlural(failedCount, 'lead')} could not be saved.`
+        );
+      } else if (updatedCount > 0) {
+        notify.success(
+          `Updated ${formatPlural(updatedCount, 'lead')}`,
+          `${bulkStatusPreview.items.join(' · ')}${skippedCount > 0 ? ` · ${skippedCount} unchanged` : ''} · audit & alerts sent.`
+        );
+      } else {
+        notify.success('Selected leads already matched those statuses.');
+      }
+    } catch (err) {
+      notify.error(getErrorMessage(err));
+    } finally {
+      setBulkStatusBusy(false);
+    }
+  };
+
+  const toggleBulkTagOption = (tag: LeadTag) => {
+    setBulkTagSelection((prev) =>
+      prev.some((t) => t.label.toLowerCase() === tag.label.toLowerCase())
+        ? prev.filter((t) => t.label.toLowerCase() !== tag.label.toLowerCase())
+        : [...prev, tag]
+    );
+  };
+
+  const commitBulkCustomTag = () => {
+    const clean = bulkDraftLabel.trim().slice(0, 32);
+    if (!clean) return;
+    if (!bulkTagSelection.some((t) => t.label.toLowerCase() === clean.toLowerCase())) {
+      setBulkTagSelection((prev) => [...prev, { label: clean, color: bulkDraftColor }]);
+    }
+    setBulkDraftLabel('');
+  };
+
+  const handleBulkApplyTags = async () => {
+    if (!actor || bulkTagBusy || selectedBulkLeads.length === 0 || bulkTagSelection.length === 0) return;
+    if (!navigator.onLine) {
+      notify.error('Reconnect before applying bulk lead tags.');
+      return;
+    }
+    setBulkTagBusy(true);
+    let updatedCount = 0;
+    let cappedCount = 0;
+    try {
+      for (const lead of selectedBulkLeads) {
+        const merged = mergeLeadTags(lead.tags, bulkTagSelection);
+        if (merged.capped) cappedCount += 1;
+        if (merged.added === 0) continue;
+        await updateWorkspaceLead({
+          workspaceId: workspace.id,
+          leadId: lead.id,
+          actor,
+          ownerUid: workspace.ownerUid,
+          changes: { tags: merged.tags },
+        });
+        updatedCount += 1;
+        if (selectedLead?.id === lead.id) {
+          setEditTags(merged.tags);
+        }
+      }
+      setBulkTagSelection([]);
+      await onMutated();
+      if (updatedCount > 0) {
+        setSavedQualificationVersion((v) => v + 1);
+      }
+      notify.success(
+        updatedCount > 0
+          ? `Applied tags to ${formatPlural(updatedCount, 'lead')}`
+          : 'Selected leads already had those tags',
+        cappedCount > 0 ? `${formatPlural(cappedCount, 'lead')} reached the 8-tag limit.` : 'Audit entries updated.'
+      );
+    } catch (err) {
+      notify.error(getErrorMessage(err));
+    } finally {
+      setBulkTagBusy(false);
+    }
+  };
+
+  const handleBulkRemoveTag = async (label: string) => {
+    if (!actor || bulkTagBusy || selectedBulkLeads.length === 0) return;
+    if (!navigator.onLine) {
+      notify.error('Reconnect before removing bulk lead tags.');
+      return;
+    }
+    setBulkTagBusy(true);
+    let updatedCount = 0;
+    try {
+      const targetKey = label.toLowerCase();
+      for (const lead of selectedBulkLeads) {
+        if (!(lead.tags ?? []).some((t) => t.label.toLowerCase() === targetKey)) continue;
+        const nextTags = removeLeadTagByLabel(lead.tags, label);
+        await updateWorkspaceLead({
+          workspaceId: workspace.id,
+          leadId: lead.id,
+          actor,
+          ownerUid: workspace.ownerUid,
+          changes: { tags: nextTags },
+        });
+        updatedCount += 1;
+        if (selectedLead?.id === lead.id) {
+          setEditTags(nextTags);
+        }
+      }
+      setConfirmBulkRemoveTag(null);
+      await onMutated();
+      if (updatedCount > 0) {
+        setSavedQualificationVersion((v) => v + 1);
+      }
+      notify.success(`Removed "${label}" from ${formatPlural(updatedCount, 'lead')}.`);
+    } catch (err) {
+      notify.error(getErrorMessage(err));
+    } finally {
+      setBulkTagBusy(false);
+    }
+  };
+
   const handleDeleteLead = async (lead: WorkspaceLead) => {
     if (!actor || deletingLeadId) return;
     setDeletingLeadId(lead.id);
@@ -851,10 +1569,15 @@ export function ExhibitorLeadsPanel({
         workspaceId: workspace.id,
         leadId: lead.id,
         actor,
+        ownerUid: workspace.ownerUid,
+        leadName: lead.fullName,
+        exhibitionId: lead.exhibitionId,
+        exhibitionName: lead.exhibitionName,
       });
       setConfirmDeleteLeadId(null);
+      setSelectedLeadIds((prev) => prev.filter((id) => id !== lead.id));
       if (selectedLeadId === lead.id) setSelectedLeadId(null);
-      notify.success('Lead removed', lead.fullName);
+      notify.success('Lead removed', `${lead.fullName} · audit log & notification recorded.`);
       await onMutated();
     } catch (err) {
       notify.error(getErrorMessage(err));
@@ -951,13 +1674,66 @@ export function ExhibitorLeadsPanel({
         </div>
       )}
 
+      {lastCapturedLeadEmail && (
+        <div
+          role="status"
+          className="kapt-badge-in p-4 rounded-xl border border-border bg-secondary/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
+              <Mail className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />
+              <span>Follow-up ready for {lastCapturedLeadEmail.fullName}</span>
+            </div>
+            <div className="text-xs text-muted-foreground truncate">
+              {lastCapturedLeadEmail.templateLabel} · {lastCapturedLeadEmail.email}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <a
+              href={buildMailtoHref(
+                lastCapturedLeadEmail.email,
+                lastCapturedLeadEmail.subject,
+                lastCapturedLeadEmail.body
+              )}
+              className="inline-flex min-h-9 items-center gap-2 rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Mail className="w-3.5 h-3.5" aria-hidden="true" />
+              Open email draft
+            </a>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                void handleCopyFollowUpEmail(
+                  lastCapturedLeadEmail.subject,
+                  lastCapturedLeadEmail.body
+                )
+              }
+            >
+              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+              Copy email
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setLastCapturedLeadEmail(null)}
+            >
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Filter & Export Toolbar */}
       <SurfaceCard padding="p-4" className="space-y-4">
         <FilterToolbar dense label="Filters & tools"
           active={[
             ratingFilter !== 'All' && ratingFilter,
             priorityFilter !== 'All priorities' && priorityFilter,
-            tagFilter !== 'All tags' && `Tag: ${tagFilter}`,
+            selectedTagFilters.length > 0 &&
+              `Tags (${tagMatchMode === 'all' ? 'All' : 'Any'}): ${selectedTagFilters.join(', ')}`,
             sourceFilter !== 'All sources' && sourceFilter,
             followUpFilter !== 'All follow-ups' && followUpFilter,
             sortBy !== 'Newest' && sortLabel,
@@ -965,15 +1741,15 @@ export function ExhibitorLeadsPanel({
           reset={clearLeadFilters}
           primary={
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-0 flex-1 basis-32">
-                <Search className="w-3.5 h-3.5 text-subtle absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+              <div className="kapt-search-shell group relative min-w-0 flex-1 basis-32">
+                <Search className={`w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none ${searchQuery ? 'text-foreground' : 'text-subtle group-focus-within:text-foreground'}`} aria-hidden="true" />
                 <Input
                   ref={leadSearch}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search contacts, companies, or tags..."
                   aria-label="Search leads"
-                  className="h-9 pl-8 pr-8 w-full rounded-lg border border-border bg-background text-sm"
+                  className="h-9 pl-8 pr-8 w-full rounded-lg border border-border bg-background text-sm transition-colors duration-150"
                 />
                 {searchQuery && (
                   <button
@@ -983,7 +1759,7 @@ export function ExhibitorLeadsPanel({
                       setSearchQuery('');
                       leadSearch.current?.focus();
                     }}
-                    className="absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="kapt-search-clear-in absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <X className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -1036,15 +1812,18 @@ export function ExhibitorLeadsPanel({
               ]}
             />
 
-            {(availableTagLabels.length > 0 || tagFilter !== 'All tags') && (
-              <ToolbarDropdown
-                icon={<Tag size={16} aria-hidden="true" />}
-                label="Custom tag filter"
-                value={tagFilter}
-                onChange={setTagFilter}
-                options={['All tags', ...availableTagLabels]}
-              />
-            )}
+            <Button
+              type="button"
+              variant={showTagFilterPanel || selectedTagFilters.length > 0 ? 'primary' : 'secondary'}
+              size="sm"
+              aria-expanded={showTagFilterPanel}
+              onClick={() => setShowTagFilterPanel((prev) => !prev)}
+            >
+              <Tag className="w-3.5 h-3.5" aria-hidden="true" />
+              {selectedTagFilters.length > 0
+                ? `Sector & interest (${formatNumber(selectedTagFilters.length)})`
+                : 'Sector & interest'}
+            </Button>
 
             <ToolbarDropdown
               label="Source filter"
@@ -1104,6 +1883,130 @@ export function ExhibitorLeadsPanel({
               Import
             </Button>
         </FilterToolbar>
+
+        {selectedTagFilters.length > 0 && !showTagFilterPanel && (
+          <div className="kapt-filter-panel-in flex flex-wrap items-center gap-2 pt-2 border-t border-secondary">
+            <span className="text-xs text-muted-foreground">
+              Active tags ({tagMatchMode === 'all' ? 'Match all' : 'Match any'}):
+            </span>
+            {selectedTagFilters.map((label) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => toggleTagFilter(label)}
+                aria-label={`Remove tag filter ${label}`}
+                className="kapt-badge-in kapt-chip-transition inline-flex items-center gap-2 px-2 py-1 rounded-md border border-border bg-secondary text-xs font-medium text-foreground hover:bg-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span>{label}</span>
+                <X className="w-3 h-3 text-muted-foreground" aria-hidden="true" />
+              </button>
+            ))}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setSelectedTagFilters([])}
+            >
+              Clear tags
+            </Button>
+          </div>
+        )}
+
+        {showTagFilterPanel && (
+          <div data-reveal="" className="kapt-filter-panel-in pt-4 border-t border-secondary space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-foreground">
+                  Filter by industry sector &amp; booth interest
+                </span>
+                <SegmentedTabs
+                  value={tagMatchMode}
+                  onChange={(next) => setTagMatchMode(next as 'any' | 'all')}
+                  options={[
+                    { value: 'any', label: 'Match any' },
+                    { value: 'all', label: 'Match all' },
+                  ]}
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="kapt-search-shell group relative min-w-0 sm:w-48">
+                  <Search className={`w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none ${tagFilterQuery ? 'text-foreground' : 'text-subtle group-focus-within:text-foreground'}`} aria-hidden="true" />
+                  <Input
+                    value={tagFilterQuery}
+                    onChange={(e) => setTagFilterQuery(e.target.value)}
+                    placeholder="Find a tag..."
+                    aria-label="Filter available tags"
+                    className="h-9 pl-8 pr-8 w-full rounded-lg border border-border bg-background text-sm transition-colors duration-150"
+                  />
+                  {tagFilterQuery && (
+                    <button
+                      type="button"
+                      aria-label="Clear tag filter search"
+                      onClick={() => setTagFilterQuery('')}
+                      className="kapt-search-clear-in absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                {selectedTagFilters.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelectedTagFilters([])}
+                  >
+                    Clear tags ({formatNumber(selectedTagFilters.length)})
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[
+                { key: 'sector', title: 'Industry sector', items: tagCatalog.sector },
+                { key: 'interest', title: 'Booth interest', items: tagCatalog.interest },
+                { key: 'other', title: 'Buyer & custom tags', items: tagCatalog.other },
+              ].map((group) => (
+                <div key={group.key} className="space-y-2 rounded-xl border border-border bg-background p-4">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    {group.title}
+                  </div>
+                  {group.items.length === 0 ? (
+                    <p className="text-xs text-subtle">No matching tags.</p>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {group.items.map((item) => {
+                        const active = selectedTagFilters.some(
+                          (f) => f.toLowerCase() === item.label.toLowerCase()
+                        );
+                        const style = TAG_COLOR_STYLES[item.color] ?? TAG_COLOR_STYLES.slate;
+                        return (
+                          <button
+                            key={item.label}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => toggleTagFilter(item.label)}
+                            className={`kapt-chip-transition inline-flex items-center gap-2 px-2 py-1 rounded-md border text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                              active
+                                ? style.chip
+                                : 'border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary'
+                            }`}
+                          >
+                            <span className={`w-2 h-2 rounded-full shrink-0 transition-transform duration-150 ${active ? 'scale-110' : ''} ${style.dot}`} aria-hidden="true" />
+                            <span>{item.label}</span>
+                            <span className="tabular-nums opacity-75">({formatNumber(item.count)})</span>
+                            {active && <Check className="kapt-badge-in w-3 h-3" aria-hidden="true" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {showAddForm && (
           <ValidatedForm data-reveal="" onSubmit={handleCreateManualLead}
@@ -1242,6 +2145,162 @@ export function ExhibitorLeadsPanel({
               className="min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
             />
             </FormField>
+
+            <div className="p-4 rounded-xl border border-border bg-secondary/40 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Mail className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />
+                  <span className="text-sm font-semibold text-foreground">
+                    Follow-up email template
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={showEmailTemplateComposer}
+                  onClick={() => setShowEmailTemplateComposer((prev) => !prev)}
+                >
+                  {showEmailTemplateComposer ? 'Hide composer' : 'Show composer'}
+                </Button>
+              </div>
+
+              <div
+                className="flex flex-wrap items-center gap-2"
+                role="group"
+                aria-label="Preset follow-up email templates"
+              >
+                {LEAD_FOLLOW_UP_EMAIL_TEMPLATES.map((template) => {
+                  const selected = emailTemplateId === template.id;
+                  return (
+                    <button
+                      key={template.id}
+                      type="button"
+                      aria-pressed={selected}
+                      disabled={savingLead}
+                      title={template.summary}
+                      onClick={() => {
+                        setEmailTemplateId(template.id);
+                        setEmailSubjectOverride(null);
+                        setEmailBodyOverride(null);
+                        setShowEmailTemplateComposer(true);
+                      }}
+                      className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-4 text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        selected
+                          ? 'border-foreground bg-foreground text-background'
+                          : 'border-border bg-card text-foreground hover:bg-secondary'
+                      }`}
+                    >
+                      {selected && <Check className="w-3 h-3" aria-hidden="true" />}
+                      <span>{template.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {showEmailTemplateComposer && (
+                <div className="space-y-4 pt-2 border-t border-border/60">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span>
+                      {activeEmailTemplate.summary}
+                      {hasCustomEmailDraft
+                        ? ' · Customised draft'
+                        : ' · Auto-fills from visitor details and tags'}
+                    </span>
+                    {hasCustomEmailDraft && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={savingLead}
+                        onClick={() => {
+                          setEmailSubjectOverride(null);
+                          setEmailBodyOverride(null);
+                        }}
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                        Reset to template
+                      </Button>
+                    )}
+                  </div>
+
+                  <FormField label="Email subject">
+                    <Input
+                      id="manual-lead-email-subject"
+                      maxLength={160}
+                      disabled={savingLead}
+                      value={effectiveEmailSubject}
+                      onChange={(e) => setEmailSubjectOverride(e.target.value)}
+                      placeholder="Follow-up subject"
+                      className="min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
+                    />
+                  </FormField>
+
+                  <FormField label="Email message">
+                    <Textarea
+                      id="manual-lead-email-body"
+                      rows={6}
+                      maxLength={2000}
+                      disabled={savingLead}
+                      value={effectiveEmailBody}
+                      onChange={(e) => setEmailBodyOverride(e.target.value)}
+                      placeholder="Compose follow-up message..."
+                      className="min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
+                    />
+                  </FormField>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={attachEmailTemplateNote}
+                        onChange={(e) => setAttachEmailTemplateNote(e.target.checked)}
+                        className="h-4 w-4 rounded border-border accent-foreground cursor-pointer"
+                      />
+                      <span>Log template summary in notes on save</span>
+                    </label>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={savingLead}
+                        onClick={() =>
+                          void handleCopyFollowUpEmail(
+                            effectiveEmailSubject,
+                            effectiveEmailBody
+                          )
+                        }
+                      >
+                        {copiedEmailTemplate ? (
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        {copiedEmailTemplate ? 'Copied draft' : 'Copy email'}
+                      </Button>
+
+                      {validCaptureEmail ? (
+                        <a
+                          href={captureMailtoHref}
+                          className="inline-flex min-h-9 items-center gap-2 rounded-full border border-border bg-card px-4 text-xs font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <Mail className="w-3.5 h-3.5" aria-hidden="true" />
+                          Open email draft
+                        </a>
+                      ) : (
+                        <span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-border bg-secondary px-4 text-xs font-medium text-muted-foreground">
+                          <Mail className="w-3.5 h-3.5" aria-hidden="true" />
+                          Add email to send
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <Button type="submit" variant="primary" size="sm" loading={savingLead} className="justify-self-end min-h-11">
               <UserPlus className="w-3.5 h-3.5" />
               {savingLead ? 'Saving...' : 'Save lead'}
@@ -1286,13 +2345,589 @@ export function ExhibitorLeadsPanel({
         )}
       </SurfaceCard>
 
+      {/* Conversion Funnel & Industry Sector Capture Analytics */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
+        <LeadConversionFunnelWidget
+          leads={leads}
+          appointments={appointments}
+          onSelectStage={(stageKey) => {
+            if (stageKey === 'captured') {
+              clearLeadFilters();
+            } else if (stageKey === 'qualified') {
+              setRatingFilter('Warm');
+              setFollowUpFilter('All follow-ups');
+            } else if (stageKey === 'highIntent') {
+              setRatingFilter('Hot');
+              setFollowUpFilter('All follow-ups');
+            } else if (stageKey === 'followUp') {
+              setRatingFilter('All');
+              setFollowUpFilter('Due & overdue');
+            } else if (stageKey === 'meeting') {
+              setSourceFilter('Appointment booking');
+            }
+          }}
+        />
+        <LeadSectorAnalyticsWidget
+          leads={leads}
+          selectedTagFilters={selectedTagFilters}
+          onToggleSectorFilter={toggleTagFilter}
+        />
+      </div>
+
       {/* Main Split: Lead list + qualification editor */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <SurfaceCard className={filteredLeads.length ? "lg:col-span-7 space-y-4" : "lg:col-span-12 space-y-4"}>
+        <SurfaceCard className={filteredLeads.length && pipelineView === 'list' ? "lg:col-span-7 space-y-4" : "lg:col-span-12 space-y-4"}>
           <CardHeader
             title="Lead pipeline"
             subtitle={`Showing ${formatNumber(filteredLeads.length)} of ${formatNumber(stats.total)} leads · private to ${workspace.companyName}.`}
+            action={
+              filteredLeads.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <SegmentedTabs
+                    value={pipelineView}
+                    onChange={(next) => setPipelineView(next as 'list' | 'kanban')}
+                    options={[
+                      { value: 'list', label: 'List' },
+                      { value: 'kanban', label: 'Kanban' },
+                    ]}
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`Export ${formatPlural(filteredLeads.length, 'filtered visitor record')} as CSV`}
+                    onClick={() => exportLeadsToCsv(filteredLeads, workspace.companyName)}
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    {filteredLeads.length < stats.total
+                      ? `Export filtered (${formatNumber(filteredLeads.length)})`
+                      : `Export CSV (${formatNumber(filteredLeads.length)})`}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      const visibleIds = filteredLeads.map((l) => l.id);
+                      const allChecked = visibleIds.every((id) => selectedLeadIds.includes(id));
+                      if (allChecked) {
+                        setSelectedLeadIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+                      } else {
+                        setSelectedLeadIds(Array.from(new Set([...selectedLeadIds, ...visibleIds])));
+                      }
+                      setConfirmBulkRemoveTag(null);
+                      setConfirmBulkStatus(false);
+                    }}
+                  >
+                    {filteredLeads.every((l) => selectedLeadIds.includes(l.id))
+                      ? 'Unselect visible'
+                      : `Select visible (${formatNumber(filteredLeads.length)})`}
+                  </Button>
+                  {selectedLeadIds.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={bulkStatusBusy || bulkTagBusy}
+                      onClick={() => {
+                        setSelectedLeadIds([]);
+                        setBulkTagSelection([]);
+                        setConfirmBulkRemoveTag(null);
+                        resetBulkStatusDraft();
+                      }}
+                    >
+                      Clear ({formatNumber(selectedLeadIds.length)})
+                    </Button>
+                  )}
+                </div>
+              ) : undefined
+            }
           />
+
+          {selectedBulkLeads.length > 0 && (
+            <div className="kapt-badge-in rounded-xl border border-border bg-secondary/40 p-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0 space-y-2">
+                  <div className="text-sm font-semibold text-foreground">
+                    Bulk actions · {formatPlural(selectedBulkLeads.length, 'selected lead')}
+                  </div>
+                  <div className="text-xs text-muted-foreground tabular-nums">
+                    {formatNumber(selectedBulkSummary.hot)} Hot · {formatNumber(selectedBulkSummary.warm)} Warm · {formatNumber(selectedBulkSummary.cold)} Cold
+                    {selectedBulkSummary.vip > 0 ? ` · ${formatNumber(selectedBulkSummary.vip)} VIP` : ''}
+                    {selectedBulkSummary.overdue > 0 ? ` · ${formatNumber(selectedBulkSummary.overdue)} overdue` : ''}
+                  </div>
+                </div>
+                <SegmentedTabs
+                  value={bulkActionTab}
+                  onChange={(next) => {
+                    setBulkActionTab(next as 'status' | 'tags');
+                    setConfirmBulkStatus(false);
+                    setConfirmBulkRemoveTag(null);
+                  }}
+                  options={[
+                    { value: 'status', label: 'Status & triage' },
+                    { value: 'tags', label: 'Tags' },
+                  ]}
+                />
+              </div>
+
+              {bulkActionTab === 'status' ? (
+                <div className="space-y-4 pt-2 border-t border-border/60">
+                  <div className="space-y-2">
+                    <div className="text-xs font-medium text-muted-foreground">
+                      Rating status
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Bulk lead rating status">
+                      <button
+                        type="button"
+                        disabled={bulkStatusBusy}
+                        aria-pressed={bulkStatusRating === ''}
+                        onClick={() => {
+                          setBulkStatusRating('');
+                          setConfirmBulkStatus(false);
+                        }}
+                        className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-4 text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                          bulkStatusRating === ''
+                            ? 'border-foreground bg-foreground text-background'
+                            : 'border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary'
+                        }`}
+                      >
+                        No change
+                      </button>
+                      {(['Hot', 'Warm', 'Cold'] as LeadRating[]).map((ratingOption) => {
+                        const picked = bulkStatusRating === ratingOption;
+                        return (
+                          <button
+                            key={ratingOption}
+                            type="button"
+                            disabled={bulkStatusBusy}
+                            aria-pressed={picked}
+                            onClick={() => {
+                              setBulkStatusRating(picked ? '' : ratingOption);
+                              setConfirmBulkStatus(false);
+                            }}
+                            className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-4 text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                              picked
+                                ? 'border-foreground bg-foreground text-background'
+                                : 'border-border bg-card text-foreground hover:bg-secondary'
+                            }`}
+                          >
+                            {picked && <Check className="w-3 h-3" aria-hidden="true" />}
+                            <span>{ratingOption}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="text-xs font-medium text-muted-foreground">
+                      Priority badge
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Bulk lead priority badge">
+                      <button
+                        type="button"
+                        disabled={bulkStatusBusy}
+                        aria-pressed={bulkStatusPriority === ''}
+                        onClick={() => {
+                          setBulkStatusPriority('');
+                          setConfirmBulkStatus(false);
+                        }}
+                        className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-4 text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                          bulkStatusPriority === ''
+                            ? 'border-foreground bg-foreground text-background'
+                            : 'border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary'
+                        }`}
+                      >
+                        No change
+                      </button>
+                      {LEAD_PRIORITY_TAGS.map((option) => {
+                        const picked = bulkStatusPriority === option;
+                        const chipClass =
+                          option === 'None'
+                            ? 'border-foreground bg-foreground text-background'
+                            : PRIORITY_TAG_STYLES[option].chip;
+                        return (
+                          <button
+                            key={option}
+                            type="button"
+                            disabled={bulkStatusBusy}
+                            aria-pressed={picked}
+                            onClick={() => {
+                              setBulkStatusPriority(picked ? '' : option);
+                              setConfirmBulkStatus(false);
+                            }}
+                            className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-4 text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                              picked
+                                ? chipClass
+                                : 'border-border bg-card text-foreground hover:bg-secondary'
+                            }`}
+                          >
+                            {option === 'VIP' && <Crown className="w-3 h-3" aria-hidden="true" />}
+                            {option === 'Urgent' && <Flame className="w-3 h-3" aria-hidden="true" />}
+                            {option === 'Decision Maker' && <Star className="w-3 h-3" aria-hidden="true" />}
+                            {option === 'Key Account' && <Tag className="w-3 h-3" aria-hidden="true" />}
+                            <span>{option === 'None' ? 'Clear priority' : option}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="text-xs font-medium text-muted-foreground">
+                      Follow-up schedule
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Bulk lead follow-up schedule">
+                      <button
+                        type="button"
+                        disabled={bulkStatusBusy}
+                        aria-pressed={bulkStatusFollowUpMode === 'keep'}
+                        onClick={() => {
+                          setBulkStatusFollowUpMode('keep');
+                          setBulkStatusFollowUpDate('');
+                          setConfirmBulkStatus(false);
+                        }}
+                        className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-4 text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                          bulkStatusFollowUpMode === 'keep'
+                            ? 'border-foreground bg-foreground text-background'
+                            : 'border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary'
+                        }`}
+                      >
+                        No change
+                      </button>
+                      {[
+                        { label: 'Today', value: offsetIsoDate(0) },
+                        { label: 'Tomorrow', value: offsetIsoDate(1) },
+                        { label: '+3 days', value: offsetIsoDate(3) },
+                        { label: 'Next week', value: offsetIsoDate(7) },
+                      ].map((preset) => {
+                        const picked =
+                          bulkStatusFollowUpMode === 'date' &&
+                          bulkStatusFollowUpDate === preset.value;
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            disabled={bulkStatusBusy}
+                            aria-pressed={picked}
+                            onClick={() => {
+                              setBulkStatusFollowUpMode('date');
+                              setBulkStatusFollowUpDate(preset.value);
+                              setConfirmBulkStatus(false);
+                            }}
+                            className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-4 text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                              picked
+                                ? 'border-foreground bg-foreground text-background'
+                                : 'border-border bg-card text-foreground hover:bg-secondary'
+                            }`}
+                          >
+                            {picked && <Check className="w-3 h-3" aria-hidden="true" />}
+                            <span>{preset.label}</span>
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        disabled={bulkStatusBusy}
+                        aria-pressed={bulkStatusFollowUpMode === 'clear'}
+                        onClick={() => {
+                          setBulkStatusFollowUpMode('clear');
+                          setBulkStatusFollowUpDate('');
+                          setConfirmBulkStatus(false);
+                        }}
+                        className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-4 text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                          bulkStatusFollowUpMode === 'clear'
+                            ? 'border-danger bg-danger-soft text-danger'
+                            : 'border-border bg-card text-foreground hover:bg-secondary'
+                        }`}
+                      >
+                        Clear date
+                      </button>
+                      <Input
+                        type="date"
+                        disabled={bulkStatusBusy}
+                        aria-label="Custom bulk follow-up date"
+                        value={bulkStatusFollowUpMode === 'date' ? bulkStatusFollowUpDate : ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val) {
+                            setBulkStatusFollowUpMode('date');
+                            setBulkStatusFollowUpDate(val);
+                          } else {
+                            setBulkStatusFollowUpMode('keep');
+                            setBulkStatusFollowUpDate('');
+                          }
+                          setConfirmBulkStatus(false);
+                        }}
+                        className="h-9 px-3 rounded-lg border border-border bg-card font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input
+                      value={bulkStatusAssignee}
+                      disabled={bulkStatusBusy}
+                      maxLength={80}
+                      onChange={(e) => {
+                        setBulkStatusAssignee(e.target.value);
+                        setConfirmBulkStatus(false);
+                      }}
+                      placeholder="Reassign owner (optional)..."
+                      aria-label="Reassign owner for selected leads"
+                      className="h-9 flex-1 basis-48 px-3 rounded-lg border border-border bg-card text-sm"
+                    />
+                    {actor?.actorName && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={bulkStatusBusy}
+                        onClick={() => {
+                          setBulkStatusAssignee(actor.actorName);
+                          setConfirmBulkStatus(false);
+                        }}
+                      >
+                        Assign to me
+                      </Button>
+                    )}
+                    {bulkStatusPreview.hasSelection && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={bulkStatusBusy}
+                        onClick={resetBulkStatusDraft}
+                      >
+                        Reset
+                      </Button>
+                    )}
+                  </div>
+
+                  {!confirmBulkStatus ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
+                      <span className="text-xs text-muted-foreground">
+                        {bulkStatusPreview.hasSelection
+                          ? `${bulkStatusPreview.items.join(' · ')} (${formatPlural(bulkStatusPreview.affectedCount, 'lead')} will change)`
+                          : 'Pick one or more status fields above to transition selected leads.'}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        loading={bulkStatusBusy}
+                        disabled={
+                          bulkStatusBusy ||
+                          !bulkStatusPreview.hasSelection ||
+                          bulkStatusPreview.affectedCount === 0
+                        }
+                        onClick={() => setConfirmBulkStatus(true)}
+                      >
+                        <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                        Review &amp; apply
+                      </Button>
+                    </div>
+                  ) : (
+                    <div
+                      role="alert"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-warning bg-warning-soft p-4"
+                    >
+                      <span className="text-sm font-medium text-foreground">
+                        Transition {formatPlural(bulkStatusPreview.affectedCount, 'selected lead')}: {bulkStatusPreview.items.join(' · ')}? Audit entries and platform alerts will be recorded.
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={bulkStatusBusy}
+                          onClick={() => setConfirmBulkStatus(false)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          loading={bulkStatusBusy}
+                          onClick={() => void handleBulkUpdateStatus()}
+                        >
+                          Confirm update
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-4 pt-2 border-t border-border/60">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-medium text-muted-foreground">
+                      Apply or remove tags across {formatPlural(selectedBulkLeads.length, 'selected lead')}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      loading={bulkTagBusy}
+                      disabled={bulkTagBusy || bulkTagSelection.length === 0}
+                      onClick={() => void handleBulkApplyTags()}
+                    >
+                      <Tag className="w-3.5 h-3.5" aria-hidden="true" />
+                      Apply {bulkTagSelection.length > 0 ? `${formatNumber(bulkTagSelection.length)} ` : ''}tags
+                    </Button>
+                  </div>
+
+                  <div className="space-y-2">
+                    <SegmentedTabs
+                      value={bulkTagGroup}
+                      onChange={(next) => setBulkTagGroup(next as TagGroupKey)}
+                      options={TAG_PRESET_GROUPS.map((g) => ({ value: g.key, label: g.label }))}
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      {(TAG_PRESET_GROUPS.find((g) => g.key === bulkTagGroup)?.tags ?? LEAD_SECTOR_TAG_PRESETS).map((preset) => {
+                        const picked = bulkTagSelection.some((t) => t.label.toLowerCase() === preset.label.toLowerCase());
+                        const style = TAG_COLOR_STYLES[preset.color];
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            aria-pressed={picked}
+                            disabled={bulkTagBusy}
+                            onClick={() => toggleBulkTagOption(preset)}
+                            className={`inline-flex items-center gap-2 px-2 py-1 rounded-md border text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                              picked
+                                ? style.chip
+                                : 'border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary'
+                            }`}
+                          >
+                            <span className={`w-2 h-2 rounded-full shrink-0 ${style.dot}`} aria-hidden="true" />
+                            <span>{preset.label}</span>
+                            {picked && <Check className="w-3 h-3" aria-hidden="true" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-2" role="group" aria-label="Bulk custom tag color">
+                      {LEAD_TAG_COLORS.map((colorKey) => {
+                        const info = TAG_COLOR_STYLES[colorKey];
+                        const selected = bulkDraftColor === colorKey;
+                        return (
+                          <button
+                            key={colorKey}
+                            type="button"
+                            disabled={bulkTagBusy}
+                            aria-label={`${info.label} bulk tag color`}
+                            aria-pressed={selected}
+                            onClick={() => setBulkDraftColor(colorKey)}
+                            className={`w-6 h-6 rounded-full inline-flex items-center justify-center cursor-pointer ${
+                              info.swatch
+                            } ${selected ? 'ring-2 ring-foreground ring-offset-2' : 'opacity-80 hover:opacity-100'}`}
+                          >
+                            {selected && <Check className="w-3 h-3" aria-hidden="true" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <Input
+                      value={bulkDraftLabel}
+                      disabled={bulkTagBusy}
+                      maxLength={32}
+                      onChange={(e) => setBulkDraftLabel(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          commitBulkCustomTag();
+                        }
+                      }}
+                      placeholder="Custom tag..."
+                      aria-label="Add custom bulk tag"
+                      className="h-9 flex-1 basis-36 px-3 rounded-lg border border-border bg-card text-sm"
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={bulkTagBusy || !bulkDraftLabel.trim()}
+                      onClick={commitBulkCustomTag}
+                    >
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      Stage tag
+                    </Button>
+                  </div>
+
+                  {bulkTagSelection.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs text-muted-foreground">Queued:</span>
+                      {bulkTagSelection.map((tag) => (
+                        <LeadTagChip
+                          key={tag.label}
+                          tag={tag}
+                          disabled={bulkTagBusy}
+                          onRemove={() => toggleBulkTagOption(tag)}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  {tagsOnSelectedBulkLeads.length > 0 && (
+                    <div className="space-y-2 pt-2 border-t border-border/60">
+                      <div className="text-xs text-muted-foreground">
+                        Existing tags on selected leads (click to remove):
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {tagsOnSelectedBulkLeads.map((tag) => (
+                          <button
+                            key={tag.label}
+                            type="button"
+                            disabled={bulkTagBusy}
+                            onClick={() => setConfirmBulkRemoveTag(tag.label)}
+                            className={`inline-flex items-center gap-2 px-2 py-1 rounded-md border text-xs font-medium cursor-pointer hover:opacity-80 ${
+                              TAG_COLOR_STYLES[tag.color]?.chip ?? TAG_COLOR_STYLES.slate.chip
+                            }`}
+                          >
+                            <span>{tag.label}</span>
+                            <span className="tabular-nums opacity-75">({tag.count})</span>
+                            <X className="w-3 h-3" aria-hidden="true" />
+                          </button>
+                        ))}
+                      </div>
+                      {confirmBulkRemoveTag && (
+                        <div role="alert" className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-danger/30 bg-danger-soft p-4">
+                          <span className="text-sm font-medium text-danger">
+                            Remove tag “{confirmBulkRemoveTag}” from {formatPlural(selectedBulkLeads.length, 'selected lead')}?
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              disabled={bulkTagBusy}
+                              onClick={() => setConfirmBulkRemoveTag(null)}
+                            >
+                              Cancel
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="danger"
+                              size="sm"
+                              loading={bulkTagBusy}
+                              onClick={() => void handleBulkRemoveTag(confirmBulkRemoveTag)}
+                            >
+                              Remove tag
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {filteredLeads.length === 0 ? (
             <EmptyState
@@ -1304,6 +2939,19 @@ export function ExhibitorLeadsPanel({
               action={leads.length ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="secondary" size="sm" onClick={clearLeadFilters}>Clear filters</Button>
+                  {stats.dueCount > 0 && followUpFilter !== 'Due & overdue' && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        clearLeadFilters();
+                        setFollowUpFilter('Due & overdue');
+                      }}
+                    >
+                      <CalendarClock className="w-3.5 h-3.5" aria-hidden="true" />
+                      Show due ({formatNumber(stats.dueCount)})
+                    </Button>
+                  )}
                   <Button ref={addLeadButton} variant="primary" size="sm" onClick={toggleAddLead}>
                     <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                     Add lead
@@ -1331,75 +2979,204 @@ export function ExhibitorLeadsPanel({
                 </div>
               )}
             />
+          ) : pipelineView === 'kanban' ? (
+            <ExhibitorLeadsKanban
+              leads={filteredLeads}
+              selectedLeadId={selectedLead?.id ?? null}
+              selectedLeadIds={selectedLeadIds}
+              triagingLeadId={triagingLeadId}
+              updatingDetail={updatingDetail}
+              today={today}
+              onSelectLead={(leadId) => requestSelectLead(leadId)}
+              onToggleBulkSelect={toggleBulkLeadSelection}
+              onMoveLeadStage={(lead, nextRating) => {
+                void handleQuickTriage(lead, { rating: nextRating }, `Moved to ${nextRating}`);
+              }}
+              onToggleVip={(lead, isVip) => {
+                const nextPriority: LeadPriorityTag = isVip ? 'None' : 'VIP';
+                void handleQuickTriage(
+                  lead,
+                  { priorityTag: nextPriority },
+                  isVip ? 'VIP tag removed' : 'Flagged as VIP'
+                );
+              }}
+              onOpenQuickNote={openQuickNoteDrawer}
+              renderPriorityBadge={(tag) => <PriorityTagBadge tag={tag} />}
+              renderTagChip={(tag) => <LeadTagChip tag={tag} />}
+            />
           ) : (
-            <div className="divide-y divide-border/60">
-              {filteredLeads.map((lead) => {
+            <div
+              key={`${ratingFilter}|${priorityFilter}|${selectedTagFilters.join(',')}|${tagMatchMode}|${sourceFilter}|${followUpFilter}|${sortBy}`}
+              className="divide-y divide-border/60"
+            >
+              {filteredLeads.map((lead, index) => {
                 const active = selectedLead?.id === lead.id;
                 const overdue = !!lead.followUpDate && lead.followUpDate < today;
+                const dueToday = !!lead.followUpDate && lead.followUpDate === today;
+                const isVip = normalizeLeadPriorityTag(lead.priorityTag) === 'VIP';
+                const rowBusy = triagingLeadId === lead.id;
                 const leadTags = lead.tags ?? [];
                 const visibleTags = leadTags.slice(0, 3);
                 const extraTags = leadTags.length - visibleTags.length;
                 return (
-                  <MovingRow as="UiButton" key={lead.id}>
-                    <UiButton variant="plain" size="custom"
-                      type="button"
-                      aria-pressed={active}
-                      disabled={updatingDetail}
-                      onClick={() => setSelectedLeadId(lead.id)}
-                      className={`w-full py-4 px-4 -mx-4 rounded-xl border text-left flex items-center justify-between gap-4 cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  <MovingRow as="div" key={lead.id} staggerDelay={Math.min(index, 8) * 0.035}>
+                    <div
+                      role="group"
+                      aria-label={`Lead ${lead.fullName}`}
+                      className={`py-4 px-4 -mx-4 rounded-xl border transition-colors duration-150 space-y-2 ${
                         active ? 'bg-secondary border-border' : 'border-transparent hover:bg-secondary/60'
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-foreground truncate">
-                            {lead.fullName}
-                          </span>
-                          <SemanticStatus
-                            tone={
-                              lead.rating === 'Hot'
-                                ? 'danger'
-                                : lead.rating === 'Warm'
-                                ? 'warning'
-                                : 'neutral'
-                            }
-                            label={lead.rating}
-                          />
-                          <PriorityTagBadge tag={lead.priorityTag} />
-                        </div>
-                        <div className="text-sm text-muted-foreground truncate mt-1">
-                          {lead.company}
-                          {lead.jobTitle ? ` · ${lead.jobTitle}` : ''} · {lead.source}
-                        </div>
-                        {visibleTags.length > 0 && (
-                          <div className="flex flex-wrap items-center gap-2 mt-2">
-                            {visibleTags.map((tag) => (
-                              <LeadTagChip key={tag.label} tag={tag} />
-                            ))}
-                            {extraTags > 0 && (
-                              <span className="text-xs font-medium text-subtle">
-                                +{extraTags} more
+                      <div className="flex items-start gap-2">
+                        <input
+                          type="checkbox"
+                          checked={selectedLeadIds.includes(lead.id)}
+                          onChange={() => toggleBulkLeadSelection(lead.id)}
+                          aria-label={`Select ${lead.fullName} for bulk actions`}
+                          className="mt-1 h-4 w-4 shrink-0 rounded border-border accent-foreground cursor-pointer"
+                        />
+                        <button
+                          type="button"
+                          aria-pressed={active}
+                          disabled={updatingDetail}
+                          onClick={() => requestSelectLead(lead.id)}
+                          className="w-full min-w-0 text-left flex items-center justify-between gap-4 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-semibold text-foreground truncate">
+                                {lead.fullName}
                               </span>
+                              <span key={lead.rating} className="kapt-badge-in inline-flex">
+                                <SemanticStatus
+                                  tone={
+                                    lead.rating === 'Hot'
+                                      ? 'danger'
+                                      : lead.rating === 'Warm'
+                                      ? 'warning'
+                                      : 'neutral'
+                                  }
+                                  label={lead.rating}
+                                />
+                              </span>
+                              <PriorityTagBadge tag={lead.priorityTag} />
+                            </div>
+                            <div className="text-sm text-muted-foreground truncate mt-1">
+                              {lead.company}
+                              {lead.jobTitle ? ` · ${lead.jobTitle}` : ''} · {lead.source}
+                            </div>
+                            {visibleTags.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-2 mt-2">
+                                {visibleTags.map((tag) => (
+                                  <LeadTagChip key={`${tag.label}:${tag.color}`} tag={tag} />
+                                ))}
+                                {extraTags > 0 && (
+                                  <span key={extraTags} className="kapt-badge-in text-xs font-medium text-subtle">
+                                    +{extraTags} more
+                                  </span>
+                                )}
+                              </div>
                             )}
                           </div>
-                        )}
+
+                        <div className="text-right shrink-0">
+                          <div className="font-mono text-sm font-semibold text-foreground tabular-nums">
+                            {formatMoney(lead.estimatedValue || 0)}
+                          </div>
+                          <div
+                            className={`text-sm tabular-nums ${
+                              overdue ? 'text-danger font-medium' : 'text-subtle'
+                            }`}
+                          >
+                            {lead.followUpDate
+                              ? `${overdue ? 'Overdue ·' : dueToday ? 'Due today ·' : 'Follow up'} ${formatDate(lead.followUpDate)}`
+                              : `Captured ${formatDate(lead.captureDay)}`}
+                          </div>
+                        </div>
+                      </button>
                       </div>
 
-                      <div className="text-right shrink-0">
-                        <div className="font-mono text-sm font-semibold text-foreground tabular-nums">
-                          {formatMoney(lead.estimatedValue || 0)}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/50">
+                        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Quick triage for ${lead.fullName}`}>
+                          {(['Hot', 'Warm', 'Cold'] as LeadRating[]).map((ratingOption) => (
+                            <Button
+                              key={ratingOption}
+                              type="button"
+                              size="sm"
+                              variant={lead.rating === ratingOption ? 'primary' : 'ghost'}
+                              aria-pressed={lead.rating === ratingOption}
+                              disabled={rowBusy || updatingDetail}
+                              onClick={() => {
+                                if (lead.rating === ratingOption) return;
+                                void handleQuickTriage(lead, { rating: ratingOption }, `Marked ${ratingOption}`);
+                              }}
+                            >
+                              {ratingOption}
+                            </Button>
+                          ))}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={isVip ? 'primary' : 'ghost'}
+                            aria-pressed={isVip}
+                            disabled={rowBusy || updatingDetail}
+                            onClick={() => {
+                              const nextPriority: LeadPriorityTag = isVip ? 'None' : 'VIP';
+                              void handleQuickTriage(
+                                lead,
+                                { priorityTag: nextPriority },
+                                isVip ? 'VIP tag removed' : 'Flagged as VIP'
+                              );
+                            }}
+                          >
+                            <Crown className="w-3.5 h-3.5" aria-hidden="true" />
+                            VIP
+                          </Button>
                         </div>
-                        <div
-                          className={`text-sm tabular-nums ${
-                            overdue ? 'text-danger font-medium' : 'text-subtle'
-                          }`}
-                        >
-                          {lead.followUpDate
-                            ? `${overdue ? 'Overdue ·' : lead.followUpDate === today ? 'Due today ·' : 'Follow up'} ${formatDate(lead.followUpDate)}`
-                            : `Captured ${formatDate(lead.captureDay)}`}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {(overdue || dueToday) && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              disabled={rowBusy || updatingDetail}
+                              onClick={() => {
+                                const nextFollowUp = offsetIsoDate(7);
+                                const logLine = `[Followed up ${formatDate(today)}]`;
+                                const mergedNotes = [lead.notes?.trim() || '', logLine].filter(Boolean).join('\n').slice(0, 600);
+                                void handleQuickTriage(
+                                  lead,
+                                  { followUpDate: nextFollowUp, notes: mergedNotes },
+                                  'Follow-up logged (+7d)'
+                                );
+                              }}
+                            >
+                              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                              Log follow-up
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            disabled={rowBusy || updatingDetail}
+                            onClick={() => openQuickNoteDrawer(lead)}
+                          >
+                            <StickyNote className="w-3.5 h-3.5" aria-hidden="true" />
+                            Quick note
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            disabled={updatingDetail}
+                            onClick={() => requestSelectLead(lead.id)}
+                          >
+                            {active ? 'Viewing' : 'Details'}
+                          </Button>
                         </div>
                       </div>
-                    </UiButton>
+                    </div>
                   </MovingRow>
                 );
               })}
@@ -1407,18 +3184,41 @@ export function ExhibitorLeadsPanel({
           )}
         </SurfaceCard>
 
-        {filteredLeads.length > 0 && <SurfaceCard className="lg:col-span-5 space-y-4">
+        {filteredLeads.length > 0 && (pipelineView === 'list' || selectedLead) && (
+          <SurfaceCard className={pipelineView === 'kanban' ? "lg:col-span-12 space-y-4" : "lg:col-span-5 lg:sticky lg:top-6 lg:self-start space-y-4"}>
           {!selectedLead || !showLeadDetails ? (
             <EmptyState
               icon={<ShieldCheck className="w-6 h-6" aria-hidden="true" />}
               title="Select a lead"
-              description="Choose a lead from the list to review contact details, consent, and next follow-up."
+              description="Choose a lead from the list to inspect contact details, run qualification updates, and schedule follow-ups side by side."
+              action={
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {(() => {
+                    const nextDue = filteredLeads.find((l) => l.followUpDate && l.followUpDate <= today);
+                    if (nextDue) {
+                      return (
+                        <Button type="button" variant="primary" size="sm" onClick={() => setSelectedLeadId(nextDue.id)}>
+                          <CalendarClock className="w-3.5 h-3.5" aria-hidden="true" />
+                          Review next due follow-up
+                        </Button>
+                      );
+                    }
+                    return (
+                      <Button type="button" variant="primary" size="sm" onClick={() => setSelectedLeadId(filteredLeads[0].id)}>
+                        Inspect first lead
+                      </Button>
+                    );
+                  })()}
+                </div>
+              }
             />
           ) : (
             <form id="lead-details" data-reveal="" tabIndex={-1} onSubmit={handleUpdateDetail} className="space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Lead details</div>
+                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Lead details{selectedIndex >= 0 ? ` · ${selectedIndex + 1} of ${filteredLeads.length}` : ''}
+                  </div>
                   <h3 className="mt-1 font-display text-xl font-semibold text-foreground break-words">
                     {selectedLead.fullName}
                   </h3>
@@ -1428,34 +3228,134 @@ export function ExhibitorLeadsPanel({
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
-                  <PriorityTagBadge tag={editPriorityTag} />
-                  <SemanticStatus
-                    tone={selectedLead.rating === 'Hot' ? 'danger' : selectedLead.rating === 'Warm' ? 'warning' : 'neutral'}
-                    label={selectedLead.rating}
-                  />
-                  <SemanticStatus
-                    tone={selectedLead.consentGranted ? 'success' : 'warning'}
-                    label={selectedLead.consentGranted ? 'Consent recorded' : 'Consent pending'}
-                  />
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedLeadId(null)}>
+                  {filteredLeads.length > 1 && (
+                    <div className="flex items-center gap-2" role="group" aria-label="Navigate leads">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        aria-label="Previous lead"
+                        onClick={() => stepSelectedLead(-1)}
+                      >
+                        <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        aria-label="Next lead"
+                        onClick={() => stepSelectedLead(1)}
+                      >
+                        <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  )}
+                  <Button type="button" variant="ghost" size="sm" onClick={() => requestSelectLead(null)}>
                     Close
                   </Button>
                 </div>
               </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <PriorityTagBadge tag={editPriorityTag} />
+                <SemanticStatus
+                  tone={editRating === 'Hot' ? 'danger' : editRating === 'Warm' ? 'warning' : 'neutral'}
+                  label={editRating}
+                />
+                <SemanticStatus
+                  tone={selectedLead.consentGranted ? 'success' : 'warning'}
+                  label={selectedLead.consentGranted ? 'Consent recorded' : 'Consent pending'}
+                />
+                {isDetailDirty && (
+                  <SemanticStatus tone="warning" label="Unsaved edits" />
+                )}
+              </div>
+
+              {(pendingLeadSwitchId !== null || confirmDiscardDirty) && (
+                <div
+                  role="alert"
+                  className="flex flex-col gap-2 rounded-xl border border-warning bg-warning-soft p-4 text-sm"
+                >
+                  <span className="font-medium text-foreground">
+                    {pendingLeadSwitchId !== null
+                      ? 'Discard unsaved qualification edits and switch lead?'
+                      : 'Discard all unsaved qualification changes for this lead?'}
+                  </span>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setPendingLeadSwitchId(null);
+                        setConfirmDiscardDirty(false);
+                      }}
+                    >
+                      Keep editing
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="danger"
+                      onClick={() => {
+                        const target = pendingLeadSwitchId;
+                        resetDetailFormToLead(selectedLead);
+                        if (target === '__CLOSE__') {
+                          setSelectedLeadId(null);
+                        } else if (target) {
+                          setSelectedLeadId(target);
+                        }
+                      }}
+                    >
+                      Discard changes
+                    </Button>
+                  </div>
+                </div>
+              )}
 
               <div className="space-y-2">
                 <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Contact
                 </div>
                 <div className="p-4 kapt-panel space-y-2 text-sm">
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-muted-foreground">Email</span>
-                    <span className="font-mono text-foreground truncate">{selectedLead.email}</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground shrink-0">Email</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-mono text-foreground truncate">{selectedLead.email}</span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Copy email for ${selectedLead.fullName}`}
+                        onClick={() => void handleCopyContact('email', selectedLead.email)}
+                      >
+                        {copiedContactField === 'email' ? (
+                          <Check className="w-3.5 h-3.5 text-success" aria-hidden="true" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                      </Button>
+                    </div>
                   </div>
                   {selectedLead.phone && (
-                    <div className="flex items-center justify-between gap-4">
-                      <span className="text-muted-foreground">Phone</span>
-                      <span className="font-mono text-foreground">{selectedLead.phone}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-muted-foreground shrink-0">Phone</span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono text-foreground">{selectedLead.phone}</span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Copy phone for ${selectedLead.fullName}`}
+                          onClick={() => void handleCopyContact('phone', selectedLead.phone ?? '')}
+                        >
+                          {copiedContactField === 'phone' ? (
+                            <Check className="w-3.5 h-3.5 text-success" aria-hidden="true" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                          )}
+                        </Button>
+                      </div>
                     </div>
                   )}
                   <div className="flex items-center justify-between gap-4">
@@ -1620,55 +3520,57 @@ export function ExhibitorLeadsPanel({
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <Button type="submit" variant="primary" size="sm" loading={updatingDetail} disabled={!isDetailDirty || updatingDetail} className="flex-1">
-                  <Save className="w-3.5 h-3.5" />
-                  {updatingDetail ? 'Saving qualification...' : 'Save qualification'}
-                </Button>
-                {isDetailDirty && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="submit" variant="primary" size="sm" loading={updatingDetail} disabled={!isDetailDirty || updatingDetail} className="flex-1">
+                    <Save className="w-3.5 h-3.5" />
+                    {updatingDetail ? 'Saving qualification...' : 'Save qualification'}
+                  </Button>
+                  {isDetailDirty && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={updatingDetail}
+                      onClick={() => {
+                        setConfirmDiscardDirty(true);
+                        setPendingLeadSwitchId(null);
+                        setConfirmDeleteLeadId(null);
+                      }}
+                    >
+                      Discard
+                    </Button>
+                  )}
                   <Button
                     type="button"
-                    variant="secondary"
+                    variant="ghost"
                     size="sm"
-                    disabled={updatingDetail}
+                    disabled={updatingDetail || Boolean(deletingLeadId)}
+                    aria-label={`Delete lead ${selectedLead.fullName}`}
                     onClick={() => {
-                      setEditRating(selectedLead.rating);
-                      setEditPriorityTag(normalizeLeadPriorityTag(selectedLead.priorityTag));
-                      setEditTags(normalizeLeadTags(selectedLead.tags));
-                      setEditCategory(selectedLead.interestCategory ?? '');
-                      setEditValue(String(selectedLead.estimatedValue ?? 0));
-                      setEditAssignee(selectedLead.assignedTo ?? '');
-                      setEditFollowUp(selectedLead.followUpDate ?? '');
-                      setEditNotes(selectedLead.notes ?? '');
+                      setConfirmDiscardDirty(false);
+                      setPendingLeadSwitchId(null);
+                      setConfirmDeleteLeadId(
+                        confirmDeleteLeadId === selectedLead.id ? null : selectedLead.id
+                      );
                     }}
                   >
-                    Discard
+                    <Trash2 className="w-3.5 h-3.5 text-danger" aria-hidden="true" />
+                    Delete
                   </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={updatingDetail || Boolean(deletingLeadId)}
-                  aria-label={`Delete lead ${selectedLead.fullName}`}
-                  onClick={() =>
-                    setConfirmDeleteLeadId(
-                      confirmDeleteLeadId === selectedLead.id ? null : selectedLead.id
-                    )
-                  }
-                >
-                  <Trash2 className="w-3.5 h-3.5 text-danger" aria-hidden="true" />
-                  Delete
-                </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Changes automatically record an audit log entry and send platform notifications for priority, rating, and follow-up updates.
+                </p>
               </div>
 
               {confirmDeleteLeadId === selectedLead.id && (
                 <div
                   role="alert"
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-danger/30 bg-danger-soft p-3"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-danger/30 bg-danger-soft p-4"
                 >
                   <span className="text-sm font-medium text-danger">
-                    Remove {selectedLead.fullName} from your stand pipeline? This cannot be undone.
+                    Remove {selectedLead.fullName} from your stand pipeline? This logs an audit entry and cannot be undone.
                   </span>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <Button
@@ -1694,8 +3596,269 @@ export function ExhibitorLeadsPanel({
               )}
             </form>
           )}
-        </SurfaceCard>}
+        </SurfaceCard>)}
       </div>
+
+      <Sheet
+        open={Boolean(quickNoteLead)}
+        onOpenChange={(open) => {
+          if (!open) requestCloseQuickNoteDrawer();
+        }}
+      >
+        <SheetContent
+          side="right"
+          className="w-full sm:max-w-md overflow-y-auto flex flex-col gap-4"
+        >
+          {quickNoteLead && (
+            <>
+              <SheetHeader className="border-b border-border/60 pb-4">
+                <div className="flex flex-wrap items-center gap-2 pr-8">
+                  <SheetTitle>{quickNoteLead.fullName}</SheetTitle>
+                  <SemanticStatus
+                    tone={
+                      quickNoteLead.rating === 'Hot'
+                        ? 'danger'
+                        : quickNoteLead.rating === 'Warm'
+                        ? 'warning'
+                        : 'neutral'
+                    }
+                    label={quickNoteLead.rating}
+                  />
+                  <PriorityTagBadge tag={quickNoteLead.priorityTag} />
+                </div>
+                <SheetDescription>
+                  {quickNoteLead.company}
+                  {quickNoteLead.jobTitle ? ` · ${quickNoteLead.jobTitle}` : ''} · Log takeaways and set a follow-up reminder.
+                </SheetDescription>
+              </SheetHeader>
+
+              <div className="flex-1 px-4 space-y-4">
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Quick takeaways
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {QUICK_TAKEAWAY_PRESETS.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        disabled={quickNoteBusy}
+                        onClick={() => handleAppendTakeawayPreset(preset)}
+                        className="kapt-chip-transition inline-flex items-center gap-2 px-2 py-1 rounded-md border border-border bg-card text-xs font-medium text-foreground hover:bg-secondary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <Plus className="w-3 h-3 text-muted-foreground" aria-hidden="true" />
+                        <span>{preset}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Conversation notes
+                    </span>
+                    <SegmentedTabs
+                      value={quickNoteMode}
+                      onChange={(next) => {
+                        setQuickNoteMode(next as 'append' | 'replace');
+                        setConfirmDiscardQuickNote(false);
+                      }}
+                      options={[
+                        { value: 'append', label: 'Add takeaway' },
+                        { value: 'replace', label: 'Edit all' },
+                      ]}
+                    />
+                  </div>
+
+                  {quickNoteMode === 'append' ? (
+                    <div className="space-y-2">
+                      <FormField
+                        label="New visitor takeaway"
+                        hint={`${quickNoteCombinedPreview.length} / 600 total characters (date-stamped automatically)`}
+                      >
+                        <Textarea
+                          id="quick-note-takeaway"
+                          rows={4}
+                          maxLength={580}
+                          disabled={quickNoteBusy}
+                          value={quickNoteDraft}
+                          onChange={(e) => {
+                            setQuickNoteDraft(e.target.value);
+                            setConfirmDiscardQuickNote(false);
+                          }}
+                          placeholder="e.g. Wants Q2 pilot quote for 300 units, confirm lead time..."
+                          className="min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
+                        />
+                      </FormField>
+                      {quickNoteExisting && (
+                        <div className="rounded-xl border border-border bg-secondary/50 p-4 space-y-2">
+                          <div className="text-xs font-medium text-muted-foreground">
+                            Existing notes
+                          </div>
+                          <p className="text-xs text-foreground whitespace-pre-wrap [overflow-wrap:anywhere]">
+                            {quickNoteExisting}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <FormField
+                      label="Full conversation notes"
+                      hint={`${quickNoteFullDraft.length} / 600 characters`}
+                    >
+                      <Textarea
+                        id="quick-note-full"
+                        rows={6}
+                        maxLength={600}
+                        disabled={quickNoteBusy}
+                        value={quickNoteFullDraft}
+                        onChange={(e) => {
+                          setQuickNoteFullDraft(e.target.value);
+                          setConfirmDiscardQuickNote(false);
+                        }}
+                        placeholder="Edit full notes..."
+                        className="min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
+                      />
+                    </FormField>
+                  )}
+                </div>
+
+                <div className="space-y-2 pt-2 border-t border-border/60">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Follow-up reminder
+                    </span>
+                    {quickNoteFollowUp && (
+                      <span
+                        className={`text-xs font-medium tabular-nums ${
+                          quickNoteFollowUp < today
+                            ? 'text-danger'
+                            : quickNoteFollowUp === today
+                            ? 'text-warning'
+                            : 'text-muted-foreground'
+                        }`}
+                      >
+                        {quickNoteFollowUp < today
+                          ? 'Overdue'
+                          : quickNoteFollowUp === today
+                          ? 'Due today'
+                          : `Scheduled ${formatDate(quickNoteFollowUp)}`}
+                      </span>
+                    )}
+                  </div>
+                  <Input
+                    id="quick-note-follow-up"
+                    type="date"
+                    aria-label="Follow-up reminder date"
+                    disabled={quickNoteBusy}
+                    value={quickNoteFollowUp}
+                    onChange={(e) => {
+                      setQuickNoteFollowUp(e.target.value);
+                      setConfirmDiscardQuickNote(false);
+                    }}
+                    className="w-full min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm"
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    {[
+                      { label: 'Today', value: offsetIsoDate(0) },
+                      { label: 'Tomorrow', value: offsetIsoDate(1) },
+                      { label: '+3 days', value: offsetIsoDate(3) },
+                      { label: 'Next week', value: offsetIsoDate(7) },
+                    ].map((preset) => (
+                      <Button
+                        key={preset.label}
+                        type="button"
+                        size="sm"
+                        variant={quickNoteFollowUp === preset.value ? 'primary' : 'secondary'}
+                        disabled={quickNoteBusy}
+                        onClick={() => {
+                          setQuickNoteFollowUp(preset.value);
+                          setConfirmDiscardQuickNote(false);
+                        }}
+                      >
+                        {preset.label}
+                      </Button>
+                    ))}
+                    {quickNoteFollowUp && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={quickNoteBusy}
+                        onClick={() => {
+                          setQuickNoteFollowUp('');
+                          setConfirmDiscardQuickNote(false);
+                        }}
+                      >
+                        Clear
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {confirmDiscardQuickNote && (
+                  <div
+                    role="alert"
+                    className="kapt-badge-in rounded-xl border border-warning bg-warning-soft p-4 space-y-2"
+                  >
+                    <p className="text-sm font-medium text-foreground">
+                      Discard your unsaved note and reminder changes?
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setConfirmDiscardQuickNote(false)}
+                      >
+                        Keep editing
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="danger"
+                        onClick={() => {
+                          setQuickNoteLeadId(null);
+                          setQuickNoteDraft('');
+                          setConfirmDiscardQuickNote(false);
+                        }}
+                      >
+                        Discard changes
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <SheetFooter className="border-t border-border/60">
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={quickNoteBusy}
+                    onClick={requestCloseQuickNoteDrawer}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    loading={quickNoteBusy}
+                    disabled={quickNoteBusy || !isQuickNoteDirty}
+                    onClick={() => void handleSaveQuickNote()}
+                  >
+                    <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                    {quickNoteBusy ? 'Saving...' : 'Save note & reminder'}
+                  </Button>
+                </div>
+              </SheetFooter>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

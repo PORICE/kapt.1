@@ -44,6 +44,32 @@ const FX_CACHE_KEY = 'kapt_fx_rates_v1';
 const FX_CACHE_TTL_MS = 15 * 60 * 1000;
 const CURRENCY_EVENT = 'kapt:currency-change';
 const FX_EVENT = 'kapt:fx-update';
+const CONVERSION_ACTIVITY_EVENT = 'kapt:conversion-activity';
+
+export interface ConversionActivityDetail {
+  source: 'currency' | 'amount' | 'rates';
+  label?: string;
+}
+
+export function notifyCurrencyConversionUpdate(
+  detail: ConversionActivityDetail = { source: 'amount' }
+): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent<ConversionActivityDetail>(CONVERSION_ACTIVITY_EVENT, { detail }));
+  }
+}
+
+export function subscribeCurrencyConversionActivity(
+  listener: (detail: ConversionActivityDetail) => void
+): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const handler = (event: Event) => {
+    const detail = (event as CustomEvent<ConversionActivityDetail>).detail ?? { source: 'amount' };
+    listener(detail);
+  };
+  window.addEventListener(CONVERSION_ACTIVITY_EVENT, handler);
+  return () => window.removeEventListener(CONVERSION_ACTIVITY_EVENT, handler);
+}
 
 // Fallback rates per 1 USD used only when live FX providers are unreachable.
 export const FALLBACK_USD_RATES: Record<string, number> = {
@@ -104,6 +130,7 @@ export function saveDisplayCurrency(currency: string): string {
   writeStorage(CURRENCY_PREF_KEY, valid);
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(CURRENCY_EVENT, { detail: valid }));
+    notifyCurrencyConversionUpdate({ source: 'currency', label: `Converted to ${valid}` });
   }
   return valid;
 }

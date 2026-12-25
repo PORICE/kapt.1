@@ -3,13 +3,27 @@ import { CountUp } from '@/components/motion/CountUp';
 import { Button, CardHeader, EmptyState, SegmentedTabs, SemanticStatus, SurfaceCard } from '@/design-system/components/Primitives';
 import { formatDateRange, formatMoney, formatNumber, formatPlural } from '@/utils/format';
 import { getErrorMessage } from '@/utils/errors';
-import { AlertTriangle, ArrowUpRight, CheckCircle2, Hammer, Package, ShoppingBag, Truck } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, BellRing, CheckCircle2, Clock, Hammer, History, Package, RefreshCw, ShoppingBag, Truck } from 'lucide-react';
 import type { RentalOrder } from '@/firebase/phase3Service';
 import type { ExhibitorWorkspace } from '@/firebase/kaptService';
 
 type QuoteLike = { id: string; partnerName: string; status: string; totalAmount?: number; submittedAt?: unknown };
 type ProjectLike = { id: string; partnerName: string; stage: string; agreedAmount?: number; expectedCompletion?: string };
 type BriefLike = { id: string; status: string };
+export type OrderAuditEntry = { action: string; target: string; actor: string; at: number };
+
+function toMillis(value: unknown): number {
+  if (!value) return 0;
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  if (typeof value === 'object' && 'toMillis' in value && typeof (value as { toMillis?: unknown }).toMillis === 'function') {
+    return (value as { toMillis: () => number }).toMillis();
+  }
+  return 0;
+}
 
 function toneFor(value: string): 'success' | 'warning' | 'danger' | 'neutral' | 'info' {
   const v = value.toLowerCase();
@@ -28,6 +42,11 @@ export function ExhibitorOrdersPanel({
   onOpenExclusives,
   onOpenBuilders,
   onConfirmReceipt,
+  onEscalateOrder,
+  onRefresh,
+  lastSyncedAt,
+  refreshing,
+  auditEntries = [],
 }: {
   workspace: ExhibitorWorkspace;
   rentals: RentalOrder[];
@@ -37,10 +56,17 @@ export function ExhibitorOrdersPanel({
   onOpenExclusives: () => void;
   onOpenBuilders: () => void;
   onConfirmReceipt?: (order: RentalOrder) => Promise<void>;
+  onEscalateOrder?: (order: RentalOrder) => Promise<void>;
+  onRefresh?: () => Promise<void> | void;
+  lastSyncedAt?: number;
+  refreshing?: boolean;
+  auditEntries?: OrderAuditEntry[];
 }) {
   const [orderFilter, setOrderFilter] = useState<'all' | 'needs_action' | 'active' | 'completed'>('all');
   const [confirmReceiptId, setConfirmReceiptId] = useState<string | null>(null);
+  const [confirmEscalateId, setConfirmEscalateId] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [escalatingId, setEscalatingId] = useState<string | null>(null);
   const [receiptError, setReceiptError] = useState<string | null>(null);
 
   const activeRentals = useMemo(() => rentals.filter((r) => r.status !== 'Cancelled'), [rentals]);
@@ -50,6 +76,7 @@ export function ExhibitorOrdersPanel({
 
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const soonIso = useMemo(() => new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10), []);
+  const nowMs = Date.now();
 
   const getOrderSla = (ord: RentalOrder): { label: string; tone: 'danger' | 'warning' } | null => {
     if (ord.status === 'Delivered') {
@@ -66,6 +93,30 @@ export function ExhibitorOrdersPanel({
     return null;
   };
 
+  const getQuoteSla = (q: QuoteLike): { label: string; tone: 'danger' | 'warning' } | null => {
+    const s = q.status.toLowerCase();
+    if (!['submitted', 'quoted', 'pending'].some((k) => s.includes(k))) return null;
+    const submittedMs = toMillis(q.submittedAt);
+    if (!submittedMs) return null;
+    const ageDays = (nowMs - submittedMs) / 86400000;
+    if (ageDays >= 3) return { label: `Review overdue · ${Math.floor(ageDays)}d`, tone: 'danger' };
+    if (ageDays >= 1) return { label: 'Decision due soon', tone: 'warning' };
+    return null;
+  };
+
+  const projectSla = useMemo((): { label: string; tone: 'danger' | 'warning' } | null => {
+    if (!activeProject?.expectedCompletion) return null;
+    const stageLower = activeProject.stage.toLowerCase();
+    if (['complete', 'closed', 'handed over'].some((k) => stageLower.includes(k))) return null;
+    if (activeProject.expectedCompletion < todayIso) {
+      return { label: 'Completion overdue', tone: 'danger' };
+    }
+    if (activeProject.expectedCompletion <= soonIso) {
+      return { label: 'Completion due soon', tone: 'warning' };
+    }
+    return null;
+  }, [activeProject, todayIso, soonIso]);
+
   const overdueDispatchCount = useMemo(
     () =>
       activeRentals.filter(
@@ -74,6 +125,11 @@ export function ExhibitorOrdersPanel({
           Boolean(ord.startDate && ord.startDate <= soonIso)
       ).length,
     [activeRentals, soonIso]
+  );
+
+  const quoteSlaCount = useMemo(
+    () => quotes.filter((q) => Boolean(getQuoteSla(q))).length,
+    [quotes, nowMs]
   );
 
   const filteredRentals = useMemo(() => {
@@ -105,27 +161,65 @@ export function ExhibitorOrdersPanel({
     }
   };
 
+  const handleEscalate = async (order: RentalOrder) => {
+    if (!onEscalateOrder || escalatingId) return;
+    setEscalatingId(order.id);
+    setReceiptError(null);
+    try {
+      await onEscalateOrder(order);
+      setConfirmEscalateId(null);
+    } catch (error) {
+      setReceiptError(getErrorMessage(error));
+    } finally {
+      setEscalatingId(null);
+    }
+  };
+
+  const syncedTimeLabel = lastSyncedAt
+    ? new Date(lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    : '';
+
   return (
     <div className="space-y-4">
-      {(pendingActions > 0 || overdueDispatchCount > 0) && (
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2">
+          <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="font-medium text-foreground">Live orders queue</span>
+          {syncedTimeLabel && <span>· Updated {syncedTimeLabel}</span>}
+        </div>
+        {onRefresh && (
+          <Button type="button" size="sm" variant="ghost" loading={refreshing} onClick={() => void onRefresh()}>
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            Refresh
+          </Button>
+        )}
+      </div>
+
+      {(pendingActions > 0 || overdueDispatchCount > 0 || quoteSlaCount > 0 || projectSla) && (
         <SurfaceCard padding="p-4" className="border-warning/40 bg-warning/5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-2 text-sm">
-              <AlertTriangle className="h-4 w-4 text-warning mt-1 shrink-0" aria-hidden="true" />
+              <AlertTriangle className={`h-4 w-4 mt-1 shrink-0 ${projectSla?.tone === 'danger' ? 'text-danger' : 'text-warning'}`} aria-hidden="true" />
               <div className="space-y-2">
                 <div className="font-semibold text-foreground">
                   {pendingActions > 0
                     ? `${formatPlural(pendingActions, 'delivered rental')} awaiting receipt confirmation`
-                    : `${formatPlural(overdueDispatchCount, 'rental order')} approaching or past show start`}
+                    : overdueDispatchCount > 0
+                    ? `${formatPlural(overdueDispatchCount, 'rental order')} approaching or past show start`
+                    : projectSla
+                    ? `Stand project · ${projectSla.label}`
+                    : `${formatPlural(quoteSlaCount, 'builder quote')} awaiting review`}
                 </div>
                 <p className="text-muted-foreground">
                   {pendingActions > 0
                     ? 'Confirm stand delivery so items transition to In use and log receipt on your workspace.'
-                    : 'Review upcoming dispatch dates ahead of stand build-up.'}
+                    : overdueDispatchCount > 0
+                    ? 'Review upcoming dispatch dates or send an escalation alert ahead of stand build-up.'
+                    : 'Review pending stand builder decisions to keep installation on schedule.'}
                 </p>
               </div>
             </div>
-            {orderFilter !== 'needs_action' && (
+            {(pendingActions > 0 || overdueDispatchCount > 0) && orderFilter !== 'needs_action' && (
               <Button type="button" size="sm" variant="secondary" onClick={() => setOrderFilter('needs_action')}>
                 Show action items
               </Button>
@@ -231,7 +325,12 @@ export function ExhibitorOrdersPanel({
               {filteredRentals.map((ord) => {
                 const sla = getOrderSla(ord);
                 const isConfirming = confirmReceiptId === ord.id;
+                const isEscalating = confirmEscalateId === ord.id;
                 const canConfirm = ord.status === 'Delivered' && Boolean(onConfirmReceipt);
+                const canEscalate =
+                  Boolean(onEscalateOrder) &&
+                  (ord.status === 'Confirmed' || ord.status === 'In transit') &&
+                  Boolean(sla);
                 return (
                 <div key={ord.id} className="py-4 space-y-4">
                   <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
@@ -253,22 +352,65 @@ export function ExhibitorOrdersPanel({
                         </div>
                         <SemanticStatus tone={toneFor(ord.status)} label={ord.status} />
                       </div>
-                      {canConfirm && !isConfirming && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {canEscalate && !isEscalating && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setReceiptError(null);
+                              setConfirmEscalateId(ord.id);
+                            }}
+                          >
+                            <BellRing className="h-4 w-4" aria-hidden="true" />
+                            Send SLA alert
+                          </Button>
+                        )}
+                        {canConfirm && !isConfirming && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="primary"
+                            onClick={() => {
+                              setReceiptError(null);
+                              setConfirmReceiptId(ord.id);
+                            }}
+                          >
+                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                            Confirm receipt
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  {isEscalating && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background p-4 text-sm">
+                      <span className="text-foreground">
+                        Log an SLA escalation alert for <span className="font-mono font-medium">{ord.orderNumber}</span> ({sla?.label})?
+                      </span>
+                      <div className="flex items-center gap-2">
                         <Button
                           type="button"
                           size="sm"
-                          variant="primary"
-                          onClick={() => {
-                            setReceiptError(null);
-                            setConfirmReceiptId(ord.id);
-                          }}
+                          variant="secondary"
+                          disabled={escalatingId === ord.id}
+                          onClick={() => setConfirmEscalateId(null)}
                         >
-                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                          Confirm receipt
+                          Cancel
                         </Button>
-                      )}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="danger"
+                          loading={escalatingId === ord.id}
+                          onClick={() => { void handleEscalate(ord); }}
+                        >
+                          Send alert
+                        </Button>
+                      </div>
                     </div>
-                  </div>
+                  )}
                   {isConfirming && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background p-4 text-sm">
                       <span className="text-foreground">
@@ -325,32 +467,72 @@ export function ExhibitorOrdersPanel({
             <div className="space-y-4">
               {activeProject && (
                 <div className="rounded-xl border border-border bg-background p-4 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="text-sm font-semibold text-foreground">Active project</div>
-                    <SemanticStatus tone={toneFor(activeProject.stage)} label={activeProject.stage} />
+                    <div className="flex items-center gap-2">
+                      {projectSla && <SemanticStatus tone={projectSla.tone} label={projectSla.label} />}
+                      <SemanticStatus tone={toneFor(activeProject.stage)} label={activeProject.stage} />
+                    </div>
                   </div>
                   <div className="text-sm text-muted-foreground">{activeProject.partnerName}</div>
+                  {activeProject.expectedCompletion && (
+                    <div className="text-sm text-subtle tabular-nums">Target completion: {activeProject.expectedCompletion}</div>
+                  )}
                   {typeof activeProject.agreedAmount === 'number' && <div className="font-mono text-sm tabular-nums text-foreground">{formatMoney(activeProject.agreedAmount)}</div>}
                 </div>
               )}
               <div className="divide-y divide-secondary text-sm">
-                {quotes.slice(0, 8).map((q) => (
-                  <div key={q.id} className="py-3 flex items-center justify-between gap-4">
-                    <div className="min-w-0">
-                      <div className="font-medium text-foreground truncate">{q.partnerName}</div>
-                      <div className="text-sm text-muted-foreground">Stand build quote</div>
+                {quotes.slice(0, 8).map((q) => {
+                  const qSla = getQuoteSla(q);
+                  return (
+                    <div key={q.id} className="py-3 flex items-center justify-between gap-4">
+                      <div className="min-w-0 space-y-2">
+                        <div className="font-medium text-foreground truncate">{q.partnerName}</div>
+                        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                          <span>Stand build quote</span>
+                          {qSla && <SemanticStatus tone={qSla.tone} label={qSla.label} />}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-4 shrink-0">
+                        {typeof q.totalAmount === 'number' && <span className="font-mono text-sm tabular-nums text-foreground">{formatMoney(q.totalAmount)}</span>}
+                        <SemanticStatus tone={toneFor(q.status)} label={q.status} />
+                      </div>
                     </div>
-                    <div className="flex items-center gap-4 shrink-0">
-                      {typeof q.totalAmount === 'number' && <span className="font-mono text-sm tabular-nums text-foreground">{formatMoney(q.totalAmount)}</span>}
-                      <SemanticStatus tone={toneFor(q.status)} label={q.status} />
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
         </SurfaceCard>
       </div>
+
+      <SurfaceCard className="space-y-4">
+        <CardHeader
+          title="Order & quote activity log"
+          subtitle="Recent receipt confirmations, SLA escalations, and builder updates for this workspace."
+        />
+        {auditEntries.length === 0 ? (
+          <EmptyState
+            icon={<History className="w-6 h-6" aria-hidden="true" />}
+            title="No order activity recorded yet"
+            description="Confirming deliveries or sending SLA escalation alerts automatically logs notifications and audit entries here."
+          />
+        ) : (
+          <div className="divide-y divide-secondary text-sm">
+            {auditEntries.slice(0, 10).map((entry, idx) => (
+              <div key={`${entry.at}-${idx}`} className="py-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-medium text-foreground">{entry.action}</div>
+                  <div className="text-muted-foreground [overflow-wrap:anywhere]">{entry.actor} · {entry.target}</div>
+                </div>
+                <span className="text-muted-foreground shrink-0 tabular-nums">
+                  {new Date(entry.at).toLocaleString()}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </SurfaceCard>
     </div>
   );
 }

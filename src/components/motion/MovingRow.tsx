@@ -12,12 +12,13 @@ const rows = {
 }
 
 // Render the original element directly so table, grid and focus semantics survive.
-export function MovingRow({as, children}: {as: keyof typeof rows; children: ReactElement}) {
+export function MovingRow({as, children, staggerDelay}: {as: keyof typeof rows; children: ReactElement; staggerDelay?: number}) {
   const ref = useRef<HTMLElement>(null)
   const present = useIsPresent()
   const reduced = useMotionPreference()
   const Row = rows[as]
   const flash = useRef<Animation | undefined>(undefined)
+  const hasStagger = staggerDelay !== undefined
   function highlight() {
     const node = ref.current
     if (!node || reduced) return
@@ -28,9 +29,23 @@ export function MovingRow({as, children}: {as: keyof typeof rows; children: Reac
   }
   return <Row {...(children.props as object)} ref={(node: HTMLElement | null) => { ref.current = node }}
     {...(!present ? { inert: true } : {})}
-    initial={reduced || !['TableRow','tr','div'].includes(as) ? false : {opacity:0}} animate={{opacity: 1, scaleY: 1}}
+    initial={
+      reduced
+        ? false
+        : hasStagger
+        ? { opacity: 0, y: 12, scale: 0.99 }
+        : !['TableRow','tr','div'].includes(as)
+        ? false
+        : { opacity: 0 }
+    }
+    animate={hasStagger ? { opacity: 1, y: 0, scale: 1, scaleY: 1 } : { opacity: 1, scaleY: 1 }}
     exit={{opacity: 0, scaleY: reduced ? 1 : .05}}
     layout={reduced ? false : as === 'article' ? true : 'position'}
-    transition={{ duration: reduced ? 0 : .2, layout: {duration: .24, ease: [.22,1,.36,1]} }}
+    transition={{
+      duration: reduced ? 0 : hasStagger ? 0.26 : 0.2,
+      delay: reduced || !hasStagger ? 0 : staggerDelay,
+      ease: [0.22, 1, 0.36, 1],
+      layout: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+    }}
     onLayoutAnimationStart={highlight} />
 }

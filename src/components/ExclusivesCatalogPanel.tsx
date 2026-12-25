@@ -8,7 +8,7 @@ import { ExhibitorServiceDirectory } from './ServiceMarketplacePanel';
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import { formatDateRange, formatMoney, formatNumber, formatPercent, formatPlural } from '../utils/format';
-import { useCurrencyConverter } from '../utils/currencyConverter';
+import { useCurrencyConverter, notifyCurrencyConversionUpdate } from '../utils/currencyConverter';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ShoppingBag,
@@ -150,6 +150,7 @@ export function ExclusivesCatalogPanel({
       }
       return [...prev, { product, quantity: 1 }];
     });
+    notifyCurrencyConversionUpdate({ source: 'amount', label: 'Rental cart updated' });
   };
 
   const adjustQty = (productId: string, delta: number) => {
@@ -165,6 +166,7 @@ export function ExclusivesCatalogPanel({
         })
         .filter((item) => item.quantity > 0)
     );
+    notifyCurrencyConversionUpdate({ source: 'amount', label: 'Rental quantity updated' });
   };
 
   const browseEquipment = () => { window.location.hash = 'exhibitor/exclusives/category/rentals'; };
@@ -209,6 +211,7 @@ export function ExclusivesCatalogPanel({
     setConfirmMessage(null);
     setConfirmCheckoutInline(false);
     setConfirmClearCartInline(false);
+    notifyCurrencyConversionUpdate({ source: 'amount', label: 'Reorder amounts loaded' });
     window.location.hash = 'exhibitor/exclusives/cart';
     notify.success('Equipment loaded to cart', `Copied ${formatPlural(totalAdded, 'item')} from ${order.orderNumber}`);
   };
@@ -229,6 +232,7 @@ export function ExclusivesCatalogPanel({
     setConfirmMessage(null);
     setConfirmCheckoutInline(false);
     setConfirmClearCartInline(false);
+    notifyCurrencyConversionUpdate({ source: 'amount', label: `${pkg.name} applied` });
     notify.success(`${pkg.name} loaded`, isFullBundle ? `${formatPercent(pkg.bundleDiscountPct)} bundle discount active` : 'Available items added');
   };
 
@@ -361,6 +365,7 @@ export function ExclusivesCatalogPanel({
             setConfirmMessage(null)
             setConfirmCheckoutInline(false)
             setConfirmClearCartInline(false)
+            notifyCurrencyConversionUpdate({ source: 'amount', label: `${editing.name} updated` })
             window.location.hash='exhibitor/exclusives/cart'
           }}/>
       },
