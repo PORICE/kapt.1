@@ -27,6 +27,7 @@ import {
   newAuditEntry,
 } from './kaptService';
 import { formatDate, formatMoney, formatPlural } from '../utils/format';
+import { emitPlatformEvent } from './notificationService';
 
 export type SenderIdentity =
   | 'hello@kapt.com'
@@ -380,6 +381,61 @@ export async function publishAnnouncement(params: {
       title: clamp(params.title, 120),
       body: clamp(params.body, 600),
       createdAt: serverTimestamp(),
+    });
+
+    // Deliver to the exhibition's exhibitors and verified participating partners only.
+    void (async () => {
+      const [workspacesSnap, partnersSnap] = await Promise.all([
+        getDocs(query(
+          collection(db, 'workspaces'),
+          where('exhibitionId', '==', sanitizeId(params.exhibitionId)),
+          where('organiserUid', '==', sanitizeId(params.organiserUid)),
+          limit(300)
+        )),
+        getDocs(query(collection(db, 'partners'), where('verified', '==', true), limit(100))),
+      ]);
+      const exhibitorUids = Array.from(new Set(
+        workspacesSnap.docs
+          .map((d) => (d.data() as { ownerUid?: string }).ownerUid)
+          .filter((uid): uid is string => Boolean(uid) && uid !== sanitizeId(params.organiserUid))
+      ));
+      const partnerUids = Array.from(new Set(
+        partnersSnap.docs
+          .map((d) => (d.data() as { ownerUid?: string }).ownerUid)
+          .filter((uid): uid is string => Boolean(uid))
+      ));
+
+      const audiences: { uids: string[]; role: 'exhibitor' | 'partner'; route: string }[] = [
+        { uids: exhibitorUids, role: 'exhibitor', route: 'exhibitor/announcements' },
+        { uids: partnerUids, role: 'partner', route: 'partner/announcements' },
+      ];
+      for (const audience of audiences) {
+        if (audience.uids.length === 0) continue;
+        void emitPlatformEvent({
+          eventType: 'announcement_published',
+          eventKey: `announcement:${id}:${audience.role}`,
+          category: 'announcements',
+          priority: 'informational',
+          title: params.title,
+          description: params.body,
+          actorUid: params.organiserUid,
+          actorName: 'Exhibition organiser',
+          recipientUids: audience.uids,
+          role: audience.role,
+          exhibitionId: sanitizeId(params.exhibitionId),
+          entityType: 'announcement',
+          entityId: id,
+          destination: {
+            role: audience.role,
+            route: audience.route,
+            tab: 'announcements',
+            entityId: id,
+            exhibitionId: sanitizeId(params.exhibitionId),
+          },
+        });
+      }
+    })().catch(() => {
+      // Announcement delivery must not fail the publish action.
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `announcements/${id}`);

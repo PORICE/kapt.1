@@ -18,6 +18,10 @@ import { GlassRail } from './design-system/GlassRail'
 import { MotionProvider } from './components/motion/MotionProvider'
 import { Button as UiButton } from '@/components/ui/button'
 import { BellBadge, type BellNotification } from '@/components/ui/bell-badge'
+import { NotificationCenter, NotificationHistoryList, legacyToCenterItem, platformToCenterItem, type CenterItem } from './components/NotificationCenter'
+import { NotificationPreferencesPanel } from './components/NotificationPreferencesPanel'
+import { SidebarBadge } from './components/ui/SidebarBadge'
+import { buildLegacySidebarCounts, usePlatformNotifications } from './hooks/usePlatformNotifications'
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ChromeGlass } from './design-system/Glass'
@@ -293,7 +297,107 @@ function KaptAppShell() {
     isAdmin: isSuperAdmin,
     refreshNonce,
   });
+  const platformNotifications = usePlatformNotifications({
+    uid: user?.uid,
+    role: effectiveRole,
+    authReady,
+  });
+  const [notificationView, setNotificationView] = useState<'history' | 'preferences' | null>(null);
   const [notificationTarget, setNotificationTarget] = useState<NotificationTarget | null>(null);
+
+  const legacyCenterItems = useMemo(() => {
+    const platformAnnouncementIds = new Set(
+      platformNotifications.items
+        .filter((item) => item.eventType === 'announcement_published' && item.eventId)
+        .map((item) => item.eventId)
+    );
+    const dedupedTriggers = new Set([
+      'Stand quotation submitted',
+      'Stand project awarded',
+      'Support ticket reply',
+    ]);
+    return bellItems
+      .filter((item) => {
+        if (item.source === 'announcement' && item.announcementId && platformAnnouncementIds.has(item.announcementId)) {
+          return false;
+        }
+        if (item.source === 'notification' && dedupedTriggers.has(String(item.triggerEvent || ''))) {
+          return false;
+        }
+        return true;
+      })
+      .map(legacyToCenterItem);
+  }, [bellItems, platformNotifications.items]);
+
+  const centerItems = useMemo(
+    () => [...platformNotifications.roleItems, ...platformNotifications.archivedItems]
+      .map(platformToCenterItem)
+      .concat(legacyCenterItems)
+      .sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0)),
+    [platformNotifications.roleItems, platformNotifications.archivedItems, legacyCenterItems]
+  );
+
+  const bellItemsForCenter = useMemo(
+    () => centerItems.filter((item) => !item.archived),
+    [centerItems]
+  );
+  const bellUnreadCount = useMemo(
+    () => bellItemsForCenter.filter((item) => !item.read && !item.muted).length,
+    [bellItemsForCenter]
+  );
+  const bellActionCount = useMemo(
+    () => bellItemsForCenter.filter((item) => item.actionStatus === 'pending' && !item.muted).length,
+    [bellItemsForCenter]
+  );
+  const sidebarCounts = useMemo(() => {
+    const totals = { ...platformNotifications.counts.byNavId };
+    const legacy = buildLegacySidebarCounts(legacyCenterItems, effectiveRole);
+    for (const [id, count] of Object.entries(legacy)) {
+      totals[id] = (totals[id] ?? 0) + count;
+    }
+    return totals;
+  }, [platformNotifications.counts.byNavId, legacyCenterItems, effectiveRole]);
+
+  const handleCenterOpen = (item: CenterItem) => {
+    if (item.platform) {
+      platformNotifications.open(item.platform);
+      const dest = item.platform.destination;
+      if (dest?.explanation) {
+        notify.info(dest.explanation);
+        return;
+      }
+      if (!dest) {
+        notify.info('This notification no longer has a linked destination.');
+        return;
+      }
+      const routeRole = dest.route.split('/')[0];
+      if (dest.role && dest.role !== effectiveRole && !isSuperAdmin) {
+        notify.info('This item belongs to a different KAPT role. Switch to that workspace to view it.');
+        return;
+      }
+      if (routeRole === 'admin') setActivePage('admin');
+      else if (routeRole === 'organiser' || routeRole === 'exhibitor' || routeRole === 'partner') setActivePage('workspace');
+      const tab = dest.tab || dest.route.split('/')[1];
+      if (routeRole === 'admin' && ADMIN_NAV.some((entry) => entry.id === tab)) setAdminTab(tab as AdminTab);
+      if (routeRole === 'organiser' && ORGANISER_NAV.some((entry) => entry.id === tab)) setOrganiserTab(tab as OrganiserTab);
+      if (routeRole === 'exhibitor' && EXHIBITOR_NAV.some((entry) => entry.id === tab)) setExhibitorTab(tab as ExhibitorTab);
+      if (routeRole === 'partner' && PARTNER_NAV.some((entry) => entry.id === tab)) setPartnerTab(tab as PartnerTab);
+      window.location.hash = dest.route;
+      setNotificationTarget({
+        nonce: Date.now(),
+        exhibitionId: dest.exhibitionId || item.platform.exhibitionId,
+        announcementId: item.platform.eventType === 'announcement_published' ? item.platform.eventId : undefined,
+        entityId: dest.entityId || item.platform.entityId,
+        conversationId: dest.conversationId,
+        folderId: dest.folderId,
+      });
+      return;
+    }
+    if (item.legacy) {
+      markNotificationsRead([String(item.legacy.id)]);
+      resolveNotificationDestination(item.legacy);
+    }
+  };
 
   const resolveNotificationDestination = (item: BellNotification) => {
     const id = String(item.id);
@@ -727,40 +831,29 @@ function KaptAppShell() {
             const item = roleNavItems.find(entry => entry.id === id);
             if (!item) return null;
             const Icon = moduleIcons[id] ?? FileText;
-            const showUnreadBadge =
-              id === 'announcements' &&
-              (effectiveRole === 'exhibitor' || effectiveRole === 'partner') &&
-              unreadAnnouncementsCount > 0;
-            const badgeText = unreadAnnouncementsCount > 9 ? '9+' : String(unreadAnnouncementsCount);
+            const badgeCount = sidebarCounts[id] ?? 0;
             const control = <UiButton variant="plain" size="custom" key={id} aria-label={item.label}
               aria-current={item.active ? 'page' : undefined} onClick={() => { item.onClick(); drawer.current?.close(); }}
               className={`flex min-h-7 w-full shrink basis-11 items-center gap-2 rounded-full px-3 text-left text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${compact ? 'justify-center' : 'justify-start'} ${item.active ? 'relative isolate font-medium text-card' : 'text-foreground hover:bg-secondary'}`}>
               <span className="relative inline-flex shrink-0">
                 <Icon size={20} aria-hidden />
-                {compact && showUnreadBadge && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ef4444] px-1 text-xs font-bold leading-none text-white"
-                  >
-                    {badgeText}
-                  </span>
+                {compact && (
+                  <SidebarBadge
+                    count={badgeCount}
+                    compact
+                    urgent={(platformNotifications.counts.urgentByNavId[id] ?? 0) > 0}
+                    label={`${badgeCount} unread in ${item.label}`}
+                  />
                 )}
               </span>
               {!compact && (
                 <>
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                  {showUnreadBadge && (
-                    <span
-                      aria-label={`${unreadAnnouncementsCount} unread`}
-                      className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[#ef4444] px-1 text-xs font-bold leading-none text-white tabular-nums"
-                    >
-                      {badgeText}
-                    </span>
-                  )}
+                  <SidebarBadge count={badgeCount} label={`${badgeCount} unread in ${item.label}`} />
                 </>
               )}
             </UiButton>;
-            return compact ? <Tooltip key={id}><TooltipTrigger asChild>{control}</TooltipTrigger><TooltipContent side="right">{showUnreadBadge ? `${item.label} (${unreadAnnouncementsCount} unread)` : item.label}</TooltipContent></Tooltip> : control;
+            return compact ? <Tooltip key={id}><TooltipTrigger asChild>{control}</TooltipTrigger><TooltipContent side="right">{badgeCount > 0 ? `${item.label} (${badgeCount > 99 ? '99+' : badgeCount} unread)` : item.label}</TooltipContent></Tooltip> : control;
           });
 
           return <React.Fragment key={label}>
@@ -994,16 +1087,34 @@ function KaptAppShell() {
                 {!inRoleDashboard && isSuperAdmin && (
                   <div className="hidden md:flex"><RolePicker value={activePage === 'design-system' ? 'design-system' : demoRole} onChange={handleRoleSelectChange}/></div>
                 )}
-                <BellBadge
-                  variant="topbar"
-                  items={bellItems}
-                  autoRemoveMs={notificationAutoRemoveMs}
-                  showSimulate={demoMode}
+                <NotificationCenter
+                  items={bellItemsForCenter}
+                  categories={platformNotifications.categories}
+                  unreadCount={bellUnreadCount}
+                  actionCount={bellActionCount}
+                  onOpenItem={handleCenterOpen}
+                  onMarkRead={(ids) => {
+                    const platformIds = ids.filter((id) => platformNotifications.items.some((item) => item.id === id));
+                    const legacyIds = ids.filter((id) => legacyCenterItems.some((item) => item.id === id));
+                    if (platformIds.length) platformNotifications.markRead(platformIds);
+                    if (legacyIds.length) markNotificationsRead(legacyIds);
+                  }}
                   onToggleRead={toggleNotificationRead}
-                  onOpenItem={handleNotificationClick}
-                  onMarkAllRead={() => markNotificationsRead(bellItems.map((item) => String(item.id)))}
-                  onClearRead={dismissNotifications}
-                  onClearAll={dismissNotifications}
+                  onMarkAllRead={() => {
+                    platformNotifications.markAllRead();
+                    markNotificationsRead(bellItems.map((item) => String(item.id)));
+                  }}
+                  onArchive={(id, archived) => {
+                    if (platformNotifications.items.some((item) => item.id === id)) {
+                      platformNotifications.archive(id, archived);
+                    } else {
+                      dismissNotifications([id]);
+                    }
+                  }}
+                  onResolveAction={platformNotifications.resolveAction}
+                  onOpenHistory={() => setNotificationView('history')}
+                  onOpenPreferences={() => setNotificationView('preferences')}
+                  showSimulate={demoMode}
                 />
                 {accountMenu}
               </>
@@ -1039,6 +1150,47 @@ function KaptAppShell() {
         className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-8 py-8 outline-none focus:outline-none"
       >
         <ConnectionNotice />
+        <Dialog open={notificationView !== null} onOpenChange={(open) => { if (!open) setNotificationView(null); }}>
+          <DialogContent className="max-h-[85dvh] max-w-3xl overflow-y-auto">
+            {notificationView === 'history' && (
+              <>
+                <DialogTitle>Notification history</DialogTitle>
+                <DialogDescription>
+                  Full record of your KAPT activity, including archived items and unresolved actions.
+                </DialogDescription>
+                <NotificationHistoryList
+                  items={centerItems}
+                  categories={platformNotifications.categories}
+                  onOpenItem={(item) => { handleCenterOpen(item); setNotificationView(null); }}
+                  onMarkRead={(ids) => {
+                    const platformIds = ids.filter((id) => platformNotifications.items.some((item) => item.id === id));
+                    const legacyIds = ids.filter((id) => legacyCenterItems.some((item) => item.id === id));
+                    if (platformIds.length) platformNotifications.markRead(platformIds);
+                    if (legacyIds.length) markNotificationsRead(legacyIds);
+                  }}
+                  onArchive={(id, archived) => {
+                    if (platformNotifications.items.some((item) => item.id === id) ||
+                        platformNotifications.archivedItems.some((item) => item.id === id)) {
+                      platformNotifications.archive(id, archived);
+                    } else {
+                      dismissNotifications([id]);
+                    }
+                  }}
+                  onResolveAction={platformNotifications.resolveAction}
+                />
+              </>
+            )}
+            {notificationView === 'preferences' && (
+              <>
+                <DialogTitle>Notification preferences</DialogTitle>
+                <DialogDescription>
+                  Control how KAPT reaches you across all dashboards. Essential security, support and exhibition announcements cannot be disabled.
+                </DialogDescription>
+                <NotificationPreferencesPanel uid={user?.uid ?? ''} />
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
         {activePage !== 'workspace' && (
           <Dialog open={supportOpen} onOpenChange={setSupportOpen}>
             <DialogContent onCloseAutoFocus={(event) => {

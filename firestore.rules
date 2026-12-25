@@ -545,6 +545,112 @@ service cloud.firestore {
       data.createdAt is timestamp;
     }
 
+    function isValidNotificationDestination(dest) {
+      return dest is map &&
+        dest.keys().hasOnly([
+          'role', 'route', 'tab', 'entityId', 'exhibitionId',
+          'folderId', 'conversationId', 'explanation'
+        ]) &&
+        dest.route is string && dest.route.size() >= 3 && dest.route.size() <= 160 &&
+        (!('role' in dest) || dest.role in [
+          'exhibitor', 'organiser', 'partner', 'super_admin', 'sales', 'care', 'visitor'
+        ]) &&
+        (!('tab' in dest) || (dest.tab is string && dest.tab.size() <= 60)) &&
+        (!('entityId' in dest) || (dest.entityId is string && dest.entityId.size() <= 128)) &&
+        (!('exhibitionId' in dest) || (dest.exhibitionId is string && dest.exhibitionId.size() <= 128)) &&
+        (!('folderId' in dest) || (dest.folderId is string && dest.folderId.size() <= 128)) &&
+        (!('conversationId' in dest) || (dest.conversationId is string && dest.conversationId.size() <= 128)) &&
+        (!('explanation' in dest) || (dest.explanation is string && dest.explanation.size() <= 200));
+    }
+
+    function isValidNotificationEvent(data, eventId) {
+      return data.keys().hasAll([
+        'id', 'eventKey', 'eventType', 'category', 'priority', 'title', 'description',
+        'senderUid', 'senderName', 'role', 'destination', 'actionStatus', 'recipientUids', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'eventKey', 'eventType', 'category', 'priority', 'title', 'description',
+        'senderUid', 'senderName', 'role', 'exhibitionId', 'exhibitionName', 'entityType',
+        'entityId', 'destination', 'actionStatus', 'recipientUids', 'createdAt'
+      ]) &&
+      data.id is string && data.id == eventId && isValidId(data.id) &&
+      data.eventKey is string && data.eventKey.size() >= 2 && data.eventKey.size() <= 120 &&
+      data.eventType is string && data.eventType.size() >= 2 && data.eventType.size() <= 80 &&
+      data.category in [
+        'messages', 'projects', 'leads', 'payments', 'appointments',
+        'announcements', 'support', 'reports', 'orders', 'system'
+      ] &&
+      data.priority in ['informational', 'action_required', 'urgent'] &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+      data.description is string && data.description.size() >= 2 && data.description.size() <= 600 &&
+      data.senderUid is string && isValidId(data.senderUid) &&
+      data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100 &&
+      data.role in ['exhibitor', 'organiser', 'partner', 'super_admin', 'sales', 'care', 'visitor'] &&
+      (!('exhibitionId' in data) || (data.exhibitionId is string && data.exhibitionId.size() <= 128)) &&
+      (!('exhibitionName' in data) || (data.exhibitionName is string && data.exhibitionName.size() <= 140)) &&
+      (!('entityType' in data) || (data.entityType is string && data.entityType.size() <= 60)) &&
+      (!('entityId' in data) || (data.entityId is string && data.entityId.size() <= 128)) &&
+      isValidNotificationDestination(data.destination) &&
+      data.actionStatus in ['none', 'pending', 'resolved'] &&
+      data.recipientUids is list && data.recipientUids.size() >= 1 && data.recipientUids.size() <= 50 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidPersonalNotification(data, docId) {
+      let event = get(/databases/$(database)/documents/notificationEvents/$(data.eventId)).data;
+      return data.keys().hasAll([
+        'id', 'recipientUid', 'eventId', 'eventKey', 'eventType', 'category', 'priority',
+        'title', 'description', 'senderUid', 'senderName', 'role', 'destination',
+        'actionStatus', 'read', 'archived', 'muted', 'createdAt'
+      ]) &&
+      data.eventId is string && isValidId(data.eventId) &&
+      data.eventId == event.id &&
+      data.keys().hasOnly([
+        'id', 'recipientUid', 'eventId', 'eventKey', 'eventType', 'category', 'priority',
+        'title', 'description', 'senderUid', 'senderName', 'role', 'exhibitionId',
+        'exhibitionName', 'entityType', 'entityId', 'destination', 'actionStatus',
+        'read', 'archived', 'muted', 'readAt', 'archivedAt', 'resolvedAt', 'createdAt'
+      ]) &&
+      data.id is string && data.id == docId && isValidId(data.id) &&
+      data.recipientUid == request.auth.uid &&
+      data.eventId is string && isValidId(data.eventId) &&
+      request.auth.uid in event.recipientUids &&
+      data.eventKey == event.eventKey &&
+      data.eventType == event.eventType &&
+      data.category == event.category &&
+      data.priority == event.priority &&
+      data.title == event.title &&
+      data.description == event.description &&
+      data.senderUid == event.senderUid &&
+      data.senderName == event.senderName &&
+      data.role == event.role &&
+      data.destination == event.destination &&
+      data.actionStatus == event.actionStatus &&
+      data.createdAt == event.createdAt &&
+      data.read == false && data.archived == false && data.muted is bool;
+    }
+
+    function isValidNotificationPreferences(data, userId) {
+      return data.keys().hasAll(['uid', 'channels', 'categories', 'quietHours', 'mutedConversations', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'channels', 'categories', 'quietHours', 'mutedConversations', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.channels is map &&
+        data.channels.keys().hasOnly(['inApp', 'email', 'push']) &&
+        data.channels.inApp is bool && data.channels.email is bool && data.channels.push is bool &&
+        data.categories is map &&
+        data.categories.keys().hasOnly([
+          'messages', 'projects', 'leads', 'payments', 'appointments',
+          'announcements', 'support', 'reports', 'orders', 'system'
+        ]) &&
+        data.quietHours is map &&
+        data.quietHours.keys().hasOnly(['enabled', 'start', 'end']) &&
+        data.quietHours.enabled is bool &&
+        data.quietHours.start is string && data.quietHours.start.size() == 5 &&
+        data.quietHours.end is string && data.quietHours.end.size() == 5 &&
+        data.mutedConversations is list && data.mutedConversations.size() <= 100 &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidAuditLog(data) {
       return data.keys().hasAll([
         'actorUid', 'actorName', 'action', 'targetType', 'targetId', 'details', 'createdAt'
@@ -1547,6 +1653,50 @@ service cloud.firestore {
         incoming().actorUid == request.auth.uid &&
         incoming().createdAt == request.time;
       allow update, delete: if false;
+    }
+
+    // Centralised, event-driven user notifications shared by every dashboard.
+    match /notificationEvents/{eventId} {
+      allow get, list: if isSignedIn() && (
+        isAdmin() || request.auth.uid in resource.data.recipientUids
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(eventId) &&
+        isValidNotificationEvent(incoming(), eventId) &&
+        incoming().senderUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        !exists(/databases/$(database)/documents/notificationEvents/$(eventId));
+      allow update, delete: if false;
+    }
+
+    match /userNotifications/{notificationId} {
+      allow get, list: if isSignedIn() && resource.data.recipientUid == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(notificationId) &&
+        isValidPersonalNotification(incoming(), notificationId);
+      allow update: if isVerifiedUser() &&
+        isValidId(notificationId) &&
+        incoming().id == existing().id &&
+        incoming().recipientUid == existing().recipientUid &&
+        incoming().eventId == existing().eventId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'read', 'readAt', 'archived', 'archivedAt', 'actionStatus', 'resolvedAt', 'muted'
+        ]) &&
+        (!('read' in incoming()) || incoming().read is bool) &&
+        (!('archived' in incoming()) || incoming().archived is bool) &&
+        (!('muted' in incoming()) || incoming().muted is bool) &&
+        (!('actionStatus' in incoming()) || incoming().actionStatus in ['none', 'pending', 'resolved']);
+      allow delete: if false;
+    }
+
+    match /notificationPreferences/{userId} {
+      allow get, list: if isOwner(userId);
+      allow create, update: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidNotificationPreferences(incoming(), userId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
     }
 
     match /auditLogs/{logId} {

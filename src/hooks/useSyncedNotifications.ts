@@ -19,6 +19,9 @@ export interface NotificationTarget {
   nonce: number;
   exhibitionId?: string;
   announcementId?: string;
+  entityId?: string;
+  conversationId?: string;
+  folderId?: string;
 }
 
 export interface SyncedAnnouncement extends Announcement {

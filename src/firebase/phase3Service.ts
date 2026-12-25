@@ -20,6 +20,7 @@ import {
   ExhibitorWorkspace,
 } from './kaptService';
 import { logCentralEmail } from './phase2Service';
+import { emitPlatformEvent } from './notificationService';
 import { seedPhase4DemoData } from './phase4Service';
 import { seedPhase5DemoData } from './phase5Service';
 import {
@@ -493,6 +494,30 @@ export async function updateRentalOrderStatus(params: {
           params.reason ? ` · Reason: ${params.reason}` : ''
         }`,
       });
+
+      void emitPlatformEvent({
+        eventType: 'rental_order_status',
+        eventKey: `rental:${id}:status:${params.status}:${Math.floor(Date.now() / 60000)}`,
+        category: 'orders',
+        priority: 'informational',
+        title: `Order ${params.order.orderNumber}: ${params.status}`,
+        description: `${params.conditionNotes || `${params.order.exhibitionName} · Stand ${params.order.standNumber}`} status changed by ${params.actorName}.`,
+        actorUid: params.actorUid,
+        actorName: params.actorName,
+        recipientUids: [params.order.ownerUid],
+        role: 'exhibitor',
+        exhibitionId: params.order.exhibitionId,
+        exhibitionName: params.order.exhibitionName,
+        entityType: 'rentalOrder',
+        entityId: id,
+        destination: {
+          role: 'exhibitor',
+          route: 'exhibitor/orders',
+          tab: 'orders',
+          entityId: id,
+          exhibitionId: params.order.exhibitionId,
+        },
+      });
     } else {
       await updateDoc(doc(db, 'rentalOrders', id), {
         status: params.status,
@@ -886,6 +911,33 @@ export async function submitOrReviseQuotation(params: {
         actorUid: params.partnerUid,
       });
     }
+
+    void emitPlatformEvent({
+      eventType: params.existingQuotationId ? 'quotation_revised' : 'quotation_submitted',
+      eventKey: params.existingQuotationId
+        ? `quotation:${id}:revised:${safeAmount}:${Math.floor(Date.now() / 60000)}`
+        : `quotation:${id}:submitted`,
+      category: 'projects',
+      priority: 'action_required',
+      actionStatus: 'pending',
+      title: params.existingQuotationId ? 'Stand quotation revised' : 'New stand quotation',
+      description: `${params.partner.companyName} sent ${formatMoney(safeAmount)} for ${params.brief.exhibitionName} (${formatPlural(params.deliveryDays, 'day')} delivery).`,
+      actorUid: params.partnerUid,
+      actorName: params.partner.companyName,
+      recipientUids: [params.brief.ownerUid],
+      role: 'exhibitor',
+      exhibitionId: params.brief.exhibitionId,
+      exhibitionName: params.brief.exhibitionName,
+      entityType: 'quotation',
+      entityId: id,
+      destination: {
+        role: 'exhibitor',
+        route: 'exhibitor/builders',
+        tab: 'builders',
+        entityId: id,
+        exhibitionId: params.brief.exhibitionId,
+      },
+    });
     return id;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `quotations/${id}`);
@@ -984,6 +1036,30 @@ export async function acceptQuotationAndCreateProject(params: {
       actorUid: params.actorUid,
     });
 
+    void emitPlatformEvent({
+      eventType: 'project_awarded',
+      eventKey: `project:${projectId}:awarded`,
+      category: 'projects',
+      priority: 'informational',
+      title: 'Stand project confirmed',
+      description: `${params.brief.companyName} accepted your quotation (${formatMoney(contractValue)}) for ${params.brief.exhibitionName}.`,
+      actorUid: params.actorUid,
+      actorName: params.brief.companyName,
+      recipientUids: [params.selectedQuotation.partnerUid],
+      role: 'partner',
+      exhibitionId: params.brief.exhibitionId,
+      exhibitionName: params.brief.exhibitionName,
+      entityType: 'project',
+      entityId: projectId,
+      destination: {
+        role: 'partner',
+        route: 'partner/projects',
+        tab: 'projects',
+        entityId: projectId,
+        exhibitionId: params.brief.exhibitionId,
+      },
+    });
+
     return projectId;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `projects/${projectId}`);
@@ -1056,6 +1132,28 @@ export async function updateProjectStage(params: {
       });
       transaction.update(ref, { stage: params.stage, updatedAt: serverTimestamp() });
       transaction.set(audit.ref, audit.data);
+    });
+
+    void emitPlatformEvent({
+      eventType: 'project_stage_updated',
+      eventKey: `project:${params.project.id}:stage:${params.stage}:${Math.floor(Date.now() / 60000)}`,
+      category: 'projects',
+      priority: 'informational',
+      title: 'Stand project status updated',
+      description: `${params.actorName} moved ${params.project.exhibitionName} to ${params.stage}.`,
+      actorUid: params.actorUid,
+      actorName: params.actorName,
+      recipientUids: [params.project.exhibitorUid],
+      role: 'exhibitor',
+      exhibitionName: params.project.exhibitionName,
+      entityType: 'project',
+      entityId: params.project.id,
+      destination: {
+        role: 'exhibitor',
+        route: 'exhibitor/builders',
+        tab: 'builders',
+        entityId: params.project.id,
+      },
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, 'projects/' + params.project.id);

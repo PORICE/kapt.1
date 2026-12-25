@@ -17,6 +17,7 @@ import {
 import { db, handleFirestoreError, OperationType } from './config';
 import { appendAuditLog, Exhibition, ExhibitorWorkspace, newAuditEntry } from './kaptService';
 import { logCentralEmail } from './phase2Service';
+import { emitPlatformEvent } from './notificationService';
 import { formatDate, toIsoDate } from '../utils/format';
 import { emitExportActivity, emitReportExportToast } from '../utils/exportNotification';
 
@@ -704,6 +705,31 @@ export async function bookAppointment(params: {
       }).catch(() => { console.warn('Appointment confirmation could not be recorded.'); });
     }
 
+    void emitPlatformEvent({
+      eventType: 'appointment_booked',
+      eventKey: `appointment:${aptId}:booked`,
+      category: 'appointments',
+      priority: 'action_required',
+      actionStatus: 'pending',
+      title: 'New stand meeting booked',
+      description: `${appointment.visitorName} (${appointment.visitorCompany}) booked ${formatDate(appointment.slotDate)} at ${appointment.slotTime} for Stand ${appointment.standNumber}.`,
+      actorUid: params.actorUid || params.profile.ownerUid,
+      actorName: appointment.visitorName,
+      recipientUids: [params.profile.ownerUid],
+      role: 'exhibitor',
+      exhibitionId: params.profile.exhibitionId,
+      exhibitionName: params.profile.exhibitionName,
+      entityType: 'appointment',
+      entityId: aptId,
+      destination: {
+        role: 'exhibitor',
+        route: 'exhibitor/leads',
+        tab: 'leads',
+        entityId: aptId,
+        exhibitionId: params.profile.exhibitionId,
+      },
+    });
+
     return appointment;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `appointments/${aptId}`);
@@ -879,6 +905,30 @@ export async function recordQrLeadCheckIn(params: {
     } catch {
       // non-blocking counter update
     }
+
+    void emitPlatformEvent({
+      eventType: 'qr_lead_checked_in',
+      eventKey: `lead:${leadId}:qr_checkin`,
+      category: 'leads',
+      priority: 'informational',
+      title: 'New QR stand check-in',
+      description: `${params.fullName}${params.company ? ` (${params.company})` : ''} checked in at Stand ${params.profile.standNumber}.`,
+      actorUid: params.profile.ownerUid,
+      actorName: 'Stand QR check-in',
+      recipientUids: [params.profile.ownerUid],
+      role: 'exhibitor',
+      exhibitionId: params.profile.exhibitionId,
+      exhibitionName: params.profile.exhibitionName,
+      entityType: 'lead',
+      entityId: leadId,
+      destination: {
+        role: 'exhibitor',
+        route: 'exhibitor/leads',
+        tab: 'leads',
+        entityId: leadId,
+        exhibitionId: params.profile.exhibitionId,
+      },
+    });
 
     return leadId;
   } catch (error) {

@@ -32,6 +32,7 @@ import {
   WorkspaceDocument,
   WorkspaceExpense,
 } from './phase2Service';
+import { emitPlatformEvent } from './notificationService';
 import {
   Commission,
   ExclusivesProduct,
@@ -1251,6 +1252,28 @@ export async function replySupportTicket(params: {
         triggerEvent: 'Support ticket reply',
         exhibitionName: params.ticket.exhibitionName,
         actorUid: params.actorUid,
+      });
+
+      void emitPlatformEvent({
+        eventType: 'support_reply',
+        eventKey: `support:${params.ticket.id}:reply:${message.id}`,
+        category: 'support',
+        priority: 'informational',
+        title: 'Support replied to your ticket',
+        description: `${params.ticket.subject}: ${body ? clamp(body, 160) : `${formatPlural(attachments.length, 'attachment')} added`}`,
+        actorUid: params.actorUid,
+        actorName: params.authorName || 'KAPT Support',
+        recipientUids: [params.ticket.requesterUid],
+        role: params.ticket.requesterRole,
+        exhibitionName: params.ticket.exhibitionName,
+        entityType: 'supportTicket',
+        entityId: params.ticket.id,
+        destination: {
+          role: params.ticket.requesterRole,
+          route: `${params.ticket.requesterRole}/overview`,
+          tab: 'support',
+          entityId: params.ticket.id,
+        },
       });
     }
 
