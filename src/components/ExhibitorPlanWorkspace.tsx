@@ -1,3 +1,4 @@
+import { useNotificationPage } from '../hooks/usePlatformNotifications';
 import {useDashboardReady} from '../pages/onboarding/workspaceEntry'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Ellipsis } from 'lucide-react';
@@ -230,6 +231,7 @@ export function ExhibitorPlanWorkspace({
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [highlightedAnnouncementId, setHighlightedAnnouncementId] = useState<string | null>(null);
   const [tasks, setTasks] = useState<WorkspaceTask[]>([]);
+  useNotificationPage(activeTab, workspace.exhibitionId);
   const [expenses, setExpenses] = useState<WorkspaceExpense[]>([]);
   const [team, setTeam] = useState<WorkspaceTeamMember[]>([]);
   const [documents, setDocuments] = useState<WorkspaceDocument[]>([]);
@@ -298,9 +300,8 @@ export function ExhibitorPlanWorkspace({
   // Expense creation state
   const [expTitle, setExpTitle] = useState('');
   const [expCat, setExpCat] = useState<ExpenseCategory>('Exhibition space');
-  const [expEstimated, setExpEstimated] = useState('8000');
-  const [expCommitted, setExpCommitted] = useState('8000');
-  const [expActual, setExpActual] = useState('8000');
+  const [amount, setAmount] = useState('');
+  const [expenseStage, setExpenseStage] = useState('estimate');
 
   // Team invite state
   const [showInviteForm, setShowInviteForm] = useState(false);
@@ -851,25 +852,29 @@ export function ExhibitorPlanWorkspace({
   const handleCreateExpense = async (e: React.FormEvent) => {
     e.preventDefault();
     if (lifecycleWindow.isReadOnly || expenseBusy || !expTitle.trim() || !workspaceActor) return;
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value <= 0 || value > 5000000) return;
     setExpenseBusy(true);
     try {
       await trackSync(createWorkspaceExpense(workspace.id, {
         title: expTitle.trim(),
         category: expCat,
-        estimatedAmount: Number(expEstimated) || 0,
-        committedAmount: Number(expCommitted) || 0,
-        actualAmount: Number(expActual) || 0,
+        estimatedAmount: value,
+        committedAmount: expenseStage === 'estimate' ? 0 : value,
+        actualAmount: expenseStage === 'paid' ? value : 0,
         source: 'manual',
       }, workspaceActor));
       recordWorkspaceEvent({
         action: 'Expense added',
-        target: `${expTitle.trim()} · ${formatMoney(Number(expCommitted) || 0)}`,
+        target: `${expTitle.trim()} · ${formatMoney(value)} · ${expenseStage}`,
         eventType: 'workspace_expense_added',
         category: 'payments',
         description: `Logged expense "${expTitle.trim()}" (${expCat}).`,
         routeTab: 'budget',
       });
       setExpTitle('');
+      setAmount('');
+      setExpenseStage('estimate');
       notify.success('Expense added');
       await loadAll();
     } catch (error) {
@@ -879,7 +884,9 @@ export function ExhibitorPlanWorkspace({
     }
   };
 
-  const handleMarkExpensePaid = async (expense: WorkspaceExpense) => {
+  const advanceExpense = async (expense: WorkspaceExpense, commit: boolean) => {
+    const nextAmount = commit ? expense.estimatedAmount : expense.committedAmount;
+    if (nextAmount <= 0) return;
     if (lifecycleWindow.isReadOnly || expenseBusy || !workspaceActor) return;
     setExpenseBusy(true);
     try {
@@ -887,20 +894,20 @@ export function ExhibitorPlanWorkspace({
         updateWorkspaceExpense(
           workspace.id,
           expense.id,
-          { actualAmount: expense.committedAmount },
+          commit ? { committedAmount: nextAmount } : { actualAmount: nextAmount },
           workspaceActor
         )
       );
       recordWorkspaceEvent({
-        action: 'Expense marked paid',
-        target: `${expense.title} · ${formatMoney(expense.committedAmount)}`,
-        eventType: 'workspace_expense_paid',
+        action: commit ? 'Expense committed' : 'Expense marked paid',
+        target: `${expense.title} · ${formatMoney(nextAmount)}`,
+        eventType: commit ? 'workspace_expense_committed' : 'workspace_expense_paid',
         category: 'payments',
-        description: `Marked "${expense.title}" as paid (${formatMoney(expense.committedAmount)}).`,
+        description: `Marked "${expense.title}" as ${commit ? 'committed' : 'paid'} (${formatMoney(nextAmount)}).`,
         routeTab: 'budget',
         entityId: expense.id,
       });
-      notify.success('Expense marked paid', `${expense.title} (${formatMoney(expense.committedAmount)})`);
+      notify.success(commit ? 'Expense committed' : 'Expense marked paid', `${expense.title} (${formatMoney(nextAmount)})`);
     } catch (error) {
       notify.error(getErrorMessage(error));
     } finally {
@@ -2134,16 +2141,20 @@ export function ExhibitorPlanWorkspace({
                 ))}
               </select>
               </FormField>
-              <FormField label="Amount (USD)" hint="This amount is recorded as estimated, committed and paid.">
+              <FormField label="Expense status" hint="Only paid expenses count toward paid-to-date.">
+                <select id="expense-stage" className="w-full min-h-11 px-3 rounded-lg border border-border bg-card text-sm"
+                  value={expenseStage} onChange={e => setExpenseStage(e.target.value)}>
+                  <option value="estimate">Estimated only</option>
+                  <option value="committed">Committed, unpaid</option>
+                  <option value="paid">Paid in full</option>
+                </select>
+              </FormField>
+              <FormField label="Amount (USD)">
                 <AmountInput id="expense-amount"
                 type="number"
-                required min={0} max={5000000}
-                value={expCommitted}
-                onChange={(e) => {
-                  setExpCommitted(e.target.value);
-                  setExpEstimated(e.target.value);
-                  setExpActual(e.target.value);
-                }}
+                required min={0.01} step="0.01" max={5000000}
+                value={amount}
+                onChange={e => setAmount(e.target.value)}
                 placeholder="Amount"
                 className="min-h-11 px-4 rounded-lg border border-border bg-background font-mono text-sm tabular-nums"
               />
@@ -2184,7 +2195,7 @@ export function ExhibitorPlanWorkspace({
                 return (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/30 bg-danger-soft p-4 text-sm">
                     <span className="font-medium text-danger">
-                      Remove expense “{target.title}” ({formatMoney(target.committedAmount)})? Committed totals update immediately.
+                      Remove expense “{target.title}” ({formatMoney(target.committedAmount || target.estimatedAmount)})? Committed totals update immediately.
                     </span>
                     <div className="flex items-center gap-2">
                       <Button type="button" size="sm" variant="secondary" disabled={expenseBusy} onClick={() => setConfirmRemoveExpenseId(null)}>
@@ -2203,6 +2214,7 @@ export function ExhibitorPlanWorkspace({
                     <tr role="row" className="border-b border-border text-sm font-medium text-muted-foreground">
                       <th role="columnheader" scope="col" className="py-2 pr-4">Item</th>
                       <th role="columnheader" scope="col" className="py-2 px-4">Category</th>
+                      <th role="columnheader" scope="col" className="py-2 px-4 text-right">Estimated</th>
                       <th role="columnheader" scope="col" className="py-2 px-4 text-right">Committed</th>
                       <th role="columnheader" scope="col" className="py-2 px-4 text-right">Paid</th>
                       <th role="columnheader" scope="col" className="py-2 pl-4 text-right">Actions</th>
@@ -2210,12 +2222,14 @@ export function ExhibitorPlanWorkspace({
                   </thead>
                   <tbody className="divide-y divide-secondary text-sm">
                     <AnimatePresence propagate initial={false}>{expenses.map((ex) => {
-                      const isFullyPaid = ex.actualAmount >= ex.committedAmount;
+                      const estimate = !ex.committedAmount && !ex.actualAmount && ex.estimatedAmount > 0;
+                      const isFullyPaid = ex.actualAmount > 0 && ex.actualAmount >= ex.committedAmount;
                       return (
                       <MovingRow as="tr" key={ex.id}>
                         <tr role="row" className="h-[44px]">
                           <td role="cell" data-field="Item" className="py-2 pr-4 font-medium text-foreground">{ex.title}</td>
                           <td role="cell" data-field="Category" className="py-2 px-4 text-muted-foreground">{ex.category}</td>
+                          <td role="cell" data-field="Estimated" className="py-2 px-4 text-right font-mono tabular-nums">{formatMoney(ex.estimatedAmount)}</td>
                           <td role="cell" data-field="Committed" className="py-2 px-4 text-right font-mono text-foreground tabular-nums">
                             {formatMoney(ex.committedAmount)}
                           </td>
@@ -2232,11 +2246,11 @@ export function ExhibitorPlanWorkspace({
                                 </UiButton>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
-                                {!isFullyPaid && !lifecycleWindow.isReadOnly && (
+                                {(estimate || ex.committedAmount > ex.actualAmount) && !lifecycleWindow.isReadOnly && (
                                   <DropdownMenuItem className="min-h-11"
                                     disabled={expenseBusy}
-                                    onSelect={() => void handleMarkExpensePaid(ex)}>
-                                    <CheckCircle2 aria-hidden="true" /> Mark paid
+                                    onSelect={() => void advanceExpense(ex, estimate)}>
+                                    <CheckCircle2 aria-hidden="true" /> {estimate ? 'Mark committed' : 'Mark paid'}
                                   </DropdownMenuItem>
                                 )}
                                 <DropdownMenuItem variant="destructive" className="min-h-11"

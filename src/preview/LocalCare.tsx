@@ -4,6 +4,19 @@ import {connectFunctionsEmulator, getFunctions, httpsCallable} from 'firebase/fu
 import {auth, db} from '../firebase/config'
 import {localRole,salesRole} from '../localCare'
 
+async function previewSignIn(name:string){
+  const {user}=await signInWithEmailAndPassword(auth,name+'@care.example.invalid','kapt-local-'+name)
+  const params=new URLSearchParams(location.search)
+  if(params.has('quickLogin') && ['admin','seller','lead','agent','manager'].includes(name)){
+    const response=await fetch('/__kapt_preview_session',{method:'POST',headers:{Authorization:'Bearer '+await user.getIdToken()}})
+    if(!response.ok)throw Error('Local session unavailable')
+  }
+  if(params.has('quickLogin')){
+    params.delete('quickLogin')
+    history.replaceState(null,'',location.pathname+'?'+params+location.hash)
+  }
+}
+
 export async function start() {
   if ((!localRole && !salesRole) || auth.app.options.projectId !== 'demo-kapt-local') throw new Error('Invalid preview')
   connectAuthEmulator(auth,'http://127.0.0.1:9198',{disableWarnings:true})
@@ -19,10 +32,10 @@ export async function start() {
         const {data}=await httpsCallable<unknown,{email:string,password:string}>(functions,'directSales')({op:'previewLogin',id,token})
         await signInWithEmailAndPassword(auth,data.email,data.password)
       }
-    }else if(salesRole!=='visitor')await signInWithEmailAndPassword(auth,salesRole+'@care.example.invalid','kapt-local-'+salesRole)
+    }else if(salesRole!=='visitor')await previewSignIn(salesRole)
     return import('../App')
   }
-  await signInWithEmailAndPassword(auth,localRole+'@care.example.invalid','kapt-local-'+localRole)
+  await previewSignIn(localRole!)
 
   return import('../App')
 }

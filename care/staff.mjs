@@ -42,7 +42,7 @@ export function staffService(db){
     return false
    }
    const current=await read(session)
-   const valid=sessionMatches(current,auth)&&(!isOwner||current.method==='owner-pin')
+   const valid=sessionMatches(current,auth)&&(!isOwner||current.method==='owner-pin'||(local()&&current.method==='local-preview'))
    if(['list','approve','deny'].includes(op)){
     requireAccess(role==='admin'&&isOwner&&valid)
     if(op==='list'){

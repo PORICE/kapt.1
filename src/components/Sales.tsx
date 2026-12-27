@@ -411,7 +411,7 @@ function notifySalesEvent(params: {
   actorName?: string
 }) {
   const uid = auth.currentUser?.uid
-  if (!uid || salesRole) return
+  if (!uid || (salesRole && !auth.app.options.projectId?.startsWith('demo-'))) return
   void emitPlatformEvent({
     eventType: params.eventType,
     category: params.category,
@@ -2766,6 +2766,7 @@ function Board() {
   const [sessionAudit, setSessionAudit] = useState<AuditEntry[]>([])
   const activation = hash.startsWith('#sales/activate/')
   const uid = user?.uid
+  const linkedClient = useRef<string>('')
   const revision = useRef(0)
   const reload = async () => {
     const n = ++revision.current
@@ -2789,7 +2790,8 @@ function Board() {
   useEffect(() => {
     const sync = () => {
       setHash(location.hash)
-      setSelected('')
+      setSelected(linkedClient.current)
+      linkedClient.current = ''
       setStatus('')
     }
     window.addEventListener('hashchange', sync)
@@ -3025,6 +3027,17 @@ function Board() {
         <StaffNavigation
           pages={pages}
           current={page}
+          inbox={{
+            eventId: admin ? eventId : me.eventId,
+            detail: !!current,
+            openRecord: (id, destination) => {
+              if (!['Clients', 'Direct exhibitors'].includes(destination) || !feed.sales.some(t => t.id === id)) return false
+              if (location.hash !== salesPath(destination)) linkedClient.current = id
+              go(destination)
+              open(id)
+              return true
+            },
+          }}
           go={go}
           icon={(name) => pageIcons[pages.indexOf(name)] || Home}
         />

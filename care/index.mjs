@@ -10,7 +10,7 @@ import {randomUUID} from 'node:crypto'
 import {getAuth} from 'firebase-admin/auth'
 import {onDocumentCreated} from 'firebase-functions/v2/firestore'
 import {initializeApp} from 'firebase-admin/app'
-import {getFirestore} from 'firebase-admin/firestore'
+import {FieldValue,getFirestore} from 'firebase-admin/firestore'
 import {onCall,HttpsError} from 'firebase-functions/v2/https'
 import {onSchedule} from 'firebase-functions/v2/scheduler'
 import {active,canHandle,canRead,closed,prioritize,route,targets,weights} from './policy.mjs'
@@ -364,10 +364,25 @@ export async function execute(auth,d) {
       }
       if(note)tx.create(ref.collection('notes').doc(),{uid,author:me.name,body:note,at:now})
     }
-    const alert=(who,t,label)=>{
+    const alert=(who,t,label,staff=false)=>{
       if(!who)return
       const alerts=col('Signals').doc(who).collection('alerts')
-      tx.create(alerts.doc(),{ticket:t.id,label,at:now})
+      const ref=alerts.doc()
+      const notificationId='care-'+ref.id
+      tx.create(ref,{ticket:t.id,label,at:now,...(staff?{notificationId}:{})})
+      // Reuse the already-authorised individual audience. Never copy ticket text.
+      if(staff){
+        const urgent=!closed(t)&&(t.escalated||t.threshold>=90)
+        tx.create(db.collection('notificationEvents').doc(notificationId),{
+          id:notificationId,eventKey:notificationId,eventType:'care_ticket_update',
+          recipientUids:[who],role:'care',category:'support',priority:urgent?'urgent':'informational',
+          title:label,description:'Ticket '+t.id,entityType:'supportTicket',entityId:t.id,
+          ...(t.eventId?{exhibitionId:t.eventId}:{}),
+          senderUid:'kapt',senderName:'KAPT Customer Care',actionStatus:'none',
+          destination:{role:'care',route:'care/notifications',tab:'notifications',entityId:t.id},
+          createdAt:FieldValue.serverTimestamp()
+        })
+      }
       signal(tx,who)
     }
     for(const t of open)if(!closed(t))prioritize(t,now,policy.targets)
@@ -387,7 +402,7 @@ export async function execute(auth,d) {
       if((!t.agent || !prior?.agent)&&op!=='note')signal(tx,'queue')
       if(prior?.agent!==t.agent)signal(tx,prior?.agent)
       if(!(op==='note' && t===current))signal(tx,t.owner)
-      if(t.agent)alert(t.agent,t,t.threshold>=100?'Overdue':t.status)
+      if(t.agent && (t.agent!==uid || prior?.agent!==t.agent || prior?.threshold!==t.threshold || prior?.escalated!==t.escalated))alert(t.agent,t,t.threshold>=100?'Overdue':t.status,true)
       if(t===current && (op==='create'||op==='reopen'||op==='status'||me&&message)){
         alert(t.owner,t,t.status==='Resolved'?'Resolved · Rate your support':t.status)
         const address=process.env.CARE_MAILBOX
@@ -400,7 +415,7 @@ export async function execute(auth,d) {
         }
       }
       if((t.escalated||t.threshold>=90||!t.agent)&&!closed(t)){
-        for(const a of team)if(a.role==='Manager'&&canHandle(a,t)&&a.uid!==t.agent)alert(a.uid,t,t.priority+' Â· '+t.status)
+        for(const a of team)if(a.role==='Manager'&&canHandle(a,t)&&a.uid!==t.agent)alert(a.uid,t,t.priority+' · '+t.status,true)
       }
     }
     for(const a of team)if(JSON.stringify(a)!==originalTeam.get(a.uid)){

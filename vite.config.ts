@@ -1,3 +1,4 @@
+import {quickLogin} from './scripts/quick-login'
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
@@ -16,6 +17,7 @@ const scanAssets = [
 export default defineConfig(() => {
   return {
     plugins: [
+      quickLogin(),
       react(),
       tailwindcss(),
       // Tesseract requests the exact filename on demand. Keep scans on this device.

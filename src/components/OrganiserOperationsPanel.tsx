@@ -1,3 +1,4 @@
+import { useNotificationPage } from '../hooks/usePlatformNotifications';
 import {useDashboardReady} from '../pages/onboarding/workspaceEntry'
 import {InviteLink,SavedPlan} from '../pages/onboarding/SavedPlan'
 import { FilterToolbar } from '@/components/FilterToolbar'
@@ -349,6 +350,7 @@ export function OrganiserOperationsPanel({
     () => exhibitions.find((e) => e.id === selectedExId) ?? exhibitions[0],
     [exhibitions, selectedExId]
   );
+  useNotificationPage(activeTab, selectedEx?.id);
   const currentId = selectedEx?.id
   const matchesEvent = (record: {exhibitionId: string}) => record.exhibitionId === currentId
   const invitations = all_invitations.filter(matchesEvent)

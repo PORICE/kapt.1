@@ -202,3 +202,11 @@ Run npm run staff:inbox from the project directory to watch new test messages. U
 - [x] Show the approved code for up to 60 seconds with Hide code and automatic clearing on tab change. Show the email destination and distinguish local test delivery.
 - [x] Add automatic staff-only delivery via Resend with a stable request key, stale-code checks and retries. Emulators keep mail local. Production needs KAPT_STAFF_RESEND_KEY and KAPT_STAFF_FROM (verified sender). Exclude staffDecision messages from other delivery workers to avoid duplicates.
 - [x] Tested Requests on localhost with Sales and Care. The owner code display matched the queued staff message, rejection contained no code, and Hide code removed the display. Mocked delivery passed retry, duplicate and expiry checks. No live mail sent.
+
+- [x] Add local organiser and partner test identities to the development seed alongside the existing exhibitor and staff accounts.
+
+- [x] Provide a one-hour preview session for fixed synthetic staff accounts on localhost only. Normal login URLs retain the owner and approval checks.
+
+- [x] Add the Quick login menu to localhost across onboarding, public pages and dashboards, including sales lead and care manager shortcuts and the public visitor stand.
+
+- [x] Checked all nine shortcuts on localhost at 390px and 1440px. Confirmed the mobile admin, organiser and exhibitor dashboards after page startup. TypeScript, UI standards, browser checks and production build passed. No quick-login menu or preview endpoint found in the built browser assets.

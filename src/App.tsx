@@ -21,7 +21,8 @@ import { BellBadge, type BellNotification } from '@/components/ui/bell-badge'
 import { NotificationCenter, NotificationHistoryList, legacyToCenterItem, platformToCenterItem, type CenterItem } from './components/NotificationCenter'
 import { NotificationPreferencesPanel } from './components/NotificationPreferencesPanel'
 import { SidebarBadge } from './components/ui/SidebarBadge'
-import { buildLegacySidebarCounts, usePlatformNotifications } from './hooks/usePlatformNotifications'
+import { shouldDeliverInApp, isQuietHours } from './firebase/notificationService';
+import { NotificationPage, notificationNavIds, usePlatformNotifications } from './hooks/usePlatformNotifications'
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ChromeGlass } from './design-system/Glass'
@@ -106,6 +107,39 @@ const ADMIN_NAV: { id: AdminTab; label: string }[] = [
   { id: 'launch', label: 'Launch' },
   { id: 'audit', label: 'Audit' },
 ];
+
+// One resolver for legacy email-log clicks, sidebar counts and page reads.
+// Pattern, admin, organiser, exhibitor, partner.
+const legacyRoutes: [RegExp, AdminTab, OrganiserTab | 'help', ExhibitorTab | 'help', PartnerTab | 'help'][] = [
+  [/\b(report|export)\b/, 'audit', 'analytics', 'reports', 'overview'],
+  [/\b(support|ticket|dispute|care)\b/, 'support', 'help', 'help', 'help'],
+  [/\b(licence|license|invoice|billing|payment|settlement|batch)\b/, 'billing', 'licences', 'budget', 'commissions'],
+  [/\b(invite|invitation|rsvp|reminder)\b/, 'accounts', 'invitations', 'team', 'overview'],
+  [/\b(commission|payout)\b/, 'commissions', 'licences', 'budget', 'commissions'],
+  [/\b(service\s*quote|service\s*request)\b/, 'marketplace', 'overview', 'exclusives', 'service_quotes'],
+  [/\b(quote|quotation)\b/, 'marketplace', 'overview', 'builders', 'quotations'],
+  [/\b(stand|brief|builder|project)\b/, 'marketplace', 'overview', 'builders', 'enquiries'],
+  [/\b(rental|exclusive|order|deliver|hire)\b/, 'exclusives', 'overview', 'orders', 'overview'],
+  [/\b(lead|badge|scan|qr)\b/, 'overview', 'analytics', 'leads', 'overview'],
+  [/\b(meeting|appoint|connect|calendar|schedule)\b/, 'exhibitions', 'analytics', 'leads', 'overview'],
+  [/\b(task|checklist|deadline)\b/, 'launch', 'announcements', 'tasks', 'projects'],
+  [/\b(team|member|colleague)\b/, 'accounts', 'invitations', 'team', 'profile'],
+  [/\b(document|floorplan|floor\s*plan|file|approval)\b/, 'audit', 'branding', 'documents', 'projects'],
+  [/\b(brand|branding|white-label|logo)\b/, 'exhibitions', 'branding', 'overview', 'profile'],
+  [/\b(exhibition|event|edition|renew|launch)\b/, 'exhibitions', 'exhibitions', 'overview', 'overview'],
+  [/\b(audit|verif|account|role|profile|security)\b/, 'audit', 'overview', 'team', 'profile'],
+  [/\b(announcement|broadcast|notice)\b/, 'communications', 'announcements', 'announcements', 'announcements'],
+];
+
+function legacyNavId(item: BellNotification, role: string) {
+  if (item.source === 'announcement') return role === 'super_admin'
+    ? (item.exhibitionId ? 'exhibitions' : 'communications') : 'announcements';
+  const text = [item.triggerEvent, item.what, item.who, item.meta, item.rawTarget].filter(Boolean).join(' ').toLowerCase();
+  const row = legacyRoutes.find(([pattern]) => pattern.test(text));
+  if (!row) return;
+  return role === 'super_admin' ? row[1] : role === 'organiser' ? row[2]
+    : role === 'exhibitor' ? row[3] : role === 'partner' ? row[4] : undefined;
+}
 
 function useDashboardTab<T extends string>(role: string, modules: { id: T }[], fallback: T): [T, (tab: T) => void] {
   const read = () => {
@@ -301,6 +335,7 @@ function KaptAppShell() {
     markAllAnnouncementsRead,
     autoRemoveMs: notificationAutoRemoveMs,
   } = useSyncedNotifications({
+    role: effectiveRole,
     authReady,
     userUid: user?.uid,
     userEmail: user?.email,
@@ -313,31 +348,48 @@ function KaptAppShell() {
     authReady,
   });
   const [notificationView, setNotificationView] = useState<'history' | 'preferences' | null>(null);
+  const navigationTarget = useRef<{ tab: string; event?: string } | null>(null);
   const [notificationTarget, setNotificationTarget] = useState<NotificationTarget | null>(null);
+
+  useEffect(() => {
+    navigationTarget.current = null;
+    setNotificationTarget(null);
+    setNotificationView(null);
+  }, [user?.uid, effectiveRole]);
 
   const legacyCenterItems = useMemo(() => {
     const platformAnnouncementIds = new Set(
-      platformNotifications.items
+      [...platformNotifications.items, ...platformNotifications.archivedItems]
         .filter((item) => item.eventType === 'announcement_published' && item.eventId)
-        .map((item) => item.eventId)
+        .map((item) => item.destination?.entityId || item.entityId)
     );
-    const dedupedTriggers = new Set([
-      'Stand quotation submitted',
-      'Stand project awarded',
-      'Support ticket reply',
+    const legacyTypes = new Map([
+      ['Stand quotation submitted', 'quotation_submitted'],
+      ['Stand project awarded', 'project_awarded'],
+      ['Support ticket reply', 'support_reply'],
     ]);
     return bellItems
       .filter((item) => {
         if (item.source === 'announcement' && item.announcementId && platformAnnouncementIds.has(item.announcementId)) {
           return false;
         }
-        if (item.source === 'notification' && dedupedTriggers.has(String(item.triggerEvent || ''))) {
-          return false;
+        const eventType = legacyTypes.get(String(item.triggerEvent || ''));
+        if (eventType && item.createdAt && item.exhibitionId) {
+          return ![...platformNotifications.items, ...platformNotifications.archivedItems].some(row =>
+            row.eventType === eventType && row.exhibitionId === item.exhibitionId &&
+            row.title === item.what && row.createdAtMs === item.createdAt);
         }
         return true;
       })
-      .map(legacyToCenterItem);
-  }, [bellItems, platformNotifications.items]);
+      .map(legacyToCenterItem)
+      .map(item => {
+        const prefs = platformNotifications.preferences;
+        if (item.category === 'legacy' || ['support', 'system', 'announcements'].includes(item.category)) return item;
+        const muted = prefs.uid !== user?.uid || !shouldDeliverInApp({ category: item.category, priority: item.priority }, prefs)
+          || (!!item.createdAtMs && isQuietHours(prefs.quietHours, new Date(item.createdAtMs)));
+        return { ...item, muted };
+      });
+  }, [bellItems, platformNotifications.items, platformNotifications.archivedItems, platformNotifications.preferences, user?.uid]);
 
   const centerItems = useMemo(
     () => [...platformNotifications.roleItems, ...platformNotifications.archivedItems]
@@ -359,14 +411,22 @@ function KaptAppShell() {
     () => bellItemsForCenter.filter((item) => item.actionStatus === 'pending' && !item.muted).length,
     [bellItemsForCenter]
   );
-  const sidebarCounts = useMemo(() => {
-    const totals = { ...platformNotifications.counts.byNavId };
-    const legacy = buildLegacySidebarCounts(legacyCenterItems, effectiveRole);
-    for (const [id, count] of Object.entries(legacy)) {
-      totals[id] = (totals[id] ?? 0) + count;
-    }
-    return totals;
-  }, [platformNotifications.counts.byNavId, legacyCenterItems, effectiveRole]);
+  const [mountedPage, reportPage] = useState<{ tab: string; event: string } | null>(null);
+  const scopedPage = effectiveRole === 'organiser' || effectiveRole === 'exhibitor';
+  const sidebarItems = useMemo(() => bellItemsForCenter.flatMap(item => {
+    const target = item.destination?.exhibitionId || item.platform?.exhibitionId || item.legacy?.exhibitionId;
+    if (scopedPage && (target ? target !== mountedPage?.event : !!item.exhibitionName)) return [];
+    const tab = item.platform ? notificationNavIds(item.platform, effectiveRole)[0]
+      : item.legacy && legacyNavId(item.legacy, effectiveRole);
+    return tab ? [{ item, tab }] : [];
+  }), [bellItemsForCenter, effectiveRole, scopedPage, mountedPage]);
+  const sidebarCounts: Record<string, number> = {};
+  const urgentTabs = new Set<string>();
+  for (const { item, tab } of sidebarItems) {
+    if (item.read || item.muted) continue;
+    sidebarCounts[tab] = (sidebarCounts[tab] ?? 0) + 1;
+    if (item.priority === 'urgent') urgentTabs.add(tab);
+  }
 
   const handleCenterOpen = (item: CenterItem) => {
     if (item.platform) {
@@ -381,13 +441,18 @@ function KaptAppShell() {
         return;
       }
       const routeRole = dest.route.split('/')[0];
-      if (dest.role && dest.role !== effectiveRole && !isSuperAdmin) {
+      if ((dest.role && dest.role !== effectiveRole) || routeRole !== (effectiveRole === 'super_admin' ? 'admin' : effectiveRole)) {
         notify.info('This item belongs to a different KAPT role. Switch to that workspace to view it.');
         return;
       }
       if (routeRole === 'admin') setActivePage('admin');
       else if (routeRole === 'organiser' || routeRole === 'exhibitor' || routeRole === 'partner') setActivePage('workspace');
-      const tab = dest.tab || dest.route.split('/')[1];
+      const tab = notificationNavIds(item.platform, effectiveRole)[0];
+      if (tab === 'help') {
+        openSupport(dest.entityId || item.platform.entityId);
+        return;
+      }
+      navigationTarget.current = { tab, event: dest.exhibitionId || item.platform.exhibitionId };
       if (routeRole === 'admin' && ADMIN_NAV.some((entry) => entry.id === tab)) setAdminTab(tab as AdminTab);
       if (routeRole === 'organiser' && ORGANISER_NAV.some((entry) => entry.id === tab)) setOrganiserTab(tab as OrganiserTab);
       if (routeRole === 'exhibitor' && EXHIBITOR_NAV.some((entry) => entry.id === tab)) setExhibitorTab(tab as ExhibitorTab);
@@ -396,7 +461,7 @@ function KaptAppShell() {
       setNotificationTarget({
         nonce: Date.now(),
         exhibitionId: dest.exhibitionId || item.platform.exhibitionId,
-        announcementId: item.platform.eventType === 'announcement_published' ? item.platform.eventId : undefined,
+        announcementId: item.platform.eventType === 'announcement_published' ? dest.entityId || item.platform.entityId : undefined,
         entityId: dest.entityId || item.platform.entityId,
         conversationId: dest.conversationId,
         folderId: dest.folderId,
@@ -441,142 +506,14 @@ function KaptAppShell() {
       setPartnerTab(tab);
     };
 
-    if (item.source === 'announcement') {
-      if (effectiveRole === 'super_admin') {
-        goAdmin(item.exhibitionId ? 'exhibitions' : 'communications');
-      } else if (effectiveRole === 'organiser') goOrganiser('announcements');
-      else if (effectiveRole === 'exhibitor') goExhibitor('announcements');
-      else if (effectiveRole === 'partner') goPartner('announcements');
-      return;
-    }
-
-    const haystack = [item.triggerEvent, item.what, item.who, item.meta, item.rawTarget]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
-
-    if (/\b(support|ticket|dispute|care)\b/.test(haystack)) {
-      if (effectiveRole === 'super_admin') goAdmin('support');
-      else openSupport();
-      return;
-    }
-    if (/\b(licence|license|invoice|billing|payment|settlement|batch)\b/.test(haystack)) {
-      if (effectiveRole === 'super_admin') goAdmin('billing');
-      else if (effectiveRole === 'organiser') goOrganiser('licences');
-      else if (effectiveRole === 'exhibitor') goExhibitor('budget');
-      else if (effectiveRole === 'partner') goPartner('commissions');
-      return;
-    }
-    if (/\b(invit|rsvp|reminder)\b/.test(haystack)) {
-      if (effectiveRole === 'super_admin') goAdmin('accounts');
-      else if (effectiveRole === 'organiser') goOrganiser('invitations');
-      else if (effectiveRole === 'exhibitor') goExhibitor('team');
-      else if (effectiveRole === 'partner') goPartner('overview');
-      return;
-    }
-    if (/\b(commission|payout)\b/.test(haystack)) {
-      if (effectiveRole === 'super_admin') goAdmin('commissions');
-      else if (effectiveRole === 'partner') goPartner('commissions');
-      else if (effectiveRole === 'organiser') goOrganiser('licences');
-      else if (effectiveRole === 'exhibitor') goExhibitor('budget');
-      return;
-    }
-    if (/\b(service\s*quote|service\s*request)\b/.test(haystack)) {
-      if (effectiveRole === 'partner') goPartner('service_quotes');
-      else if (effectiveRole === 'super_admin') goAdmin('marketplace');
-      else if (effectiveRole === 'exhibitor') goExhibitor('builders');
-      else if (effectiveRole === 'organiser') goOrganiser('overview');
-      return;
-    }
-    if (/\b(quot|quotation)\b/.test(haystack)) {
-      if (effectiveRole === 'partner') goPartner('quotations');
-      else if (effectiveRole === 'super_admin') goAdmin('marketplace');
-      else if (effectiveRole === 'exhibitor') goExhibitor('builders');
-      else if (effectiveRole === 'organiser') goOrganiser('overview');
-      return;
-    }
-    if (/\b(stand|brief|builder|project)\b/.test(haystack)) {
-      if (effectiveRole === 'partner') goPartner('enquiries');
-      else if (effectiveRole === 'super_admin') goAdmin('marketplace');
-      else if (effectiveRole === 'exhibitor') goExhibitor('builders');
-      else if (effectiveRole === 'organiser') goOrganiser('overview');
-      return;
-    }
-    if (/\b(rental|exclusive|order|deliver|hire)\b/.test(haystack)) {
-      if (effectiveRole === 'super_admin') goAdmin('exclusives');
-      else if (effectiveRole === 'exhibitor') goExhibitor('orders');
-      else if (effectiveRole === 'organiser') goOrganiser('overview');
-      else if (effectiveRole === 'partner') goPartner('overview');
-      return;
-    }
-    if (/\b(lead|badge|scan|qr)\b/.test(haystack)) {
-      if (effectiveRole === 'exhibitor') goExhibitor('leads');
-      else if (effectiveRole === 'organiser') goOrganiser('analytics');
-      else if (effectiveRole === 'super_admin') goAdmin('overview');
-      else if (effectiveRole === 'partner') goPartner('overview');
-      return;
-    }
-    if (/\b(meeting|appoint|connect|calendar|schedule)\b/.test(haystack)) {
-      if (effectiveRole === 'exhibitor') goExhibitor('leads');
-      else if (effectiveRole === 'organiser') goOrganiser('analytics');
-      else if (effectiveRole === 'super_admin') goAdmin('exhibitions');
-      else if (effectiveRole === 'partner') goPartner('overview');
-      return;
-    }
-    if (/\b(task|checklist|deadline)\b/.test(haystack)) {
-      if (effectiveRole === 'exhibitor') goExhibitor('tasks');
-      else if (effectiveRole === 'organiser') goOrganiser('announcements');
-      else if (effectiveRole === 'super_admin') goAdmin('launch');
-      else if (effectiveRole === 'partner') goPartner('projects');
-      return;
-    }
-    if (/\b(team|member|colleague)\b/.test(haystack)) {
-      if (effectiveRole === 'exhibitor') goExhibitor('team');
-      else if (effectiveRole === 'super_admin') goAdmin('accounts');
-      else if (effectiveRole === 'organiser') goOrganiser('invitations');
-      else if (effectiveRole === 'partner') goPartner('profile');
-      return;
-    }
-    if (/\b(document|floorplan|floor\s*plan|file|approval)\b/.test(haystack)) {
-      if (effectiveRole === 'exhibitor') goExhibitor('documents');
-      else if (effectiveRole === 'organiser') goOrganiser('branding');
-      else if (effectiveRole === 'super_admin') goAdmin('audit');
-      else if (effectiveRole === 'partner') goPartner('projects');
-      return;
-    }
-    if (/\b(brand|branding|white-label|logo)\b/.test(haystack)) {
-      if (effectiveRole === 'organiser') goOrganiser('branding');
-      else if (effectiveRole === 'super_admin') goAdmin('exhibitions');
-      else if (effectiveRole === 'exhibitor') goExhibitor('overview');
-      else if (effectiveRole === 'partner') goPartner('profile');
-      return;
-    }
-    if (/\b(exhibition|event|edition|renew|launch)\b/.test(haystack)) {
-      if (effectiveRole === 'super_admin') goAdmin('exhibitions');
-      else if (effectiveRole === 'organiser') goOrganiser('exhibitions');
-      else if (effectiveRole === 'exhibitor') goExhibitor('overview');
-      else if (effectiveRole === 'partner') goPartner('overview');
-      return;
-    }
-    if (/\b(audit|verif|account|role|profile|security)\b/.test(haystack)) {
-      if (effectiveRole === 'super_admin') goAdmin('audit');
-      else if (effectiveRole === 'organiser') goOrganiser('overview');
-      else if (effectiveRole === 'exhibitor') goExhibitor('team');
-      else if (effectiveRole === 'partner') goPartner('profile');
-      return;
-    }
-    if (/\b(announcement|broadcast|notice)\b/.test(haystack)) {
-      if (effectiveRole === 'super_admin') goAdmin('communications');
-      else if (effectiveRole === 'organiser') goOrganiser('announcements');
-      else if (effectiveRole === 'exhibitor') goExhibitor('announcements');
-      else if (effectiveRole === 'partner') goPartner('announcements');
-      return;
-    }
-
-    if (effectiveRole === 'super_admin') goAdmin('communications', item.source === 'notification' && !id.startsWith('test-') ? id : undefined);
-    else if (effectiveRole === 'organiser') goOrganiser('announcements');
-    else if (effectiveRole === 'exhibitor') goExhibitor('announcements');
-    else if (effectiveRole === 'partner') goPartner('enquiries');
+    const tab = legacyNavId(item, effectiveRole);
+    if (tab === 'help') return openSupport();
+    navigationTarget.current = tab ? { tab, event: item.exhibitionId } : null;
+    if (effectiveRole === 'super_admin') goAdmin((tab || 'communications') as AdminTab,
+      !tab && item.source === 'notification' && !id.startsWith('test-') ? id : undefined);
+    else if (effectiveRole === 'organiser') goOrganiser((tab || 'announcements') as OrganiserTab);
+    else if (effectiveRole === 'exhibitor') goExhibitor((tab || 'announcements') as ExhibitorTab);
+    else if (effectiveRole === 'partner') goPartner((tab || 'enquiries') as PartnerTab);
   };
 
   const handleNotificationClick = (item: BellNotification) => {
@@ -806,7 +743,7 @@ function KaptAppShell() {
   function sidebarContents(compact: boolean, mobile: boolean) {
     const exhibitorDesktopGroups = [
       ['', ['overview']], ['Prepare', ['tasks', 'budget', 'team', 'documents']],
-      ['Source services', ['exclusives', 'builders']], ['Run the event', ['leads', 'announcements']],
+      ['Source services', ['exclusives', 'orders', 'builders']], ['Run the event', ['leads', 'announcements']],
       ['Report', ['reports']],
     ] as const;
     const desktopGroups: [string, string[]][] =
@@ -852,7 +789,7 @@ function KaptAppShell() {
                   <SidebarBadge
                     count={badgeCount}
                     compact
-                    urgent={(platformNotifications.counts.urgentByNavId[id] ?? 0) > 0}
+                    urgent={urgentTabs.has(id)}
                     label={`${badgeCount} unread in ${item.label}`}
                   />
                 )}
@@ -930,6 +867,7 @@ function KaptAppShell() {
         >
           <HelpCircle size={20} aria-hidden="true" />
           {!compact && 'Help & Support'}
+          {!!sidebarCounts.help && <SidebarBadge count={sidebarCounts.help} compact={compact} label={sidebarCounts.help + ' unread support notifications'} />}
         </UiButton>
       )}
 
@@ -944,6 +882,44 @@ function KaptAppShell() {
   const roleLabel = effectiveRole ? ROLE_LABELS[effectiveRole] ?? effectiveRole : 'My account';
 
   const currentNavId = roleNavItems.find(item => item.active)?.id;
+  const visit = useRef<{ route: string; event?: string; before: number; seen: Set<string> } | null>(null);
+  const noticeTab = supportOpen ? 'help' : currentNavId;
+  const eventId = mountedPage?.tab === currentNavId ? mountedPage?.event : undefined;
+  React.useLayoutEffect(() => {
+    if (!authReady || !user || !inRoleDashboard || !noticeTab) {
+      visit.current = null;
+      return;
+    }
+    const route = JSON.stringify([user.uid, effectiveRole, noticeTab]);
+    // Freeze the boundary before a lazy dashboard mounts or the inbox hydrates.
+    // Never consume a notification arriving after entry or a manual unread toggle.
+    if (visit.current?.route !== route || (eventId && visit.current.event && visit.current.event !== eventId)) {
+      visit.current = { route, before: Date.now(), seen: new Set() };
+    }
+    if (scopedPage && !eventId) return;
+    const entry = visit.current;
+    // A deep link can render the requested tab once in the previous workspace.
+    const pending = navigationTarget.current;
+    if (scopedPage && pending?.tab === noticeTab && pending.event && pending.event !== eventId) return;
+    navigationTarget.current = null;
+    entry.event = eventId;
+    const platform: string[] = [];
+    const legacy: string[] = [];
+    for (const { item, tab } of sidebarItems) {
+      if (tab !== noticeTab) continue;
+      const key = (item.platform ? 'platform:' : 'legacy:') + item.id;
+      if (entry.seen.has(key)) continue;
+      entry.seen.add(key);
+      if (item.read || item.muted || !item.createdAtMs || item.createdAtMs >= entry.before) continue;
+      (item.platform ? platform : legacy).push(item.id);
+    }
+    if (platform.length) platformNotifications.markRead(platform);
+    if (legacy.length) markNotificationsRead(legacy);
+  }, [authReady, user, effectiveRole, inRoleDashboard, noticeTab, eventId, notificationTarget, scopedPage, sidebarItems, platformNotifications.markRead, markNotificationsRead]);
+
+  useEffect(() => {
+    if (platformNotifications.loadError) notify.error('Could not sync notifications. Reload to retry.');
+  }, [platformNotifications.loadError]);
   const shortcutOrder = effectiveRole === 'exhibitor'
     ? ['overview', 'leads', 'tasks', 'budget', 'exclusives']
     : effectiveRole === 'partner'
@@ -1120,15 +1096,16 @@ function KaptAppShell() {
                   actionCount={bellActionCount}
                   onOpenItem={handleCenterOpen}
                   onMarkRead={(ids) => {
-                    const platformIds = ids.filter((id) => platformNotifications.items.some((item) => item.id === id));
+                    const platformIds = ids.filter(id => centerItems.some(item => item.platform && item.id === id));
                     const legacyIds = ids.filter((id) => legacyCenterItems.some((item) => item.id === id));
                     if (platformIds.length) platformNotifications.markRead(platformIds);
                     if (legacyIds.length) markNotificationsRead(legacyIds);
                   }}
+                  onMarkUnread={id => platformNotifications.markRead([id], false)}
                   onToggleRead={toggleNotificationRead}
                   onMarkAllRead={() => {
                     platformNotifications.markAllRead();
-                    markNotificationsRead(bellItems.map((item) => String(item.id)));
+                    markNotificationsRead(legacyCenterItems.map(item => item.id));
                   }}
                   onArchive={(id, archived) => {
                     if (platformNotifications.items.some((item) => item.id === id)) {
@@ -1168,6 +1145,7 @@ function KaptAppShell() {
         )}
       </header>
 
+      <NotificationPage.Provider value={reportPage}>
       <main
         data-dashboard={inRoleDashboard || undefined}
         id="kapt-main"
@@ -1180,7 +1158,10 @@ function KaptAppShell() {
         {user&&activePage==='workspace'&&!entry&&demoRole==='default'&&currentNavId&&
           <WorkspaceTip key={user.uid+effectiveRole+currentNavId} uid={user.uid} section={effectiveRole+'/'+currentNavId}/>}
         <Dialog open={notificationView !== null} onOpenChange={(open) => { if (!open) setNotificationView(null); }}>
-          <DialogContent className="max-h-[85dvh] max-w-3xl overflow-y-auto">
+          <DialogContent onCloseAutoFocus={event => {
+            event.preventDefault();
+            document.querySelector<HTMLButtonElement>('[data-notification-trigger]')?.focus();
+          }} className="max-h-[90dvh] w-[calc(100%-2rem)] sm:max-w-4xl overflow-y-auto [grid-template-columns:minmax(0,1fr)]">
             {notificationView === 'history' && (
               <>
                 <DialogTitle>Notification history</DialogTitle>
@@ -1192,7 +1173,7 @@ function KaptAppShell() {
                   categories={platformNotifications.categories}
                   onOpenItem={(item) => { handleCenterOpen(item); setNotificationView(null); }}
                   onMarkRead={(ids) => {
-                    const platformIds = ids.filter((id) => platformNotifications.items.some((item) => item.id === id));
+                    const platformIds = ids.filter(id => centerItems.some(item => item.platform && item.id === id));
                     const legacyIds = ids.filter((id) => legacyCenterItems.some((item) => item.id === id));
                     if (platformIds.length) platformNotifications.markRead(platformIds);
                     if (legacyIds.length) markNotificationsRead(legacyIds);
@@ -1215,7 +1196,7 @@ function KaptAppShell() {
                 <DialogDescription>
                   Control how KAPT reaches you across all dashboards. Essential security, support and exhibition announcements cannot be disabled.
                 </DialogDescription>
-                <NotificationPreferencesPanel uid={user?.uid ?? ''} />
+                <NotificationPreferencesPanel key={user?.uid} uid={user?.uid ?? ''} />
               </>
             )}
           </DialogContent>
@@ -1326,6 +1307,7 @@ function KaptAppShell() {
         {activePage === 'design-system' && <DesignSystemReference />}
         </React.Suspense>
       </main>
+      </NotificationPage.Provider>
 
       {!(inRoleDashboard && effectiveRole === 'exhibitor') && <footer className="border-t border-border/80 bg-card mt-8">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">

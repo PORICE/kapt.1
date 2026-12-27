@@ -35,13 +35,13 @@ function Toggle({ label, checked, onChange, disabled = false }: {
   disabled?: boolean;
 }) {
   return (
-    <label className="flex min-h-8 items-center gap-2 text-sm text-foreground cursor-pointer">
+    <label className="flex min-h-11 items-center gap-2 text-sm text-foreground cursor-pointer">
       <input
         type="checkbox"
         checked={checked}
         disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
-        className="size-4 accent-primary"
+        className="size-4 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-ring"
       />
       <span>{label}</span>
     </label>
@@ -53,20 +53,33 @@ export function NotificationPreferencesPanel({ uid }: { uid: string }) {
     ...DEFAULT_NOTIFICATION_PREFERENCES,
     uid,
   });
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
     void listNotificationPreferences(uid).then((loaded) => {
-      if (active) setPreferences(loaded);
-    }).catch(() => {});
+      if (active) { setPreferences(loaded); setLoaded(true); }
+    }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
   }, [uid]);
 
+  if (failed) return <p role="alert">Could not load preferences. Close and reopen to retry.</p>;
+  if (!loaded) return <p role="status">Loading preferences…</p>;
+
   const handleSave = async () => {
+    const { enabled, start, end } = preferences.quietHours;
+    if (enabled && (!start || !end || start === end)) {
+      notify.error('Choose different start and end times for quiet hours.');
+      return;
+    }
     setSaving(true);
     try {
-      await saveNotificationPreferences(preferences);
+      await saveNotificationPreferences({
+        ...preferences,
+        quietHours: { enabled, start: start || '22:00', end: end || '07:00' },
+      });
       notify.success('Notification preferences saved');
     } catch {
       notify.error('Could not save notification preferences.');
@@ -82,21 +95,21 @@ export function NotificationPreferencesPanel({ uid }: { uid: string }) {
           title="Delivery channels"
           subtitle="Security, account and mandatory exhibition messages are always delivered."
         />
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 lg:grid-cols-3">
           <div className="flex flex-col gap-2 rounded-xl border border-border bg-background/60 p-4">
             <span className="flex items-center gap-2 text-sm font-semibold text-foreground"><Bell size={16} aria-hidden="true" /> In-app</span>
-            <Toggle label="Notification centre & badges" checked={preferences.channels.inApp}
+            <Toggle label="Centre and badges" checked={preferences.channels.inApp}
               onChange={(inApp) => setPreferences((prev) => ({ ...prev, channels: { ...prev.channels, inApp } }))} />
           </div>
           <div className="flex flex-col gap-2 rounded-xl border border-border bg-background/60 p-4">
             <span className="flex items-center gap-2 text-sm font-semibold text-foreground"><Mail size={16} aria-hidden="true" /> Email</span>
-            <Toggle label="Grouped activity summaries" checked={preferences.channels.email}
+            <Toggle label="Activity summaries" checked={preferences.channels.email}
               onChange={(email) => setPreferences((prev) => ({ ...prev, channels: { ...prev.channels, email } }))} />
             <p className="text-xs text-muted-foreground">Individual chat messages are not emailed.</p>
           </div>
           <div className="flex flex-col gap-2 rounded-xl border border-border bg-background/60 p-4">
             <span className="flex items-center gap-2 text-sm font-semibold text-foreground"><Smartphone size={16} aria-hidden="true" /> Push</span>
-            <Toggle label="Browser push where supported" checked={preferences.channels.push}
+            <Toggle label="Browser push" checked={preferences.channels.push}
               onChange={(push) => setPreferences((prev) => ({ ...prev, channels: { ...prev.channels, push } }))} />
           </div>
         </div>
@@ -141,24 +154,26 @@ export function NotificationPreferencesPanel({ uid }: { uid: string }) {
             Start
             <input
               type="time"
+              disabled={!preferences.quietHours.enabled}
               value={preferences.quietHours.start}
               onChange={(event) => setPreferences((prev) => ({
                 ...prev,
                 quietHours: { ...prev.quietHours, start: event.target.value },
               }))}
-              className="min-h-8 rounded-lg border border-border bg-background px-2 text-sm text-foreground"
+              className="min-h-11 rounded-lg border border-border bg-background px-2 text-sm text-foreground"
             />
           </label>
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             End
             <input
               type="time"
+              disabled={!preferences.quietHours.enabled}
               value={preferences.quietHours.end}
               onChange={(event) => setPreferences((prev) => ({
                 ...prev,
                 quietHours: { ...prev.quietHours, end: event.target.value },
               }))}
-              className="min-h-8 rounded-lg border border-border bg-background px-2 text-sm text-foreground"
+              className="min-h-11 rounded-lg border border-border bg-background px-2 text-sm text-foreground"
             />
           </label>
         </div>

@@ -48,7 +48,7 @@ const auth=requireCare('firebase-admin/auth').getAuth()
 const uid=role=>'care-preview-'+role
 const email=role=>role+'@care.example.invalid'
 const call=(role,op,data={})=>execute({uid:uid(role),token:{email:email(role),email_verified:true}},{op,key:crypto.randomUUID(),...data})
-const names={lead:'Morgan Lee',seller:'Sam Rivera',customer:'Preview Exhibitor',admin:'Preview Admin',agent:'Sam Agent',manager:'Alex Manager'}
+const names={organiser:'Preview Organiser',partner:'Preview Partner',lead:'Morgan Lee',seller:'Sam Rivera',customer:'Preview Exhibitor',admin:'Preview Admin',agent:'Sam Agent',manager:'Alex Manager'}
 for(const [role,displayName] of Object.entries(names)){
   try{await auth.getUser(uid(role))}
   catch(e){
@@ -56,9 +56,15 @@ for(const [role,displayName] of Object.entries(names)){
     await auth.createUser({uid:uid(role),email:email(role),displayName,emailVerified:true,password:'kapt-local-'+role})
   }
 }
+for(const role of ['organiser','partner']){
+  const ref=db.doc('users/'+uid(role))
+  if(!(await ref.get()).exists)await ref.create({uid:uid(role),role,displayName:names[role],organisationName:names[role],verificationStatus:'verified'})
+}
+const partner=db.doc('partners/partner-'+uid('partner'))
+if(!(await partner.get()).exists)await partner.create({id:partner.id,ownerUid:uid('partner'),companyName:names.partner,verified:true,serviceLocations:'Nairobi',rating:5,completedProjects:0,capabilities:'Exhibition stands',portfolioHighlight:'Preview studio'})
 await db.doc('admins/'+uid('admin')).set({active:true})
 await db.doc('users/'+uid('customer')).set({uid:uid('customer'),role:'exhibitor',displayName:names.customer,organisationName:'Preview Exhibitor',verificationStatus:'verified'})
-await db.doc('exhibitions/care-preview-event').set({id:'care-preview-event',name:'KAPT Preview Expo',organiserUid:'preview-org',startDate:'2026-01-01',endDate:'2099-01-01',status:'Live'})
+await db.doc('exhibitions/care-preview-event').set({id:'care-preview-event',name:'KAPT Preview Expo',organiserUid:uid('organiser'),organiserName:names.organiser,city:'Nairobi',country:'Kenya',venue:'KICC',expectedExhibitors:80,startDate:'2026-01-01',endDate:'2099-01-01',status:'Live'})
 await db.doc('workspaces/care-preview-workspace').set({id:'care-preview-workspace',ownerUid:uid('customer'),exhibitionId:'care-preview-event',exhibitionName:'KAPT Preview Expo',companyName:names.customer,licenceStatus:'active'})
 for(const role of ['agent','manager']){
   if((await db.doc('careStaff/'+uid(role)).get()).exists)continue

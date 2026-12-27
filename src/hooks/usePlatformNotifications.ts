@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useLayoutEffect, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   markAllPlatformNotificationsRead,
-  markPlatformNotificationsRead,
   resolvePlatformNotificationAction,
   setPlatformNotificationArchived,
   subscribePlatformNotifications,
@@ -12,20 +11,12 @@ import {
   type PlatformNotification,
 } from '../firebase/notificationService';
 
-export interface SidebarNotificationCounts {
-  byNavId: Record<string, number>;
-  urgentByNavId: Record<string, number>;
-  unread: number;
-  actionRequired: number;
-  urgent: number;
-}
-
 export const ROLE_NOTIFICATION_CATEGORIES: Record<NotificationRole, NotificationCategory[]> = {
   exhibitor: ['messages', 'projects', 'leads', 'appointments', 'orders', 'payments', 'announcements', 'support', 'reports'],
   organiser: ['messages', 'projects', 'leads', 'appointments', 'payments', 'announcements', 'support', 'reports'],
   partner: ['messages', 'projects', 'orders', 'payments', 'announcements', 'support', 'reports'],
   super_admin: ['messages', 'projects', 'leads', 'payments', 'announcements', 'support', 'reports', 'system'],
-  sales: ['messages', 'leads', 'payments', 'announcements', 'system'],
+  sales: ['messages', 'leads', 'appointments', 'reports', 'payments', 'announcements', 'system'],
   care: ['messages', 'support', 'announcements', 'system'],
   visitor: ['appointments', 'messages', 'announcements'],
 };
@@ -33,10 +24,10 @@ export const ROLE_NOTIFICATION_CATEGORIES: Record<NotificationRole, Notification
 const CATEGORY_TO_NAV: Record<NotificationRole, Partial<Record<NotificationCategory, string[]>>> = {
   exhibitor: {
     leads: ['leads'],
-    messages: ['builders', 'leads'],
+    messages: ['builders'],
     projects: ['builders'],
-    appointments: ['tasks'],
-    orders: ['orders', 'exclusives'],
+    appointments: ['leads'],
+    orders: ['orders'],
     payments: ['budget'],
     announcements: ['announcements'],
     support: ['help'],
@@ -50,13 +41,13 @@ const CATEGORY_TO_NAV: Record<NotificationRole, Partial<Record<NotificationCateg
     appointments: ['invitations'],
     payments: ['licences'],
     announcements: ['announcements'],
-    support: ['support', 'help'],
+    support: ['help'],
     reports: ['analytics'],
     system: ['overview'],
   },
   partner: {
     leads: ['enquiries'],
-    messages: ['enquiries', 'projects'],
+    messages: ['enquiries'],
     projects: ['projects'],
     orders: ['service_quotes'],
     payments: ['commissions'],
@@ -70,12 +61,12 @@ const CATEGORY_TO_NAV: Record<NotificationRole, Partial<Record<NotificationCateg
     messages: ['communications'],
     projects: ['exhibitions'],
     appointments: ['exhibitions'],
-    orders: ['marketplace', 'exclusives'],
-    payments: ['billing', 'commissions'],
+    orders: ['marketplace'],
+    payments: ['billing'],
     announcements: ['communications'],
-    support: ['support', 'help'],
+    support: ['support'],
     reports: ['audit'],
-    system: ['overview', 'audit'],
+    system: ['overview'],
   },
   sales: {
     leads: ['clients'],
@@ -86,7 +77,7 @@ const CATEGORY_TO_NAV: Record<NotificationRole, Partial<Record<NotificationCateg
   },
   care: {
     messages: ['tickets'],
-    support: ['tickets', 'escalations'],
+    support: ['tickets'],
     announcements: ['announcements'],
     system: ['tickets'],
   },
@@ -103,30 +94,24 @@ export function categoryNavIds(category: NotificationCategory, role: Notificatio
 
 /** Maps one notification to the sidebar destinations it should count toward. */
 export function notificationNavIds(item: PlatformNotification, role: NotificationRole): string[] {
-  const ids = new Set<string>();
-  const destTab = item.destination?.tab || (item.destination?.route?.split('/')[1] ?? item.destination?.route);
-  if (item.destination?.role === role && destTab) {
-    ids.add(destTab);
-  }
-  for (const navId of categoryNavIds(item.category, role)) {
-    ids.add(navId);
-  }
-  return Array.from(ids);
+  const dest = item.destination;
+  if ((dest?.role ?? item.role) !== role || dest?.explanation) return [];
+  const tab = dest?.tab || dest?.route?.split('/')[1];
+  if (tab === 'support' && role !== 'super_admin') return ['help'];
+  if (role === 'exhibitor' && tab === 'connect') return ['leads'];
+  if (role === 'exhibitor' && tab === 'services') return ['exclusives'];
+  return tab && tab !== 'operations' ? [tab] : categoryNavIds(item.category, role);
 }
 
-/** Builds sidebar counts for legacy email-log and pre-migration announcements. */
-export function buildLegacySidebarCounts(
-  items: { category: NotificationCategory | 'legacy'; read: boolean; archived: boolean }[],
-  role: NotificationRole
-): Record<string, number> {
-  const byNavId: Record<string, number> = {};
-  for (const item of items) {
-    if (item.read || item.archived || item.category === 'legacy') continue;
-    for (const navId of categoryNavIds(item.category, role)) {
-      byNavId[navId] = (byNavId[navId] ?? 0) + 1;
-    }
-  }
-  return byNavId;
+// Only mounted workspace pages can acknowledge event-scoped notices.
+export const NotificationPage = createContext<(page: { tab: string; event: string } | null) => void>(() => {});
+export function useNotificationPage(tab: string, event?: string) {
+  const report = useContext(NotificationPage);
+  useLayoutEffect(() => {
+    if (!event) return;
+    report({ tab, event });
+    return () => report(null);
+  }, [report, tab, event]);
 }
 
 export function usePlatformNotifications({
@@ -141,75 +126,49 @@ export function usePlatformNotifications({
   const [items, setItems] = useState<PlatformNotification[]>([]);
   const [preferences, setPreferences] = useState<NotificationPreferences>({
     ...DEFAULT_NOTIFICATION_PREFERENCES,
-    uid: uid ?? '',
+    uid: '',
   });
   const [loadError, setLoadError] = useState<unknown>(null);
 
   useEffect(() => {
-    if (!authReady || !uid) {
-      setItems([]);
-      return;
-    }
+    setLoadError(null);
+    setItems([]);
+    if (!authReady || !uid) return;
     return subscribePlatformNotifications({
       uid,
       role,
       onData: setItems,
+      onPreferences: setPreferences,
       onError: setLoadError,
     });
   }, [authReady, uid, role]);
 
   const activeItems = useMemo(
-    () => items.filter((item) => item.destination?.role === role || !item.destination?.role),
-    [items, role]
+    () => items.filter(item => authReady && item.recipientUid === uid && !item.archived && (item.destination?.role ?? item.role) === role),
+    [items, role, uid, authReady]
   );
   const archivedItems = useMemo(
-    () => items.filter((item) => item.archived && (item.destination?.role === role || !item.destination?.role)),
-    [items, role]
+    () => items.filter((item) => authReady && item.recipientUid === uid && item.archived && (item.destination?.role ?? item.role) === role),
+    [items, role, uid, authReady]
   );
-  const audibleItems = useMemo(() => activeItems.filter((item) => !item.muted), [activeItems]);
-
-  const counts: SidebarNotificationCounts = useMemo(() => {
-    const byNavId: Record<string, number> = {};
-    const urgentByNavId: Record<string, number> = {};
-    let unread = 0;
-    let actionRequired = 0;
-    let urgent = 0;
-    for (const item of audibleItems) {
-      const isUnread = !item.read;
-      const isAction = item.actionStatus === 'pending';
-      const isUrgent = item.priority === 'urgent' && (isUnread || isAction);
-      if (isUnread) unread += 1;
-      if (isAction) actionRequired += 1;
-      if (isUrgent) urgent += 1;
-      if (!isUnread && !isAction) continue;
-      for (const navId of notificationNavIds(item, role)) {
-        byNavId[navId] = (byNavId[navId] ?? 0) + 1;
-        if (isUrgent) urgentByNavId[navId] = (urgentByNavId[navId] ?? 0) + 1;
-      }
-    }
-    return { byNavId, urgentByNavId, unread, actionRequired, urgent };
-  }, [audibleItems, role]);
-
   const categories = ROLE_NOTIFICATION_CATEGORIES[role];
   const roleItems = activeItems;
 
-  const markRead = useCallback((ids: string[]) => {
-    void markPlatformNotificationsRead(ids).catch(() => {});
+  const markRead = useCallback((ids: string[], read = true) => {
+    void markAllPlatformNotificationsRead(ids, read).catch(setLoadError);
   }, []);
 
   const markAllRead = useCallback(() => {
     const unreadIds = activeItems.filter((item) => !item.read).map((item) => item.id);
-    if (unreadIds.length > 0) {
-      void markAllPlatformNotificationsRead(unreadIds).catch(() => {});
-    }
-  }, [activeItems]);
+    if (unreadIds.length > 0) markRead(unreadIds);
+  }, [activeItems, markRead]);
 
   const archive = useCallback((id: string, archived: boolean) => {
-    void setPlatformNotificationArchived(id, archived).catch(() => {});
+    void setPlatformNotificationArchived(id, archived).catch(setLoadError);
   }, []);
 
   const resolveAction = useCallback((id: string, resolved: boolean) => {
-    void resolvePlatformNotificationAction(id, resolved).catch(() => {});
+    void resolvePlatformNotificationAction(id, resolved).catch(setLoadError);
   }, []);
 
   const open = useCallback(
@@ -224,7 +183,6 @@ export function usePlatformNotifications({
     items: activeItems,
     archivedItems,
     roleItems,
-    counts,
     categories,
     preferences,
     loadError,

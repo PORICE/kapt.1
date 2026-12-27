@@ -1,3 +1,5 @@
+import { useStaffInbox, type StaffRole, type InboxOptions } from './StaffInbox'
+import { SidebarBadge } from './ui/SidebarBadge'
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { PanelLeftClose, PanelLeftOpen, type LucideIcon } from 'lucide-react'
@@ -11,7 +13,8 @@ import DotSpotlightBackground from './ui/dot-spotlight-background'
 import { RolePicker, switchWorkspace } from './RolePicker'
 import { navigateWithUnsavedCheck } from './useUnsavedNavigation'
 
-const Slots = createContext<{ rail: HTMLElement | null; bar: HTMLElement | null; compact: boolean }>({
+const Slots = createContext<{ role: StaffRole; rail: HTMLElement | null; bar: HTMLElement | null; compact: boolean }>({
+  role: 'sales',
   rail: null,
   bar: null,
   compact: true,
@@ -23,17 +26,22 @@ export function StaffNavigation({
   current,
   go,
   icon,
+  inbox,
   shortcuts = pages.slice(0, 5),
 }: {
   pages: string[]
   current: string
   go: (name: string) => void
   icon: (name: string) => LucideIcon
+  inbox?: InboxOptions
   shortcuts?: string[]
 }) {
-  const { rail, bar, compact } = useContext(Slots)
+  const { rail, bar, compact, role } = useContext(Slots)
+  const {user} = useAuth()
+  const {counts, urgent, controls} = useStaffInbox({uid:user?.uid || '',role,pages,current,go,...inbox})
   return (
     <>
+      {bar && createPortal(controls, bar)}
       {rail &&
         createPortal(
           <GlassRail
@@ -48,6 +56,7 @@ export function StaffNavigation({
                   variant="plain"
                   size="custom"
                   aria-label={name}
+                  aria-description={counts[name] ? counts[name] + ' unread' : undefined}
                   title={compact ? name : undefined}
                   aria-current={current === name ? 'page' : undefined}
                   onClick={() => go(name)}
@@ -56,8 +65,12 @@ export function StaffNavigation({
                     (compact ? 'justify-center' : 'justify-start')
                   }
                 >
-                  <Icon size={20} aria-hidden />
+                  <span className="relative inline-flex shrink-0">
+                    <Icon size={20} aria-hidden />
+                    {compact && <SidebarBadge compact count={counts[name] || 0} urgent={urgent.has(name)} />}
+                  </span>
                   {!compact && name}
+                  {!compact && <SidebarBadge count={counts[name] || 0} urgent={urgent.has(name)} />}
                 </Button>
               )
             })}
@@ -175,7 +188,7 @@ export function StaffShell({
               <RolePicker value={role} mobile onChange={pick} />
             </div>
           )}
-          <div className="order-2 hidden items-center gap-2 px-4 text-sm md:flex">
+          <div className="order-2 ml-auto hidden shrink-0 items-center gap-2 px-4 text-sm lg:flex">
             {role === 'care' ? 'Customer Care' : 'Sales Dashboard'}
           </div>
         </div>
@@ -185,7 +198,7 @@ export function StaffShell({
         className="mx-auto w-full max-w-[1380px] space-y-4 px-4 pt-4 pb-[calc(var(--spacing-8)*4)] sm:px-8"
       >
         {preview}
-        <Slots.Provider value={{ rail, bar, compact }}>{children}</Slots.Provider>
+        <Slots.Provider value={{ role, rail, bar, compact }}>{children}</Slots.Provider>
       </main>
     </div>
   )

@@ -8,6 +8,7 @@ import {useAuth} from '../firebase/authContext'
 import {Button, SurfaceCard, CardHeader, EmptyState, ErrorState, Skeleton} from '../design-system/components/Primitives'
 import {Input} from './ui/input'
 import {Textarea} from './ui/textarea'
+import type {CareAlert} from './StaffInbox'
 import {StaffShell,StaffNavigation} from './StaffShell'
 import {AnimatePresence, m as motion} from 'motion/react'
 import {useMotionPreference} from './motion/useMotionPreference'
@@ -19,7 +20,7 @@ type Ticket={id:string;subject:string;category:string;owner:string;customer:stri
 type Entry={seq:number;author:string;body:string;at:number;staff:boolean}
 type Resource={id:string;kind:string;title:string;body:string;eventId:string;published:boolean}
 type CareEvent={id:string;name:string;organiserName:string;city:string;country:string;venue:string;startDate:string;endDate:string;timeZone:string;expectedExhibitors:number;staff:string[]}
-type Feed={catalog:Record<string,string[]>|null;exhibitions:CareEvent[];categories:string[];queue:Pick<Ticket,'id'|'category'|'priority'|'eventName'|'replyDue'>[];me:Agent|null;team:Agent[];invites:Agent[];tickets:Ticket[];resources:Resource[];alerts:{ticket:string;label:string;at:number}[];audit:{uid:string;action:string;target:string;at:number;reason?:string}[];policy:{categories:Record<string,string[]>;departments:string[];weights:number[];targets:Record<string,number[]>}}
+type Feed={catalog:Record<string,string[]>|null;exhibitions:CareEvent[];categories:string[];queue:Pick<Ticket,'id'|'category'|'priority'|'eventName'|'replyDue'>[];me:Agent|null;team:Agent[];invites:Agent[];tickets:Ticket[];resources:Resource[];alerts:CareAlert[];audit:{uid:string;action:string;target:string;at:number;reason?:string}[];policy:{categories:Record<string,string[]>;departments:string[];weights:number[];targets:Record<string,number[]>}}
 type Params=Record<string,unknown>
 type Result={id?:string;mailQueued?:boolean}
 type Run=(op:string,data?:Params)=>Promise<Result>
@@ -214,7 +215,9 @@ function Desk({context}:{context?:Context}){
  const [notice,setNotice]=useState('')
  const [selected,setSelected]=useState('')
  const [pending,setPending]=useState(false)
- const [view,setView]=useState(customer?'My tickets':adminPages.find(page=>careLink(page)===location.hash)||'Overview')
+ const [polling,setPolling]=useState(false)
+ const [historyHost,setHistoryHost]=useState<HTMLDivElement|null>(null)
+ const [view,setView]=useState(customer?'My tickets':[...adminPages,...agentPages].find(page=>careLink(page)===location.hash)||'Overview')
  const [query,setQuery]=useState('')
  const [event,setEvent]=useState('')
  const [since,setSince]=useState('')
@@ -252,12 +255,17 @@ function Desk({context}:{context?:Context}){
  useEffect(()=>{
    if(!uid||!feed)return
    const listen=(key:string)=>onSnapshot(doc(db,'careSignals',key),snap=>{
-     if(!snap.metadata?.fromCache)load()
-   },()=>{setError('Live updates interrupted. Reconnecting…');setFeed(undefined)})
+     if(!snap.metadata?.fromCache){if(key==='operations')setPolling(false);load()}
+   },()=>{
+     // Operations can require a second admin grant. Revalidate with the
+     // authorised list endpoint and keep its normal one-minute refresh.
+     if(key==='operations'&&me?.admin){setPolling(true);load();return}
+     setError('Live updates interrupted. Reconnecting…');setFeed(undefined)
+   })
    const unsub=listen(manager?'operations':uid)
    const queueListener=!customer&&!manager&&view==='Ticket queue'?listen('queue'):undefined
    return ()=>{unsub();queueListener?.()}
- },[uid,manager,!!feed,customer,view==='Ticket queue'])
+ },[uid,manager,me?.admin,!!feed,customer,view==='Ticket queue'])
  useEffect(()=>{
    const timer=setInterval(()=>setNow(Date.now()),15000)
    const retry=setInterval(load,60000)
@@ -295,7 +303,7 @@ function Desk({context}:{context?:Context}){
      const Icon=icons[page]||Inbox
      return <React.Fragment key={page}>{!customer&&['Team','Performance','Knowledge base','Settings'].includes(page)&&<div className="my-2 border-t border-border"/>}<Button size="sm" className={customer?'':'w-full justify-start'} variant={page===view?'default':customer?'outline':'ghost'} aria-current={page===view?'page':undefined} onClick={()=>go(page)}>
        {!customer&&<Icon size={16}/>}{page}        <AnimatePresence>
-          {page==='Notifications'&&feed.alerts.length>0&&(
+          {customer&&page==='Notifications'&&feed.alerts.length>0&&(
             <motion.span
               key={feed.alerts.length}
               initial={reducedMotion?{opacity:1}:{scale:0.4,opacity:0}}
@@ -324,7 +332,15 @@ function Desk({context}:{context?:Context}){
 
  return <div className='space-y-4'>
    {customer?nav:<>
-     <StaffNavigation pages={pages} current={view} go={go} icon={page=>icons[page]||Inbox}/>
+     <StaffNavigation pages={pages} current={view} go={go} icon={page=>icons[page]||Inbox}
+       inbox={{alerts:feed.alerts, historyHost, detail:!!current, eventId:event,
+         openRecord:(id,page)=>{
+           if(!feed.tickets.some(t=>t.id===id))return false
+           go(page)
+           open(id)
+           return true
+         }
+       }}/>
      <Button variant="secondary" className="md:hidden" aria-expanded={menu} onClick={()=>setMenu(!menu)}><Menu/>Customer Care</Button>
      <aside className={(menu?'':'hidden ')+'md:hidden kapt-card bg-card p-4 max-h-[90dvh] overflow-auto'}>
        <div className="mb-4 flex items-center gap-2"><Headphones/>Customer Care</div>
@@ -341,6 +357,7 @@ function Desk({context}:{context?:Context}){
           {localRole?<a className="underline" href="/">Exit preview</a>:<Button variant="outline" onClick={()=>void signOutUser()}>Sign out</Button>}
         </div>}
      </div>
+     {polling&&me?.admin&&<p role="status" className="text-sm text-muted-foreground">Live ticket updates unavailable. Refreshing every minute.</p>}
      {notice&&<p role="alert">{notice}</p>}
      {!customer&&!selected&&(['Overview','Performance','All tickets','Exhibitions','Satisfaction','Live inbox'].includes(view)||!!event||!!since||!!until)&&<div className="flex flex-wrap items-center gap-2">
        <select className="min-h-11 rounded-xl px-3 max-w-full" aria-label="Exhibition" value={event} onChange={e=>setEvent(e.target.value)}><option value="">All exhibitions</option>{events.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>
@@ -396,6 +413,7 @@ function Desk({context}:{context?:Context}){
         </Form>:
         view==='Settings'?<><p>{me?.department} · {me?.zone} · {me?.start}–{me?.end}</p><p>Capacity {me?.capacity} units</p><p>{me?.categories.join(', ')}</p></>:
         view==='Performance'?<Reporting rows={records} team={feed.team.filter(a=>manager||a.uid===uid)}/>:
+        view==='Notifications'&&!customer?<div ref={setHistoryHost}/>:
         view==='Notifications'?feed.alerts.length?feed.alerts.map(a=><Button key={a.at+a.ticket} variant="ghost" className="w-full justify-start" onClick={()=>open(a.ticket)}><Bell/>{a.label} · {a.ticket} · {date(a.at)}</Button>):<EmptyState title="No notifications yet"/>:
         view==='Activity logs'?feed.audit.length?feed.audit.map((a,i)=><p key={i} className="break-words text-sm">{date(a.at)} · {a.uid} · {a.action} · {a.target} {a.reason}</p>):<EmptyState title="No recorded actions"/>:
         view==='Satisfaction'?records.some(t=>t.rating)?records.filter(t=>t.rating).map(t=><p key={t.id}>{t.id} · {t.rating}/5 · {t.feedback}</p>):<EmptyState title="No ratings yet"/>:

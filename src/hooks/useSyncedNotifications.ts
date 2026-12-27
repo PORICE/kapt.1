@@ -13,8 +13,6 @@ import {
 } from '../firebase/phase2Service';
 import type { BellNotification } from '../components/ui/bell-badge';
 
-export const NOTIFICATION_READ_EXPIRY_MS = 5 * 60 * 1000;
-
 export interface NotificationTarget {
   nonce: number;
   exhibitionId?: string;
@@ -60,11 +58,13 @@ export function useSyncedNotifications({
   authReady,
   userUid,
   userEmail,
+  role,
   isAdmin,
   refreshNonce = 0,
 }: {
   authReady: boolean;
   userUid?: string | null;
+  role?: string;
   userEmail?: string | null;
   isAdmin: boolean;
   refreshNonce?: number;
@@ -74,21 +74,23 @@ export function useSyncedNotifications({
   const [exhibitions, setExhibitions] = useState<Exhibition[]>([]);
   const [readTimes, setReadTimes] = useState<Record<string, number>>({});
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
-  const [now, setNow] = useState(() => Date.now());
+  const scope = role ? userUid + '.' + role : userUid;
+  const [loadedScope, setLoadedScope] = useState<string | null>();
 
   // Load persisted read timestamps and dismissed IDs per user; migrate legacy ID arrays.
   useEffect(() => {
+    setLoadedScope(scope);
+    setAnnouncements([]);
+    setNotifications([]);
+    setExhibitions([]);
     if (!userUid) {
       setReadTimes({});
       setDismissedIds([]);
-      setNotifications([]);
-      setAnnouncements([]);
-      setExhibitions([]);
       return;
     }
     try {
       const current = Date.now();
-      const rawDismissed = localStorage.getItem(`kapt.dismissedNotifications.${userUid}`);
+      const rawDismissed = localStorage.getItem(`kapt.dismissedNotifications.${scope}`) ?? localStorage.getItem(`kapt.dismissedNotifications.${userUid}`);
       const parsedDismissed = rawDismissed ? JSON.parse(rawDismissed) : [];
       const dismissedSet = new Set<string>(
         Array.isArray(parsedDismissed)
@@ -96,21 +98,19 @@ export function useSyncedNotifications({
           : []
       );
 
-      const rawTimes = localStorage.getItem(`kapt.readNotificationTimes.${userUid}`);
+      const rawTimes = localStorage.getItem(`kapt.readNotificationTimes.${scope}`) ?? localStorage.getItem(`kapt.readNotificationTimes.${userUid}`);
       const parsedTimes = rawTimes ? JSON.parse(rawTimes) : null;
       const nextTimes: Record<string, number> = {};
       if (parsedTimes && typeof parsedTimes === 'object' && !Array.isArray(parsedTimes)) {
         for (const [id, ts] of Object.entries(parsedTimes)) {
           if (typeof ts !== 'number' || Number.isNaN(ts)) continue;
-          if (current - ts >= NOTIFICATION_READ_EXPIRY_MS) {
-            dismissedSet.add(id);
-          } else if (!dismissedSet.has(id)) {
+          if (!dismissedSet.has(id)) {
             nextTimes[id] = ts;
           }
         }
       }
 
-      const rawLegacyRead = localStorage.getItem(`kapt.readNotifications.${userUid}`);
+      const rawLegacyRead = rawTimes ? null : localStorage.getItem(`kapt.readNotifications.${userUid}`);
       if (rawLegacyRead) {
         const parsedLegacy = JSON.parse(rawLegacyRead);
         if (Array.isArray(parsedLegacy)) {
@@ -120,24 +120,18 @@ export function useSyncedNotifications({
             }
           }
         }
-        try {
-          localStorage.removeItem(`kapt.readNotifications.${userUid}`);
-        } catch {
-          /* ignore */
-        }
       }
 
       const nextDismissed = Array.from(dismissedSet).slice(-300);
       setReadTimes(nextTimes);
       setDismissedIds(nextDismissed);
-      setNow(current);
-      persistJson(`kapt.readNotificationTimes.${userUid}`, nextTimes);
-      persistJson(`kapt.dismissedNotifications.${userUid}`, nextDismissed);
+      persistJson(`kapt.readNotificationTimes.${scope}`, nextTimes);
+      persistJson(`kapt.dismissedNotifications.${scope}`, nextDismissed);
     } catch {
       setReadTimes({});
       setDismissedIds([]);
     }
-  }, [userUid]);
+  }, [userUid, scope]);
 
   // Keep notifications and announcements live-synced with Firestore.
   useEffect(() => {
@@ -148,12 +142,12 @@ export function useSyncedNotifications({
       isAdmin,
       actorUid: userUid,
       recipientEmail: userEmail,
-      onData: setNotifications,
+      onData: rows => { if (active) setNotifications(rows); },
     });
     const unsubscribeAnnouncements = subscribeAnnouncements({
       isAdmin,
       actorUid: userUid,
-      onData: setAnnouncements,
+      onData: rows => { if (active) setAnnouncements(rows); },
     });
 
     const loadExhibitions = async () => {
@@ -187,54 +181,13 @@ export function useSyncedNotifications({
       unsubscribeNotifications();
       unsubscribeAnnouncements();
     };
-  }, [authReady, userUid, userEmail, isAdmin, refreshNonce]);
+  }, [authReady, userUid, userEmail, isAdmin, refreshNonce, scope]);
 
-  // Precisely schedule auto-removal right when the earliest read notification hits 5 minutes.
-  useEffect(() => {
-    if (!userUid) return;
-    const entries = Object.entries(readTimes);
-    if (entries.length === 0) return;
-
-    const sweep = () => {
-      const current = Date.now();
-      setNow(current);
-      const expiredIds: string[] = [];
-      for (const [id, ts] of Object.entries(readTimes)) {
-        if (current - ts >= NOTIFICATION_READ_EXPIRY_MS) expiredIds.push(id);
-      }
-      if (expiredIds.length === 0) return;
-      const expiredSet = new Set(expiredIds);
-      setReadTimes((prev) => {
-        const next: Record<string, number> = {};
-        for (const [id, ts] of Object.entries(prev)) {
-          if (!expiredSet.has(id)) next[id] = ts;
-        }
-        persistJson(`kapt.readNotificationTimes.${userUid}`, next);
-        return next;
-      });
-      setDismissedIds((prev) => {
-        const next = Array.from(new Set([...prev, ...expiredIds])).slice(-300);
-        persistJson(`kapt.dismissedNotifications.${userUid}`, next);
-        return next;
-      });
-    };
-
-    const earliestExpiryAt = Math.min(...entries.map(([, ts]) => ts + NOTIFICATION_READ_EXPIRY_MS));
-    const msUntilNextExpiry = Math.max(0, earliestExpiryAt - Date.now());
-    const exactTimer = window.setTimeout(sweep, msUntilNextExpiry);
-    const tickTimer = window.setInterval(() => setNow(Date.now()), 15_000);
-
-    return () => {
-      window.clearTimeout(exactTimer);
-      window.clearInterval(tickTimer);
-    };
-  }, [userUid, readTimes]);
-
+  // Reading preserves history. Only explicit dismissals hide legacy items.
   const markRead = useCallback(
     (ids: string[]) => {
       if (!userUid || ids.length === 0) return;
       const current = Date.now();
-      setNow(current);
       setReadTimes((prev) => {
         let changed = false;
         const next = { ...prev };
@@ -245,11 +198,11 @@ export function useSyncedNotifications({
           }
         }
         if (!changed) return prev;
-        persistJson(`kapt.readNotificationTimes.${userUid}`, next);
+        persistJson(`kapt.readNotificationTimes.${scope}`, next);
         return next;
       });
     },
-    [userUid]
+    [userUid, scope]
   );
 
   const toggleRead = useCallback(
@@ -257,12 +210,11 @@ export function useSyncedNotifications({
       if (!userUid) return;
       const id = String(item.id);
       const current = Date.now();
-      setNow(current);
       const wasDismissed = dismissedIds.includes(id);
       if (wasDismissed) {
         setDismissedIds((prev) => {
           const next = prev.filter((entry) => entry !== id);
-          persistJson(`kapt.dismissedNotifications.${userUid}`, next);
+          persistJson(`kapt.dismissedNotifications.${scope}`, next);
           return next;
         });
       }
@@ -273,11 +225,11 @@ export function useSyncedNotifications({
         } else {
           next[id] = current;
         }
-        persistJson(`kapt.readNotificationTimes.${userUid}`, next);
+        persistJson(`kapt.readNotificationTimes.${scope}`, next);
         return next;
       });
     },
-    [userUid, dismissedIds]
+    [userUid, scope, dismissedIds]
   );
 
   const dismiss = useCallback(
@@ -295,16 +247,16 @@ export function useSyncedNotifications({
             next[id] = ts;
           }
         }
-        if (changed) persistJson(`kapt.readNotificationTimes.${userUid}`, next);
+        if (changed) persistJson(`kapt.readNotificationTimes.${scope}`, next);
         return changed ? next : prev;
       });
       setDismissedIds((prev) => {
         const next = Array.from(new Set([...prev, ...strIds])).slice(-300);
-        persistJson(`kapt.dismissedNotifications.${userUid}`, next);
+        persistJson(`kapt.dismissedNotifications.${scope}`, next);
         return next;
       });
     },
-    [userUid]
+    [userUid, scope]
   );
 
   const markAnnouncementsRead = useCallback(
@@ -320,13 +272,12 @@ export function useSyncedNotifications({
       const key = `ann:${announcementId}`;
       const isCurrentlyRead = key in readTimes || dismissedIds.includes(key);
       const current = Date.now();
-      setNow(current);
 
       if (isCurrentlyRead) {
         if (dismissedIds.includes(key)) {
           setDismissedIds((prev) => {
             const next = prev.filter((entry) => entry !== key);
-            persistJson(`kapt.dismissedNotifications.${userUid}`, next);
+            persistJson(`kapt.dismissedNotifications.${scope}`, next);
             return next;
           });
         }
@@ -334,18 +285,18 @@ export function useSyncedNotifications({
           if (!(key in prev)) return prev;
           const next = { ...prev };
           delete next[key];
-          persistJson(`kapt.readNotificationTimes.${userUid}`, next);
+          persistJson(`kapt.readNotificationTimes.${scope}`, next);
           return next;
         });
       } else {
         setReadTimes((prev) => {
           const next = { ...prev, [key]: current };
-          persistJson(`kapt.readNotificationTimes.${userUid}`, next);
+          persistJson(`kapt.readNotificationTimes.${scope}`, next);
           return next;
         });
       }
     },
-    [userUid, readTimes, dismissedIds]
+    [userUid, scope, readTimes, dismissedIds]
   );
 
   const { exhibitionNameById, exhibitionIdByName, availableExhibitions } = useMemo(() => {
@@ -355,7 +306,9 @@ export function useSyncedNotifications({
     for (const ex of exhibitions) {
       if (ex?.id && ex?.name) {
         byId.set(ex.id, ex.name);
-        byName.set(ex.name.trim().toLowerCase(), ex.id);
+        const name = ex.name.trim().toLowerCase();
+        // Never attribute a name-only log to the wrong edition.
+        byName.set(name, byName.has(name) && byName.get(name) !== ex.id ? '' : ex.id);
         list.push({ id: ex.id, name: ex.name });
       }
     }
@@ -407,6 +360,7 @@ export function useSyncedNotifications({
   const bellItems: BellNotification[] = useMemo(() => {
     const dismissedSet = new Set(dismissedIds);
 
+    if (!authReady || loadedScope !== scope) return [];
     const mappedNotifications: BellNotification[] = notifications.map((n) => {
       const readAt = readTimes[n.id];
       const matchedExhibitionId = n.exhibitionName
@@ -454,13 +408,10 @@ export function useSyncedNotifications({
       .filter((item) => {
         const id = String(item.id);
         if (dismissedSet.has(id)) return false;
-        if (item.readAt !== undefined && now - item.readAt >= NOTIFICATION_READ_EXPIRY_MS) {
-          return false;
-        }
         return true;
       })
       .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
-  }, [notifications, announcements, exhibitionNameById, exhibitionIdByName, readTimes, dismissedIds, now]);
+  }, [notifications, announcements, exhibitionNameById, exhibitionIdByName, readTimes, dismissedIds, loadedScope, scope, authReady]);
 
   return {
     bellItems,
@@ -473,6 +424,6 @@ export function useSyncedNotifications({
     markAnnouncementsRead,
     toggleAnnouncementRead,
     markAllAnnouncementsRead,
-    autoRemoveMs: NOTIFICATION_READ_EXPIRY_MS,
+    autoRemoveMs: 0,
   };
 }

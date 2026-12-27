@@ -1,3 +1,4 @@
+import { Popover } from 'radix-ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, m as motion, useAnimationControls } from 'motion/react';
 import {
@@ -41,8 +42,11 @@ export function inferLegacyCategory(item: BellNotification): NotificationCategor
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
+  if (item.source === 'announcement') return 'announcements';
+  if (/security|password|sign.in|account access/.test(text)) return 'system';
+  if (/invit|rsvp|reminder/.test(text) && !/payment|invoice/.test(text)) return 'appointments';
   if (/announcement|broadcast|notice/.test(text)) return 'announcements';
-  if (/support|ticket|dispute|care/.test(text)) return 'support';
+  if (/support|ticket|dispute|customer care/.test(text)) return 'support';
   if (/invoice|payment|billing|commission|payout|licence/.test(text)) return 'payments';
   if (/meeting|appoint|calendar|rsvp/.test(text)) return 'appointments';
   if (/lead|qr|scan|badge/.test(text)) return 'leads';
@@ -138,6 +142,7 @@ export interface NotificationCenterProps {
   actionCount: number;
   onOpenItem: (item: CenterItem) => void;
   onMarkRead: (ids: string[]) => void;
+  onMarkUnread: (id: string) => void;
   onToggleRead?: (item: BellNotification) => void;
   onMarkAllRead: () => void;
   onArchive: (id: string, archived: boolean) => void;
@@ -157,6 +162,7 @@ export function NotificationCenter({
   onOpenItem,
   onMarkRead,
   onToggleRead,
+  onMarkUnread,
   onMarkAllRead,
   onArchive,
   onResolveAction,
@@ -171,7 +177,7 @@ export function NotificationCenter({
   const [category, setCategory] = useState<NotificationCategory | 'all'>('all');
   const [query, setQuery] = useState('');
   const [now, setNow] = useState(() => Date.now());
-  const containerRef = useRef<HTMLDivElement>(null);
+  const movingFocus = useRef(false);
   const bell = useAnimationControls();
   const badgeControls = useAnimationControls();
   const prevUnread = useRef(unreadCount);
@@ -198,27 +204,12 @@ export function NotificationCenter({
     prevUnread.current = unreadCount;
   }, [unreadCount, reducedMotion, bell, badgeControls]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
 
   const visibleItems = useMemo(() => {
     const q = query.trim().toLowerCase();
     return items.filter((item) => {
       if (item.archived) return false;
-      if (tab === 'unread' && item.read && item.actionStatus !== 'pending') return false;
+      if (tab === 'unread' && item.read) return false;
       if (tab === 'actions' && item.actionStatus !== 'pending') return false;
       if (category !== 'all' && item.category !== category) return false;
       if (q && ![item.title, item.description, item.senderName, item.exhibitionName]
@@ -233,8 +224,9 @@ export function NotificationCenter({
   };
 
   const handleToggleRead = (item: CenterItem) => {
-    if (item.platform) {
-      onMarkRead([item.id]);
+    if (!item.legacy) {
+      if (item.read) onMarkUnread(item.id);
+      else onMarkRead([item.id]);
     } else if (item.legacy) {
       onToggleRead?.(item.legacy);
     }
@@ -243,10 +235,12 @@ export function NotificationCenter({
   const badgeText = unreadCount > 99 ? '99+' : String(unreadCount);
 
   return (
-    <div ref={containerRef} className={cn('relative inline-flex shrink-0', className)}>
+    <Popover.Root open={open} onOpenChange={setOpen}>
+    <div className={cn('relative inline-flex shrink-0', className)}>
+      <Popover.Trigger asChild>
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        data-notification-trigger=""
         aria-label={`Notifications, ${unreadCount} unread${actionCount ? `, ${actionCount} requiring action` : ''}`}
         aria-expanded={open}
         className="relative grid size-11 place-items-center rounded-full border border-border bg-card text-foreground shadow-sm transition-colors outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
@@ -269,20 +263,18 @@ export function NotificationCenter({
           )}
         </AnimatePresence>
       </button>
-
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            role="dialog"
-            aria-label="Notification centre"
-            initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: -6, scale: 0.97 }}
-            animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.97 }}
-            transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: 'easeOut' }}
-            style={{ originX: 1, originY: 0 }}
-            className="absolute top-12 right-0 z-[120] flex max-h-[78dvh] w-[min(25rem,92vw)] flex-col overflow-hidden rounded-2xl border border-border bg-card/95 text-foreground shadow-xl backdrop-blur-xl"
-          >
-            <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="end" sideOffset={8} collisionPadding={12}
+          aria-label="Notification centre"
+          onCloseAutoFocus={event => {
+            if (movingFocus.current) event.preventDefault();
+            movingFocus.current = false;
+          }}
+          className="z-[120] flex max-h-[min(78dvh,var(--radix-popover-content-available-height))] w-[min(25rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-xl"
+        >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold">Notifications</span>
                 {unreadCount > 0 && (
@@ -312,7 +304,7 @@ export function NotificationCenter({
             </div>
 
             <div className="flex flex-col gap-2 border-b border-border px-4 py-3">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {([
                   { id: 'all', label: 'All' },
                   { id: 'unread', label: 'Unread' },
@@ -440,26 +432,26 @@ export function NotificationCenter({
               )}
             </ul>
 
-            <div className="flex items-center justify-between gap-2 border-t border-border px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3">
               <button
                 type="button"
-                onClick={() => { onOpenHistory(); setOpen(false); }}
+                onClick={() => { movingFocus.current = true; onOpenHistory(); setOpen(false); }}
                 className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
               >
                 <Archive className="size-4" aria-hidden="true" /> Notification history
               </button>
               <button
                 type="button"
-                onClick={() => { onOpenPreferences(); setOpen(false); }}
+                onClick={() => { movingFocus.current = true; onOpenPreferences(); setOpen(false); }}
                 className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
               >
                 <Settings2 className="size-4" aria-hidden="true" /> Preferences
               </button>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+        </Popover.Content>
+      </Popover.Portal>
     </div>
+    </Popover.Root>
   );
 }
 
@@ -488,7 +480,7 @@ export function NotificationHistoryList({
     const q = query.trim().toLowerCase();
     return items.filter((item) => {
       if (tab === 'archived' ? !item.archived : item.archived) return false;
-      if (tab === 'unread' && item.read && item.actionStatus !== 'pending') return false;
+      if (tab === 'unread' && item.read) return false;
       if (tab === 'actions' && item.actionStatus !== 'pending') return false;
       if (category !== 'all' && item.category !== category) return false;
       if (q && ![item.title, item.description, item.senderName, item.exhibitionName]

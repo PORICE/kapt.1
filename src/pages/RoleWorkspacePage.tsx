@@ -130,9 +130,11 @@ export function RoleWorkspacePage({
   const [selectedWsId, setSelectedWsId] = useSelection(effectiveRole==='exhibitor' ? user?.uid : undefined,'workspace',myWorkspaces.map(w=>w.id));
   const [loading, setLoading] = useState(false);
 
+  const appliedNotice = React.useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (effectiveRole !== 'exhibitor' || !notificationTarget?.exhibitionId) return;
+    if (effectiveRole !== 'exhibitor' || !notificationTarget?.exhibitionId || appliedNotice.current === notificationTarget.nonce) return;
     const match = myWorkspaces.find((w) => w.exhibitionId === notificationTarget.exhibitionId);
+    if (match) appliedNotice.current = notificationTarget.nonce;
     if (match && match.id !== selectedWsId) {
       setSelectedWsId(match.id);
     }

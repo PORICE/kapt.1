@@ -2,6 +2,12 @@ import {localRole,salesRole} from './localCare'
 import {createRoot} from 'react-dom/client';
 import './index.css';
 
+if(import.meta.env.DEV && location.hostname==='localhost'){
+  void import('./preview/QuickLogin').then(({default:QuickLogin})=>{
+    createRoot(document.body.appendChild(document.createElement('div'))).render(<QuickLogin/>)
+  })
+}
+
 const launch = document.getElementById('launch')
 const boot = launch ? import('./Launch').then(({prepare})=>prepare(launch)) : null
 const stand = location.pathname==='/' && new URLSearchParams(location.search).has('ws') && !location.hash.startsWith('#sales') && !location.hash.startsWith('#care')

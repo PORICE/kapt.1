@@ -168,13 +168,17 @@ export interface EmitPlatformEventParams {
  */
 export async function emitPlatformEvent(params: EmitPlatformEventParams): Promise<string | null> {
   const actorUid = sanitizeId(params.actorUid);
+  // Local confirmations already appear in the activity log or toast.
+  const confirmation = (params.priority ?? 'informational') === 'informational'
+    && params.actionStatus !== 'pending' && !MANDATORY_CATEGORIES.includes(params.category)
+    && /^(organiser_analytics_(csv|html)_exported|admin_ledger_exported|workspace_(expense_(added|committed|paid|removed)|task_(created|completed|reopened))|connect_(settings_updated|meeting_notes_updated)|organiser_branding_updated|partner_profile_updated|service_listing_updated|lead_updated|leads_imported)$/.test(params.eventType);
   const recipients = Array.from(
-    new Set(params.recipientUids.map(sanitizeId).filter((uid) => uid.length > 0))
+    new Set(params.recipientUids.map(sanitizeId).filter((uid) => uid.length > 0 && (!confirmation || uid !== actorUid)))
   ).slice(0, 50);
   if (!actorUid || recipients.length === 0) return null;
 
   const dayBucket = new Date().toISOString().slice(0, 10);
-  const rawKey = `${params.eventKey || `${params.eventType}:${params.entityId || ''}:${actorUid}`}:${dayBucket}`;
+  const rawKey = `${params.eventKey || `${params.eventType}:${doc(collection(db, 'notificationEvents')).id}`}:${dayBucket}`;
   const eventKey = sanitizeId(rawKey).slice(0, 110);
   const id = sanitizeId(`evt-${eventKey}`);
   const ref = doc(db, 'notificationEvents', id);
@@ -194,7 +198,9 @@ export async function emitPlatformEvent(params: EmitPlatformEventParams): Promis
     ...(params.exhibitionName ? { exhibitionName: clamp(params.exhibitionName, 140) } : {}),
     ...(params.entityType ? { entityType: clamp(params.entityType, 60) } : {}),
     ...(params.entityId ? { entityId: sanitizeId(params.entityId) } : {}),
-    destination: params.destination,
+    destination: { route: params.destination.route, ...Object.fromEntries(
+      Object.entries(params.destination).filter(([, value]) => value !== undefined)
+    ) },
     actionStatus: params.actionStatus ?? 'none',
     recipientUids: recipients,
     createdAt: serverTimestamp(),
@@ -215,9 +221,8 @@ export async function emitPlatformEvent(params: EmitPlatformEventParams): Promis
   }
 }
 
-export function isQuietHours(quietHours: NotificationPreferences['quietHours']): boolean {
+export function isQuietHours(quietHours: NotificationPreferences['quietHours'], now = new Date()): boolean {
   if (!quietHours.enabled) return false;
-  const now = new Date();
   const minutes = now.getHours() * 60 + now.getMinutes();
   const parse = (value: string) => {
     const [h, m] = value.split(':').map(Number);
@@ -232,9 +237,11 @@ function personalDocId(recipientUid: string, eventId: string): string {
   return sanitizeId(`${recipientUid}__${eventId}`);
 }
 
-function shouldDeliverInApp(event: NotificationEvent, prefs: NotificationPreferences): boolean {
+export function shouldDeliverInApp(event: Pick<NotificationEvent, 'priority' | 'category'> & Partial<Pick<NotificationEvent, 'destination'>>, prefs: NotificationPreferences): boolean {
   if (event.priority === 'urgent' || MANDATORY_CATEGORIES.includes(event.category)) return true;
   if (!prefs.channels.inApp) return false;
+  const conversation = event.destination?.conversationId;
+  if (conversation && prefs.mutedConversations.includes(conversation)) return false;
   return prefs.categories[event.category] !== false;
 }
 
@@ -246,6 +253,7 @@ function shouldDeliverInApp(event: NotificationEvent, prefs: NotificationPrefere
 export function subscribePlatformNotifications(params: {
   uid: string;
   role: NotificationRole;
+  onPreferences?: (preferences: NotificationPreferences) => void;
   onData: (rows: PlatformNotification[]) => void;
   onError?: (error: unknown) => void;
 }): () => void {
@@ -257,60 +265,49 @@ export function subscribePlatformNotifications(params: {
 
   let cancelled = false;
   let preferences = DEFAULT_NOTIFICATION_PREFERENCES;
-  let knownEventIds = new Set<string>();
-  let inbox: PlatformNotification[] = [];
+  let inbox: PlatformNotification[] | undefined;
+  let preferencesReady = false;
+  let inboxReady = false;
   let events: NotificationEvent[] = [];
+  const creating = new Set<string>();
 
+  // Never show a synthetic row before the personal document exists.
   const emit = () => {
-    if (cancelled) return;
-    const byId = new Map<string, PlatformNotification>();
-    for (const item of inbox) if (item?.id) byId.set(item.id, item);
-    for (const event of events) {
-      if (byId.has(personalDocId(uid, event.id))) continue;
-      if (!shouldDeliverInApp(event, preferences)) continue;
-      const muted = Boolean(
-        isQuietHours(preferences.quietHours) &&
-          event.priority !== 'urgent' &&
-          !MANDATORY_CATEGORIES.includes(event.category)
-      );
-      byId.set(personalDocId(uid, event.id), {
-        id: personalDocId(uid, event.id),
-        recipientUid: uid,
-        eventId: event.id,
-        eventKey: event.eventKey,
-        eventType: event.eventType,
-        category: event.category,
-        priority: event.priority,
-        title: event.title,
-        description: event.description,
-        senderUid: event.senderUid,
-        senderName: event.senderName,
-        role: event.role,
-        ...(event.exhibitionId ? { exhibitionId: event.exhibitionId } : {}),
-        ...(event.exhibitionName ? { exhibitionName: event.exhibitionName } : {}),
-        ...(event.entityType ? { entityType: event.entityType } : {}),
-        ...(event.entityId ? { entityId: event.entityId } : {}),
-        destination: event.destination,
-        actionStatus: event.actionStatus,
-        read: false,
-        archived: false,
-        muted,
-        createdAtMs: toMillis(event.createdAt),
+    if (cancelled || !inbox || !preferencesReady) return;
+    const known = new Set(inbox.map(item => item.eventId));
+    for (const event of inboxReady ? events : []) {
+      if (!event.createdAt || known.has(event.id) || creating.has(event.id)) continue;
+      if ((event.destination?.role ?? event.role) !== params.role) continue;
+      const id = personalDocId(uid, event.id);
+      const essential = event.priority === 'urgent' || MANDATORY_CATEGORIES.includes(event.category);
+      const muted = !essential && (!shouldDeliverInApp(event, preferences)
+        || isQuietHours(preferences.quietHours, new Date(toMillis(event.createdAt))));
+      const { recipientUids: _audience, ...fields } = event;
+      creating.add(event.id);
+      void setDoc(doc(db, 'userNotifications', id), {
+        ...fields, id, eventId: event.id, recipientUid: uid, read: false, archived: false, muted,
+      }).catch(error => {
+        if (cancelled) return;
+        params.onError?.(error);
       });
     }
-    const merged = Array.from(byId.values())
-      .sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0))
-      .slice(0, 200);
-    params.onData(merged);
+    params.onData(inbox
+      .filter(item => (item.destination?.role ?? item.role) === params.role)
+      .filter(item => shouldDeliverInApp(item, preferences) || item.read || item.archived || item.actionStatus === 'pending')
+      .map(item => shouldDeliverInApp(item, preferences) ? item : { ...item, muted: true })
+      .sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0)));
   };
 
   const unsubscribePrefs = onSnapshot(
     doc(db, 'notificationPreferences', uid),
+    { includeMetadataChanges: true },
     (snap) => {
-      if (cancelled) return;
+      if (cancelled || snap.metadata.fromCache) return;
       preferences = snap.exists()
         ? { ...DEFAULT_NOTIFICATION_PREFERENCES, ...(snap.data() as Partial<NotificationPreferences>), uid }
         : { ...DEFAULT_NOTIFICATION_PREFERENCES, uid };
+      preferencesReady = true;
+      params.onPreferences?.(preferences);
       emit();
     },
     (error) => params.onError?.(error)
@@ -318,13 +315,15 @@ export function subscribePlatformNotifications(params: {
 
   const unsubscribeInbox = onSnapshot(
     query(collection(db, 'userNotifications'), where('recipientUid', '==', uid)),
+    { includeMetadataChanges: true },
     (snap) => {
       if (cancelled) return;
+      inboxReady = !snap.metadata.fromCache;
       inbox = snap.docs.map((d) => {
         const data = d.data() as PlatformNotification;
         return { ...data, createdAtMs: toMillis(data.createdAt) || data.createdAtMs };
       });
-      knownEventIds = new Set(inbox.map((item) => item.eventId));
+
       emit();
     },
     (error) => params.onError?.(error)
@@ -338,45 +337,6 @@ export function subscribePlatformNotifications(params: {
         const data = d.data() as NotificationEvent;
         return { ...data, createdAt: data.createdAt ?? null };
       });
-      for (const event of events) {
-        if (knownEventIds.has(event.id)) continue;
-        if (!shouldDeliverInApp(event, preferences)) continue;
-        const muted = Boolean(
-          isQuietHours(preferences.quietHours) &&
-            event.priority !== 'urgent' &&
-            !MANDATORY_CATEGORIES.includes(event.category)
-        );
-        const docId = personalDocId(uid, event.id);
-        const payload = {
-          id: docId,
-          recipientUid: uid,
-          eventId: event.id,
-          eventKey: event.eventKey,
-          eventType: event.eventType,
-          category: event.category,
-          priority: event.priority,
-          title: event.title,
-          description: event.description,
-          senderUid: event.senderUid,
-          senderName: event.senderName,
-          role: event.role,
-          ...(event.exhibitionId ? { exhibitionId: event.exhibitionId } : {}),
-          ...(event.exhibitionName ? { exhibitionName: event.exhibitionName } : {}),
-          ...(event.entityType ? { entityType: event.entityType } : {}),
-          ...(event.entityId ? { entityId: event.entityId } : {}),
-          destination: event.destination,
-          actionStatus: event.actionStatus,
-          read: false,
-          archived: false,
-          muted,
-          createdAt: event.createdAt ?? serverTimestamp(),
-        };
-        void setDoc(doc(db, 'userNotifications', docId), payload).catch((error) => {
-          if (!isDuplicateFailure(error) && import.meta.env.DEV) {
-            console.warn('Could not materialise notification:', error);
-          }
-        });
-      }
       emit();
     },
     (error) => params.onError?.(error)
@@ -390,13 +350,13 @@ export function subscribePlatformNotifications(params: {
   };
 }
 
-export async function markPlatformNotificationsRead(ids: string[]): Promise<void> {
+export async function markPlatformNotificationsRead(ids: string[], read = true): Promise<void> {
   const valid = ids.map(sanitizeId).filter(Boolean);
   if (valid.length === 0) return;
   try {
     const batch = writeBatch(db);
     for (const id of valid) {
-      batch.update(doc(db, 'userNotifications', id), { read: true, readAt: serverTimestamp() });
+      batch.update(doc(db, 'userNotifications', id), { read, readAt: read ? serverTimestamp() : null });
     }
     await batch.commit();
   } catch (error) {
@@ -404,10 +364,10 @@ export async function markPlatformNotificationsRead(ids: string[]): Promise<void
   }
 }
 
-export async function markAllPlatformNotificationsRead(ids: string[]): Promise<void> {
+export async function markAllPlatformNotificationsRead(ids: string[], read = true): Promise<void> {
   // Only flips `read`; unresolved `actionStatus: 'pending'` stays visible.
   for (let i = 0; i < ids.length; i += 400) {
-    await markPlatformNotificationsRead(ids.slice(i, i + 400));
+    await markPlatformNotificationsRead(ids.slice(i, i + 400), read);
   }
 }
 

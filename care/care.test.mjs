@@ -52,6 +52,15 @@ test('Concurrent allocation, duplicate retries, isolation, replies, notes, revoc
  const tickets=(await run('admin','list')).tickets
  assert.equal(new Set(tickets.map(t=>t.agent)).size,2)
  const first=tickets.find(t=>t.id===id), agent=first.agent
+ const assigned=(await run(agent,'list')).alerts.find(a=>a.ticket===id)
+ assert.ok(assigned.notificationId)
+ const notice=(await db.doc('notificationEvents/'+assigned.notificationId).get()).data()
+ assert.deepEqual(notice.recipientUids,[agent])
+ assert.equal(notice.destination.route,'care/notifications')
+ assert.equal(notice.destination.entityId,id)
+ assert.equal(notice.description,'Ticket '+id)
+ assert.equal(notice.category,'support')
+ assert.equal((await run('owner','list',{customer:true})).alerts.some(a=>a.notificationId),false)
  await assert.rejects(run('stranger','history',{customer:true,id}))
  await assert.rejects(run('owner','note',{customer:true,id,body:'spoof'}))
  await assert.rejects(run(agent,'settings'))
