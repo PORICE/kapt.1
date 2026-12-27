@@ -230,3 +230,42 @@ body .kapt-shell .kapt-breakdown .kapt-table :is(th,td,tr) {color:#fff;backgroun
   .glass-switch-track {border:1px solid ButtonText}
   .glass-switch-lens {background:ButtonText}
 }
+
+/* Use one icon column throughout the rail, including role and footer controls. */
+.kapt-shell .kapt-dock .kapt-rail {
+  padding-inline: var(--spacing-2);
+  scrollbar-width: none;
+  overflow-x: clip;
+}
+.kapt-rail .kapt-lens { inset-inline: var(--spacing-2); }
+.kapt-shell aside.kapt-dock :is(.kapt-role, .rail-foot button, .kapt-rail button) {
+  justify-content: flex-start;
+  padding-inline: 14px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  flex-wrap: nowrap;
+}
+.kapt-shell aside.kapt-dock :is(.kapt-role, .rail-foot button, .kapt-rail button) svg:first-child {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.kapt-shell aside.kapt-dock .kapt-role > span { flex: 1; text-align: left; }
+.kapt-shell aside.kapt-dock :is(.kapt-rail > p, .rail-brand) {
+  max-height: 36px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.dock-compact aside.kapt-dock :is(.kapt-rail > p, .rail-brand) {
+  max-height: 0;
+  padding-block: 0;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kapt-shell aside.kapt-dock :is(.kapt-rail > p, .rail-brand) {
+    transition: max-height 220ms cubic-bezier(.2,.8,.2,1), padding-block 220ms cubic-bezier(.2,.8,.2,1), opacity 150ms ease;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kapt-shell:is(.dock-compact,.dock-expanded), .kapt-shell > aside.kapt-dock { transition: none; }
+}

@@ -179,7 +179,13 @@ function writeBooleanStorage(key: string, value: boolean) {
   }
 }
 
+import {WorkspaceTip} from './pages/onboarding/WorkspaceTip'
+import {EntryContext,readEntry,type Checks} from './pages/onboarding/workspaceEntry'
+const WorkspaceReveal=React.lazy(()=>import('./pages/onboarding/WorkspaceReveal'))
 function KaptAppShell() {
+  const [entry,setEntry]=useState(readEntry)
+  const [checks,reportEntry]=React.useReducer((state:Checks,patch:Partial<Checks>)=>({...state,...patch}),
+    {context:false,configuration:false,dashboard:false,failed:false})
   const {
     user,
     profile,
@@ -188,7 +194,6 @@ function KaptAppShell() {
     demoRole,
     effectiveRole,
     setDemoRole,
-    signInWithGoogle,
     signOutUser,
   } = useAuth();
   const [tablet, setTablet] = useState(() => window.matchMedia('(min-width: 768px) and (max-width: 1023px)').matches);
@@ -216,7 +221,11 @@ function KaptAppShell() {
 
   // Move keyboard focus to the main region when a dashboard tab or page
   // changes, so screen-reader/virtual users land on fresh content.
-  const [activePage, setPage] = useState<AppPage>('discovery');
+  const setupParams = new URLSearchParams(location.search)
+  const partnerEntry=location.pathname==='/onboarding' && setupParams.get('setup')==='partner'
+  const organiserEntry=location.pathname==='/onboarding' && setupParams.get('setup')==='organiser'
+  const exhibitorEntry = location.pathname==='/onboarding' && (setupParams.has('invite') || setupParams.get('setup')==='exhibitor')
+  const [activePage, setPage] = useState<AppPage>(()=>location.pathname === '/onboarding' ? 'onboarding' : 'discovery');
   const setActivePage = (page: AppPage) => {
     if (page !== activePage) navigateWithUnsavedCheck(() => setPage(page));
   };
@@ -598,7 +607,7 @@ function KaptAppShell() {
   useEffect(() => {
     if (!authReady) return;
     if (!user) {
-      if (activePage !== 'design-system') {
+      if (activePage !== 'design-system' && location.pathname !== '/onboarding') {
         setPage('discovery');
       }
       return;
@@ -606,6 +615,7 @@ function KaptAppShell() {
     if (activePage === 'design-system') return;
     if (visitorTarget?.exhibitionId && activePage === 'discovery') return;
 
+    if(((partnerEntry && profile?.role==='partner')||(organiserEntry && profile?.role==='organiser')||(exhibitorEntry && profile?.role==='exhibitor')) && !isSuperAdmin) return
     if (!profile && !isSuperAdmin && demoRole === 'default') {
       setActivePage('onboarding');
       return;
@@ -630,7 +640,7 @@ function KaptAppShell() {
 
   const handlePrimaryAuthAction = async () => {
     if (!user) {
-      await signInWithGoogle();
+      setActivePage('onboarding');
     } else if (!profile && !isSuperAdmin) {
       setActivePage('onboarding');
     } else if (effectiveRole === 'super_admin') {
@@ -813,19 +823,19 @@ function KaptAppShell() {
     return <React.Fragment>
       <div className="rail-head" data-glass-host="">
         <ChromeGlass />
-      {(!compact || isSuperAdmin) && <div className={`flex shrink-0 items-center justify-between px-2 ${compact ? 'pb-1' : 'h-16 border-b border-white/15'}`}>
+      <div className="flex shrink-0 items-center justify-between px-2">
         {isSuperAdmin ? (
           <RolePicker compact={compact} mobile={mobile} value={demoRole} onChange={value=>{
             if (mobile) drawer.current?.close()
             handleRoleSelectChange(value)
           }}/>
-        ) : <span className="pl-2 font-display text-xl font-semibold tracking-tight">KAPT</span>}
+        ) : <span className="rail-brand pl-2 font-display text-xl font-semibold tracking-tight">KAPT</span>}
         {mobile && <UiButton variant="ghost" size="icon" aria-label="Close navigation" className="inline-flex h-11 w-11 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => drawer.current?.close()}><X size={20} aria-hidden="true" /></UiButton>}
-      </div>}
+      </div>
 
       </div>
       <GlassRail current={roleNavItems.find(item => item.active)?.id} className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain p-2 ${compact ? '[scrollbar-width:none]' : '[scrollbar-width:thin]'}`}>
-        {!compact && <p className="shrink-0 px-3 py-2 text-xs font-semibold text-foreground capitalize">{effectiveRole === 'super_admin' ? 'Super Admin' : effectiveRole} workspace</p>}
+        <p aria-hidden={compact} className="shrink-0 px-3 py-2 text-xs font-semibold text-foreground capitalize">{effectiveRole === 'super_admin' ? 'Super Admin' : effectiveRole} workspace</p>
         {groups.map(([label, ids]) => {
           const renderItems = ids.map(id => {
             const item = roleNavItems.find(entry => entry.id === id);
@@ -853,11 +863,11 @@ function KaptAppShell() {
                 </>
               )}
             </UiButton>;
-            return compact ? <Tooltip key={id}><TooltipTrigger asChild>{control}</TooltipTrigger><TooltipContent side="right">{badgeCount > 0 ? `${item.label} (${badgeCount > 99 ? '99+' : badgeCount} unread)` : item.label}</TooltipContent></Tooltip> : control;
+            return <Tooltip key={id}><TooltipTrigger asChild>{control}</TooltipTrigger>{compact && <TooltipContent side="right">{badgeCount > 0 ? `${item.label} (${badgeCount > 99 ? '99+' : badgeCount} unread)` : item.label}</TooltipContent>}</Tooltip>;
           });
 
           return <React.Fragment key={label}>
-            {label && !compact && <p className="shrink-0 px-3 pb-1 pt-2 text-xs uppercase tracking-wider font-semibold text-foreground/65">{label}</p>}
+            {label && <p aria-hidden={compact} className="shrink-0 px-3 pb-1 pt-2 text-xs uppercase tracking-wider font-semibold text-foreground/65">{label}</p>}
             {renderItems}
           </React.Fragment>;
         })}
@@ -924,7 +934,7 @@ function KaptAppShell() {
 
       {!mobile && <UiButton variant="plain" size="custom" data-compact-label={compact ? "Expand sidebar" : undefined} aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => tablet ? setTabletExpanded(compact) : setCollapsed(!compact)}
         className={`flex min-h-11 w-full items-center gap-2 rounded-full px-3 text-xs text-foreground hover:bg-secondary ${compact ? 'justify-center' : 'justify-start'}`}>
-        <MorphIcon active={compact} first={PanelLeftClose} second={PanelLeftOpen} />{!compact && "Collapse sidebar"}
+        <MorphIcon active={compact} first={PanelLeftClose} second={PanelLeftOpen} size={20} />{!compact && "Collapse sidebar"}
       </UiButton>}
       </div>
     </React.Fragment>;
@@ -1002,8 +1012,23 @@ function KaptAppShell() {
     onSignOut={signOutUser}
   />;
 
+  if (activePage === 'onboarding') {
+    return <React.Suspense fallback={<p role="status">Loading setup…</p>}>
+      {authReady && (!profile || (partnerEntry && profile.role==='partner') || (organiserEntry && profile.role==='organiser') || (exhibitorEntry && profile.role==='exhibitor')) && !isSuperAdmin && <OnboardingView key={user?.uid || 'guest'}
+        onComplete={()=>setPage('workspace')}
+        onBrowseVisitor={()=>{
+          if(location.pathname==='/onboarding') history.replaceState(null,'','/'+location.search)
+          setPage('discovery')
+        }}/>}
+    </React.Suspense>
+  }
+
   return (
     <div data-session={authReady ? "ready" : "pending"} data-page={activePage} className={`kapt-shell min-h-screen bg-background text-foreground flex flex-col ${inRoleDashboard ? (compactSidebar ? 'dock-compact' : 'dock-expanded') : ''}`}>
+      {entry&&(!authReady||(user?.uid===entry.uid&&effectiveRole===entry.role))&&
+        <React.Suspense fallback={null}><WorkspaceReveal entry={entry} checks={checks}
+          permissions={authReady&&effectiveRole===entry.role} profile={!!profile} navigation={inRoleDashboard&&!!currentNavId}
+          close={()=>setEntry(null)}/></React.Suspense>}
       {/* Skip to content */}
       <a
         href="#kapt-main"
@@ -1080,7 +1105,7 @@ function KaptAppShell() {
               </div>
             ) : !user ? (
               <Button variant="primary" size="sm" onClick={handlePrimaryAuthAction}>
-                Sign in<span className="hidden sm:inline">with Google</span>
+                Sign in
               </Button>
             ) : (
               <>
@@ -1150,6 +1175,8 @@ function KaptAppShell() {
         className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-8 py-8 outline-none focus:outline-none"
       >
         <ConnectionNotice />
+        {user&&activePage==='workspace'&&!entry&&demoRole==='default'&&currentNavId&&
+          <WorkspaceTip key={user.uid+effectiveRole+currentNavId} uid={user.uid} section={effectiveRole+'/'+currentNavId}/>}
         <Dialog open={notificationView !== null} onOpenChange={(open) => { if (!open) setNotificationView(null); }}>
           <DialogContent className="max-h-[85dvh] max-w-3xl overflow-y-auto">
             {notificationView === 'history' && (
@@ -1254,14 +1281,9 @@ function KaptAppShell() {
           />
         )}
 
-        {activePage === 'onboarding' && (
-          <OnboardingView
-            onComplete={() => setActivePage('workspace')}
-            onBrowseVisitor={() => setActivePage('discovery')}
-          />
-        )}
 
         {activePage === 'workspace' && (
+          <EntryContext.Provider value={entry?reportEntry:undefined}>
           <RoleWorkspacePage key={user?.uid + String(effectiveRole)}
             supportOpen={supportOpen}
             supportTicket={supportTicket}
@@ -1287,6 +1309,7 @@ function KaptAppShell() {
             onToggleAnnouncementRead={toggleAnnouncementRead}
             onMarkAllAnnouncementsRead={markAllAnnouncementsRead}
           />
+          </EntryContext.Provider>
         )}
 
         {activePage === 'admin' && isSuperAdmin && effectiveRole === 'super_admin' && (

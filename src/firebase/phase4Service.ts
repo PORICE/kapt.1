@@ -7,6 +7,7 @@ import {
   increment,
   limit,
   onSnapshot,
+  and, or,
   query,
   runTransaction,
   serverTimestamp,
@@ -256,6 +257,8 @@ export interface EngagementStat {
 }
 
 export interface VisitorBookedPass {
+  managementKey?: string;
+  status?: 'Scheduled' | 'Rescheduled';
   id: string;
   workspaceId: string;
   companyName: string;
@@ -335,7 +338,10 @@ export function getVisitorSession(exhibitionId: string): VisitorSession | null {
     const raw = window.localStorage.getItem(`${VISITOR_SESSION_PREFIX}${exhibitionId}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as VisitorSession;
-    if (!parsed || typeof parsed.expiresAt !== 'number' || Date.now() > parsed.expiresAt) {
+    if (!parsed || parsed.exhibitionId !== exhibitionId || !Array.isArray(parsed.sharedWorkspaceIds) ||
+        ![parsed.fullName,parsed.email,parsed.company].every(s=>typeof s==='string'&&s.trim()) ||
+        (parsed.bookedPasses && !Array.isArray(parsed.bookedPasses)) ||
+        typeof parsed.expiresAt !== 'number' || Date.now() >= parsed.expiresAt) {
       window.localStorage.removeItem(`${VISITOR_SESSION_PREFIX}${exhibitionId}`);
       return null;
     }
@@ -534,6 +540,7 @@ export function buildPublicStandUrl(exhibitionId: string, standNumber: string, w
     stand: standNumber || 'TBD',
     ws: workspaceId,
   });
+  if (db.app.options.projectId === 'demo-kapt-local') q.set('salesLocal', 'visitor');
   return `${origin}/?${q.toString()}`;
 }
 
@@ -702,8 +709,8 @@ export async function listPublicBookingProfilesByExhibition(exhibitionId: string
   try {
     const q = query(
       collection(db, 'bookingProfiles'),
-      where('exhibitionId', '==', exhibitionId),
-      where('bookingEnabled', '==', true),
+      and(where('exhibitionId', '==', exhibitionId),
+      or(where('bookingEnabled', '==', true), where('qrEnabled','==',true))),
       limit(50)
     );
     const snap = await getDocs(q);
@@ -724,8 +731,8 @@ export function subscribePublicBookingProfilesByExhibition(params: {
   }
   const q = query(
     collection(db, 'bookingProfiles'),
-    where('exhibitionId', '==', params.exhibitionId),
-    where('bookingEnabled', '==', true),
+    and(where('exhibitionId', '==', params.exhibitionId),
+    or(where('bookingEnabled', '==', true), where('qrEnabled','==',true))),
     limit(50)
   );
   return onSnapshot(
@@ -885,6 +892,7 @@ export function subscribeEngagementStatsForWorkspace(params: {
 // Appointment Booking, Status Control & Rescheduling
 // ---------------------------------------------------------------------------
 export async function bookAppointment(params: {
+  managementKey?: string;
   timeZone: string;
   profile: BookingProfile;
   slotDate: string;
@@ -949,6 +957,11 @@ export async function bookAppointment(params: {
       createdAt: serverTimestamp(),
     });
 
+    if (params.managementKey && params.source === 'public_link') {
+      batch.set(doc(db,'visitorBookingAccess',aptId),{
+        key:params.managementKey, createdAt:serverTimestamp()
+      });
+    }
     batch.set(doc(db, 'appointments', aptId), {
       ...appointment,
       createdAt: serverTimestamp(),
@@ -1020,7 +1033,7 @@ export async function bookAppointment(params: {
       }).catch(() => { console.warn('Appointment confirmation could not be recorded.'); });
     }
 
-    void emitPlatformEvent({
+    if(params.source==='exhibitor_manual') void emitPlatformEvent({
       eventType: 'appointment_booked',
       eventKey: `appointment:${aptId}:booked`,
       category: 'appointments',
@@ -1262,30 +1275,7 @@ export async function recordQrLeadCheckIn(params: {
       // non-blocking counter update
     }
 
-    void emitPlatformEvent({
-      eventType: 'qr_lead_checked_in',
-      eventKey: `lead:${leadId}:qr_checkin`,
-      category: 'leads',
-      priority: 'informational',
-      title: 'New QR stand check-in',
-      description: `${params.fullName}${params.company ? ` (${params.company})` : ''} checked in at Stand ${params.profile.standNumber}.`,
-      actorUid: params.profile.ownerUid,
-      actorName: 'Stand QR check-in',
-      recipientUids: [params.profile.ownerUid],
-      role: 'exhibitor',
-      exhibitionId: params.profile.exhibitionId,
-      exhibitionName: params.profile.exhibitionName,
-      entityType: 'lead',
-      entityId: leadId,
-      destination: {
-        role: 'exhibitor',
-        route: 'exhibitor/leads',
-        tab: 'leads',
-        entityId: leadId,
-        exhibitionId: params.profile.exhibitionId,
-      },
-    });
-
+    // The visitorLeadCreated trigger delivers the owner's private inbox event.
     return leadId;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `workspaces/${wsId}/leads/${leadId}`);

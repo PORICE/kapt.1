@@ -8,8 +8,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Bar3D } from '@/components/ui/chart';
 import { BarChart3, ChevronDown, ChevronUp } from 'lucide-react';
+import { Bar3D } from './ui/chart';
 import { LEAD_SECTOR_TAG_PRESETS, WorkspaceLead } from '../firebase/phase4Service';
 import { formatMoney, formatNumber } from '../utils/format';
 import {

@@ -169,7 +169,7 @@ function sanitizeId(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 128);
 }
 
-function minusOneDay(isoDate: string): string {
+export function minusOneDay(isoDate: string): string {
   const date = new Date(`${isoDate}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return isoDate;
   date.setUTCDate(date.getUTCDate() - 1);
@@ -679,6 +679,14 @@ export function subscribeAnnouncements(params: {
 // ---------------------------------------------------------------------------
 // Organiser Licence Batches (50 per batch, $5,000 gross, 80/20 split)
 // ---------------------------------------------------------------------------
+export function licenceQuote(count:number){
+  const batches = Math.max(1, Math.min(20, Math.round(count)));
+  const licenceQuantity = batches * 50;
+  const grossAmount = licenceQuantity * 100;
+  const kaptShareAmount = licenceQuantity * 80;
+  const organiserShareAmount = licenceQuantity * 20;
+  return {batches,licenceQuantity,grossAmount,kaptShareAmount,organiserShareAmount}
+}
 export async function purchaseLicenceBatch(params: {
   exhibition: Exhibition;
   organiserUid: string;
@@ -686,11 +694,7 @@ export async function purchaseLicenceBatch(params: {
   organiserEmail: string;
   batchCount: number;
 }): Promise<string> {
-  const batches = Math.max(1, Math.min(20, Math.round(params.batchCount)));
-  const licenceQuantity = batches * 50;
-  const grossAmount = licenceQuantity * 100;
-  const kaptShareAmount = licenceQuantity * 80;
-  const organiserShareAmount = licenceQuantity * 20;
+  const {batches,licenceQuantity,grossAmount,kaptShareAmount,organiserShareAmount} = licenceQuote(params.batchCount);
   const id = sanitizeId(`batch-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`);
   const invoiceNumber = `INV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 8999)}`;
   const paymentDeadline = minusOneDay(params.exhibition.startDate);
@@ -1077,45 +1081,6 @@ export async function revokeExhibitorInvitation(
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
-  }
-}
-
-export async function acceptInvitation(params: {
-  invitation: Invitation;
-  ownerUid: string;
-  companyNameOverride?: string;
-}): Promise<string> {
-  const wsId = sanitizeId(
-    `ws-${params.invitation.exhibitionId.slice(0, 32)}-${params.ownerUid.slice(0, 24)}`
-  );
-  try {
-    await setDoc(doc(db, 'workspaces', wsId), {
-      id: wsId,
-      exhibitionId: params.invitation.exhibitionId,
-      exhibitionName: params.invitation.exhibitionName,
-      ownerUid: sanitizeId(params.ownerUid),
-      organiserUid: params.invitation.organiserUid,
-      companyName: clamp(params.companyNameOverride || params.invitation.companyName, 120),
-      standNumber: params.invitation.standNumber || 'TBD',
-      licenceStatus: 'active',
-      accessSource: 'organiser_invited',
-      invitationId: params.invitation.id,
-      readinessPercent: 20,
-      plannedBudget: 25000,
-      teamNotes: '',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-
-    await updateDoc(doc(db, 'invitations', params.invitation.id), {
-      status: 'accepted',
-      workspaceId: wsId,
-      updatedAt: serverTimestamp(),
-    });
-
-    return wsId;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `workspaces/${wsId}`);
   }
 }
 

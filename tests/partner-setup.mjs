@@ -1,0 +1,102 @@
+import {checkReveal} from './workspace-reveal.mjs'
+import {chromium} from '@playwright/test'
+import {login,db,uid,capture} from './organiser-local.mjs'
+import assert from 'node:assert/strict'
+const b=await chromium.launch({channel:'chrome'})
+const p=await b.newPage()
+p.setDefaultTimeout(12000)
+const errors=[]
+p.on('pageerror',e=>errors.push(e.message))
+const click=name=>p.getByRole('button',{name,exact:true}).click()
+const next=()=>click('Continue')
+const field=name=>p.getByLabel(name,{exact:true})
+const fill=(name,v)=>field(name).fill(v)
+const saved=()=>p.getByText('Saved',{exact:true}).waitFor()
+const shot=async stage=>{await saved();await capture(p,'partner-'+stage)}
+const policy=db.doc('partnerPolicies/current')
+let seeded=false
+try{
+ if(process.env.TEST_PARTNER_DOCUMENT==='1'){
+   await policy.create({documents:[{name:'Registration',reason:'Local attachment test'}]})
+   seeded=true
+ }
+ await login(p,true,undefined,/^Partner/)
+ await p.getByText('Set up my business').waitFor()
+ await shot('after')
+ await click('Set up my business')
+ await fill('Full name','Local Partner')
+ await fill('Phone','+254700000000')
+ await fill('Position','Director')
+ await next()
+ await fill('Organisation name','KAPT Local Events')
+ await fill('Country','Kenya')
+ await fill('City','Nairobi')
+ await fill('Business description','Exhibition installations and equipment rental.')
+ await next()
+ await click('Transport')
+ await next()
+ assert.equal(await field('Design and build scope').count(),0)
+ await click('Back')
+ await click('Transport')
+ await click('Stand construction')
+ await click('Furniture')
+ await shot('services')
+ await next()
+ await fill('Service area','Nairobi')
+ await fill('Technical capabilities','Lighting')
+ await fill('Design and build scope','Modular stands')
+ await fill('Products you supply','Tables')
+ await click('Rental')
+ await saved()
+ await p.reload()
+ assert.equal(await field('Service area').inputValue(),'Nairobi')
+ await next()
+ for(const n of [1,2]){
+  await p.locator('input[type=file]').setInputFiles('build/partner-'+(n===1?'services':'after')+'-desktop.png')
+  await fill('Caption '+n,'Example '+n)
+ }
+ await click('Make cover')
+ assert.equal(await field('Caption 1').inputValue(),'Example 2')
+ await shot('portfolio')
+ await next()
+ if(seeded){
+   await p.getByText('Local attachment test').waitFor()
+   await p.locator('input[type=file]').setInputFiles('build/partner-after-mobile.png')
+   await p.getByRole('button',{name:'Remove image'}).waitFor()
+   await saved()
+ }
+ await next()
+ await click('Skip')
+ await click('Skip')
+ await click('Edit Business')
+ await fill('City','Wrong')
+ await click('Cancel')
+ await shot('review')
+ await p.getByLabel(/Submit my business/).check()
+ await p.getByLabel(/I agree to/).check()
+ await click('Create my partner workspace')
+ await p.getByText('Open workspace',{exact:true}).waitFor()
+ await capture(p,'partner-arrival')
+ const read=async path=>(await db.doc(path).get()).data()
+ assert.equal((await read('partnerReviews/'+uid)).status,'Submitted')
+ if(seeded){
+   assert.equal((await read('partnerReviews/'+uid)).evidence[0].name,'Registration')
+   assert.equal((await read('organisations/org-'+uid+'/private/partner')).evidence,undefined)
+   console.log('PASS required document, explicit submission and separate storage')
+ }
+ assert.equal((await read('users/'+uid)).verificationStatus,'pending')
+ const plan=await read('organisations/org-'+uid+'/private/partner')
+ assert.equal(plan.city,'Nairobi')
+ assert.equal(plan.work[0].caption,'Example 2')
+ assert.equal((await read('partners/partner-'+uid.slice(0,24))).verified,false)
+ await p.getByText('Open workspace',{exact:true}).click()
+ await checkReveal(p,'partner')
+ await p.getByText('Manage business profile',{exact:true}).first().waitFor()
+ await click('Manage business profile')
+ await click('Set up my business')
+ await click('Continue')
+ assert.equal(await field('Products you supply').inputValue(),'Tables')
+ assert.deepEqual(errors,[])
+ console.log('PASS service questions, mobile, resume, portfolio, verification, pending dashboard and profile reuse')
+}catch(e){console.log(p.url(),(await p.locator('body').innerText()).slice(-600),errors);throw e}
+finally{if(seeded)await policy.delete();await b.close();await db.terminate()}

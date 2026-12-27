@@ -1,3 +1,5 @@
+import {useContext} from 'react'
+import {EntryContext} from './onboarding/workspaceEntry'
 import { navigateWithUnsavedCheck } from '../components/useUnsavedNavigation';
 import {useSearchSource} from '../components/WorkspaceSearch'
 import { subscribeMySupportTickets, type SupportTicket } from '../firebase/phase5Service'
@@ -27,7 +29,6 @@ import {
   Organisation,
 } from '../firebase/kaptService';
 import {
-  acceptInvitation,
   Invitation,
   listPendingInvitationsForEmail,
 } from '../firebase/phase2Service';
@@ -274,6 +275,7 @@ export function RoleWorkspacePage({
   };
 
   const [loadError,setLoadError] = useState('')
+  const reportEntry=useContext(EntryContext)
   const loadWorkspaceData = async () => {
     if (!user) return;
     setLoadError('')
@@ -284,8 +286,10 @@ export function RoleWorkspacePage({
         listMyWorkspaces(user.uid),
         user.email ? listPendingInvitationsForEmail(user.email) : Promise.resolve([]),
       ]);
+      reportEntry?.({configuration:true})
       setOrganisations(orgs);
       setMyWorkspaces(wsMine.filter(workspace => workspace.ownerUid === user.uid));
+      if(effectiveRole==='partner')reportEntry?.({context:true})
       setPendingInvites(invitesForMe.filter((i) => i.status === 'sent'));
 
 
@@ -295,18 +299,23 @@ export function RoleWorkspacePage({
           listOrganiserExhibitions(user.uid),
           listExhibitionWorkspaces(user.uid),
         ]);
+        const target=new URLSearchParams(location.search).get('organiserEvent')
+        reportEntry?.({context:true,failed:!!target&&!orgEvents.some(e=>e.id===target&&e.organiserUid===user.uid)})
         setExhibitions(orgEvents.filter(event => event.organiserUid === user.uid));
         setOrgWorkspaces(eventWs.filter(workspace => workspace.organiserUid === user.uid));
       }
 
       if (effectiveRole === 'exhibitor') {
         const pubEvents = await listPublicExhibitions();
+        const target=new URLSearchParams(location.search).get('workspace')
+        reportEntry?.({context:true,failed:!wsMine.some(w=>w.id===target&&w.ownerUid===user.uid)})
         setPublicExhibitions(pubEvents);
         if (pubEvents.length > 0 && !joinExhibitionId) {
           setJoinExhibitionId(pubEvents[0].id);
         }
       }
     } catch (err) {
+      reportEntry?.({failed:true})
       setLoadError(getErrorMessage(err));
     } finally {
       setLoading(false);
@@ -412,12 +421,10 @@ export function RoleWorkspacePage({
   };
 
   const handleAcceptInvite = async (inv: Invitation) => {
-    await acceptInvitation({
-      invitation: inv,
-      ownerUid: user.uid,
-      companyNameOverride: activeOrgName,
-    });
-    await loadWorkspaceData();
+    const url=new URL('/onboarding',location.origin)
+    url.searchParams.set('invite',inv.id)
+    if(new URLSearchParams(location.search).get('salesLocal')==='buyer')url.searchParams.set('salesLocal','buyer')
+    location.assign(url)
   };
 
   const joinDirty = joinStandNumber.trim() !== '';
@@ -717,7 +724,12 @@ export function RoleWorkspacePage({
           onExhibitionUpdated={loadWorkspaceData}
           activeTab={organiserTab}
           onTabChange={handleOrganiserTabChange}
-          onNewExhibition={() => { if (showCreateForm) { void requestCloseCreate(); } else setShowCreateForm(true); }}
+          onNewExhibition={() => {
+            if(profile?.role==='organiser' && demoRole==='default' && !isSuperAdmin){
+              location.assign('/onboarding?setup=organiser'+(new URLSearchParams(location.search).get('salesLocal')==='buyer'?'&salesLocal=buyer':''))
+              return
+            }
+            if (showCreateForm) { void requestCloseCreate(); } else setShowCreateForm(true); }}
           notificationTarget={notificationTarget}
         />
         )

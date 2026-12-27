@@ -105,6 +105,8 @@ export interface RentalOrder {
   updatedAt?: unknown;
 }
 
+export const standCommissionPercent = 10;
+
 export interface PartnerProfile {
   id: string;
   ownerUid: string;
@@ -1309,7 +1311,7 @@ export async function acceptQuotationAndCreateProject(params: {
   // Exact IEEE-754 computation matching Firestore rules:
   // commissionAmount == contractValue * 0.1 && builderNetProceeds == contractValue - commissionAmount
   const contractValue = Math.round(params.selectedQuotation.amount);
-  const commissionAmount = contractValue * 0.1;
+  const commissionAmount = contractValue * (standCommissionPercent / 100);
   const builderNetProceeds = contractValue - commissionAmount;
 
   try {
@@ -1353,7 +1355,7 @@ export async function acceptQuotationAndCreateProject(params: {
       exhibitionName: clamp(params.brief.exhibitionName, 140),
       invoiceNumber,
       contractValue,
-      commissionRatePercent: 10,
+      commissionRatePercent: standCommissionPercent,
       commissionAmount,
       paymentStatus: 'Issued',
       createdAt: serverTimestamp(),
@@ -2376,7 +2378,7 @@ export async function seedFullDemoSuite(params: {
       exhibitionName: 'International Aviation Expo',
       invoiceNumber: 'COM-2027-8841',
       contractValue: 12500,
-      commissionRatePercent: 10,
+      commissionRatePercent: standCommissionPercent,
       commissionAmount: 1250,
       paymentStatus: 'Issued',
       createdAt: serverTimestamp(),

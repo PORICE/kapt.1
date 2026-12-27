@@ -1,0 +1,66 @@
+.visit{--blue:#2455ee;--ink:#121826;--muted:#4d607b;--edge:#d7e1f0;--soft:#eff5ff;min-height:100dvh;background:#f4f8ff;color:var(--ink);color-scheme:light;padding:0 24px 32px;line-height:1.5;font-size:16px;overflow-wrap:anywhere;position:relative}
+.visit header,.v-layout,.visit>.v-card{max-width:1032px;margin:auto}
+.visit header,.visit a,.visit button,.visit .v-line,.visit .v-check,.v-controls,.v-summary strong{display:flex;align-items:center;gap:8px}
+.visit header{justify-content:space-between;padding:24px 0}
+.visit header b{font-size:24px;letter-spacing:-.055em}
+.visit a,.visit button{min-height:44px;font-size:15px;font-weight:500;color:var(--blue);cursor:pointer}
+.visit svg{width:19px;height:19px;flex:none}
+.visit button{justify-content:center;border-radius:16px;transition:background .16s ease}
+.visit button:disabled{opacity:.5;cursor:default}
+.visit :is(button,input,a,select):focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.v-layout{display:grid;grid-template-columns:2fr 3fr;gap:24px;align-items:start}
+.v-card{border-radius:28px;background:white;min-width:0;box-shadow:0 12px 40px #1141880a,0 0 0 1px #1748860a}
+.v-task,.visit>.v-card,.v-info{padding:32px}
+.visit .v-task,.visit form,.visit .v-info{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.v-banner{height:155px;border-radius:28px 28px 0 0;position:relative;background:repeating-radial-gradient(ellipse at 110% 150%,transparent 0 20px,#ffffff44 21px 22px),linear-gradient(125deg,#1747ed,#72adff)}
+.v-mark{position:absolute;bottom:-24px;left:32px;display:grid;place-items:center;background:white;color:var(--blue);font-size:36px;font-weight:650;width:80px;height:80px;border-radius:24px;box-shadow:0 8px 20px #073ab51a}
+.visit .v-info{padding-top:48px;gap:12px}
+.visit h1,.visit h2{font-size:clamp(30px,3vw,40px);font-weight:600;line-height:1.15;letter-spacing:-.045em;outline:none}
+.visit h2{font-size:26px}
+.visit p,.visit small,.visit legend span,.v-line{font-size:14px;color:var(--muted)}
+.visit .v-info small{text-transform:uppercase;color:var(--blue);font-size:12px;font-weight:600;letter-spacing:.08em}
+.visit .v-info p{font-size:16px;border-bottom:1px solid var(--edge);padding-bottom:24px;margin-bottom:12px}
+.visit .v-line{align-items:flex-start;gap:12px}
+.visit label,.visit legend{font-weight:500;font-size:14px}
+.visit legend span{font-weight:400;margin-left:8px}
+.visit input:not([type=checkbox]),.visit select{display:block;background:white;color:var(--ink);border-radius:14px;border:1px solid #a0b1ca;width:100%;margin-top:8px;padding:12px;font-size:16px;min-height:48px;scroll-margin-bottom:104px}
+.visit .v-check{align-items:flex-start;font-weight:400;gap:12px;min-height:44px;cursor:pointer}
+.visit .v-check input{width:20px;height:20px;flex:none;accent-color:var(--blue)}
+.visit fieldset{min-width:0;border:0;padding:0}
+.visit fieldset button,.visit .v-controls button{display:inline-flex;border-radius:24px;padding:8px 16px;background:white;border:1px solid var(--edge);color:var(--ink);margin:8px 8px 0 0;font-size:14px}
+.visit fieldset button[aria-pressed=true],.visit .v-alt,.visit .v-controls button:hover,.v-summary{background:var(--soft);color:var(--blue);border-color:var(--blue)}
+.visit .v-primary,.visit .v-alt{width:100%;justify-content:center;min-height:52px;border-radius:16px;font-weight:600}
+.visit .v-primary{background:var(--blue);color:white}
+.visit .v-primary:enabled:hover{background:#153ec8}
+.visit .v-link{justify-self:start}
+.visit .v-summary{border-radius:16px;padding:16px;color:var(--ink)}
+.visit .v-summary p{margin-top:8px}
+.visit .v-summary>button{float:right;width:44px}
+.v-controls{flex-wrap:wrap}
+.visit [role=alert]{color:#9f2133}
+.v-success{display:grid;place-items:center;width:52px;height:52px;background:var(--blue);border-radius:50%;color:white}
+@media(min-width:960px){
+ .visit fieldset{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .visit fieldset button{margin:0;padding-inline:8px}
+ .visit legend{margin-bottom:8px}
+}
+@media(max-width:760px){
+ .visit{padding:0 12px 24px}
+ .v-layout{grid-template-columns:minmax(0,1fr);gap:12px}
+ .visit header{padding:8px}
+ .v-card{border-radius:20px}
+ .v-task,.visit>.v-card,.visit .v-info{padding:20px}
+ .v-banner{height:60px;border-radius:20px 20px 0 0}
+ .v-mark{width:52px;height:52px;border-radius:16px;bottom:-16px;left:20px;font-size:24px}
+ .visit .v-info{padding-top:28px;gap:8px}
+ .visit .v-info small{display:none}
+ .visit .v-info p{padding-bottom:12px;margin:0}
+ .visit h2{font-size:21px}
+ .visit .v-bottom:has(button:enabled){position:sticky;bottom:0;z-index:1;padding:8px 0 max(12px,env(safe-area-inset-bottom));background:white}
+ .visit fieldset button{padding:8px 12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .visit h1{animation:v-in .2s ease-out}
+ @keyframes v-in{from{opacity:0;transform:translateY(4px)}}
+}
+@media(prefers-reduced-motion:reduce){.visit button{transition:none}}

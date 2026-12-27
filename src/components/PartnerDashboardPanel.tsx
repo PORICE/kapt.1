@@ -1,3 +1,4 @@
+import {useDashboardReady} from '../pages/onboarding/workspaceEntry'
 import {AmountInput} from '@/components/AmountInput'
 import { ValidatedForm, FormField } from './ValidatedForm'
 import { DashboardHeader, pagePurpose } from '@/design-system/components/DashboardHeader'
@@ -144,6 +145,8 @@ export function PartnerDashboardPanel({
     if (selectedBrief && activeTab === 'enquiries' && !loading) document.getElementById('q-amt')?.focus();
   }, [selectedBrief, activeTab, loading]);
   const activePartner = myPartners[0];
+  const verifiedAccount = isSuperAdmin || isDemoMode || (profile?.role==='partner' && profile.verificationStatus==='verified');
+  const setupUrl='/onboarding?setup=partner'+(new URLSearchParams(location.search).get('salesLocal')==='buyer'?'&salesLocal=buyer':'');
   const existingQuotation = selectedBrief && activePartner
     ? quotations.find((quote) => quote.briefId === selectedBrief.id && quote.partnerId === activePartner.id)
     : undefined;
@@ -199,6 +202,7 @@ export function PartnerDashboardPanel({
   const [selectedCommissionIds, setSelectedCommissionIds] = useState<string[]>([]);
 
   const [loadError,setLoadError] = useState('')
+  useDashboardReady(loading,loadError)
   const loadData = async () => {
     if (!user) return;
     setLoadError('')
@@ -206,7 +210,7 @@ export function PartnerDashboardPanel({
     try {
       const [partnerList, openBriefs, myQuotes, myProjs, myComms] = await Promise.all([
         listMyPartnerProfiles(user.uid),
-        listOpenStandBriefsForPartners(),
+        verifiedAccount ? listOpenStandBriefsForPartners() : Promise.resolve([]),
         listQuotationsForPartner(user.uid),
         listProjectsForPartner(user.uid),
         listCommissionsForPartner(user.uid),
@@ -235,13 +239,11 @@ export function PartnerDashboardPanel({
 
   useEffect(() => {
     if (!isServiceQuotesTab) loadData();
-  }, [user?.uid, refreshNonce, isServiceQuotesTab]);
+  }, [user?.uid, refreshNonce, isServiceQuotesTab,verifiedAccount]);
 
   useEffect(() => {
     if (!user?.uid || isServiceQuotesTab) return;
-    const unsubBriefs = subscribeOpenStandBriefsForPartners({
-      onData: setBriefs,
-    });
+    const unsubBriefs = verifiedAccount ? subscribeOpenStandBriefsForPartners({onData:setBriefs}) : ()=>{};
     const unsubQuotes = subscribeQuotationsForPartner({
       partnerUid: user.uid,
       onData: setQuotations,
@@ -260,7 +262,7 @@ export function PartnerDashboardPanel({
       unsubProjects();
       unsubCommissions();
     };
-  }, [user?.uid, isServiceQuotesTab]);
+  }, [user?.uid, isServiceQuotesTab,verifiedAccount]);
 
   useEffect(() => {
     setConfirmRevisionSubmit(false);
@@ -367,6 +369,66 @@ export function PartnerDashboardPanel({
     };
   }, 2, canExportTab);
 
+  const filteredBriefs = useMemo(() => {
+    const q = briefSearch.trim().toLowerCase();
+    return briefs.filter((b) => {
+      const hasQuote = activePartner
+        ? quotations.some((qt) => qt.briefId === b.id && qt.partnerId === activePartner.id)
+        : false;
+      if (briefStatusFilter === 'Needs quote' && hasQuote) return false;
+      if (briefStatusFilter === 'Quoted' && !hasQuote) return false;
+      if (!q) return true;
+      return (
+        b.companyName.toLowerCase().includes(q) ||
+        b.exhibitionName.toLowerCase().includes(q) ||
+        b.standDimensions.toLowerCase().includes(q) ||
+        b.designPreferences.toLowerCase().includes(q)
+      );
+    });
+  }, [briefs, quotations, activePartner, briefSearch, briefStatusFilter]);
+
+  const comparedBriefs = useMemo(
+    () => briefs.filter((b) => compareBriefIds.includes(b.id)).slice(0, 3),
+    [briefs, compareBriefIds]
+  );
+
+  const comparedQuotes = useMemo(
+    () => quotations.filter((q) => selectedQuoteIds.includes(q.id)).slice(0, 3),
+    [quotations, selectedQuoteIds]
+  );
+  const minComparedAmount = useMemo(
+    () => (comparedQuotes.length > 1 ? Math.min(...comparedQuotes.map((q) => q.amount)) : null),
+    [comparedQuotes]
+  );
+  const minComparedDays = useMemo(
+    () => (comparedQuotes.length > 1 ? Math.min(...comparedQuotes.map((q) => q.deliveryDays)) : null),
+    [comparedQuotes]
+  );
+
+  const filteredProjects = useMemo(() => {
+    const q = projectSearch.trim().toLowerCase();
+    return [...projects]
+      .filter((p) => {
+        if (projectStageFilter === 'Active' && p.stage === 'Completed') return false;
+        if (projectStageFilter === 'Completed' && p.stage !== 'Completed') return false;
+        if (!q) return true;
+        return (
+          p.exhibitorCompany.toLowerCase().includes(q) ||
+          p.exhibitionName.toLowerCase().includes(q) ||
+          p.stage.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => Number(a.stage === 'Completed') - Number(b.stage === 'Completed'));
+  }, [projects, projectSearch, projectStageFilter]);
+
+  const filteredCommissions = useMemo(() => {
+    return commissions.filter((c) => {
+      if (commissionStatusFilter === 'Open') return c.paymentStatus !== 'Paid';
+      if (commissionStatusFilter === 'Paid') return c.paymentStatus === 'Paid';
+      return true;
+    });
+  }, [commissions, commissionStatusFilter]);
+
   if (!user) return null;
   if (isServiceQuotesTab) {
     const providerLabel = myPartners[0]?.companyName || profile?.organisationName || 'Service provider';
@@ -391,11 +453,22 @@ export function PartnerDashboardPanel({
     );
   }
 
-  const isVerifiedPartner =
-    Boolean(activePartner?.verified) ||
-    profile?.verificationStatus === 'verified' ||
-    isSuperAdmin ||
-    isDemoMode;
+  const isVerifiedPartner = verifiedAccount;
+  if(!isSuperAdmin && !isDemoMode && (
+    (!verifiedAccount && ['overview','enquiries','quotations'].includes(activeTab)) ||
+    (!loading && !activePartner && ['overview','enquiries','quotations','profile'].includes(activeTab))
+  )){
+    return <section className="space-y-6">
+      <DashboardHeader title={activeTab==='profile'?'Business profile':'Partner workspace'} purpose="Manage your business, portfolio and verification." context={profile?.organisationName}>
+        <Button onClick={()=>location.assign(setupUrl)}>Manage business profile</Button>
+      </DashboardHeader>
+      <SurfaceCard className="space-y-4">
+        <h2 className="text-xl font-semibold">{verifiedAccount?'Service requests':profile?.verificationStatus==='rejected'?'Verification rejected':'Verification required'}</h2>
+        <p>{verifiedAccount?'Review requests for your published services.':'Review your business details and verification status. Restricted requests remain locked until approval.'}</p>
+        {verifiedAccount&&<Button onClick={()=>onTabChange('service_quotes')}>View service requests</Button>}
+      </SurfaceCard>
+    </section>
+  }
 
   const openQuotation = (brief: StandBrief, trigger: HTMLButtonElement) => {
     quotationOpener.current = trigger;
@@ -538,66 +611,6 @@ export function PartnerDashboardPanel({
   const totalCommissionDue = commissions.reduce((s, c) => s + c.commissionAmount, 0);
   const netBuilderRevenue = projects.reduce((s, p) => s + p.builderNetProceeds, 0);
 
-  const filteredBriefs = useMemo(() => {
-    const q = briefSearch.trim().toLowerCase();
-    return briefs.filter((b) => {
-      const hasQuote = activePartner
-        ? quotations.some((qt) => qt.briefId === b.id && qt.partnerId === activePartner.id)
-        : false;
-      if (briefStatusFilter === 'Needs quote' && hasQuote) return false;
-      if (briefStatusFilter === 'Quoted' && !hasQuote) return false;
-      if (!q) return true;
-      return (
-        b.companyName.toLowerCase().includes(q) ||
-        b.exhibitionName.toLowerCase().includes(q) ||
-        b.standDimensions.toLowerCase().includes(q) ||
-        b.designPreferences.toLowerCase().includes(q)
-      );
-    });
-  }, [briefs, quotations, activePartner, briefSearch, briefStatusFilter]);
-
-  const comparedBriefs = useMemo(
-    () => briefs.filter((b) => compareBriefIds.includes(b.id)).slice(0, 3),
-    [briefs, compareBriefIds]
-  );
-
-  const comparedQuotes = useMemo(
-    () => quotations.filter((q) => selectedQuoteIds.includes(q.id)).slice(0, 3),
-    [quotations, selectedQuoteIds]
-  );
-  const minComparedAmount = useMemo(
-    () => (comparedQuotes.length > 1 ? Math.min(...comparedQuotes.map((q) => q.amount)) : null),
-    [comparedQuotes]
-  );
-  const minComparedDays = useMemo(
-    () => (comparedQuotes.length > 1 ? Math.min(...comparedQuotes.map((q) => q.deliveryDays)) : null),
-    [comparedQuotes]
-  );
-
-  const filteredProjects = useMemo(() => {
-    const q = projectSearch.trim().toLowerCase();
-    return [...projects]
-      .filter((p) => {
-        if (projectStageFilter === 'Active' && p.stage === 'Completed') return false;
-        if (projectStageFilter === 'Completed' && p.stage !== 'Completed') return false;
-        if (!q) return true;
-        return (
-          p.exhibitorCompany.toLowerCase().includes(q) ||
-          p.exhibitionName.toLowerCase().includes(q) ||
-          p.stage.toLowerCase().includes(q)
-        );
-      })
-      .sort((a, b) => Number(a.stage === 'Completed') - Number(b.stage === 'Completed'));
-  }, [projects, projectSearch, projectStageFilter]);
-
-  const filteredCommissions = useMemo(() => {
-    return commissions.filter((c) => {
-      if (commissionStatusFilter === 'Open') return c.paymentStatus !== 'Paid';
-      if (commissionStatusFilter === 'Paid') return c.paymentStatus === 'Paid';
-      return true;
-    });
-  }, [commissions, commissionStatusFilter]);
-
   const parseBriefBudgetTarget = (range: string): number | null => {
     const matches = range.replace(/,/g, '').match(/\d+/g);
     if (!matches || matches.length === 0) return null;
@@ -638,7 +651,8 @@ export function PartnerDashboardPanel({
         </div>
       </DashboardHeader>
 
-      {!activePartner && activeTab !== 'profile' && (
+      {activeTab==='profile'&&!isDemoMode&&!isSuperAdmin&&<Button onClick={()=>location.assign(setupUrl)}>Manage business profile</Button>}
+      {!activePartner && isDemoMode && activeTab !== 'profile' && (
         <SurfaceCard className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="text-sm font-semibold text-foreground">
@@ -1790,7 +1804,7 @@ export function PartnerDashboardPanel({
             />
           ) : (
             <div className="divide-y divide-secondary text-sm">
-              {filteredProjects.map((p) => {
+              {filteredProjects.map((p, index) => {
                 const stageIndex = PROJECT_STAGES.indexOf(p.stage);
                 const nextStage =
                   stageIndex >= 0 && stageIndex < PROJECT_STAGES.length - 1
@@ -1802,7 +1816,18 @@ export function PartnerDashboardPanel({
                 const sourceQuote = quotations.find((q) => q.id === p.quotationId);
                 const sourceBrief = briefs.find((b) => b.id === p.briefId);
                 return (
-                  <MovingRow as="div" key={p.id}>
+                  <React.Fragment key={p.id}>
+                    {index === 0 || p.exhibitionName !== filteredProjects[index - 1].exhibitionName ? (
+                      <div className="py-4">
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-sm font-semibold text-foreground">{p.exhibitionName}</span>
+                          <span className="text-sm text-muted-foreground">
+                            {formatPlural(filteredProjects.filter((x) => x.exhibitionName === p.exhibitionName).length, 'project')}
+                          </span>
+                        </div>
+                      </div>
+                    ) : null}
+                    <MovingRow as="div">
                     <div className="py-4 space-y-4">
                       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div className="flex items-start gap-4 min-w-0">
@@ -2024,6 +2049,7 @@ export function PartnerDashboardPanel({
                       )}
                     </div>
                   </MovingRow>
+                  </React.Fragment>
                 );
               })}
             </div>

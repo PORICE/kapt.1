@@ -1,4 +1,8 @@
+import {partnerService} from './partner.mjs'
+import {organiserService} from './organiser.mjs'
+import {exhibitorService} from './exhibitor.mjs'
 import {salesService,expireSales} from './sales.mjs'
+import {visitorService,notifyVisitorActivity} from './visitor.mjs'
 import {randomUUID} from 'node:crypto'
 import {getAuth} from 'firebase-admin/auth'
 import {onDocumentCreated} from 'firebase-functions/v2/firestore'
@@ -11,6 +15,14 @@ import {active,canHandle,canRead,closed,prioritize,route,targets,weights} from '
 initializeApp()
 const database='ai-studio-kaptdesignsystem-f057036c-ff17-4f30-9637-b44b58a18c61'
 export const db=getFirestore(database)
+export const partnerSetup=partnerService(db)
+export const organiserSetup=organiserService(db)
+export const exhibitorSetup=exhibitorService(db)
+export const visitorMeeting=visitorService(db)
+export const visitorLeadCreated=onDocumentCreated({database,document:'workspaces/{workspace}/leads/{id}'},
+  event=>notifyVisitorActivity(db,event,false))
+export const visitorAppointmentCreated=onDocumentCreated({database,document:'appointments/{id}'},
+  event=>notifyVisitorActivity(db,event,true))
 export const directSales=salesService(db)
 export const salesExpiry=onSchedule('every 5 minutes',()=>expireSales(db))
 const col=name=>db.collection('care'+name)

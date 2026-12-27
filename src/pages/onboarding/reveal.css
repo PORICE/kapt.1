@@ -1,0 +1,29 @@
+.space-reveal {
+  position:fixed; inset:0; margin:0; width:100%; max-width:none; height:100dvh; max-height:none;
+  padding:24px 16px max(24px,env(safe-area-inset-bottom)); border:0; color-scheme:light;
+  background:radial-gradient(ellipse at 50% 38%,#e1efff 0%,#f5f9ff 40%,white 80%);
+  color:#102445; text-align:center; overflow:auto;
+}
+.space-reveal[open]{display:flex;outline:none}
+.space-reveal::backdrop{background:transparent}
+html:has(.space-reveal[open]){overflow:hidden}
+.space-content{overflow-x:clip;overflow-clip-margin:12px;grid-template-columns:minmax(0,1fr);width:min(100%,600px);margin:auto;display:grid;justify-items:center;gap:32px;overflow-wrap:anywhere}
+.space-emblem{position:relative;width:96px;padding:16px;border-radius:28px;color:white;
+  background:linear-gradient(145deg,#519aff,#155be4 65%,#104ac0);
+  box-shadow:inset 0 2px 4px #ffffff85,inset 0 -4px 8px #0d43a677,0 16px 32px #1c62d636,0 0 0 8px #ffffffa6}
+.space-emblem svg{display:block}
+.space-emblem span{position:absolute;bottom:-4px;right:-4px;background:white;color:#155be4;border-radius:50%;padding:8px;box-shadow:0 4px 16px #17478624}
+.space-content h1{font-size:clamp(30px,4vw,48px);line-height:1.12;letter-spacing:-.045em;font-weight:600;margin:12px 0}
+.space-content p{font-size:16px;color:#465d7c}
+.space-content .space-label{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.12em;color:#1753bd}
+.space-controls,.space-meter,.space-exit{width:min(100%,352px);min-height:116px}
+.space-controls [role=slider]{background:#ffffffad;box-shadow:inset 0 0 0 1px white,0 8px 24px #2456a21c;color:#173865}
+.space-controls [data-glass-slide=mark]{color:#1356cd}
+.space-skip,.space-retry{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:12px auto 0;font-size:14px;color:#154dab;font-weight:500}
+.space-retry{background:#155be4;color:white;padding:0 24px;border-radius:999px}
+.space-reveal :focus-visible{outline:2px solid #155be4;outline-offset:4px}
+.space-meter{display:flex;align-items:baseline;gap:16px;font-variant-numeric:tabular-nums}
+.space-meter progress{flex:1;height:8px;accent-color:#155be4}
+@media(max-width:520px){.space-content{gap:24px}.space-emblem{width:80px;border-radius:24px}}
+@media(prefers-reduced-motion:no-preference){.space-emblem span,.space-controls{animation:space-in 200ms ease-out}}
+@keyframes space-in{from{opacity:0;transform:translateY(4px)}}

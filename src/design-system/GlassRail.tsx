@@ -51,8 +51,6 @@ export function GlassRail({children,className,current}:{children:ReactNode;class
     function size(){
       if(!selected || !selected.offsetWidth) return
       pill.hidden=false
-      pill.style.left=selected.offsetLeft+'px'
-      pill.style.width=selected.offsetWidth+'px'
       pill.style.height=selected.offsetHeight+'px'
       measure()
       if(!drag) move(center(selected))
@@ -61,6 +59,7 @@ export function GlassRail({children,className,current}:{children:ReactNode;class
     const ro=new ResizeObserver(size)
     ro.observe(nav)
     for(const item of items) ro.observe(item)
+    for(const heading of nav.querySelectorAll(':scope > p')) ro.observe(heading)
     const events=new AbortController()
     const {signal}=events
     const cancel=()=>{

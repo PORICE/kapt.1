@@ -4,7 +4,10 @@ import './index.css';
 
 const launch = document.getElementById('launch')
 const boot = launch ? import('./Launch').then(({prepare})=>prepare(launch)) : null
-const entry = import.meta.env.DEV && (localRole || salesRole)
+const stand = location.pathname==='/' && new URLSearchParams(location.search).has('ws') && !location.hash.startsWith('#sales') && !location.hash.startsWith('#care')
+const entry = stand && !localRole && !salesRole
+  ? import('./pages/visitor/Stand')
+  : import.meta.env.DEV && (localRole || salesRole)
   ? import('./preview/LocalCare').then(module=>module.start().catch(()=>({default:module.Offline})))
   : /^\/design-system\/corbel\/?$/.test(location.pathname)
   ? import('./preview/Corbel')

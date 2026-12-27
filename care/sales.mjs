@@ -143,8 +143,8 @@ function publicProfile(t, event, ownerUid) {
     availableDates: dates,
     timeSlots: ['09:30', '10:15', '11:00', '11:45', '13:30', '14:15', '15:00', '15:45'],
     representatives: [t.company],
-    bookingEnabled: true,
-    qrEnabled: true,
+    bookingEnabled: false,
+    qrEnabled: false,
     cancellationPolicy: 'Contact the exhibitor to reschedule.',
     updatedAt: Timestamp.now(),
   }

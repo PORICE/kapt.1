@@ -17,12 +17,12 @@ export function SummaryCard({
   lockedHint?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-5 shadow-[0_2px_16px_-8px_rgb(15_38_74/0.15)]">
+    <div className="rounded-2xl border border-border bg-card p-4 shadow-[0_2px_16px_-8px_rgb(15_38_74/0.15)]">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="font-display text-base font-semibold text-foreground">{title}</h3>
         {locked ? (
           <span
-            className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-muted-foreground"
+            className="inline-flex items-center gap-2 rounded-full bg-secondary px-2 py-1 text-xs font-medium text-muted-foreground"
             title={lockedHint}
           >
             <Lock size={12} aria-hidden="true" />
@@ -52,7 +52,7 @@ export function SummaryCard({
 /** An optional step gets a visible "optional" marker next to its heading. */
 export function StepBadge({ children }: { children: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+    <span className="inline-flex items-center rounded-full bg-secondary px-2 py-1 text-xs font-medium text-muted-foreground">
       {children}
     </span>
   );
@@ -61,7 +61,7 @@ export function StepBadge({ children }: { children: React.ReactNode }) {
 /** A completed-check chip used on the welcome checklist. */
 export function DoneChip({ children }: { children: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
+    <span className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
       <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
         <Check size={10} strokeWidth={3} aria-hidden="true" />
       </span>

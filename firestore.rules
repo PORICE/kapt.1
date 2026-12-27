@@ -165,7 +165,7 @@ service cloud.firestore {
       data.industry is string && data.industry.size() >= 2 && data.industry.size() <= 80 &&
       data.startDate is string && data.startDate.size() == 10 && data.startDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
       data.endDate is string && data.endDate.size() == 10 && data.endDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
-      data.expectedExhibitors is number && data.expectedExhibitors >= 1 && data.expectedExhibitors <= 50000 &&
+      data.expectedExhibitors is number && (data.expectedExhibitors >= 1 || (data.expectedExhibitors == 0 && resource != null && resource.data.expectedExhibitors == 0)) && data.expectedExhibitors <= 50000 &&
       (!('officialWebsite' in data) || (data.officialWebsite is string && data.officialWebsite.size() <= 200)) &&
       (!('description' in data) || (data.description is string && data.description.size() <= 1000)) &&
       (!('welcomeMessage' in data) || (data.welcomeMessage is string && data.welcomeMessage.size() <= 240)) &&
@@ -915,6 +915,54 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     // Collection Rules
     // -------------------------------------------------------------------------
+    // Setup preferences are private. They are never an access credential.
+    match /onboardingDrafts/{uid} {
+      function validDraft(d) {
+        return d.keys().hasOnly(['revision','updatedAt','selectedRole','displayName',
+          'organisationName','country','phone','website','serviceLocations']) &&
+          d.updatedAt == request.time && d.revision is int &&
+          d.selectedRole in ['', 'exhibitor', 'organiser', 'partner'] &&
+          d.displayName is string && d.displayName.size() <= 80 &&
+          d.organisationName is string && d.organisationName.size() <= 120 &&
+          d.country is string && d.country.size() <= 80 &&
+          d.phone is string && d.phone.size() <= 40 &&
+          d.website is string && d.website.size() <= 200 &&
+          d.serviceLocations is string && d.serviceLocations.size() <= 240;
+      }
+      function pendingOwner() {
+        return isVerifiedUser() && isOwner(uid) &&
+          !existsAfter(/databases/$(database)/documents/users/$(uid));
+      }
+      allow get, delete: if isVerifiedUser() && isOwner(uid);
+      allow create: if pendingOwner() && validDraft(incoming()) && incoming().revision == 1;
+      allow update: if pendingOwner() && validDraft(incoming()) &&
+        incoming().revision == existing().revision + 1;
+    }
+
+    // Setup preferences are private. They are never an access credential.
+    match /onboardingDrafts/{uid} {
+      function validDraft(d) {
+        return d.keys().hasOnly(['revision','updatedAt','selectedRole','displayName',
+          'organisationName','country','phone','website','serviceLocations']) &&
+          d.updatedAt == request.time && d.revision is int &&
+          d.selectedRole in ['', 'exhibitor', 'organiser', 'partner'] &&
+          d.displayName is string && d.displayName.size() <= 80 &&
+          d.organisationName is string && d.organisationName.size() <= 120 &&
+          d.country is string && d.country.size() <= 80 &&
+          d.phone is string && d.phone.size() <= 40 &&
+          d.website is string && d.website.size() <= 200 &&
+          d.serviceLocations is string && d.serviceLocations.size() <= 240;
+      }
+      function pendingOwner() {
+        return isVerifiedUser() && isOwner(uid) &&
+          !existsAfter(/databases/$(database)/documents/users/$(uid));
+      }
+      allow get, delete: if isVerifiedUser() && isOwner(uid);
+      allow create: if pendingOwner() && validDraft(incoming()) && incoming().revision == 1;
+      allow update: if pendingOwner() && validDraft(incoming()) &&
+        incoming().revision == existing().revision + 1;
+    }
+
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
@@ -1049,6 +1097,11 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /exhibitions/{exhibitionId}/private/plan {
+      allow get: if isVerifiedUser() &&
+        get(/databases/$(database)/documents/exhibitions/$(exhibitionId)).data.organiserUid == request.auth.uid;
+    }
+
     match /exhibitions/{exhibitionId} {
       allow get: if isValidId(exhibitionId) && (
         existing().status in ['Upcoming', 'Preparing', 'Live', 'Reporting'] ||
@@ -1136,14 +1189,9 @@ service cloud.firestore {
         incoming().organiserUid == get(/databases/$(database)/documents/exhibitions/$(incoming().exhibitionId)).data.organiserUid &&
         (
           isAdmin() ||
-          (incoming().accessSource == 'direct_request' && incoming().licenceStatus == 'active') ||
-          (
-            incoming().accessSource == 'organiser_invited' &&
-            incoming().licenceStatus == 'active' &&
-            'invitationId' in incoming() &&
-            isValidId(incoming().invitationId) &&
-            exists(/databases/$(database)/documents/invitations/$(incoming().invitationId))
-          )
+          (incoming().accessSource == 'direct_request' && incoming().licenceStatus == 'active' &&
+           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'exhibitor' &&
+           get(/databases/$(database)/documents/exhibitions/$(incoming().exhibitionId)).data.status in ['Upcoming','Preparing','Live'])
         );
 
       allow update: if isVerifiedUser() &&
@@ -1167,6 +1215,7 @@ service cloud.firestore {
             existing().ownerUid == request.auth.uid &&
             incoming().licenceStatus == existing().licenceStatus &&
             incoming().accessSource == existing().accessSource &&
+            (existing().accessSource != 'organiser_invited' || incoming().standNumber == existing().standNumber) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'companyName', 'standNumber', 'readinessPercent', 'plannedBudget', 'teamNotes', 'updatedAt'
             ])
@@ -1273,8 +1322,10 @@ service cloud.firestore {
             (
               exists(/databases/$(database)/documents/bookingProfiles/$(workspaceId)) &&
               (
-                get(/databases/$(database)/documents/bookingProfiles/$(workspaceId)).data.qrEnabled == true ||
-                get(/databases/$(database)/documents/bookingProfiles/$(workspaceId)).data.bookingEnabled == true
+                (incoming().source != 'Appointment booking' &&
+                  get(/databases/$(database)/documents/bookingProfiles/$(workspaceId)).data.qrEnabled == true) ||
+                (incoming().source == 'Appointment booking' &&
+                  get(/databases/$(database)/documents/bookingProfiles/$(workspaceId)).data.bookingEnabled == true)
               ) &&
               incoming().exhibitionId == get(/databases/$(database)/documents/bookingProfiles/$(workspaceId)).data.exhibitionId &&
               incoming().source in ['Stand QR code', 'Appointment booking', 'Public exhibitor page']
@@ -1332,12 +1383,6 @@ service cloud.firestore {
           (
             (existing().organiserUid == request.auth.uid || isAdmin()) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['sentCount', 'status', 'standNumber', 'updatedAt'])
-          ) ||
-          (
-            existing().contactEmail == request.auth.token.email &&
-            existing().status == 'sent' &&
-            incoming().status == 'accepted' &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'workspaceId', 'updatedAt'])
           )
         );
       allow delete: if false;
@@ -1519,13 +1564,25 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /partnerReviews/{owner} {
+      allow get: if isAdmin() || (isVerifiedUser() && request.auth.uid == owner);
+      allow list: if isAdmin();
+      allow update: if isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&
+        incoming().status in ['Under review', 'More information required'];
+    }
+    function canReadBriefs() {
+      return isVerifiedUser() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'partner' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.verificationStatus == 'verified';
+    }
+
     match /standBriefs/{briefId} {
       allow get: if isValidId(briefId) && isSignedIn() && (
-        existing().ownerUid == request.auth.uid || existing().status in ['Open', 'Quoted'] || isAdmin()
+        existing().ownerUid == request.auth.uid || (canReadBriefs() && existing().status in ['Open', 'Quoted']) || isAdmin()
       );
       allow list: if isSignedIn() && (
         resource.data.ownerUid == request.auth.uid ||
-        resource.data.status in ['Open', 'Quoted'] ||
+        (canReadBriefs() && resource.data.status in ['Open', 'Quoted']) ||
         isAdmin()
       );
       allow create: if isVerifiedUser() &&
@@ -1552,7 +1609,7 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'selectedQuotationId', 'updatedAt'])
           ) ||
           (
-            existing().status == 'Open' &&
+            canReadBriefs() && existing().status == 'Open' &&
             incoming().status == 'Quoted' &&
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
           )
@@ -1575,6 +1632,8 @@ service cloud.firestore {
         isValidId(quotationId) &&
         isValidQuotation(incoming(), quotationId) &&
         incoming().partnerUid == request.auth.uid &&
+        (isAdmin() || (canReadBriefs() &&
+          get(/databases/$(database)/documents/partners/$(incoming().partnerId)).data.ownerUid == request.auth.uid)) &&
         exists(/databases/$(database)/documents/standBriefs/$(incoming().briefId)) &&
         incoming().briefOwnerUid == get(/databases/$(database)/documents/standBriefs/$(incoming().briefId)).data.ownerUid &&
         incoming().createdAt == request.time &&
@@ -1745,6 +1804,15 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     // Phase 4: Booking Profiles, Slot Locks, Appointments & Aggregate Analytics
     // -------------------------------------------------------------------------
+    match /visitorPages/{workspaceId} {
+      allow get: if isValidId(workspaceId) && (
+        get(/databases/$(database)/documents/bookingProfiles/$(workspaceId)).data.qrEnabled ||
+        get(/databases/$(database)/documents/bookingProfiles/$(workspaceId)).data.bookingEnabled);
+    }
+    match /exhibitionAccessRequests/{requestId} {
+      allow read: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid ||
+        resource.data.organiserUid == request.auth.uid || isAdmin());
+    }
     match /bookingProfiles/{workspaceId} {
       allow get: if isValidId(workspaceId) && (
         (resource == null && (isWorkspaceOwner(workspaceId) || isAdmin())) ||
@@ -1825,6 +1893,17 @@ service cloud.firestore {
           isValidId(slotKey) &&
           (isWorkspaceOwner(workspaceId) || isAdmin());
       }
+    }
+
+    // A visitor can attach a private credential only while creating a new booking.
+    // No client may read, replace or list these documents.
+    match /visitorBookingAccess/{appointmentId} {
+      allow create: if isValidId(appointmentId) &&
+        incoming().keys().hasOnly(['key','createdAt']) &&
+        incoming().key is string && incoming().key.matches('^[0-9a-f-]{36}$') &&
+        incoming().createdAt == request.time &&
+        !exists(/databases/$(database)/documents/appointments/$(appointmentId)) &&
+        getAfter(/databases/$(database)/documents/appointments/$(appointmentId)).data.source == 'public_link';
     }
 
     match /appointments/{appointmentId} {

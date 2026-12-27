@@ -1,3 +1,4 @@
+import {useDashboardReady} from '../pages/onboarding/workspaceEntry'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Ellipsis } from 'lucide-react';
 import { useUnsavedNavigation } from './useUnsavedNavigation';
@@ -328,6 +329,7 @@ export function ExhibitorPlanWorkspace({
   }, [workspace.id, workspace.readinessPercent]);
 
   const [loadError,setLoadError] = useState('')
+  useDashboardReady(loading,loadError)
   const loadAll = async (isManual = false) => {
     setLoadError('')
     if (isManual) setRefreshing(true);
@@ -1426,6 +1428,20 @@ export function ExhibitorPlanWorkspace({
                         <div className="space-y-2">
                           <div className="text-sm font-semibold text-foreground">Review leads & meetings</div>
                           <div className="text-sm text-muted-foreground">{formatNumber(leads.length)} captured · {formatNumber(hotLeadsCount)} hot · {formatPlural(scheduledMeetingsCount, 'meeting')}</div>
+                        </div>
+                      </div>
+                      <ArrowUpRight size={16} aria-hidden="true" className="mt-1 shrink-0 text-muted-foreground" />
+                    </div>
+                  </UiButton>
+
+                  <UiButton variant="plain" size="custom" type="button" onClick={() => onTabChange('tasks')}
+                    className="h-full text-left p-4 rounded-xl border border-border bg-background hover:bg-secondary/40 transition-colors cursor-pointer">
+                    <div className="flex h-full items-start justify-between gap-4">
+                      <div className="space-y-2">
+                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-foreground"><CheckSquare size={16} aria-hidden="true" /></span>
+                        <div className="space-y-2">
+                          <div className="text-sm font-semibold text-foreground">Open checklist</div>
+                          <div className="text-sm text-muted-foreground">Review your readiness checklist</div>
                         </div>
                       </div>
                       <ArrowUpRight size={16} aria-hidden="true" className="mt-1 shrink-0 text-muted-foreground" />

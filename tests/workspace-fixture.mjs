@@ -1,4 +1,5 @@
 import { build } from 'esbuild'
+import { readFileSync } from 'node:fs'
 // Compile the app in memory with local data only. Never load auth or a Firebase project.
 const auth = `
 const role = location.pathname.slice(1)
@@ -23,20 +24,22 @@ const partner = {id:'p',rating:4.5,ownerUid:'sample',companyName:'Example partne
 const records = {exhibitions:[exhibition],workspaces:[workspace],partners:[partner]}
 const snapshot = path => {
   const docs = (records[path] || []).map(row=>({id:row.id,data:()=>row,exists:()=>true}))
-  return {docs, size:docs.length,empty:!docs.length,forEach:fn=>docs.forEach(fn)}
+  return {docs, size:docs.length,empty:!docs.length,forEach:fn=>docs.forEach(fn),exists:()=>!!docs.length,data:()=>docs[0]?.data()}
 }
-const getDoc=async path=>snapshot(path).docs[0] || {exists:()=>false}
+const getDoc=async path=>snapshot(path).docs[0] || {exists:()=>false,data:()=>undefined}
 module.exports = new Proxy({
   query:path=>path,collection:(_,path)=>path,doc:(_,path)=>path,
-  getDoc,getDocFromServer:getDoc,getDocs:async path=>snapshot(path),
-  where:()=>{},orderBy:()=>{},limit:()=>{},onSnapshot:(path,fn)=>{fn(snapshot(path));return ()=>{}}
+  getDoc,getDocFromServer:async path=>{if(path==="onboardingDrafts")throw {code:"permission-denied"};return getDoc(path)},getDocs:async path=>snapshot(path),
+  serverTimestamp:()=>0,runTransaction:async(_,fn)=>fn({get:getDoc,set:()=>{}}),
+  where:()=>{},and:()=>{},or:()=>{},orderBy:()=>{},limit:()=>{},onSnapshot:(path,fn)=>{fn(snapshot(path));return ()=>{}}
 },{get(target,name){return name in target ? target[name] : (...args)=>{throw Error('Unexpected store call '+String(name))}}})
 `
 export function workspaceBundle(seed='', plugins=[]) {
 return build({
   stdin:{contents:"import App from './src/App';import {createRoot} from 'react-dom/client';createRoot(document.getElementById('root')).render(<App/>)",loader:'tsx',resolveDir:process.cwd()},
-  jsx:'automatic',bundle:true,write:false,define:{'process.env.NODE_ENV':'"production"'},
+  loader:{'.jpg':'dataurl','.png':'dataurl','.webp':'dataurl'},jsx:'automatic',bundle:true,write:false,define:{'process.env.NODE_ENV':'"production"'},
   plugins:[{name:'local-only',setup(b){
+    b.onLoad({filter:/\.css$/},({path})=>({contents:'document.head.appendChild(document.createElement("style")).textContent='+JSON.stringify(readFileSync(path,'utf8'))}))
     b.onResolve({filter:/^firebase\/firestore$/},()=>({path:'store',namespace:'sample'}))
     b.onLoad({filter:/.*/,namespace:'sample'},()=>({contents:store+seed}))
     b.onLoad({filter:/firebase[\\/]config\.ts$/},()=>({contents:"export const db={}, auth={}, OperationType={}, handleFirestoreError=err=>{throw err}"}))

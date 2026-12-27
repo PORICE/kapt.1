@@ -1,0 +1,8 @@
+{
+  "design": "Stand design", "construction": "Stand construction",
+  "furniture": "Furniture", "electronics": "Electronics", "printing": "Printing & signage",
+  "av": "Audiovisual", "equipment": "Equipment", "logistics": "Logistics",
+  "transport": "Transport", "accommodation": "Accommodation", "car_rentals": "Car rentals",
+  "travel": "Travel services", "staffing": "Exhibition staffing", "hospitality": "Catering & hospitality",
+  "experiences": "Experiences", "exhibition_services": "Other exhibition services"
+}

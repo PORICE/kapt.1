@@ -12,6 +12,7 @@ export async function start() {
   connectFunctionsEmulator(functions,'127.0.0.1',5101)
   await setPersistence(auth,salesRole==='buyer'?browserSessionPersistence:inMemoryPersistence)
   if(salesRole){
+    if(salesRole==='visitor' && new URLSearchParams(location.search).has('ws'))return import('../pages/visitor/Stand')
     if(salesRole==='buyer'){
       const [,mode,id,token]=location.hash.split('/')
       if(mode==='activate'){

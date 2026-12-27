@@ -1,134 +1,79 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, RotateCw } from 'lucide-react'
-import { GlassSlideToConfirm } from '../../vendor/liquid-glass/glass-slide-to-confirm'
-import { Button } from '../../design-system/components/Primitives'
+import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {ArrowRight,Check,RotateCw} from 'lucide-react'
+import {GlassSlideToConfirm} from '../../../vendor/liquid-glass/glass-slide-to-confirm'
+import {finishEntry,type Checks,type readEntry} from './workspaceEntry'
+import './reveal.css'
 
-type RevealPhase = 'initialising' | 'ready' | 'failed'
-
-/**
- * The signature workspace preparation experience: the genuine initialisation
- * work runs stage by stage (the progress reflects real activity, never a
- * timer), then the space is opened with the Liquid Glass slider. Visitors
- * never see this screen.
- */
-export function WorkspaceReveal({
-  firstName,
-  initialize,
-  onOpened,
-}: {
-  firstName: string;
-  initialize: () => Promise<void>;
-  onOpened: () => void;
-}) {
-  const [phase, setPhase] = useState<RevealPhase>('initialising');
-  const [percent, setPercent] = useState(6);
-  const [stageLabel, setStageLabel] = useState('Preparing your workspace...');
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const ran = useRef(false);
-
-  useEffect(() => {
-    if (ran.current) return;
-    ran.current = true;
-    const stages: { label: string; share: number; run?: () => Promise<void> }[] = [
-      { label: 'Preparing your workspace...', share: 45, run: initialize },
-      { label: 'Organizing your exhibition...', share: 70 },
-      { label: 'Personalizing your dashboard...', share: 88 },
-      { label: 'Adding the finishing touches...', share: 100 },
-    ];
-    (async () => {
-      try {
-        for (const stage of stages) {
-          setStageLabel(stage.label);
-          if (stage.run) await stage.run();
-          setPercent(stage.share);
-        }
-        setPhase('ready');
-      } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : 'Workspace initialization failed.');
-        setPhase('failed');
-      }
-    })();
-  }, [initialize]);
-
-  const retry = () => {
-    ran.current = false;
-    setErrorMsg(null);
-    setPercent(6);
-    setPhase('initialising');
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-y-auto bg-gradient-to-b from-[#f6f9ff] via-white to-[#eef3fc] px-6 text-center">
-      <div className="flex w-full max-w-md flex-1 flex-col items-center justify-center gap-8 py-12" aria-live="polite">
-        {phase !== 'failed' ? (
-          <>
-            <div className="relative flex h-28 w-28 items-center justify-center rounded-3xl border border-white/60 bg-white/70 shadow-[0_18px_50px_-24px_rgb(15_38_74/0.35)] backdrop-blur-xl">
-              <span className="font-display text-3xl font-semibold tracking-tight text-foreground">K</span>
-              <span
-                aria-hidden="true"
-                className="absolute inset-x-3 -bottom-px h-px bg-gradient-to-r from-transparent via-[#3291ff]/70 to-transparent"
-              />
-            </div>
-            <div>
-              <h1 className="font-display text-3xl font-semibold tracking-[-0.02em] text-foreground">Your space is loading</h1>
-              <p className="mt-2 text-base text-muted-foreground">{stageLabel}</p>
-            </div>
-            <div className="w-full max-w-sm">
-              <div className="flex items-baseline justify-between text-sm">
-                <span className="font-medium text-foreground">{percent}%</span>
-                <span className="text-muted-foreground">Almost there</span>
-              </div>
-              <div
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={percent}
-                aria-label="Workspace preparation progress"
-                className="mt-2 h-2 w-full overflow-hidden rounded-full bg-secondary"
-              >
-                <div
-                  className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out"
-                  style={{ width: `${percent}%` }}
-                />
-              </div>
-            </div>
-            {phase === 'ready' && (
-              <div className="flex w-full max-w-sm flex-col items-center gap-4">
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-foreground">Your space is ready</h2>
-                <p className="-mt-2 text-base text-muted-foreground">Everything is in its place.</p>
-                <GlassSlideToConfirm
-                  size="lg"
-                  pendingLabel="Opening"
-                  successLabel={`Welcome${firstName ? ', ' + firstName : ' to KAPT'}`}
-                  onConfirm={() => { onOpened(); }}
-                >
-                  Slide to open your space
-                </GlassSlideToConfirm>
-                <p className="text-xs text-muted-foreground">
-                  Drag the slider, or focus it and hold Enter / press End. You only do this once.
-                </p>
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-danger-soft text-danger">
-              <AlertTriangle size={28} aria-hidden="true" />
-            </div>
-            <div>
-              <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">We could not finish preparing your space</h1>
-              <p className="mt-2 text-sm text-muted-foreground">{errorMsg}</p>
-            </div>
-            <Button variant="primary" onClick={retry}>
-              <RotateCw size={16} aria-hidden="true" />
-              Try again
-            </Button>
-            <p className="max-w-xs text-xs text-muted-foreground">
-              Your answers are safe. Retrying continues where initialization stopped.
-            </p>
-          </>
-        )}
-      </div>
+type Props={
+ entry:NonNullable<ReturnType<typeof readEntry>>
+ checks:Checks
+ permissions:boolean
+ profile:boolean
+ navigation:boolean
+ close:()=>void
+}
+export default function WorkspaceReveal({entry,checks,permissions,profile,navigation,close}:Props){
+ const dialog=useRef<HTMLDialogElement>(null)
+ const [welcome,open]=useState(false)
+ const [timeout,expire]=useState(false)
+ const steps=[
+   [permissions,'Checking access'],[profile,'Opening your profile'],
+   [checks.configuration,'Loading workspace settings'],[checks.context,'Preparing your '+(entry.role==='partner'?'business':'exhibition')],
+   [navigation,'Setting up navigation'],[checks.dashboard,'Loading dashboard records']
+ ] as const
+ const remaining=steps.find(([ok])=>!ok)
+ const percent=Math.round(100*steps.filter(([ok])=>ok).length/steps.length)
+ const failed=checks.failed||!!remaining&&timeout
+ useLayoutEffect(()=>{
+   const el=dialog.current!
+   el.showModal()
+   return ()=>el.close()
+ },[])
+ useEffect(()=>{
+   if(!remaining)return
+   const timer=setTimeout(()=>expire(true),30000)
+   return ()=>clearTimeout(timer)
+ },[!!remaining])
+ useEffect(()=>{
+   if(!welcome)return
+   const el=dialog.current!
+   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+   const animation=el.animate([{opacity:1},{opacity:0}],{delay:reduced?450:750,duration:reduced?0:250,fill:'forwards'})
+   animation.onfinish=dismiss
+   return ()=>animation.cancel()
+ },[welcome])
+ function dismiss(){
+   dialog.current?.close()
+   close()
+   document.getElementById('kapt-main')?.focus({preventScroll:true})
+ }
+ function confirm(){
+   finishEntry(entry.uid)
+   open(true)
+ }
+ return <dialog ref={dialog} className="space-reveal" aria-labelledby="space-title"
+   onCancel={e=>{e.preventDefault();finishEntry(entry.uid);dismiss()}}>
+   <div className="space-content">
+    <div className="space-emblem" aria-hidden="true">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+       <path d="M5 4.5V15.5M5 10L12 4.5M8 7.5L15 15.5"/>
+      </svg>
+      {!remaining&&!failed&&<span><Check size={18} strokeWidth={3}/></span>}
     </div>
-  );
+    <div aria-live="polite" aria-atomic="true">
+      <p className="space-label">{entry.role} workspace</p>
+      <h1 id="space-title">{welcome?'Welcome to KAPT':failed?'Setup paused.':remaining?'Your space is loading.':'Your space is ready.'}</h1>
+      <p>{welcome?entry.label:failed?'Your setup is saved. Check your connection or workspace access and try again.':remaining?remaining[1]+'…':'Everything is in its place.'}</p>
+    </div>
+    {welcome?<div className="space-exit" aria-hidden="true"/>:failed?
+     <div><button className="space-retry" onClick={()=>location.reload()}><RotateCw size={16}/>Try again</button>
+     <button className="space-skip" onClick={()=>{finishEntry(entry.uid);dismiss()}}>View dashboard status</button></div>:
+     remaining?<div className="space-meter"><progress aria-label="Workspace preparation" max={100} value={percent}/><span>{percent}%</span></div>:
+     <div className="space-controls">
+       <GlassSlideToConfirm size="lg" resetAfter={0} shimmer={false} hint={false} mirror={false}
+         fillClassName="bg-blue-600 text-white" onConfirm={confirm}>Slide to open your space</GlassSlideToConfirm>
+       <button className="space-skip" onClick={confirm}>Open without sliding <ArrowRight size={16}/></button>
+     </div>}
+   </div>
+ </dialog>
 }

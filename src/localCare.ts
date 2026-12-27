@@ -6,4 +6,7 @@ export const localRole = localCareEnabled
   : undefined
 export const previewLink = (role:typeof previewRoles[number]) => '/?careLocal='+role+'#care/overview'
 
-export const salesRole = localCareEnabled ? (['admin','seller','lead','buyer','visitor'] as const).find(role=>role===new URLSearchParams(location.search).get('salesLocal')) : undefined
+const params = localCareEnabled ? new URLSearchParams(location.search) : null
+// Older Connect links omitted the emulator flag for this reserved sample event.
+const legacyVisitor = params?.get('exhibition') === 'sales-preview-expo' && params.has('ws') && !params.has('salesLocal') && !localRole
+export const salesRole = legacyVisitor ? 'visitor' : localCareEnabled ? (['admin','seller','lead','buyer','visitor'] as const).find(role=>role===new URLSearchParams(location.search).get('salesLocal')) : undefined

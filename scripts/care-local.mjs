@@ -15,7 +15,7 @@ if(!services){
   child.on('error',error=>{throw error})
   child.on('exit',code=>process.exit(code??1))
 }
-for(let i=0;i<120&&!services?.functions;i++){
+for(let i=0;i<120&&!(services?.functions&&services.auth&&services.firestore);i++){
   await wait(1000)
   services=await status()
 }
@@ -34,6 +34,16 @@ process.env.FIRESTORE_EMULATOR_HOST='127.0.0.1:8188'
 process.env.FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:9198'
 const requireCare=createRequire(new URL('../care/package.json',import.meta.url))
 const {db,execute}=await import('../care/index.mjs')
+// Account setup checks the published legal versions even in an empty emulator.
+if(process.env.GCLOUD_PROJECT===project && process.env.FIRESTORE_EMULATOR_HOST==='127.0.0.1:8188'){
+  const {build}=await import('esbuild')
+  const result=await build({entryPoints:['src/content/legalDocuments.ts'],bundle:true,write:false,format:'esm'})
+  const {LEGAL_DOCUMENTS}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
+  for(const [id,document] of Object.entries(LEGAL_DOCUMENTS)){
+    const ref=db.doc('legalDocuments/'+id)
+    if(!(await ref.get()).exists)await ref.create(document)
+  }
+}
 const auth=requireCare('firebase-admin/auth').getAuth()
 const uid=role=>'care-preview-'+role
 const email=role=>role+'@care.example.invalid'
@@ -59,6 +69,9 @@ for(const role of ['agent','manager']){
 const eventId='sales-preview-expo'
 const day=offset=>new Date(Date.now()+offset*86400000).toISOString().slice(0,10)
 await db.doc('exhibitions/'+eventId).set({id:eventId,organiserUid:'kapt-direct',organiserName:'KAPT',name:'Nairobi Trade Expo',country:'Kenya',city:'Nairobi',venue:'KICC, Nairobi',industry:'Trade',startDate:day(-1),endDate:day(2),status:'Live',partnershipVerified:false,expectedExhibitors:80})
+const {seedVisitorPreview}=await import('./visitor-preview.mjs')
+await seedVisitorPreview(db)
+console.log('Visitor preview http://localhost:3000/?salesLocal=visitor&exhibition=sales-preview-expo&ws=visitor-preview&stand=A14&mode=qr')
 const agent=db.doc('salesAgents/'+email('seller'))
 if(!(await agent.get()).exists)await agent.set({email:email('seller'),name:names.seller,eventId,hall:'Hall A',team:'Nairobi',manager:'',active:true,rate:null,discount:10,cashLimit:1000,target:10})
 const lead=db.doc('salesAgents/'+email('lead'))

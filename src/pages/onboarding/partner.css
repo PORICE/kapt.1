@@ -1,0 +1,6 @@
+.partner-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ob .partner-options button{border:1px solid var(--edge);border-radius:16px;min-height:56px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;font-weight:500;background:white;transition:background-color .16s ease-out}
+.ob .partner-options button[aria-pressed=true]{background:var(--soft);border-color:var(--blue);color:var(--blue)}
+.partner-options svg{width:16px;height:16px;flex:none}
+@media(max-width:360px){.partner-options{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.ob .partner-options button{transition:none}}

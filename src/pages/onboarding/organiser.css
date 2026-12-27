@@ -1,0 +1,29 @@
+.org-preview{width:min(80%,480px);background:white;border-radius:24px;box-shadow:0 24px 64px #25489822;overflow:hidden;overflow-wrap:anywhere;max-height:90%;overflow-y:auto}
+.org-art{position:relative;aspect-ratio:480/206}
+.org-art>img,.org-art>svg{width:100%;height:100%;position:absolute;object-fit:cover}
+.org-art b{position:absolute;bottom:-24px;left:24px;display:grid;place-items:center;background:white;color:var(--blue);width:64px;height:64px;padding:8px;border-radius:16px;box-shadow:0 4px 16px #1138731a}
+.org-art b img{width:100%;height:100%;object-fit:contain;min-height:0}
+.org-preview section{display:grid;padding:32px 24px 24px;gap:12px}
+.org-preview h2{font-size:28px;line-height:1.15;font-weight:600;letter-spacing:-.04em}
+.org-preview p,.org-preview footer,.org-tasks a{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.org-preview svg{flex:none}
+.org-preview p svg{width:18px}
+.org-preview footer,.org-tasks a{border-top:1px solid var(--edge);padding-top:16px;font-size:14px}
+.org-preview small,.org-tasks small,.ob .org-exit{color:var(--blue);font-weight:500}
+.org-tasks a{padding-block:12px;color:var(--ink)}
+.org-tasks small{margin-left:auto}
+.org-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.org-form :is(input,label,fieldset){min-width:0;max-width:100%}
+.org-form .org-line{border-left:2px solid var(--edge);padding-left:16px}
+.org-line label{position:relative}
+.org-line>label:before{content:'';position:absolute;left:-22px;top:8px;width:10px;height:10px;border-radius:50%;background:var(--blue)}
+.org-form button i{display:inline-block;width:12px;height:12px;margin-right:8px;border-radius:50%}
+.ob .org-form .ob-actions{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.ob .org-exit{min-height:44px}
+@media(max-width:850px){
+ .ob .org-form .ob-actions{position:sticky;bottom:0;z-index:2}
+ .ob .ob-preview.open:has(.org-preview){height:min(65dvh,520px)}
+ .org-preview{width:88%}
+ .org-preview h2{font-size:22px}
+ .org-pair:has(input[type=date]){grid-template-columns:minmax(0,1fr)}
+}

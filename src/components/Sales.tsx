@@ -1183,7 +1183,7 @@ function Detail({
       void api<typeof images>('media', { id: t.id }).then(setImages, () => setNotice('Could not load images'))
   }, [t.id, t.hasMedia])
   const ref = useRef<HTMLDivElement>(null)
-  const pub = buildPublicStandUrl(t.eventId, t.stand, t.id) + (salesRole ? '&salesLocal=visitor' : '')
+  const pub = buildPublicStandUrl(t.eventId, t.stand, t.id)
   const link =
     location.origin + '/' + (salesRole ? '?salesLocal=buyer' : '') + '#sales/activate/' + t.id + '/' + t.token
   const amount = cash(t.total, t.currency)
@@ -1350,7 +1350,8 @@ function Detail({
             </p>
             <div className={grid}>
               <div className="space-y-3">
-                <h3 className="font-semibold">Public stand QR</h3>
+                <h3 className="font-semibold">Stand QR</h3>
+                <p>The link opens to visitors once the exhibitor publishes their stand.</p>
                 <div ref={ref}>
                   <QrCodeSvg value={pub} size={170} />
                 </div>
@@ -1362,9 +1363,9 @@ function Detail({
                     </Button>
                   ))}
                 </div>
-                <a className="block underline" target="_blank" rel="noreferrer" href={pub}>
-                  Preview stand
-                </a>
+                {t.activated && <a className="block underline" target="_blank" rel="noreferrer" href={pub}>
+                  Open stand link
+                </a>}
               </div>
               {!t.activated && t.expires > Date.now() && (
                 <div className="space-y-3">
@@ -2913,16 +2914,8 @@ function Board() {
           title="Activate account"
           done={async () => {
             await refreshProfile()
-            history.replaceState(
-              null,
-              '',
-              location.pathname +
-                '?workspace=' +
-                id +
-                (salesRole ? '&salesLocal=buyer' : '') +
-                '#exhibitor/overview',
-            )
-            window.dispatchEvent(new Event('hashchange'))
+            location.assign('/onboarding?setup=exhibitor&workspace='+encodeURIComponent(id)+(salesRole?'&salesLocal=buyer':''))
+
           }}
         >
           <Field

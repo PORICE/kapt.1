@@ -380,33 +380,36 @@ export function ExclusivesCatalogPanel({
               pkgItems.every(p=>(availabilityMap.get(p.id)??0)>0)
             return <button type="button" key={pkg.id} disabled={loading || submitting}
               onClick={()=>window.location.hash='exhibitor/exclusives/package/'+pkg.id}
-              className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
-              <div className="relative overflow-hidden bg-secondary/40">
-                <PackagePhoto pkg={pkg} className="aspect-[16/10] w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
+              className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
+              <span className="relative flex aspect-[4/3] w-full items-center overflow-hidden bg-secondary/40">
+                <span className="absolute inset-0 transition-transform duration-200 group-hover:scale-[1.02]">
+                  <PackagePhoto pkg={pkg} className="h-full w-full object-cover" />
+                </span>
                 <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
                   <span className="inline-flex rounded-full bg-card/92 px-3 py-1 text-xs font-semibold text-foreground shadow-sm backdrop-blur">Rental package</span>
                   <span className="inline-flex rounded-full bg-success-soft px-3 py-1 text-xs font-semibold text-success shadow-sm">Save {formatPercent(pkg.bundleDiscountPct)}</span>
                 </div>
-              </div>
-              <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
-                <div className="space-y-1">
-                  <span className="block font-display text-lg font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{pkg.name}</span>
+              </span>
+              <span className="flex w-full flex-1 flex-col gap-4 p-4">
+                <span className="space-y-2">
+                  <span className="block text-[11px] font-semibold uppercase tracking-wide text-subtle">Rental package</span>
+                  <span className="block font-display text-base font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{pkg.name}</span>
                   <span className="block text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{pkg.subtitle}</span>
-                </div>
-                <div className="mt-auto flex items-end justify-between gap-2 border-t border-border pt-3">
-                  <div className="min-w-0">
-                    <p className="text-xs text-subtle">{preview ? 'Demo package price' : 'Package price'}</p>
-                    <p className="font-display text-xl font-semibold tabular-nums text-foreground">{loading ? 'Checking stock…' : complete ? formatMoney(bundlePrice) : 'Limited availability'}</p>
+                </span>
+                <span className="mt-auto flex items-end justify-between gap-4 border-t border-border/60 pt-3">
+                  <span className="min-w-0">
+                    <span className="block text-xs text-subtle">{preview ? 'Demo package price' : 'Package price'}</span>
+                    <span className="block text-sm font-semibold tabular-nums text-foreground">{loading ? 'Checking stock…' : complete ? formatMoney(bundlePrice) : 'Limited availability'}</span>
                     {!loading && complete && formatConverted(bundlePrice, 'USD') && (
-                      <p className="text-xs font-medium text-muted-foreground tabular-nums">{formatConverted(bundlePrice, 'USD')}</p>
+                      <span className="block text-xs font-medium text-muted-foreground tabular-nums">{formatConverted(bundlePrice, 'USD')}</span>
                     )}
-                    <p className="text-xs text-muted-foreground">{!loading && complete ? `Per event · ${formatPlural(pkgItems.length, 'item')}` : 'For your exhibition dates'}</p>
-                  </div>
-                  <span className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full kapt-main-action px-4 text-sm font-medium text-primary-foreground">
+                    <span className="block text-xs text-muted-foreground">{!loading && complete ? `Per event · ${formatPlural(pkgItems.length, 'item')}` : 'For your exhibition dates'}</span>
+                  </span>
+                  <span className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full bg-secondary px-3 py-2 text-sm font-medium text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                     Customize <ArrowUpRight size={15} aria-hidden="true" />
                   </span>
-                </div>
-              </div>
+                </span>
+              </span>
             </button>
           })}
       </>,

@@ -114,6 +114,7 @@ function sanitizeId(raw: string): string {
 }
 
 export async function completeUserOnboarding(params: {
+  sessionOnly?: boolean;
   uid: string;
   displayName: string;
   email: string;
@@ -143,6 +144,7 @@ export async function completeUserOnboarding(params: {
 
   const batch = writeBatch(db);
 
+  if (!params.sessionOnly) batch.delete(doc(db, 'onboardingDrafts', uid));
   batch.set(doc(db, 'users', uid), {
     uid,
     displayName: clampString(params.displayName || 'KAPT User', 80),

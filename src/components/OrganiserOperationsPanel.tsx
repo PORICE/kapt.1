@@ -1,3 +1,5 @@
+import {useDashboardReady} from '../pages/onboarding/workspaceEntry'
+import {InviteLink,SavedPlan} from '../pages/onboarding/SavedPlan'
 import { FilterToolbar } from '@/components/FilterToolbar'
 import { ValidatedForm, FormField } from './ValidatedForm'
 import { DashboardHeader, pagePurpose } from '@/design-system/components/DashboardHeader'
@@ -427,6 +429,7 @@ export function OrganiserOperationsPanel({
 
 
   const [loadError,setLoadError] = useState('')
+  useDashboardReady(loading,loadError)
   const loadOperations = async (showLoading = true) => {
     if (!user) return;
     const version = ++request.current
@@ -1954,7 +1957,7 @@ export function OrganiserOperationsPanel({
                                 </div>
                                 <div className="text-sm text-muted-foreground mt-1 tabular-nums">
                                   {formatDateRange(ex.startDate, ex.endDate)} · {ex.city}, {ex.country} ·{' '}
-                                  {formatNumber(ex.expectedExhibitors)} expected
+                                  {ex.expectedExhibitors ? formatNumber(ex.expectedExhibitors)+' expected' : 'Estimate pending'}
                                 </div>
                               </div>
 
@@ -2397,6 +2400,8 @@ export function OrganiserOperationsPanel({
                     : `${formatNumber(availableLicences)} of ${formatNumber(totalPurchased)} licences remaining for ${selectedEx?.name}. Recorded locally in KAPT.`}
                 </p>
 
+                {showCsvBox && !csvText && currentId && profile?.role==='organiser' &&
+                  <SavedPlan key={currentId} event={currentId} existing={invitations.map(i=>i.contactEmail.toLowerCase())} apply={setCsvText}/>}
                 {showCsvBox ? (
                   <div className="space-y-4" data-reveal="">
                     <input
@@ -2619,6 +2624,7 @@ export function OrganiserOperationsPanel({
                                 <td role="cell" data-field="Company" className="py-2 pr-4">
                                   <div className="font-medium text-foreground">{inv.companyName}</div>
                                   <div className="text-sm text-subtle">{inv.contactEmail}</div>
+                                  {inv.status==='sent'&&profile?.role==='organiser'&&<InviteLink id={inv.id}/>}
                                 </td>
                                 <td role="cell" data-field="Stand" className="py-2 px-4 text-muted-foreground">{inv.standNumber || 'TBD'}</td>
                                 <td role="cell" data-field="Status" className="py-2 px-4">
@@ -3264,6 +3270,7 @@ export function OrganiserOperationsPanel({
               />
               <ValidatedForm data-reveal="" onSubmit={handlePublishAnnouncement} className="max-w-2xl space-y-4">
                 {announcementDraft.notice()}
+                {!annBody&&announcementTargetEx&&profile?.role==='organiser'&&<SavedPlan key={announcementTargetEx.id} event={announcementTargetEx.id} apply={setAnnBody}/>}
                 <FormField label="Headline">
                   <Input
                     id="ann-title" data-create=""

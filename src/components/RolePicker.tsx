@@ -49,6 +49,7 @@ export function RolePicker({
     <UserRoundCog size={20} aria-hidden />
   ) : (
     <>
+      <UserRoundCog size={20} aria-hidden />
       <span className="truncate">{label}</span>
       <ChevronsUpDown size={16} aria-hidden />
     </>
