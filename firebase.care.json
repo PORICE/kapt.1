@@ -6,7 +6,8 @@
       "ignore": [
         "node_modules",
         "*.log",
-        "*.test.mjs"
+        "*.test.mjs",
+        ".secret.local"
       ]
     }
   ],

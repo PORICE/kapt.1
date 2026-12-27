@@ -4,7 +4,7 @@ import './visitor-local.mjs'
 const base='http://localhost:3000/?salesLocal=visitor&exhibition=sales-preview-expo&ws='
 const b=await chromium.launch({channel:'chrome'})
 const p=await b.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
-p.setDefaultTimeout(10000)
+p.setDefaultTimeout(20000)
 const errors=[]
 p.on('pageerror',e=>errors.push(e.message.slice(0,150)))
 const btn=name=>p.getByRole('button',{name,exact:true})

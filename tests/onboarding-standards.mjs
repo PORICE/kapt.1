@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import {workspaceBundle} from './workspace-fixture.mjs'
 const seed=''
 const code=(await workspaceBundle(seed)).outputFiles[0].text
-const css=fs.readFileSync('dist/assets/'+fs.readdirSync('dist/assets').find(x=>x.endsWith('.css')),'utf8')
+const css=fs.readFileSync('dist/assets/'+fs.readdirSync('dist/assets').find(x=>x.startsWith('index-')&&x.endsWith('.css')),'utf8')
 
 const browser=await chromium.launch({channel:'chrome'})
 try{

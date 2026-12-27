@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
-import { doc, getDoc } from 'firebase/firestore'
+import {connectFirestoreEmulator,doc,getDoc,getFirestore} from 'firebase/firestore/lite'
 import { ArrowLeft, MapPin, CalendarDays } from 'lucide-react'
-import { db } from '../../firebase/config'
-import { PUBLIC_EXHIBITION_STATUSES, type Exhibition } from '../../firebase/kaptService'
+import {app,databaseId} from '../../firebase/app'
+import {PUBLIC_EXHIBITION_STATUSES} from '../../firebase/publicExhibitions'
+import type {Exhibition} from '../../firebase/kaptService'
 import type { BookingProfile } from '../../firebase/phase4Service'
 import { formatDate } from '../../utils/format'
 import Journey from './Journey'
 import './visitor.css'
 
+const db=getFirestore(app,databaseId)
+if(import.meta.env.DEV&&app.options.projectId==='demo-kapt-local')connectFirestoreEmulator(db,'127.0.0.1',8188)
 const query=new URLSearchParams(location.search)
 const eventId=query.get('exhibition')||''
 const workspace=query.get('ws')||''

@@ -1,11 +1,11 @@
 import {rememberEntry} from './workspaceEntry'
-import {useState} from 'react'
+import {lazy,useState} from 'react'
 import {ArrowRight,Check} from 'lucide-react'
 import {useAuth} from '../../firebase/authContext'
 import {buildPublicStandUrl} from '../../firebase/phase4Service'
 import {clearDevice} from './useDraft'
 import {Shell} from './Shell'
-import Preview from './Preview'
+const Preview=lazy(()=>import('./Preview'))
 import {SummaryCard} from './steps'
 import {readFields,type Draft} from './flow'
 import {useExhibitor,entry,steps,optional,params,message,type Step,type Form} from './exhibitorFlow'
@@ -16,7 +16,7 @@ import {Services,Team} from './ExhibitorExtras'
 import {Drawer} from '../../design-system/components/Primitives'
 import {LegalDocumentView} from '../../components/LegalDocumentView'
 import type {LegalDocument} from '../../content/legalDocuments'
-import './exhibitor.css'
+
 
 export function ExhibitorSetup({seed,back}:{seed?:Draft;back:()=>void}){
  const {user}=useAuth()

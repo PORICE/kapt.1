@@ -23,9 +23,7 @@ export async function start() {
     return import('../App')
   }
   await signInWithEmailAndPassword(auth,localRole+'@care.example.invalid','kapt-local-'+localRole)
-  if (localRole==='agent') {
-    await httpsCallable(functions,'customerCare')({op:'presence',value:'Available',key:crypto.randomUUID()})
-  }
+
   return import('../App')
 }
 

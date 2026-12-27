@@ -82,3 +82,41 @@
  @keyframes ob-in {from {opacity:0;transform:translateY(6px)}}
 }
 @media(prefers-reduced-motion:reduce){.ob *,.ob progress::-webkit-progress-value {transition:none}}
+
+.staff-links{border-top:1px solid var(--edge);padding-top:8px;text-align:center;font-size:14px}.staff-links summary,.staff-links a{cursor:pointer;line-height:44px}.staff-links a{display:block;color:var(--blue)}
+
+.ob{--muted:#42516c;--edge:#ced9ea;letter-spacing:normal;font-weight:500}
+.ob .ob-role,.ob .ob-sync{background:var(--soft);color:#194bb9;border-radius:24px;padding:4px 12px;font-weight:600;font-size:13px}
+.ob .ob-sync{background:#edf8f4;color:#146443;padding:4px 8px}
+.ob .ob-meta{flex-wrap:wrap;gap:8px}
+.ob .ob-meta span{font-variant-numeric:tabular-nums}
+.ob header{flex-wrap:wrap}
+.ob progress{height:6px;margin-bottom:24px}
+.ob h1{letter-spacing:-.035em;line-height:1.14;text-wrap:pretty}
+.ob h1+p{margin-block:12px 24px}
+.ob small{font-weight:500}
+.ob .ex-card{padding:20px 24px;gap:12px}
+.ob .ex-card p{font-size:15px;line-height:1.5;color:#334a6a}
+.ob .ex-card p svg{color:#2455ce}
+.ob :is(select,textarea,input:not([type=radio],[type=checkbox],[type=file])){border-color:#8190a8;font-size:16px}
+.ob :is(a,summary,textarea,select):focus-visible,.ob .ex-upload:has(:focus-visible){outline:3px solid var(--blue);outline-offset:3px}
+.ob :is(input,textarea,select,button,a,summary){scroll-margin-block:24px 124px}
+.ob [role=alert]{background:#fff1f2;border-radius:12px;padding:12px 16px;overflow-wrap:anywhere}
+.ob .ob-actions{gap:16px;flex-wrap:wrap}
+.ob .ob-actions .ob-primary{flex:1 1 160px;padding-inline:12px}
+@media(max-width:850px){
+ .ob .ob-task{padding:8px 20px max(16px,env(safe-area-inset-bottom))}
+ .ob .ob-meta{margin-bottom:8px}
+ .ob .ex-card{padding:16px}
+ .ob h1{font-size:30px}
+ .ob .ob-actions{padding-top:12px}
+ .ob .ob-panel header{padding-inline:16px}
+}
+@media(max-width:380px){
+ .ob .ob-role{display:none}
+ .ob header .ob-sync{order:3}
+ .ob .ob-tools{gap:4px}
+ .ob .ob-task{padding-inline:16px}
+}
+@media(max-height:520px){.ob .ob-actions{position:static}}
+@media(forced-colors:active){.ob .ob-choice:has(:checked){outline:2px solid Highlight}}

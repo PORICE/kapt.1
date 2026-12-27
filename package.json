@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "staff:inbox": "node scripts/staff-inbox.mjs",
     "sales:local": "node scripts/care-local.mjs",
     "care:local": "node scripts/care-local.mjs",
     "dev": "vite --port=3000 --host=localhost",

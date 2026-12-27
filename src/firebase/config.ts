@@ -1,13 +1,7 @@
-import {localRole,salesRole} from '../localCare'
-import { initializeApp } from 'firebase/app';
+import {app,databaseId} from './app'
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
-
-const app = localRole || salesRole
-  ? initializeApp({projectId:'demo-kapt-local',apiKey:'demo',appId:'demo-local'})
-  : initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const db = getFirestore(app, databaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -78,4 +72,4 @@ export async function testConnection(): Promise<void> {
   }
 }
 
-if (!localRole && !salesRole) testConnection();
+if (app.options.projectId !== 'demo-kapt-local') testConnection();

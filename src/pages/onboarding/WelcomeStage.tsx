@@ -22,6 +22,9 @@ export function WelcomeStage({visit}:{visit:()=>void}){
       <button className="ob-primary" onClick={()=>setMode('role')}>Let’s get started <ArrowRight/></button>
       <button className="ob-secondary" onClick={()=>account('signin')}>Already have an account? Sign in</button>
       <button onClick={visit}>Explore as a visitor</button>
+      <details className="staff-links"><summary>Staff sign-in</summary>
+        <a href="/#admin/overview">Super Admin</a><a href="/#sales/home">Sales</a><a href="/#care/overview">Customer Care</a>
+      </details>
     </div>
   </Shell>
 }

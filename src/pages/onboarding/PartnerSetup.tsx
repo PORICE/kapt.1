@@ -13,7 +13,7 @@ import {initial,steps,problem,resume,optional,labels,builds,supplies,services,ty
 import {PartnerPreview,Identity} from './PartnerDetails'
 import {Work,Portfolio} from './PartnerWork'
 import {Preferences} from './PartnerPreferences'
-import './exhibitor.css'
+
 import './organiser.css'
 import './partner.css'
 

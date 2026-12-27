@@ -1,3 +1,4 @@
+import {staffFixture} from './staff-fixture.mjs'
 import {chromium} from '@playwright/test'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({channel:'chrome'})
@@ -10,6 +11,8 @@ const page=async role=>{
   p.setDefaultTimeout(16000)
   p.on('pageerror',e=>console.log(e.message))
   await p.goto('http://localhost:3000/?careLocal='+role+'#care/overview')
+  if(role!=='customer')await staffFixture(p,'care')
+  if(role==='agent')await p.getByLabel('Availability').selectOption('Available')
   await p.getByRole('navigation',{name:'Local Customer Care preview'}).waitFor()
   return p
 }

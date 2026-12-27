@@ -1,3 +1,4 @@
+import {staffFixture} from './staff-fixture.mjs'
 import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
@@ -21,6 +22,7 @@ const a = await ctx.newPage(),
   m = await ctx.newPage()
 try {
   await a.goto('http://localhost:3000/?salesLocal=seller#sales/home')
+  await staffFixture(a,'sales')
   await a.getByText('Register New Client', { exact: true }).first().waitFor()
   await shot(a, 'home')
   await click(a, 'Register New Client')
@@ -116,6 +118,7 @@ try {
   await click(a, 'Remit cash')
   await m.setViewportSize({ width: 1366, height: 900 })
   await m.goto('http://localhost:3000/?salesLocal=admin#sales/cash-reconciliation')
+  await staffFixture(m,'sales')
   await m.getByLabel('Finance reference').last().fill(stand)
   await m.getByRole('button', { name: 'Confirm receipt', exact: true }).last().click()
   await m.getByRole('button', { name: 'Confirm receipt', exact: true }).last().click()

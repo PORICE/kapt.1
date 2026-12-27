@@ -1,3 +1,4 @@
+import {staffFixture} from './staff-fixture.mjs'
 import {chromium} from '@playwright/test'
 import {createRequire} from 'node:module'
 import {mkdirSync,writeFileSync} from 'node:fs'
@@ -32,28 +33,14 @@ async function page(role,path){
  p.setDefaultTimeout(16000)
  p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,110))})
  p.on('pageerror',err=>console.log(err.message.slice(0,160)))
- await p.route('**/*',async r=>{
-   const url=new URL(r.request().url())
-   if(!['localhost','127.0.0.1'].includes(url.hostname))return r.abort()
-   if(url.pathname!=='/src/firebase/config.ts')return r.continue()
-   const res=await r.fetch()
-   const source=await res.text()
-   const modulePath=name=>source.match(new RegExp('from "([^"]*firebase_'+name+'.js[^"]*)"'))[1]
-   const functionsPath=modulePath('auth').replace('firebase_auth','firebase_functions')
-   const body=source.replace('initializeApp(firebaseConfig)',"initializeApp({projectId:'demo-kapt-local',apiKey:'demo',appId:'demo-local'})")
-    .replace('if (!localRole && !salesRole) testConnection();',`
-      import {connectAuthEmulator,signInWithEmailAndPassword} from "${modulePath('auth')}";
-      import {connectFirestoreEmulator} from "${modulePath('firestore')}";
-      import {getFunctions,connectFunctionsEmulator} from "${functionsPath}";
-      connectFirestoreEmulator(db,'127.0.0.1',8188)
-      connectAuthEmulator(auth,'http://127.0.0.1:9198',{disableWarnings:true})
-      connectFunctionsEmulator(getFunctions(app),'127.0.0.1',5101)
-      await signInWithEmailAndPassword(auth,'${email(role)}','${password}')
-    `)
-   assert(body.includes("projectId:'demo-kapt-local'")&&body.includes('connectFunctionsEmulator(getFunctions'))
-   await r.fulfill({response:res,body})
- })
- await p.goto('http://localhost:3000/'+path)
+ await p.goto('http://localhost:3000/onboarding?salesLocal=buyer')
+ await click(p,'Already have an account? Sign in')
+ await p.getByLabel('Email',{exact:true}).fill(email(role))
+ await p.locator('input[type=password]').fill(password)
+ await click(p,'Sign in')
+ await p.waitForFunction(async()=>!!(await import('/src/firebase/config.ts')).auth.currentUser)
+ await p.goto('http://localhost:3000/?salesLocal=buyer&'+path.replace(/^\?/,''))
+ if(role==='admin')await staffFixture(p,'care')
  return p
 }
 try{
@@ -82,6 +69,8 @@ try{
  await shot(admin,'Team')
  const a=await page('agent','#care/activate')
  await click(a,'Activate invitation')
+ await a.getByText('Request approval').waitFor()
+ await staffFixture(a,'care')
  await a.getByLabel('Availability').selectOption('Available')
  await a.getByText(subject).waitFor()
  await shot(a,'Agent')

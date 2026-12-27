@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { CalendarDays, Check } from 'lucide-react'
-import { getVisitorSession, clearVisitorSession, saveVisitorSession, recordQrLeadCheckIn } from '../../firebase/phase4Service'
+import { getVisitorSession, clearVisitorSession, saveVisitorSession } from '../../firebase/visitorSession'
 import type {Context} from './Stand'
 import { Contact, blank, type Details } from './Contact'
 const Booking=lazy(()=>import('./Booking'))
@@ -14,7 +14,7 @@ export default function Journey({event,profile,book,directory}:Context & {book:b
   const [version,reset]=useState(0)
   const [confirm,ask]=useState(false)
   const title=useRef<HTMLHeadingElement>(null)
-  useEffect(()=>{if(booking||done||version)title.current?.focus()},[booking,done,version])
+  useEffect(()=>{if(booking||done||version||confirm||session)title.current?.focus()},[booking,done,version,confirm])
   function clear(expired=false){
     clearVisitorSession(event.id)
     remember(null);reset(n=>n+1);success(false);ask(false)
@@ -38,6 +38,7 @@ export default function Journey({event,profile,book,directory}:Context & {book:b
     if(busy||!profile.qrEnabled||!valid())return
     wait(true);note('')
     try{
+      const {recordQrLeadCheckIn}=await import('../../firebase/phase4Service')
       await recordQrLeadCheckIn({...details,profile,interestCategory:purpose,
         isNewVisitorForStand:!session?.sharedWorkspaceIds.includes(profile.workspaceId)})
       remember(saveVisitorSession({...details,exhibitionId:event.id,exhibitionEndDate:event.endDate,sharedWorkspaceId:profile.workspaceId}))
@@ -48,7 +49,7 @@ export default function Journey({event,profile,book,directory}:Context & {book:b
   const passes=session?.bookedPasses?.filter(p=>p.workspaceId===profile.workspaceId)||[]
   return <section className="v-card v-task">
     {message && <p role="alert">{message}</p>}
-    {confirm?<><h1>Use different details?</h1><p>This clears your saved details and passes for this exhibition on this device. Existing bookings will remain, but you’ll lose access to their controls.</p>
+    {confirm?<><h1 ref={title} tabIndex={-1}>Use different details?</h1><p>This clears your saved details and passes for this exhibition on this device. Existing bookings will remain, but you’ll lose access to their controls.</p>
       <button className="v-primary" onClick={()=>clear()}>Clear saved details</button><button onClick={()=>ask(false)}>Keep my details</button></>:
     booking?<Suspense fallback={<p role="status">Opening calendar…</p>}><Booking key={version} event={event} profile={profile} session={session} remember={remember}
       valid={valid} forget={()=>ask(true)} close={profile.qrEnabled?()=>{open(false);note('')}:undefined}/></Suspense>:

@@ -1,3 +1,6 @@
+import {defineSecret,defineString} from 'firebase-functions/params'
+import {deliverDecision} from './staff-mail.mjs'
+import {staffService,requireSession} from './staff.mjs'
 import {partnerService} from './partner.mjs'
 import {organiserService} from './organiser.mjs'
 import {exhibitorService} from './exhibitor.mjs'
@@ -15,6 +18,16 @@ import {active,canHandle,canRead,closed,prioritize,route,targets,weights} from '
 initializeApp()
 const database='ai-studio-kaptdesignsystem-f057036c-ff17-4f30-9637-b44b58a18c61'
 export const db=getFirestore(database)
+export const staffAccess=staffService(db)
+const staffKey=defineSecret('KAPT_STAFF_RESEND_KEY')
+const staffFrom=defineString('KAPT_STAFF_FROM',{default:''})
+const preview=process.env.GCLOUD_PROJECT==='demo-kapt-local'||!!process.env.FIRESTORE_EMULATOR_HOST
+export const staffDecisionEmail=onDocumentCreated({
+ database,document:'careMail/{id}',retry:true,secrets:preview?[]:[staffKey]
+},event=>{
+ if(preview||!event.data?.data()?.staffDecision)return
+ return deliverDecision(event.data.ref,staffKey.value(),staffFrom.value())
+})
 export const partnerSetup=partnerService(db)
 export const organiserSetup=organiserService(db)
 export const exhibitorSetup=exhibitorService(db)
@@ -398,7 +411,11 @@ export async function execute(auth,d) {
     return finish()
   })
 }
-export const customerCare=onCall({maxInstances:10},request=>execute(request.auth,request.data))
+export const customerCare=onCall({maxInstances:10},async request=>{
+  if(request.auth?.token.email_verified&&request.data?.customer!==true&&request.data?.op!=='activate')
+    await requireSession(db,request.auth,'care')
+  return execute(request.auth,request.data)
+})
 export const careClock=onSchedule('every 1 minutes',()=>execute(server,{}))
 
 // Only a trusted mailbox adapter may write here after authenticating the provider.

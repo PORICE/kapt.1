@@ -154,3 +154,51 @@ Interests are a private shortlist. They do not notify organisers or create proje
 - [x] Pending partner passed setup, tap alternative, dashboard return, portfolio recovery and desktop/mobile checks.
 - [x] Organiser passed keyboard entry, reload, existing exhibition edits and creating a second exhibition. Confirmed mobile touch drag and recovery with a simulated dashboard failure.
 - [x] [Compare all three roles on desktop and mobile](http://localhost:3000/build/workspace-reveal.html). Before shows the last setup screen. After shows the new first entry. Screenshots use local test accounts.
+
+## Final onboarding review and staff access
+
+- [x] Save desktop and mobile baselines for the shared flow, visitor, exhibitor, organiser and partner.
+- [x] Save staff dashboard baselines before introducing the separate staff entry screens.
+- [x] Create owner-only approval and denial with active account checks, single-use eight-digit codes, a ten-minute expiry, five guesses, request limits and an audit trail. Queue mail to verified addresses only.
+- [x] Require a verified staff session in privileged Firestore rules, Sales and Customer Care callables. Preserve customer tickets, invitation activation and sales buyer activation.
+- [x] Add separate staff sign-in routes and an owner-only request queue on Super Admin Overview. Preserve public browsing, self-service support and buyer links.
+- [x] Three local Chrome accounts passed owner verification, pending request, denial, approval, email queue recipient, wrong code, single-use consumption and access expiry checks. No live mail sent.
+- [x] Split exhibitor setup and its preview into lazy chunks. Other roles no longer import the whole exhibitor flow on entry.
+- [x] Defer mobile preview rendering until opened. Relate the toggle to its region and respond to viewport changes.
+- [x] Align the shared step meter with the current required step. Display role, save state and readable labels. Add screen-reader context, visible focus, error panels, narrow-screen wrapping and short-screen action placement.
+- [x] Tighten the mobile stand summary. Highlight explicit sharing consent, link invalid contact fields to their messages and focus the relevant field or confirmation.
+- [x] Separate visitor session storage and public exhibition status constants from the full dashboard services. Use Firestore Lite for initial public reads. Load the full SDK for submitting details and appointments only. Initial baseline measured 273,624 gzip bytes.
+- [x] Measured initial public stand JavaScript after splitting at 113,850 gzip bytes, down from 273,624. Fixed the configuration connection check to identify the emulator from the app instance.
+- [x] Invalidate matching staff sessions across roles when signing out of the staff dashboard. Offline sign-out still clears the client.
+- [x] Verified all three real setup forms with the updated shared layout, including resume, editing, consent, mobile overflow and dashboard entry.
+- [x] Confirm Firestore denies client writes and reads of codes, approvals, sessions and audit. Verified expired and earlier login sessions cannot read other admin records.
+- [x] Add npm run staff:inbox for the emulator-only test addresses. Live mail requires a delivery provider connected to careMail.
+- [x] Rechecked shared registration, verification, password recovery, private drafts, reload and completion. Visitor links, consent, sessions, repeat scans, bookings and cancellation passed after code splitting.
+- [x] Add shared error focus for setup alerts and keep focus on fields that already identify their own errors.
+- [x] Focus the staff code field when approval arrives and after a wrong code. Explain the local-only mailbox in preview mode.
+- [x] Consolidate shared onboarding card styles and make browser tests select the main stylesheet explicitly after splitting bundles.
+- [x] Recheck approval on returning to the tab. Update staff feature test fixtures for local verified sessions, separate from the end-to-end sign-in tests.
+- [x] Production build, type checks, rendered UI standards and keyboard onboarding checks passed. Desktop and mobile comparison galleries include the three staff entry points.
+- [x] Verify 16 images in each gallery, no horizontal overflow, a 320 px reduced-motion preview and visitor invalid-field focus. Staff navigation across desktop and mobile passed.
+- [x] Final production visitor entry measures 113,848 bytes gzip including the launch module. This excludes optional meeting and submission code. Check with a Vite manifest build and node tests/visitor-size.mjs.
+
+[Desktop comparisons](http://localhost:3000/build/polish-desktop.html) · [Mobile comparisons](http://localhost:3000/build/polish-mobile.html)
+
+### Staff preview
+
+Run npm run staff:inbox from the project directory to watch new test messages. Use the [owner account](http://localhost:3000/?careLocal=admin#admin/overview) first. Enter your private six-digit owner code. Only other staff receive emailed codes after approval. Keep Overview open. Request approval in the [Sales](http://localhost:3000/?salesLocal=seller#sales/home) and [Customer Care](http://localhost:3000/?careLocal=agent#care/overview) previews. Review the role and email before approving. The mailbox accepts only emulator preview addresses. Production requires the verified platform owner account. Existing staff assignments are still mandatory.
+
+### Release checks still open
+
+- [ ] Configure and verify delivery from the server-only careMail queue in the named database. Check retention for expired messages. No real emails sent in this pass.
+- [ ] Deploy functions and Firestore rules alongside the app after verifying owner access in staging. No production changes made.
+- [ ] Validate with a physical mid-range Android phone on slow 4G and a screen reader. Browser emulation and keyboard checks do not establish full WCAG conformance.
+- [x] Reserve the owner verifier for server use. Exclude the local secret file from Git, static serving and function uploads.
+- [x] Replace owner self-approval and email with a fixed six-digit owner code, limited to the verified owner identity. Lock for 15 minutes after five incorrect attempts across roles. Keep eight-digit email approval for all other staff.
+- [x] Mask the private owner field and remove the owner email action. Staff cannot use the owner code. The local verifier is configured. Set KAPT_OWNER_VERIFIER in Firebase Secret Manager before production deployment.
+- [x] Verified owner login, wrong-code rejection and no owner email in the Firebase emulators. Confirmed Sales and Customer Care are blocked before approval and after expiry, and their codes are single-use. Refreshed the desktop and mobile owner previews.
+- [x] Queue one email per decision in the same transaction. Return the generated code only to the approving owner. Include rejections in the local inbox.
+- [x] Move staff approvals from the overview to Super Admin → Requests, with a direct #admin/requests route and sidebar entry.
+- [x] Show the approved code for up to 60 seconds with Hide code and automatic clearing on tab change. Show the email destination and distinguish local test delivery.
+- [x] Add automatic staff-only delivery via Resend with a stable request key, stale-code checks and retries. Emulators keep mail local. Production needs KAPT_STAFF_RESEND_KEY and KAPT_STAFF_FROM (verified sender). Exclude staffDecision messages from other delivery workers to avoid duplicates.
+- [x] Tested Requests on localhost with Sales and Care. The owner code display matched the queued staff message, rejection contained no code, and Hide code removed the display. Mocked delivery passed retry, duplicate and expiry checks. No live mail sent.

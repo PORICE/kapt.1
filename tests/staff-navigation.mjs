@@ -1,3 +1,4 @@
+import {staffFixture} from './staff-fixture.mjs'
 import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -18,22 +19,27 @@ async function check(page) {
 }
 try {
   await p.goto('http://localhost:3000/?careLocal=admin#top', { waitUntil: 'domcontentloaded' })
+  await staffFixture(p,'admin')
   await pick('Sales Dashboard')
-  await p.getByText('Register New Client', { exact: true }).waitFor()
+  await staffFixture(p,'sales')
+  await p.getByText('Register New Client', { exact: true }).first().waitFor()
   await check('sales')
   await p.getByRole('button', { name: 'Go to Clients', exact: true }).click()
   await p.getByLabel('Search clients').waitFor()
   await pick('Customer Care')
+  await staffFixture(p,'care')
   await p.getByText('Sam Agent', { exact: true }).waitFor()
   await check('care')
   await p.getByRole('button', { name: 'Expand sidebar' }).click()
   await p.getByRole('button', { name: 'My tickets', exact: true }).first().click()
   await p.setViewportSize({ width: 390, height: 844 })
   await p.getByRole('combobox', { name: 'Switch role view' }).selectOption('sales')
-  await p.getByText('Register New Client', { exact: true }).waitFor()
+  await staffFixture(p,'sales')
+  await p.getByText('Register New Client', { exact: true }).first().waitFor()
   await p.screenshot({ path: 'build/staff-phone.png' })
   assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await p.getByRole('combobox', { name: 'Switch role view' }).selectOption('care')
+  await staffFixture(p,'care')
   await p.getByText('Sam Agent', { exact: true }).waitFor()
   assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   assert.deepEqual(errors, [])

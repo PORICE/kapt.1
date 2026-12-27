@@ -34,11 +34,18 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function staffVerified(role) {
+      let session = /databases/$(database)/documents/staffSessions/$(request.auth.uid + '_' + role);
+      return exists(session) && get(session).data.authTime == request.auth.token.auth_time &&
+        get(session).data.email == request.auth.token.email.lower() &&
+        get(session).data.until > request.time.toMillis();
+    }
+
     function isAdmin() {
       return isVerifiedUser() && (
         request.auth.token.email == 'bensonporice@gmail.com' ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
+      ) && staffVerified('admin');
     }
 
     function isWorkspaceOwner(workspaceId) {
@@ -2127,7 +2134,7 @@ service cloud.firestore {
 
     // A version signal only. Sales records require the authenticated callable.
     match /salesSignals/updates {
-      allow get: if isVerifiedUser() && (isAdmin() ||
+      allow get: if isVerifiedUser() && staffVerified('sales') && (isAdmin() ||
         get(/databases/$(database)/documents/salesAgents/$(request.auth.token.email.lower())).data.active == true);
     }
 
@@ -2135,8 +2142,8 @@ service cloud.firestore {
     // This document holds a timestamp, never ticket text or customer IDs.
     match /careSignals/{recipient} {
       allow get: if isVerifiedUser() && (recipient == request.auth.uid ||
-        (recipient == 'queue' && get(/databases/$(database)/documents/careStaff/$(request.auth.uid)).data.state == 'Active') ||
-        (recipient == 'operations' && (isAdmin() ||
+        (recipient == 'queue' && staffVerified('care') && get(/databases/$(database)/documents/careStaff/$(request.auth.uid)).data.state == 'Active') ||
+        (recipient == 'operations' && staffVerified('care') && (isAdmin() ||
           (get(/databases/$(database)/documents/careStaff/$(request.auth.uid)).data.state == 'Active' &&
            get(/databases/$(database)/documents/careStaff/$(request.auth.uid)).data.role == 'Manager'))));
     }

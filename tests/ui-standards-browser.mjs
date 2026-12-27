@@ -19,7 +19,7 @@ try {
     ? route.fulfill({contentType:'text/html',body:'<!doctype html><div id="root"></div>'}) : route.abort())
   async function open(role) {
     await page.goto('http://localhost:3000/'+role)
-    await page.addStyleTag({path:'dist/assets/'+readdirSync('dist/assets').find(x=>x.endsWith('.css'))})
+    await page.addStyleTag({path:'dist/assets/'+readdirSync('dist/assets').find(x=>x.startsWith('index-')&&x.endsWith('.css'))})
     await page.addScriptTag({content:bundle.outputFiles[0].text})
   }
   const gaps = () => page.locator('main').evaluate(root => {

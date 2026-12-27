@@ -14,7 +14,7 @@ import { SummaryCard } from './onboarding/steps'
 import { clearDevice, useDraft } from './onboarding/useDraft'
 import { readFields, fields, flow, roles, resume, incomplete, validate, type StepId, type Draft } from './onboarding/flow'
 
-import { ExhibitorSetup } from './onboarding/ExhibitorSetup'
+const ExhibitorSetup=lazy(()=>import('./onboarding/ExhibitorSetup').then(m=>({default:m.ExhibitorSetup})))
 
 const PartnerSetup=lazy(()=>import('./onboarding/PartnerSetup'))
 const OrganiserSetup=lazy(()=>import('./onboarding/OrganiserSetup'))

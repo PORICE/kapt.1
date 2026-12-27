@@ -153,6 +153,7 @@ import { AdminServiceMarketplace } from '../components/ServiceMarketplacePanel';
 export type AdminTab =
   | 'overview'
   | 'exhibitions'
+  | 'requests'
   | 'accounts'
   | 'marketplace'
   | 'billing'
@@ -720,6 +721,7 @@ export function SuperAdminPage({
   const tabTitles: Record<AdminTab, string> = {
     overview: 'Platform administration',
     exhibitions: 'Exhibitions & partnerships',
+    requests: 'Requests',
     accounts: 'Account verification',
     billing: 'Organiser licence billing',
     marketplace: 'Service marketplace',

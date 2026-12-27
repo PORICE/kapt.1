@@ -1,0 +1,16 @@
+.staff-access{min-height:100dvh;display:grid;place-items:center;padding:24px 16px;background:radial-gradient(ellipse at top,#dfedff,#f6f9ff 65%);color:#102043;color-scheme:light}
+.staff-access section{width:min(100%,430px);min-width:0;display:grid;gap:16px;background:white;padding:clamp(20px,5vw,40px);border-radius:28px;box-shadow:0 16px 48px #123e8312}
+.staff-access b{font-size:22px;letter-spacing:-.05em}
+.staff-access section>svg{width:52px;height:52px;border-radius:16px;background:#edf4ff;color:#174ee5;padding:14px;margin:12px 0}
+.staff-access small{font-size:14px;font-weight:600;color:#254fc2}
+.staff-access h1{font-size:32px;font-weight:600;letter-spacing:-.04em;line-height:1.15}
+.staff-access p{color:#495a75;line-height:1.55;overflow-wrap:anywhere}
+.staff-access form{display:grid;gap:16px}
+.staff-access input{display:block;width:100%;background:white;border:1px solid #71819a;border-radius:12px;padding:12px;margin-top:8px;font-size:22px;letter-spacing:.2em}
+.staff-access button,.staff-access a{display:grid;place-items:center;min-height:44px;font-weight:500;padding:8px 16px;border-radius:14px;cursor:pointer}
+.staff-access button,.staff-access a{color:#1646c2}
+.staff-access .staff-primary{background:#2053df;color:white;min-height:48px}
+.staff-access :focus-visible{outline:3px solid #2868fb;outline-offset:3px}
+.staff-access [role=alert]{color:#ac153b}
+.staff-queue{display:grid;gap:16px;padding:20px;background:var(--card);border:1px solid var(--border);border-radius:20px;font-size:14px;overflow-wrap:anywhere}
+.staff-queue p:empty{display:none}

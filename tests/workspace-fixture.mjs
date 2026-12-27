@@ -43,6 +43,8 @@ return build({
     b.onResolve({filter:/^firebase\/firestore$/},()=>({path:'store',namespace:'sample'}))
     b.onLoad({filter:/.*/,namespace:'sample'},()=>({contents:store+seed}))
     b.onLoad({filter:/firebase[\\/]config\.ts$/},()=>({contents:"export const db={}, auth={}, OperationType={}, handleFirestoreError=err=>{throw err}"}))
+    // This bundle uses synthetic users and no Firebase. Real approval is tested in staff-access.mjs.
+    b.onLoad({filter:/StaffAccess\.tsx$/},()=>({contents:"export default function Staff({children}){return children}; export const ApprovalQueue=()=>null"}))
     b.onLoad({filter:/authContext\.tsx$/},()=>({contents:auth}))
   }},...plugins]
 })

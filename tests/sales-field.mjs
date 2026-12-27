@@ -1,3 +1,4 @@
+import {staffFixture} from './staff-fixture.mjs'
 import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -11,6 +12,7 @@ async function open(role, path) {
     waitUntil: 'domcontentloaded',
     timeout: 50000,
   })
+  await staffFixture(page,'sales')
   return page
 }
 const click = (p, name) => p.getByRole('button', { name, exact: true }).first().click()

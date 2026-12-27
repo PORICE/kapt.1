@@ -64,3 +64,22 @@
  @keyframes v-in{from{opacity:0;transform:translateY(4px)}}
 }
 @media(prefers-reduced-motion:reduce){.visit button{transition:none}}
+
+.visit{font-weight:500;--muted:#40516c}
+.visit .v-task h1{letter-spacing:-.035em}
+.visit .v-check{padding:12px;background:#f0f6ff;border-radius:14px;font-size:15px;font-weight:500}
+.visit .v-check input{margin-top:2px}
+.visit :is(input:not([type=checkbox]),select){border-color:#8190a8}
+.visit input[aria-invalid=true]{border-color:#9f2133}
+.visit :is(a,button,input,select){scroll-margin-block:16px 108px}
+.visit .v-info .v-line svg{color:var(--blue)}
+.visit [role=alert]{background:#fff1f2;padding:12px;border-radius:12px}
+@media(max-width:760px){
+ .visit .v-banner{height:36px}
+ .visit .v-mark{width:44px;height:44px;left:16px}
+ .visit .v-info{padding:24px 16px 16px;gap:4px}
+ .visit .v-info p{padding-bottom:8px}
+ .visit .v-task{padding:16px;gap:12px}
+ .visit form{gap:12px}
+}
+@media(max-height:520px){.visit .v-bottom:has(button:enabled){position:static}}

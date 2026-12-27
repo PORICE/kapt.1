@@ -26,7 +26,7 @@ import { buildLegacySidebarCounts, usePlatformNotifications } from './hooks/useP
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ChromeGlass } from './design-system/Glass'
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { HelpCircle, PanelLeftClose, PanelLeftOpen, Menu, X, LayoutDashboard, Store, CalendarDays, Users, FileText, Wallet, ListChecks, Hammer, ChartColumn, Mail, Briefcase, Package, Contact, Bell, ShieldCheck } from 'lucide-react';
+import { HelpCircle, PanelLeftClose, PanelLeftOpen, Menu, X, LayoutDashboard, Store, CalendarDays, Users, FileText, Wallet, ListChecks, Hammer, ChartColumn, Mail, Briefcase, Package, Contact, Bell, ShieldCheck, UserCheck } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider, DemoRole, useAuth } from './firebase/authContext';
 import { seedFullDemoSuite } from './firebase/phase3Service';
@@ -96,6 +96,7 @@ const ADMIN_NAV: { id: AdminTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'exhibitions', label: 'Exhibitions' },
   { id: 'accounts', label: 'Accounts' },
+  { id: 'requests', label: 'Requests' },
   { id: 'marketplace', label: 'Marketplace' },
   { id: 'billing', label: 'Licences' },
   { id: 'exclusives', label: 'Exclusives' },
@@ -149,7 +150,7 @@ const moduleIcons: Record<string, typeof LayoutDashboard> = {
   leads: Contact, reports: ChartColumn, team: Users, documents: FileText,
   exhibitions: CalendarDays, invitations: Mail, licences: Wallet, analytics: ChartColumn, branding: Briefcase,
   announcements: Bell, enquiries: Mail, quotations: FileText, service_quotes: Mail, projects: Briefcase,
-  commissions: Wallet, profile: Contact, accounts: Users, marketplace: Store, billing: Wallet,
+  commissions: Wallet, profile: Contact, accounts: Users, requests: UserCheck, marketplace: Store, billing: Wallet,
   communications: Mail, support: Contact, launch: ListChecks, audit: ShieldCheck,
 };
 
@@ -810,7 +811,7 @@ function KaptAppShell() {
     ] as const;
     const desktopGroups: [string, string[]][] =
       effectiveRole === 'super_admin' ? [
-        ['', ['overview']], ['Management', ['exhibitions', 'accounts', 'marketplace']],
+        ['', ['overview']], ['Management', ['exhibitions', 'accounts', 'requests', 'marketplace']],
         ['Commercial', ['billing', 'exclusives', 'commissions']], ['Operations', ['communications', 'support', 'launch', 'audit']],
       ] : effectiveRole === 'organiser' ? [
         ['', ['overview']], ['Management', ['exhibitions', 'invitations', 'licences']],
@@ -1175,6 +1176,7 @@ function KaptAppShell() {
         className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-8 py-8 outline-none focus:outline-none"
       >
         <ConnectionNotice />
+
         {user&&activePage==='workspace'&&!entry&&demoRole==='default'&&currentNavId&&
           <WorkspaceTip key={user.uid+effectiveRole+currentNavId} uid={user.uid} section={effectiveRole+'/'+currentNavId}/>}
         <Dialog open={notificationView !== null} onOpenChange={(open) => { if (!open) setNotificationView(null); }}>
@@ -1313,7 +1315,7 @@ function KaptAppShell() {
         )}
 
         {activePage === 'admin' && isSuperAdmin && effectiveRole === 'super_admin' && (
-          <SuperAdminPage
+          adminTab === 'requests' ? <ApprovalQueue/> : <SuperAdminPage
             activeTab={adminTab}
             onTabChange={setAdminTab}
             refreshNonce={refreshNonce}
@@ -1367,15 +1369,25 @@ function KaptAppShell() {
 
 const Sales = React.lazy(() => import('./components/Sales'))
 const Care = React.lazy(() => import('./components/CustomerCare'))
+import {localRole} from './localCare'
+const StaffAccess=React.lazy(()=>import('./components/StaffAccess'))
+const ApprovalQueue=React.lazy(()=>import('./components/StaffAccess').then(m=>({default:m.ApprovalQueue})))
 function WorkspaceRoute() {
-  const [section,setSection] = useState(location.hash.split('/')[0])
+  const {authReady,user,isSuperAdmin}=useAuth()
+  const [hash,setHash] = useState(location.hash)
   useEffect(() => {
-    const sync = () => setSection(location.hash.split('/')[0])
+    const sync = () => setHash(location.hash)
     window.addEventListener('hashchange',sync)
     return () => window.removeEventListener('hashchange',sync)
   },[])
-  if(section==='#sales')return <React.Suspense fallback={<p role="status">Loading sales…</p>}><Sales/></React.Suspense>
-  return section==='#care' ? <React.Suspense fallback={<p role="status">Loading Customer Care…</p>}><Care/></React.Suspense> : <KaptAppShell/>
+  const section=hash.split('/')[0]
+  const sales=section==='#sales', care=section==='#care'
+  const role=sales?'sales':care?'care':'admin'
+  const gated=sales?!hash.startsWith('#sales/activate/'):care?localRole!=='customer':isSuperAdmin||section==='#admin'
+  const view=sales?<Sales/>:care?<Care/>:<KaptAppShell/>
+  return <React.Suspense fallback={<p role="status">Opening KAPT…</p>}>
+    {gated?(authReady?<StaffAccess key={role+user?.uid} role={role}>{view}</StaffAccess>:<p role="status">Checking sign-in…</p>):view}
+  </React.Suspense>
 }
 
 export default function App() {

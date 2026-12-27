@@ -1,4 +1,5 @@
 import { randomUUID, randomBytes, createHash } from 'node:crypto'
+import {requireSession} from './staff.mjs'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { Timestamp } from 'firebase-admin/firestore'
 import { getAuth } from 'firebase-admin/auth'
@@ -183,6 +184,7 @@ export function salesService(db) {
     check(req.auth?.token.email_verified, 'Verify your email to continue')
     const uid = req.auth.uid,
       email = addr(req.auth.token.email)
+    if(op!=='activate')await requireSession(db,req.auth,'sales')
     const admin = email === 'bensonporice@gmail.com' || (await db.doc('admins/' + uid).get()).exists
     const agentRef = col('Agents').doc(email)
     const mutation = !['list', 'check', 'media', 'map'].includes(op)

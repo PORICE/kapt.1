@@ -8,7 +8,7 @@ import {steps,problem,usePlan,optional,cleanUrl,type Plan} from './organiserFlow
 import {Identity,EventDetails} from './OrganiserDetails'
 import {Planning} from './OrganiserPlanning'
 import {Billing,Review,Arrival} from './OrganiserReview'
-import './exhibitor.css'
+
 import './organiser.css'
 const Preview=lazy(()=>import('./OrganiserPreview'))
 

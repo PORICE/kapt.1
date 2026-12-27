@@ -61,6 +61,9 @@ interface AuthContextValue {
   refreshProfile: () => Promise<void>;
 }
 
+let verifiedStaffUid=''
+export function noteStaffAccess(uid:string){verifiedStaffUid=uid}
+
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 // Platform super admin. Server-side assignment (a Firestore `admins/{uid}`
@@ -142,6 +145,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOutUser = useCallback(async () => {
     setDemoRole('default');
+    if(auth.currentUser&&verifiedStaffUid===auth.currentUser.uid){
+      verifiedStaffUid=''
+      try{
+        const {getFunctions,httpsCallable}=await import('firebase/functions')
+        await httpsCallable(getFunctions(auth.app),'staffAccess',{timeout:4000})({op:'logout',role:'admin'})
+      }catch{/* Always clear the client session even when offline. */}
+    }
     await signOut(auth);
   }, []);
 

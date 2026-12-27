@@ -26,12 +26,8 @@ export type ExhibitionStatus =
   | 'Archived'
   | 'Cancelled';
 
-export const PUBLIC_EXHIBITION_STATUSES: ExhibitionStatus[] = [
-  'Upcoming',
-  'Preparing',
-  'Live',
-  'Reporting',
-];
+import {PUBLIC_EXHIBITION_STATUSES} from './publicExhibitions'
+export {PUBLIC_EXHIBITION_STATUSES}
 
 export interface Exhibition {
   id: string;

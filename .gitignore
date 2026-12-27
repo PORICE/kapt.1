@@ -9,3 +9,5 @@ coverage/
 /kapt-provider-test-*.html
 /kapt-provider-test-*.ts
 .env
+
+.secret.local

@@ -5,6 +5,7 @@ export const pagePurpose = {
   admin: {
     overview: 'Review commercial activity and operations that need attention.',
     exhibitions: 'Review event publication and organiser partnerships.',
+    requests: 'Review staff sign-ins and email each decision to the requester.',
     accounts: 'Check account details and decide verification requests.',
     marketplace: 'Manage service listings and track provider responses.',
     billing: 'Review licence allocations, invoices and payment deadlines.',
