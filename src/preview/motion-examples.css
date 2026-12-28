@@ -33,14 +33,14 @@
 .ds2 .transfer{text-align:center}
 .ds2 .transfer-button i{background:var(--sun);transition:transform .1s linear}
 .ds2 .transfer-button i.unknown{width:70%;animation:ds2-sweep .92s infinite linear}
-.ds2 .transfer select{font:inherit;font-size:14px;color:inherit;border:0;background:transparent;margin-top:10px;padding:6px}
+.ds2 .transfer select{font:inherit;font-size:14px;color:inherit;border:0;background:var(--ds2-field);border-radius:var(--ds2-field-radius);margin-top:10px;padding:8px 12px}
 @keyframes ds2-sweep{from{transform:translateX(-100%)}to{transform:translateX(155%)}}
 .ds2 .unroll,.ds2 .unroll>div{display:flex;align-items:center;gap:14px}
 .ds2 .unroll{width:100%;justify-content:center}
-.ds2 .unroll>div{border-radius:30px;background:white;gap:0;width:42px;overflow:hidden;transition:width .3s ease-out}
+.ds2 .unroll>div{border-radius:30px;background:var(--ds2-field);gap:0;width:42px;overflow:hidden;transition:width .3s ease-out}
 .ds2 .unroll[data-open=true]>div{width:min(222px,100% - 86px)}
 .ds2 .unroll button{flex:none;width:42px}
-.ds2 .unroll input{flex:1;min-width:0;width:0;opacity:0;padding:0;border:none;font-size:14px}
+.ds2 .unroll input{flex:1;min-width:0;width:0;opacity:0;padding:0;border:none;background:transparent;font-size:14px}
 .ds2 .unroll input:focus,.ds2 .unroll input:not(:placeholder-shown){opacity:1}
 .ds2 .unroll>div:focus-within{outline:2px solid #855200}
 .ds2 .tilt{touch-action:none;user-select:none;cursor:grab;border-radius:18px;height:76px;box-shadow:0 10px 15px #2222;position:relative;z-index:2}

@@ -1,0 +1,863 @@
+[
+  {
+    "section": "Foundations",
+    "name": "Solid work cards",
+    "detail": "Opaque white surfaces keep records legible over the gradient.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Night palette",
+    "detail": "Charcoal canvas, raised graphite cards and light text.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Blue action",
+    "detail": "Blue #1756CB for primary actions, independent of yellow selection.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Charcoal action",
+    "detail": "Charcoal #2F2F2F for primary actions on light surfaces.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Data typography",
+    "detail": "System sans for dense rows and tabular figures beside Urbanist.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Status colours",
+    "detail": "Labelled success, waiting, overdue, rejected and informational states.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Sunshine",
+    "detail": "#FFDB61",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Charcoal",
+    "detail": "#2F2F2F",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Primary text",
+    "detail": "#171716",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Secondary text",
+    "detail": "#62625E",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Cool mist",
+    "detail": "#E3E5E7",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Warm light",
+    "detail": "#FFEDAA",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Ivory",
+    "detail": "#FFF3C7",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Canvas base",
+    "detail": "#F9F5DF",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Outer backdrop",
+    "detail": "#A6ADB8",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "White",
+    "detail": "#FFFFFF",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Confirmed",
+    "detail": "#E2F5DF",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Pending",
+    "detail": "#ECECEC",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Panel fill",
+    "detail": "#FFFFFFA6",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Canvas gradient",
+    "detail": "var(--wash)",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Typeface",
+    "detail": "Urbanist · geometric sans",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Page heading",
+    "detail": "48px desktop sample · weight 450",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Metric",
+    "detail": "64px desktop sample · weight 300",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Card number",
+    "detail": "36px desktop sample · weight 350",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Card title",
+    "detail": "22px desktop sample · weight 500",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Body",
+    "detail": "15px desktop sample · weight 500",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Caption",
+    "detail": "13px desktop sample · weight 500",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Spacing",
+    "detail": "4, 8, 12, 16, 24 and 32px",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Corners",
+    "detail": "22–36px cards · 14px inner blocks · full pill controls",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Shadow",
+    "detail": "0 40px 60px −32px · #14172188 on the frame only",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Outline icons",
+    "detail": "Lucide · 16–22px · 1.5 stroke",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Buttons",
+    "detail": "Charcoal primary · soft white secondary · yellow selection",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Keyboard focus",
+    "detail": "2px offset · 3px amber outline",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Navigation",
+    "detail": "One continuous capsule with a charcoal current tab",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Foundations",
+    "name": "Brand treatment",
+    "detail": "Outlined capsule around the KAPT wordmark",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Forms",
+    "name": "Contact fields",
+    "detail": "Name and email with persistent labels.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Forms",
+    "name": "Company lookup",
+    "detail": "Type to find an exhibitor or enter a new company.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Forms",
+    "name": "Hall selector",
+    "detail": "Choose a location from a short list.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Forms",
+    "name": "Event date",
+    "detail": "Native calendar with date entry.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Forms",
+    "name": "Currency entry",
+    "detail": "USD with a two-decimal review total.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Forms",
+    "name": "Invitation type",
+    "detail": "One choice from a labelled radio group.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Forms",
+    "name": "Reminder checkbox",
+    "detail": "Optional reminder with a clickable label.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Forms",
+    "name": "File picker",
+    "detail": "Preview a PDF name and reject oversized or unsupported files.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Forms",
+    "name": "Invitation notes",
+    "detail": "Optional multiline message with a character count.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Forms",
+    "name": "Inline validation",
+    "detail": "Submit empty to focus the first error. Correct fields in place.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Forms",
+    "name": "Draft recovery",
+    "detail": "Save a temporary snapshot, edit fields and restore before leaving Forms.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Forms",
+    "name": "Review step",
+    "detail": "Check details and go back without losing input.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Tables",
+    "name": "Invitation records",
+    "detail": "Compact rows with stand numbers and labelled statuses.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Tables",
+    "name": "Record search",
+    "detail": "Search by company or stand number.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Tables",
+    "name": "Status filtering",
+    "detail": "Narrow records without losing sort order.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Tables",
+    "name": "Sortable headers",
+    "detail": "Reverse the sort direction on each column.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Tables",
+    "name": "Column visibility",
+    "detail": "Hide or restore the stand column.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Tables",
+    "name": "Page selection",
+    "detail": "Select a page or individual records across pages. Changing filters clears the selection.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Tables",
+    "name": "Bulk export",
+    "detail": "Download selected or filtered demo records as CSV.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Tables",
+    "name": "Record detail",
+    "detail": "Expand details inline without leaving the list.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Tables",
+    "name": "Pagination",
+    "detail": "Four rows per page with previous and next controls.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Tables",
+    "name": "No matching records",
+    "detail": "Clear filters to recover from an empty result.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Feedback",
+    "name": "Loading placeholder",
+    "detail": "Reserve the record area while data loads.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Feedback",
+    "name": "First use",
+    "detail": "Explain the first action when there are no invitations.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Feedback",
+    "name": "Offline view",
+    "detail": "Keep the saved copy visible while offline.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Feedback",
+    "name": "Partial failure",
+    "detail": "Preserve usable records when delivery status is unavailable.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Feedback",
+    "name": "Error recovery",
+    "detail": "Show a support reference and a retry button.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Feedback",
+    "name": "Access denied",
+    "detail": "Explain which role can grant access.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Feedback",
+    "name": "Unsaved changes",
+    "detail": "Cancel or discard a sample edit in a focused dialog.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Feedback",
+    "name": "Success toast",
+    "detail": "Confirm a local save for three seconds.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Feedback",
+    "name": "Remove confirmation",
+    "detail": "Name the affected item before removing a draft.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Feedback",
+    "name": "Undo removal",
+    "detail": "Restore the draft without affecting any real invitations.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Leads",
+    "name": "Lead management dialog",
+    "detail": "Open a card, edit contact details and save or cancel.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Leads",
+    "name": "Lead rating",
+    "detail": "Move between Cold, Warm and Hot using the dialog.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Leads",
+    "name": "Lead priority",
+    "detail": "Choose VIP, Decision Maker, Key Account or Urgent.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Leads",
+    "name": "Lead value",
+    "detail": "Edit the estimated amount and check the board total.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Leads",
+    "name": "Sales team picker",
+    "detail": "Search the sample sales team, assign a member or choose Unassigned.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Leads",
+    "name": "Follow-up planning",
+    "detail": "Assign an owner, choose a date and record notes.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Leads",
+    "name": "Kanban columns",
+    "detail": "Review the three lanes and their live counts.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Leads",
+    "name": "Lead cards",
+    "detail": "Portrait, company, interest, value, date and owner.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Leads",
+    "name": "Kanban drag tilt",
+    "detail": "Drag by the grip. The card leans with speed and straightens when you pause.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Leads",
+    "name": "Drag between ratings",
+    "detail": "Drag a card by its handle or change rating in the dialog.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Leads",
+    "name": "Lead filters",
+    "detail": "Search contacts and companies or show VIP leads only.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Leads",
+    "name": "Lead capture",
+    "detail": "Add a sample contact directly into any lane.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Motion",
+    "name": "Toggle squash",
+    "detail": "Switch reminders on and off. Try changing direction mid-slide.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Motion",
+    "name": "Hold to delete",
+    "detail": "Hold for 1.5 seconds with a pointer, Space or Enter. Only this sample clears.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Motion",
+    "name": "Gliding tab",
+    "detail": "Jump from Day to Year and watch the indicator stretch.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Motion",
+    "name": "Menu from the button",
+    "detail": "Open the three dots, then click outside or press Escape.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Motion",
+    "name": "Skeleton handoff",
+    "detail": "Replay the portrait reveal or test a failed load and retry.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Motion",
+    "name": "Button to progress",
+    "detail": "Load a local reference image. Try unknown size or a failed transfer.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Motion",
+    "name": "Search unroll",
+    "detail": "Expand search. Press Escape or leave the empty field to close.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Motion",
+    "name": "Drag tilt",
+    "detail": "Drag the stand card or use arrow keys. Release to return.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Motion",
+    "name": "Elastic pull",
+    "detail": "Pull down from the top of the list or hold Space.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Motion",
+    "name": "Liquid heart",
+    "detail": "Save a favourite, then reload to check its saved state.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Overview",
+    "name": "Dashboard layout",
+    "detail": "Four equal columns · 4px gutters · two rows · tall right rail",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Overview",
+    "name": "Visual hierarchy",
+    "detail": "Greeting, then summary, then interactive detail",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Overview",
+    "name": "Segmented summary",
+    "detail": "Labelled solid, striped and outlined sections",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Overview",
+    "name": "Summary counters",
+    "detail": "Large light numerals with small outline icons and captions",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Overview",
+    "name": "Profile",
+    "detail": "Full-bleed portrait with shaded caption and outlined action",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Overview",
+    "name": "Weekly chart",
+    "detail": "Slim rounded bars · yellow selection and value bubble",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Overview",
+    "name": "Timer",
+    "detail": "Tick marks · yellow arc · circular playback controls",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Overview",
+    "name": "Preparation",
+    "detail": "Compact three-part status strip above tasks",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Overview",
+    "name": "Task stack",
+    "detail": "Offset layers · charcoal checklist · yellow completion marks",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Overview",
+    "name": "Accordion",
+    "detail": "Dashed rules, chevrons and inline details",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Overview",
+    "name": "Weekly agenda",
+    "detail": "Dotted guides · contrasting events · overlapping portraits",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Navigation",
+    "name": "Overflow menu",
+    "detail": "Fit whole labels in one row. More counts the remaining destinations.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Navigation",
+    "name": "Active page",
+    "detail": "Keep the current page visible by replacing the last shortcut.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Navigation",
+    "name": "Page finder",
+    "detail": "Search all role destinations and clear empty results.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Navigation",
+    "name": "Menu groups",
+    "detail": "Group related pages and mark shortcuts already in the bar.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Navigation",
+    "name": "Tablet navigation",
+    "detail": "Keep the active page visible beside More and the account controls within reach.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Navigation",
+    "name": "Support shortcut",
+    "detail": "KAPT software help, access guidance and a sample issue field.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Navigation",
+    "name": "Notification bell",
+    "detail": "Show unread counts up to 99+, then the exact total inside.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Navigation",
+    "name": "Inbox states",
+    "detail": "Empty, unread and read history with a mark-all-read action.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Navigation",
+    "name": "Profile menu",
+    "detail": "Portrait, role, account details and available settings.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Navigation",
+    "name": "Role switcher",
+    "detail": "Switch preview menus from Profile. Visitor opens only the details form.",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Directory",
+    "name": "Filter pills",
+    "detail": "Single active role with a charcoal fill",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Directory",
+    "name": "Search",
+    "detail": "Rounded field with a leading magnifier",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Directory",
+    "name": "People table",
+    "detail": "Open rows with round avatars and lightweight headings",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Directory",
+    "name": "Selected row",
+    "detail": "Edge-to-edge yellow capsule",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Directory",
+    "name": "Status badges",
+    "detail": "Pastel fills with text and a matching dot",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Schedule",
+    "name": "Team selector",
+    "detail": "Vertical portrait list with slim segmented progress bars",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Schedule",
+    "name": "Document chips",
+    "detail": "Pastel blue and peach file labels",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Schedule",
+    "name": "Month view",
+    "detail": "Rounded day cells with hatched weekends and gold selection",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Schedule",
+    "name": "Profile details",
+    "detail": "Overlapping portrait and dotted leaders between keys and values",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Insights",
+    "name": "Location map",
+    "detail": "KAPT adaptation · selectable hall zones with yellow count markers",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Insights",
+    "name": "Trend comparison",
+    "detail": "Smooth yellow line with a dashed comparison and selectable month",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Insights",
+    "name": "Allocation gauge",
+    "detail": "Two-tone semicircle with a centred value",
+    "status": "Approved",
+    "note": ""
+  },
+  {
+    "section": "Insights",
+    "name": "Activity list",
+    "detail": "Dark surface with avatars and aligned event labels",
+    "status": "Approved",
+    "note": ""
+  }
+]

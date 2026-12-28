@@ -13,6 +13,8 @@ Preview only. Each example has a separate decision in [Review](http://localhost:
 
 ## Verification
 
+- Shared the Forms tint and placeholder treatment across lead editing, assignment, search, visitor details, support, review notes and motion examples. Search wrappers carry the tint once.
+
 - Forms fields use a soft 5% charcoal tint without a resting outline. Keyboard focus and validation remain visible.
 
 - Leads adds 12 decisions for a total of 123. Verified Cold to Warm dragging, inline dates on all six cards, switching ratings and updating totals, and filtering the sales team with keyboard selection.

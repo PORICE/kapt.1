@@ -180,7 +180,7 @@ body button.kapt-main-action:enabled:active {
 }
 .workspace-pills button:focus-visible {outline-offset:-3px}
 .workspace-pills button:not([aria-current=page]):hover {background:var(--ds-panel)}
-.workspace-pills [aria-current=page] {color:white;background:var(--ds-ink)}
+.workspace-pills [aria-current=page] {color:var(--ds2-color-white, white);background:var(--ds2-button-primary, var(--ds-ink))}
 body .kapt-shell main [data-slot=card].kapt-breakdown {
   background:#121212;color:#f6f6f4;box-shadow:none;border-color:transparent;
   --ds-ink:#fff;--ds-muted:#d2d2cd;--ds-subtle:#c8c8c3;--ds-link:#fff;

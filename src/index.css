@@ -38,6 +38,77 @@
 }
 :root {color-scheme:only light}
 
+/* Design System 2 tokens. Additive only: KAPT --ds-* tokens remain the active fallback. */
+:root {
+  --ds2-color-sunshine: #FFDB61;
+  --ds2-color-charcoal: #2F2F2F;
+  --ds2-color-primary-text: #171716;
+  --ds2-color-secondary-text: #62625E;
+  --ds2-color-cool-mist: #E3E5E7;
+  --ds2-color-warm-light: #FFEDAA;
+  --ds2-color-ivory: #FFF3C7;
+  --ds2-color-canvas-base: #F9F5DF;
+  --ds2-color-outer-backdrop: #A6ADB8;
+  --ds2-color-white: #FFFFFF;
+  --ds2-color-confirmed: #E2F5DF;
+  --ds2-color-pending: #ECECEC;
+  --ds2-color-panel-fill: #FFFFFFA6;
+  --ds2-color-field: #2F2F2F0D;
+  --ds2-color-success: #E2F5DF;
+  --ds2-color-success-text: #20572B;
+  --ds2-color-waiting: #FFF1C5;
+  --ds2-color-waiting-text: #724B00;
+  --ds2-color-overdue: #FFE7E3;
+  --ds2-color-overdue-text: #932D23;
+  --ds2-color-informational: #E6EFFF;
+  --ds2-color-informational-text: #214B93;
+  --ds2-font-family: "Urbanist Variable", system-ui, sans-serif;
+  --ds2-font-typeface-size: 32px;
+  --ds2-font-typeface-weight: 450;
+  --ds2-font-page-heading-size: 48px;
+  --ds2-font-page-heading-weight: 450;
+  --ds2-font-metric-size: 64px;
+  --ds2-font-metric-weight: 300;
+  --ds2-font-card-number-size: 36px;
+  --ds2-font-card-number-weight: 350;
+  --ds2-font-card-title-size: 22px;
+  --ds2-font-card-title-weight: 500;
+  --ds2-font-body-size: 15px;
+  --ds2-font-body-weight: 500;
+  --ds2-font-body-line-height: 1.35;
+  --ds2-font-caption-size: 13px;
+  --ds2-font-caption-weight: 500;
+  --ds2-space-1: 4px;
+  --ds2-space-2: 8px;
+  --ds2-space-3: 12px;
+  --ds2-space-4: 16px;
+  --ds2-space-6: 24px;
+  --ds2-space-8: 32px;
+  --ds2-radius-card-min: 22px;
+  --ds2-radius-card-max: 36px;
+  --ds2-radius-card: clamp(22px, 2vw, 36px);
+  --ds2-radius-inner: 14px;
+  --ds2-radius-pill: 999px;
+  --ds2-radius-field: 24px;
+  --ds2-shadow-frame: 0 40px 60px -32px #14172188;
+  --ds2-icon-size-min: 16px;
+  --ds2-icon-size-max: 22px;
+  --ds2-icon-stroke: 1.5;
+  --ds2-button-primary: #2F2F2F;
+  --ds2-button-secondary: #FFFFFFA6;
+  --ds2-button-selection: #FFDB61;
+  --ds2-focus-offset: 2px;
+  --ds2-focus-width: 3px;
+  --ds2-focus-color: #855200;
+  --ds2-nav-current: #2F2F2F;
+  --ds2-nav-capsule-radius: 999px;
+  --ds2-brand-border: 1px solid #3338;
+  --ds2-brand-radius: 100px;
+  --ds2-brand-padding: 6px 14px;
+  --ds2-brand-font-size: 24px;
+  --ds2-wash: radial-gradient(ellipse at 95% 42%, #FFEDAA, transparent 48%), radial-gradient(ellipse at 14% 110%, #FFF3C7, transparent 56%), linear-gradient(125deg, #E3E5E7 30%, #F9F5DF);
+}
+
 @layer base {
   body {
     font-family: var(--font-body);
@@ -58,8 +129,8 @@
    focus ring utility. Controls with their own focus classes are unaffected
    because Tailwind utilities win on specificity. */
 :where(input, select, textarea):focus-visible {
-  outline: 2px solid var(--ds-ink);
-  outline-offset: 1px;
+  outline: var(--ds2-focus-width, 2px) solid var(--ds2-focus-color, var(--ds-ink));
+  outline-offset: var(--ds2-focus-offset, 1px);
 }
 
 .tabular-nums {
@@ -69,7 +140,7 @@
 /* Chart series share the approved palette. */
 .kapt-insight-surface {background:var(--ds-graphite);color:var(--ds-white)}
 .kapt-skeleton {
-  background-color: var(--ds-line);
+  background-color: var(--ds2-color-cool-mist, var(--ds-line));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -84,7 +155,7 @@
 :where(input, select, textarea):not(:disabled):not([aria-invalid="true"]) {
   border-color: var(--ds-line);
 }
-input::placeholder, textarea::placeholder { color: var(--ds-subtle); opacity: 1; }
+input::placeholder, textarea::placeholder { color: var(--ds2-color-secondary-text, var(--ds-subtle)); opacity: 1; }
 ::selection { background: var(--ds-primary); color: white; }
 
 main[data-dashboard] :has(> div > h1):where(.flex) { flex-wrap: wrap; }
@@ -98,20 +169,20 @@ body { font-size: 1rem; line-height: 1.5; }
 
 /* Exclude compact switches and choice controls from text field geometry. */
 :where(main,dialog,[role=dialog]) :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=range],[type=color],[type=file],[type=submit],[type=button]), select, textarea, [data-slot=select-trigger]) {
-  min-height: 44px; max-width: 100%; min-width: 0; border-radius: var(--ds-rinput);
-  font:var(--ds-Body);
+  min-height: 44px; max-width: 100%; min-width: 0; border-radius: var(--ds2-radius-field, var(--ds-rinput));
+  font: var(--ds2-font-body-weight, 400) var(--ds2-font-body-size, 16px)/var(--ds2-font-body-line-height, 1.5) var(--ds2-font-family, var(--font-body));
   &:where(.border,[data-slot=select-trigger]):not(.border-0) {
     padding-block:var(--ds-s8);
     &:not([class*="pl-"]) {padding-inline-start:var(--ds-s12)}
     &:not([class*="pr-"]) {padding-inline-end:var(--ds-s12)}
-    background-color:var(--card);
+    background-color:var(--ds2-color-field, var(--card));
     &:enabled:hover:not(:user-invalid,[aria-invalid=true]) {border-color:color-mix(in srgb,var(--ds-muted) 45%,var(--ds-line))}
     &:disabled {background-color:var(--ds-panel);opacity:.65;cursor:not-allowed}
   }
 }
 :where(main,dialog,[role=dialog]) textarea:is(.border,[data-slot=textarea]) {min-height:112px;resize:vertical}
 .kapt-search {
-  border-radius:var(--ds-rinput);
+  border-radius:var(--ds2-radius-field, var(--ds-rinput));
   padding-inline:var(--ds-s12);
   background:var(--card);
 }
@@ -130,23 +201,23 @@ body { font-size: 1rem; line-height: 1.5; }
   font-variant-numeric:tabular-nums;
 }
 .kapt-shell main table :is(th,td) {
-  padding-inline:var(--ds-s8);
+  padding-inline:var(--ds2-space-2, var(--ds-s8));
   vertical-align:middle;
 }
 .kapt-shell main table :is(th,td):first-child {
   padding-inline-start:var(--ds-s12);
-  border-start-start-radius:var(--ds-rinput);
-  border-end-start-radius:var(--ds-rinput);
+  border-start-start-radius:var(--ds2-radius-inner, var(--ds-rinput));
+  border-end-start-radius:var(--ds2-radius-inner, var(--ds-rinput));
 }
 .kapt-shell main table :is(th,td):last-child {
   padding-inline-end:var(--ds-s12);
-  border-start-end-radius:var(--ds-rinput);
-  border-end-end-radius:var(--ds-rinput);
+  border-start-end-radius:var(--ds2-radius-inner, var(--ds-rinput));
+  border-end-end-radius:var(--ds2-radius-inner, var(--ds-rinput));
 }
 .kapt-shell main thead th {
-  background:var(--ds-panel);
-  color:var(--ds-muted);
-  font:var(--ds-Header);
+  background:var(--ds2-color-panel-fill, var(--ds-panel));
+  color:var(--ds2-color-secondary-text, var(--ds-muted));
+  font: var(--ds2-font-caption-weight, 500) var(--ds2-font-caption-size, 13px)/1.4 var(--ds2-font-family, var(--font-body));
   height:46px;
   padding-block:var(--ds-s8);
 }
@@ -156,11 +227,11 @@ body { font-size: 1rem; line-height: 1.5; }
   height:54px;
   padding-block:var(--ds-s8);
   font-size:var(--ds-sizeLabel);
-  border-bottom:1px solid var(--ds-line);
+  border-bottom:1px solid var(--ds2-color-cool-mist, var(--ds-line));
 }
 .kapt-shell main tbody tr:last-child td {border-bottom:0}
 .kapt-shell main tbody tr:is(:hover,:focus-within,[data-state=selected],[aria-selected=true]) td {
-  background-color:var(--ds-panel);
+  background-color:var(--ds2-color-panel-fill, var(--ds-panel));
 }
 .kapt-table thead {position:sticky;top:0;z-index:1}
 .kapt-table .text-right { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -353,9 +424,9 @@ svg.lucide { stroke-width: 1.75; }
 [data-slot="button"] > svg.lucide { width: 16px; height: 16px; }
 nav button > svg.lucide, button[aria-label]:has(> svg:only-child) > svg.lucide { width: 20px; height: 20px; }
 
-[data-slot="input"], [data-slot="textarea"] { border-radius: var(--ds-rinput); min-height:44px; }
+[data-slot="input"], [data-slot="textarea"] { border-radius: var(--ds2-radius-field, var(--ds-rinput)); min-height:44px; }
 [data-slot="textarea"] { min-height:112px; }
-:is([data-slot="input"],[data-slot="textarea"]):focus-visible { outline:2px solid var(--ring); outline-offset:2px; box-shadow:none; }
+:is([data-slot="input"],[data-slot="textarea"]):focus-visible { outline:var(--ds2-focus-width, 2px) solid var(--ds2-focus-color, var(--ring)); outline-offset:var(--ds2-focus-offset, 2px); box-shadow:none; }
 
 .kapt-table > [data-slot="table-container"] { overflow:visible; }
 .kapt-table :is(th,td) { white-space: normal; }
@@ -492,12 +563,12 @@ button[data-compact-label]:focus-visible::after { clip-path: inset(0) }
   }
 }
 
-.kapt-topbar {background:var(--ds-page)}
-.kapt-topbar > div > :is(nav,div) {background:var(--ds-surface);border-radius:var(--ds-rpill);padding:var(--ds-s4)}
+.kapt-topbar {background:var(--ds2-color-canvas-base, var(--ds-page))}
+.kapt-topbar > div > :is(nav,div) {background:var(--ds2-color-panel-fill, var(--ds-surface));border-radius:var(--ds2-nav-capsule-radius, var(--ds-rpill));padding:var(--ds2-space-1, var(--ds-s4))}
 .kapt-topbar button,.kapt-dock button {border-radius:var(--ds-rpill)}
 .kapt-dock button {transition:color var(--ui-switch),background-color var(--ui-switch)}
 .kapt-dock nav {scrollbar-color:var(--ds-subtle) transparent}
-.kapt-dock [aria-current=page] {color:var(--ds-contrast)}
+.kapt-dock [aria-current=page] {color:var(--ds2-nav-current, var(--ds-contrast))}
 @media (max-height: 360px) {
   .kapt-shell > .kapt-dock { overflow-y: auto; }
   .kapt-dock nav { flex: none; }
@@ -603,12 +674,13 @@ body,.kapt-shell,.kapt-topbar,.kapt-dock,.kapt-topbar > div > :is(nav,div),.kapt
 .kapt-shell {transition-property:color,background-color,padding-left;transition-duration:140ms}
 .kapt-shell > aside {transition-property:color,background-color,width;transition-duration:140ms}
 .kapt-card, .kapt-tiles {
-  border-radius:var(--ds-rcard);
-  box-shadow:0 2px 12px rgb(0 0 0 / .035);
+  border-radius: var(--ds2-radius-card, var(--ds-rcard));
+  background: var(--ds2-color-white, var(--card));
+  box-shadow: 0 2px 12px rgb(0 0 0 / .035);
 }
 .kapt-panel {
-  border-radius:var(--ds-rpanel);
-  background-color:var(--ds-panel);
+  border-radius:var(--ds2-radius-inner, var(--ds-rpanel));
+  background-color:var(--ds2-color-panel-fill, var(--ds-panel));
 }
 button.kapt-card:enabled:hover {box-shadow:0 4px 16px rgb(0 0 0 / .08)}
 .kapt-pad {padding:var(--ds-s16)}
@@ -629,7 +701,7 @@ td .kapt-status {font-size:var(--ds-sizeHeader)}
 .pulse-point:last-of-type:not(:first-of-type) {translate:-100% 0;--dot-x:100%}
 .pulse-point::after {content:'';position:absolute;left:var(--dot-x,50%);top:var(--point-y);translate:-50% -50%;width:7px;height:7px;border-radius:50%;background:currentColor;border:1px solid var(--ds-surface)}
 .pulse-point[data-active]::after,.pulse-point:focus-visible::after {width:11px;height:11px;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 15%,transparent)}
-.pulse-readout {margin-top:12px;color:var(--ds-muted);font-size:14px;font-variant-numeric:tabular-nums}
+.pulse-readout {margin-top:12px;color:var(--ds2-color-secondary-text, var(--ds-muted));font-size:14px;font-variant-numeric:tabular-nums}
 .pulse-axis span {position:absolute;translate:-50% 0;white-space:nowrap}
 .pulse-axis .endpoint:first-child:not(:last-child) {translate:0}
 .pulse-axis .endpoint:last-child:not(:first-child) {translate:-100% 0}
@@ -643,8 +715,8 @@ td .kapt-status {font-size:var(--ds-sizeHeader)}
   .pulse-axis span:not(.endpoint) {display:none}
 }
 .kapt-shell main h1 {
-  font:var(--ds-Greeting);
-  font-size:clamp(26px, 3vw, var(--ds-sizeGreeting));
+  font: var(--ds2-font-page-heading-weight, 600) var(--ds2-font-page-heading-size, 36px)/1.2 var(--ds2-font-family, var(--font-body));
+  font-size:clamp(26px, 3vw, var(--ds2-font-page-heading-size, 36px));
   letter-spacing:-.045em;
   text-wrap:balance;
   overflow-wrap:anywhere;
@@ -681,7 +753,7 @@ td .kapt-status {font-size:var(--ds-sizeHeader)}
   .kapt-shell .kapt-tiles {padding:8px}
 }
 :is(button,a,input,textarea,select,summary,[tabindex]):focus-visible:not([tabindex="-1"]) {
-  outline:2px solid var(--ring);outline-offset:2px;box-shadow:none;
+  outline:var(--ds2-focus-width, 2px) solid var(--ds2-focus-color, var(--ring));outline-offset:var(--ds2-focus-offset, 2px);box-shadow:none;
 }
 [data-slot=button]:disabled:not([aria-busy=true]) {opacity:.4;pointer-events:none}
 [data-slot=button]:not([data-variant=plain]) {border-radius:var(--ds-rpill)}
@@ -698,17 +770,17 @@ td .kapt-status {font-size:var(--ds-sizeHeader)}
 }
 
 .kapt-featured {
-  background:var(--ds-featured);
-  color:var(--ds-white);
+  background:var(--ds2-button-primary, var(--ds-featured));
+  color:var(--ds2-color-white, var(--ds-white));
 }
 .kapt-featured :is(.text-foreground,.text-subtle,.text-muted-foreground){color:inherit}
 
-.kapt-featured button:hover {color:var(--ds-ink)}
+.kapt-featured button:hover {color:var(--ds2-color-white, var(--ds-ink))}
 .kapt-shell main .grid:has(> .kapt-card) {gap:var(--ds-s16)}
 .kapt-topbar nav button {border-radius:var(--ds-rpill)}
 
 .kapt-mark {background:var(--ds-featured)}
-.kapt-topbar > div > :is(a,span.inline-flex) {background:var(--card);padding:4px 16px 4px 8px;border-radius:var(--ds-rpill)}
+.kapt-topbar > div > :is(a,span.inline-flex) {background:transparent;border:var(--ds2-brand-border, 0);padding:var(--ds2-brand-padding, 4px 16px 4px 8px);border-radius:var(--ds2-brand-radius, var(--ds-rpill))}
 .kapt-shell .lucide {stroke-width:1.5}
 aside.kapt-dock {background:transparent;justify-content:space-between;gap:8px;padding:0}
 aside.kapt-dock > * {background:var(--card);border-radius:var(--ds-rcard)}
