@@ -7,8 +7,9 @@ import {NavigationPreview,PreviewHeader,type PreviewRole} from './NavigationPrev
 
 const sources = Object.values(import.meta.glob<string>('../../newdesignsystem/*.webp',{eager:true,query:'?url',import:'default'}))
 const titles = ['System overview','Profile, trends and agenda','Dashboard','Directory and filters','Devices and breakdowns','Calendar and details','Calendar and details · duplicate']
-const pages=['Overview','Leads','Foundations','Forms','Tables','Feedback','Navigation','Motion','Directory','Schedule','Insights','References']
+const pages=['Overview','Leads','Exclusives','Foundations','Forms','Tables','Feedback','Navigation','Motion','Directory','Schedule','Insights','References']
 function currentPage(){
+ if(location.hash.startsWith('#exclusives/'))return 'Exclusives'
  return [...pages,'Review'].find(p=>p.toLowerCase()===location.hash.slice(1))??'Overview'
 }
 function navigate(page:string){location.hash=page.toLowerCase()}

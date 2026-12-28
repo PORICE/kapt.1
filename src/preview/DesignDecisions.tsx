@@ -4,6 +4,7 @@ import './TablesLab.css'
 import './FeedbackLab.css'
 import {useState} from 'react'
 import {MotionExample} from './MotionExamples'
+import {ExclusivesLab} from './ExclusivesLab'
 import {LeadsLab} from './LeadsLab'
 import {FeedbackLab} from './FeedbackLab'
 import {TablesLab} from './TablesLab'
@@ -82,6 +83,18 @@ const choices:Record<string,Record<string,string>> = {
    "Success toast": "Confirm a local save for three seconds.",
    "Remove confirmation": "Name the affected item before removing a draft.",
    "Undo removal": "Restore the draft without affecting any real invitations.",
+ },
+ Exclusives:{
+  'Package cards':'Wide setup photos, savings and event price.',
+  'Product cards':'Compact photography, specifications and action pills.',
+  'Collection shelves':'Scroll sideways or choose View all to expand a group.',
+  'Saved listings':'Use the heart and filter your saved items.',
+  'Product gallery':'Switch photos using thumbnails or arrows.',
+  'Package contents':'See each included rental and add recommended extras.',
+  'Rental detail':'Change quantity and check the event total.',
+  'Service profile':'Choose requirements for a hire or enquiry.',
+  'Experience profile':'Browse itinerary photos and select group options.',
+  'Preview bag':'Review rentals and quote requests separately from the rental total.'
  },
  Leads:{
   'Lead management dialog':'Open a card, edit contact details and save or cancel.',
@@ -206,6 +219,7 @@ export function Decisions({page,review}:{page:string,review:ReturnType<typeof us
  const {votes,update,failed,download,count}=review
  const all=page==='Review'
  return <section className="decisions">
+ {page==='Exclusives'&&<ExclusivesLab/>}
  {page==='Leads'&&<LeadsLab/>}
  {page==='Feedback'&&<FeedbackLab/>}
  {page==='Tables'&&<TablesLab/>}

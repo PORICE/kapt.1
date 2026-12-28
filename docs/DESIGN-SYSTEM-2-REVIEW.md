@@ -4,6 +4,7 @@ Preview only. Each example has a separate decision in [Review](http://localhost:
 
 | Section | Implementation | Review scope |
 |---|---|---|
+| [Exclusives](http://localhost:3000/design-system-2#exclusives) | Built in preview | Cards, shelves, saved listings, galleries, package extras, rental details, service and experience profiles, preview bag |
 | [Kanban board](http://localhost:3000/design-system-2#leads) | Built in preview | Columns, cards, drag between ratings, filters and lead capture |
 | [Lead dialog](http://localhost:3000/design-system-2#leads) | Built in preview | Contact, rating, priority, owner, estimate, follow-up and notes |
 | [Foundations](http://localhost:3000/design-system-2#foundations) | Built in preview | Solid work cards, Night palette, Blue action, Charcoal action, Data typography, Status colours |
@@ -12,6 +13,8 @@ Preview only. Each example has a separate decision in [Review](http://localhost:
 | [Feedback](http://localhost:3000/design-system-2#feedback) | Built in preview | Loading placeholder, First use, Offline view, Partial failure, Error recovery, Access denied, Unsaved changes, Success toast, Remove confirmation, Undo removal |
 
 ## Verification
+
+- Exclusives adds 10 individual decisions, bringing the preview to 133. Confirmed 23 cards, package gallery navigation, $874 + $520 = $1,394, and a sample service enquiry added to the preview bag.
 
 - Shared the Forms tint and placeholder treatment across lead editing, assignment, search, visitor details, support, review notes and motion examples. Search wrappers carry the tint once.
 

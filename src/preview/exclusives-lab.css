@@ -1,0 +1,51 @@
+.ds2 .decisions:has(.shop-lab){padding-top:0;border:0}
+.ds2 .shop-lab{display:grid;gap:24px;grid-template-columns:minmax(0,1fr);margin-bottom:32px}
+.ds2 .shop-lab a{text-decoration:none;color:inherit}
+.ds2 .shop-lab small{color:#575752;font-size:14px}
+.ds2 .shop-lab .shop-bag{background:var(--ink);color:white;border-radius:99px;padding:12px 20px}
+.ds2 .shop-lab input[type=search]{width:clamp(200px,26vw,420px);padding:0}
+.ds2 .shop-grid{--cols:4;display:grid;gap:12px;margin-top:12px;grid-auto-flow:column;grid-auto-columns:calc((100% + 12px)/var(--cols) - 12px);overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory;scroll-behavior:smooth}
+@media(min-width:1121px){.ds2 .shop-lab section:has(.shop-grid:not(.bundles):not(:has(:nth-child(5))))>.between button.round{display:none}}
+.ds2 .shop-grid.bundles{--cols:2.5}
+.ds2 .shop-grid.expanded{grid-auto-flow:row;grid-template-columns:repeat(var(--cols),minmax(0,1fr))}
+.ds2 .shop-grid.expanded.bundles{--cols:3}
+.ds2 .shop-card{border-radius:var(--radius);background:white;position:relative;overflow:hidden;scroll-snap-align:start}
+.ds2 .shop-card>a{display:flex;flex-direction:column;height:100%;border-radius:inherit}
+.ds2 .shop-card>a:focus-visible{outline-offset:-4px}
+.ds2 .shop-cover,.ds2 .shop-photo{position:relative;overflow:hidden;background:#eee}
+.ds2 .shop-cover{aspect-ratio:1.55}
+.ds2 .bundles .shop-cover{aspect-ratio:1.95}
+.ds2 .shop-lab img{display:block;width:100%;height:100%;object-fit:cover}
+.ds2 .shop-cover img{transition:transform .25s ease-out}
+.ds2 .shop-card:hover .shop-cover img{transform:scale(1.035)}
+.ds2 .shop-cover span,.ds2 .shop-lab .favourite{position:absolute;top:12px;border-radius:99px;z-index:1}
+.ds2 .shop-cover span{left:12px;background:var(--sun);padding:8px 12px;font-size:14px}
+.ds2 .shop-lab .favourite{right:12px;background:white}
+.ds2 .shop-lab .favourite[aria-pressed=true]{color:#b4233b}
+.ds2 .shop-caption{display:flex;flex-direction:column;flex:1;padding:16px;gap:4px}
+.ds2 .shop-lab h3,.ds2 .shop-lab legend{font-size:19px;letter-spacing:-.02em;font-weight:550}
+.ds2 .shop-caption>.between{margin-top:auto;padding-top:12px;font-size:14px}
+.ds2 .shop-caption .row{background:#f4f4ef;padding:8px 12px;border-radius:99px}
+.ds2 .bundles .shop-caption .row{background:var(--ink);color:white}
+.ds2 .shop-detail{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;align-items:start}
+.ds2 .shop-media{min-width:0;position:sticky;top:16px}
+.ds2 .shop-photo{border-radius:var(--radius);aspect-ratio:1.22}
+.ds2 .shop-photo>.row{position:absolute;bottom:16px;right:16px;background:white;padding:4px;border-radius:99px}
+.ds2 .shop-thumbs{display:flex;gap:8px;overflow:auto;padding:8px 4px}
+.ds2 .shop-thumbs button{padding:0;overflow:hidden;width:72px;height:56px;border-radius:16px;flex:none}
+.ds2 .shop-thumbs button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
+.ds2 .shop-info{background:white;padding:var(--pad);border-radius:var(--radius);display:grid;gap:16px;min-width:0}
+.ds2 .shop-info h2{font-size:clamp(26px,2.5vw,40px);letter-spacing:-.035em}
+.ds2 .shop-info p{margin:0;line-height:1.5}
+.ds2 .shop-info strong{font-weight:500;font-size:20px}
+.ds2 .shop-info fieldset{border:0;margin:0;padding:0}
+.ds2 .shop-info .part{background:none;border-radius:0;display:flex;align-items:center;gap:12px;text-align:left;border-bottom:1px dashed #17171624;padding:8px 0;min-height:44px;cursor:pointer}
+.ds2 .shop-info .part img{width:64px;height:48px;border-radius:12px}
+.ds2 .shop-info .part>:last-child{margin-left:auto}
+.ds2 .shop-info input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink)}
+.ds2 .shop-info button:not(.dark){background:#f4f4ef}
+.ds2 .shop-info button.part{background:transparent}
+.ds2 .shop-lab button:disabled{opacity:.45;cursor:default}
+@media(max-width:1120px){.ds2 .shop-grid{--cols:3}.ds2 .shop-grid.bundles{--cols:2}}
+@media(max-width:900px){.ds2 .shop-grid,.ds2 .shop-grid.expanded.bundles{--cols:2}.ds2 .shop-grid.bundles{--cols:1.6}.ds2 .shop-detail{grid-template-columns:1fr}.ds2 .shop-media{position:static}.ds2 .shop-photo{aspect-ratio:1.9}}
+@media(prefers-reduced-motion:reduce){.ds2 .shop-grid{scroll-behavior:auto}.ds2 .shop-card:hover .shop-cover img{transform:none}}
