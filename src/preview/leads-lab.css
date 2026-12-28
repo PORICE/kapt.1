@@ -1,0 +1,53 @@
+.ds2 .decisions:has(.lead-lab){padding-top:0;margin-top:0;border:0}
+.ds2 .lead-lab{margin-bottom:32px}
+.ds2 .lead-stats{margin:24px 0 16px}
+.ds2 .lead-stats svg+svg{margin-left:12px}
+.ds2 .lead-lab small{font-size:14px;color:#53534e;display:block}
+.ds2 .lead-tools input[type=search]{width:180px;padding:0;border:0;background:none}
+.ds2 .lead-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.ds2 .lead-lane{display:flex;flex-direction:column;gap:8px;min-width:0;border-radius:24px}
+.ds2 .lead-lane.landing{outline:2px dashed #725315;outline-offset:4px;background:#fff6}
+.ds2 .lead-head{background:var(--panel);border-radius:100px;padding:8px 12px 8px 20px}
+.ds2 .lead-head span{border-radius:50%;background:#0001;display:grid;place-items:center;width:32px;height:32px}
+.ds2 .lead-lane:nth-child(2) .lead-head{background:var(--sun)}
+.ds2 .lead-lane:last-child .lead-head{background:var(--ink);color:white}
+.ds2 .lead-lane:last-child .lead-head span{background:#fff2}
+.ds2 .lead-ticket{background:white;border-radius:var(--radius);padding:0 var(--pad);transition:box-shadow .18s,opacity .18s}
+.ds2 .lead-ticket:hover{box-shadow:0 8px 24px #2f2f2f12}
+.ds2 .lead-ticket.moving{position:relative;z-index:5;box-shadow:0 16px 32px #302a2033}
+.ds2 .lead-ticket .open-lead small.row{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.25}
+.ds2 .lead-foot span{touch-action:none;user-select:none}
+.ds2 .lead-grid:has(.moving){cursor:grabbing;user-select:none}
+.ds2 .lead-ticket .open-lead{display:grid;grid-template-columns:minmax(0,1fr);text-align:left;width:100%;background:none;border-radius:16px;gap:16px;padding:20px 0 12px;overflow-wrap:anywhere}
+.ds2 .lead-ticket strong{font-weight:550;font-size:18px}
+.ds2 .lead-ticket .open-lead>span:nth-child(2){font-size:14px;min-height:28px}
+.ds2 .lead-person{min-width:0;gap:12px}
+.ds2 .lead-lab .lead-person img,.ds2 .lead-person>span:first-child{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--sun)}
+.ds2 .lead-priority{background:#fff3c7;border-radius:99px;padding:4px 12px}
+.ds2 .lead-foot{border-top:1px dashed #3333;min-height:44px;overflow-wrap:anywhere}
+.ds2 .lead-foot span{cursor:grab;padding:12px;display:flex;margin-right:-12px}
+.ds2 .lead-lab .lane-add{background:transparent}
+.ds2 .lead-lab .lane-add:hover{background:var(--panel)}
+.ds2 .lead-lane p{text-align:center;padding:24px 8px}
+.ds2 .lead-dialog{width:min(880px,94vw);max-height:92svh;margin:auto;border:0;background:var(--wash);color:#171716;padding:var(--pad);border-radius:32px;font:inherit}
+.ds2 .lead-dialog::backdrop{background:#17171670;backdrop-filter:blur(4px)}
+.ds2 .lead-editor{display:grid;grid-template-columns:4fr 5fr;gap:8px;margin:16px 0;overflow-wrap:anywhere}
+.ds2 .lead-editor section{min-width:0;display:grid;align-content:start;gap:12px;padding:var(--pad);border-radius:24px;background:var(--panel)}
+.ds2 .lead-editor fieldset{margin:0;padding:0;border:0;min-width:0}
+.ds2 .sales-picker{display:grid;gap:4px;position:relative;font-size:14px;min-width:0}
+.ds2 .sales-picker>button{background:white;justify-content:space-between;min-height:44px;font-size:15px}
+.ds2 .sales-list{position:absolute;top:calc(100% + 4px);left:0;z-index:3;width:max(100%,196px);background:white;border-radius:20px;box-shadow:0 12px 32px #17171624;padding:8px}
+.ds2 .sales-list .row{padding-inline:8px;background:#f5f5f3;border-radius:99px}
+.ds2 .sales-list input[cmdk-input]{background:transparent;padding:8px 0;min-height:36px}
+.ds2 .sales-list [cmdk-list]{max-height:144px;overflow:auto;margin-top:4px}
+.ds2 .sales-list :is([cmdk-item],[cmdk-empty]){display:flex;align-items:center;justify-content:space-between;min-height:36px;padding:8px 12px;border-radius:16px}
+.ds2 .sales-list [cmdk-item]{cursor:pointer}
+.ds2 .sales-list [cmdk-item][aria-selected=true]{background:var(--sun)}
+.ds2 .lead-editor legend{margin-bottom:8px}
+.ds2 .lead-editor button{flex:1}
+.ds2 .lead-editor label{display:grid;gap:4px;min-width:0;font-size:14px}
+.ds2 .lead-editor label svg{display:inline}
+.ds2 .lead-editor :is(input,select,textarea){width:100%;min-width:0;min-height:44px;font:inherit;font-size:15px;background:white;border:0;color:inherit;border-radius:22px;padding:12px 16px;appearance:auto}
+.ds2 .lead-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:980px){.ds2 .lead-grid{gap:8px}.ds2 .lead-ticket{padding:0 12px}.ds2 .lead-lab .lead-person img{width:32px;height:32px}.ds2 .lead-ticket strong{font-size:16px}.ds2 .lead-editor{grid-template-columns:1fr 1.3fr}.ds2 .lead-pair{grid-template-columns:1fr}}
+@media(max-width:720px){.ds2 .lead-grid,.ds2 .lead-editor{grid-template-columns:1fr}}

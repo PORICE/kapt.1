@@ -1,0 +1,23 @@
+.ds2 .demo-records{grid-template-columns:minmax(0,1fr)}
+.ds2 .record-scroll{overflow:auto;padding:4px}
+.ds2 .record-scroll :is(td,th){padding:8px 12px}
+.ds2 .worklab .record-scroll th button{padding:0;background:transparent}
+.ds2 .worklab .record-scroll td button{padding:0 16px}
+.ds2 .record-scroll td:nth-child(2){white-space:normal;min-width:160px}
+.ds2 .record-scroll tr:hover{background:var(--soft)}
+.ds2 .record-scroll .marked td{background:var(--sun)}
+.ds2 .record-scroll input{cursor:pointer;vertical-align:middle}
+.ds2 .record-scroll td p{font-size:14px;margin-top:4px;overflow-wrap:anywhere}
+.ds2 .worklab .demo-records{background:var(--panel);gap:8px}
+.ds2 .worklab .snapshot{margin-bottom:8px}
+.ds2 .worklab .table-tools button.dark{background:var(--ink)}
+.ds2 .worklab .table-tools button:not(.dark){background:var(--panel)}
+.ds2 .worklab .table-tools input[type=search]{background:none;border:0;min-height:40px;width:180px;padding:0 4px;border-radius:0}
+.ds2 .worklab .table-tools label:focus-within{outline:3px solid #855200}
+.ds2 .worklab .table-tools input[type=search]:focus-visible{outline:none}
+.ds2 .worklab .record-scroll td button{background:var(--panel)}
+.ds2 .worklab .record-scroll .signal{padding:6px 12px}
+.ds2 .record-scroll th button{white-space:nowrap}
+.ds2 .record-scroll td:nth-child(2){min-width:190px}
+.ds2 .record-scroll .row img{flex:none}
+@media(max-width:960px){.ds2 .worklab .snapshot{display:grid;gap:16px}.ds2 .worklab .slices{width:100%}.ds2 .record-scroll :is(td,th){padding:8px 6px}}

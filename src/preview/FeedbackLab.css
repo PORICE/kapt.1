@@ -1,0 +1,12 @@
+.ds2 .worklab .response-demo{min-height:240px;align-content:center}
+.ds2 .response-demo p svg{display:inline;vertical-align:middle}
+.ds2 .worklab .danger:not(.ink){background:#932d23;color:white}
+.ds2 .message-demo{display:grid;gap:12px;justify-items:center;text-align:center}
+.ds2 .demo-toast{min-height:36px}
+.ds2 .demo-confirm{margin:auto;width:min(420px,90vw);padding:24px;border:0;border-radius:24px;background:white;color:var(--text)}
+.ds2 .demo-confirm::backdrop{background:#17171666;backdrop-filter:blur(4px)}
+.ds2 .demo-confirm p{margin:16px 0}
+.ds2 .skeleton-demo{display:grid;gap:16px}
+.ds2 .skeleton-demo i{height:24px;border-radius:16px;background:#eaeae7}
+.ds2 .skeleton-demo i:nth-child(2){width:70%}
+.ds2 .skeleton-demo i:last-child{width:40%}

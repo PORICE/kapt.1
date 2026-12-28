@@ -1,0 +1,35 @@
+# KAPT · Design System 2 review tracker
+
+Preview only. Each example has a separate decision in [Review](http://localhost:3000/design-system-2#review). Implementation status below is independent of approval. Decisions and revision notes stay in the current browser. Export decisions to share a snapshot. No approval applies changes globally.
+
+| Section | Implementation | Review scope |
+|---|---|---|
+| [Kanban board](http://localhost:3000/design-system-2#leads) | Built in preview | Columns, cards, drag between ratings, filters and lead capture |
+| [Lead dialog](http://localhost:3000/design-system-2#leads) | Built in preview | Contact, rating, priority, owner, estimate, follow-up and notes |
+| [Foundations](http://localhost:3000/design-system-2#foundations) | Built in preview | Solid work cards, Night palette, Blue action, Charcoal action, Data typography, Status colours |
+| [Forms](http://localhost:3000/design-system-2#forms) | Built in preview | Contact fields, Company lookup, Hall selector, Event date, Currency entry, Invitation type, Reminder checkbox, File picker, Invitation notes, Inline validation, Draft recovery, Review step |
+| [Tables](http://localhost:3000/design-system-2#tables) | Built in preview | Invitation records, Record search, Status filtering, Sortable headers, Column visibility, Page selection, Bulk export, Record detail, Pagination, No matching records |
+| [Feedback](http://localhost:3000/design-system-2#feedback) | Built in preview | Loading placeholder, First use, Offline view, Partial failure, Error recovery, Access denied, Unsaved changes, Success toast, Remove confirmation, Undo removal |
+
+## Verification
+
+- Leads adds 12 decisions for a total of 123. Verified Cold to Warm dragging, inline dates on all six cards, switching ratings and updating totals, and filtering the sales team with keyboard selection.
+
+- Aligned the calendar and follow-up date in a single row opposite the amount. Added Escape and lost-window drag recovery.
+
+- Assigned to now offers a searchable sample sales team, keyboard selection and Unassigned.
+
+- Kanban drag tilt uses the Motion sample spring and speed curve. Reduced motion removes rotation. Opening a card still lets you change its rating without dragging.
+
+- Forms step 02 now uses a borderless yellow pill.
+
+- Foundations invoice card spacing revised with 24px insets, a 4px amount-to-reference gap and a separated footer.
+
+- Tables revised to share Directory's summary, filter pills, portraits and yellow row selection.
+
+- Forms revised with pill inputs, optional fields tucked away and a graphite invitation summary.
+
+- Foundations revised with an Urbanist specimen, capsule swatches, invoice typography and live colour switches.
+
+TypeScript, production build and UI standards passed. The build warned about large chunks.
+Local preview showed 111 choices including 38 additions. Checked first-error focus, draft restore, fee formatting, selection across pages, removal and undo, and retry. Rechecked revised layouts on desktop and for page overflow at 768 px. No user votes changed. File export and persistence of new votes were not exercised.

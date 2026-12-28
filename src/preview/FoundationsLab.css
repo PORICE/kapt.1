@@ -1,0 +1,52 @@
+.ds2 .worklab{--surface:#fff;--text:#171716;--sub:#565653;--line:#e3e4e2;--soft:#f5f5f2;display:grid;gap:16px;color:var(--text);margin-bottom:32px;min-width:0}
+.ds2 .worklab .twin{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))}
+.ds2 .worklab p{margin:0;color:var(--sub);line-height:1.5}
+.ds2 .worklab :is(.ink,.blue){background:#2f2f2f;color:white;border:1px solid #ffffff55}
+.ds2 .worklab .blue{background:#1756cb}
+.ds2 .worklab button:enabled:hover{filter:brightness(.94)}
+.ds2 .worklab button:disabled{opacity:.48;cursor:default}
+.ds2 .worklab .signal{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:100px;font-size:14px;font-weight:600}
+.ds2 .worklab .signal svg{width:16px;height:16px}
+.ds2 .worklab .ok{background:#e2f5df;color:#20572b}
+.ds2 .worklab .bad{background:#ffe7e3;color:#932d23}
+.ds2 .worklab .wait{background:#fff1c5;color:#724b00}
+.ds2 .worklab .info{background:#e6efff;color:#214b93}
+.ds2 .worklab button:not(.ink,.blue,.gold){background:var(--soft)}
+.ds2 .worklab :is(button,input,select){min-height:44px}
+.ds2 .worklab :is(input[type=checkbox],input[type=radio]){min-height:0;width:18px;height:18px;accent-color:#2f2f2f}
+.ds2 .worklab label{cursor:pointer}
+.ds2 .worklab :is(input:not([type=checkbox],[type=radio]),select,textarea){display:block;width:100%;min-width:0;font:inherit;border:1px solid #90918c;background:white;color:var(--text);border-radius:14px;padding:12px}
+.ds2 .worklab :focus-visible{outline:3px solid #855200;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.ds2 .worklab *{transition:none!important;animation:none!important}}
+.ds2 .worklab .sheet{display:grid;gap:16px;min-width:0;align-content:start;background:var(--surface);border-radius:var(--radius);padding:var(--pad)}
+.ds2 .lookbook .spec-grid{display:grid;grid-template-columns:1fr .9fr 1.3fr;gap:8px}
+.ds2 .lookbook :is(.type-poster,.data-poster,.swatch-stack){display:flex;flex-direction:column;justify-content:space-between;gap:16px;min-width:0;border-radius:var(--radius);padding:var(--pad);background:var(--panel)}
+.ds2 .lookbook .data-poster{background:#fff;padding:24px;justify-content:flex-start;gap:12px}
+.ds2 .lookbook .data-poster>.row{gap:4px}
+.ds2 .lookbook .data-poster>div:nth-child(3){margin-block:auto;padding-block:4px}
+.ds2 .lookbook .data-poster>div:last-child{border-top:1px solid color-mix(in srgb,currentColor 12%,transparent);padding-top:12px}
+.ds2 .lookbook .swatch-stack{background:none;padding:0;gap:4px}
+.ds2 .swatch-stack>div{flex:1;padding:16px 24px;border-radius:100px}
+.ds2 .swatch-stack span{font-size:13px}
+.ds2 .lookbook .letters{font-size:clamp(120px,11vw,178px);letter-spacing:-.08em;font-weight:350;line-height:1;text-align:center}
+.ds2 .lookbook .figure{font-size:clamp(32px,3vw,52px);font-weight:350;letter-spacing:-.025em;line-height:1.15;margin-bottom:4px}
+.ds2 .lookbook .status-strip{padding:16px 24px;border-radius:var(--radius);background:var(--panel)}
+.ds2 .lookbook[data-night=true] :is(.type-poster,.status-strip){background:#18191bd9;color:#fff}
+.ds2 .lookbook[data-night=true] .data-poster{background:#292a2d;color:white}
+.ds2 .lookbook[data-night=true] .brand{border-color:white}
+.ds2 .lookbook[data-night=true] .data-poster button{color:#171716}
+.ds2 .lookbook[data-night=true] .data-poster button:focus-visible{outline-color:var(--sun)}
+.ds2 .lookbook button:not(.dark,.gold){background:var(--panel)}
+.ds2 .lookbook button.dark{background:var(--ink)}
+.ds2 .lookbook .gold{background:var(--sun)}
+.ds2 .worklab .signal{padding:6px 12px;font-weight:500}
+.ds2 .worklab .signal svg{width:14px;height:14px}
+.ds2 .decisions:has(.worklab){border:0;margin-top:0;padding-top:0}
+.ds2 .decisions:has(.worklab)>.between{border-top:1px solid #3332;padding-top:16px}
+@media(max-width:1000px){.ds2 .lookbook .spec-grid{grid-template-columns:1fr 1fr}.ds2 .lookbook .data-poster{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:center}}
+@media(max-width:620px){.ds2 .lookbook .spec-grid,.ds2 .lookbook .data-poster{grid-template-columns:1fr}}
+@media(min-width:621px) and (max-width:1000px){
+ .ds2 .lookbook .data-poster{column-gap:24px;row-gap:16px}
+ .ds2 .lookbook .data-poster>div:last-child{border:0;padding:0}
+ .ds2 .lookbook .data-poster>.row{justify-content:flex-end}
+}

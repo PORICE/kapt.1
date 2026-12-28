@@ -1,13 +1,13 @@
+import './design-system-2.css'
 import {useState,useEffect} from 'react'
 import {Overview,Directory,Schedule,Insights} from './SystemExamples'
 import {SlidersHorizontal} from 'lucide-react'
 import {Decisions,useReview} from './DesignDecisions'
 import {NavigationPreview,PreviewHeader,type PreviewRole} from './NavigationPreview'
-import './design-system-2.css'
 
 const sources = Object.values(import.meta.glob<string>('../../newdesignsystem/*.webp',{eager:true,query:'?url',import:'default'}))
 const titles = ['System overview','Profile, trends and agenda','Dashboard','Directory and filters','Devices and breakdowns','Calendar and details','Calendar and details · duplicate']
-const pages=['Overview','Navigation','Motion','Directory','Schedule','Insights','Foundations','References']
+const pages=['Overview','Leads','Foundations','Forms','Tables','Feedback','Navigation','Motion','Directory','Schedule','Insights','References']
 function currentPage(){
  return [...pages,'Review'].find(p=>p.toLowerCase()===location.hash.slice(1))??'Overview'
 }

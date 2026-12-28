@@ -1,5 +1,14 @@
+import './FoundationsLab.css'
+import './FormsLab.css'
+import './TablesLab.css'
+import './FeedbackLab.css'
 import {useState} from 'react'
 import {MotionExample} from './MotionExamples'
+import {LeadsLab} from './LeadsLab'
+import {FeedbackLab} from './FeedbackLab'
+import {TablesLab} from './TablesLab'
+import {FormsLab} from './FormsLab'
+import {FoundationsLab} from './FoundationsLab'
 import {Check, Download, Users, Calendar, Search, Bell, Settings, ArrowUpRight} from 'lucide-react'
 
 const colors = {
@@ -19,6 +28,12 @@ const type = {
 } as const
 const choices:Record<string,Record<string,string>> = {
  Foundations:{
+   "Solid work cards": "Opaque white surfaces keep records legible over the gradient.",
+   "Night palette": "Charcoal canvas, raised graphite cards and light text.",
+   "Blue action": "Blue #1756CB for primary actions, independent of yellow selection.",
+   "Charcoal action": "Charcoal #2F2F2F for primary actions on light surfaces.",
+   "Data typography": "System sans for dense rows and tabular figures beside Urbanist.",
+   "Status colours": "Labelled success, waiting, overdue, rejected and informational states.",
  ...colors,
  ...Object.fromEntries(Object.entries(type).map(([k,[,size,w]])=>[k,k==='Typeface'?'Urbanist · geometric sans':size+'px desktop sample · weight '+w])),
  'Spacing':'4, 8, 12, 16, 24 and 32px',
@@ -29,6 +44,58 @@ const choices:Record<string,Record<string,string>> = {
  'Keyboard focus':'2px offset · 3px amber outline',
  'Navigation':'One continuous capsule with a charcoal current tab',
  'Brand treatment':'Outlined capsule around the KAPT wordmark'
+ },
+ Forms:{
+   "Contact fields": "Name and email with persistent labels.",
+   "Company lookup": "Type to find an exhibitor or enter a new company.",
+   "Hall selector": "Choose a location from a short list.",
+   "Event date": "Native calendar with date entry.",
+   "Currency entry": "USD with a two-decimal review total.",
+   "Invitation type": "One choice from a labelled radio group.",
+   "Reminder checkbox": "Optional reminder with a clickable label.",
+   "File picker": "Preview a PDF name and reject oversized or unsupported files.",
+   "Invitation notes": "Optional multiline message with a character count.",
+   "Inline validation": "Submit empty to focus the first error. Correct fields in place.",
+   "Draft recovery": "Save a temporary snapshot, edit fields and restore before leaving Forms.",
+   "Review step": "Check details and go back without losing input.",
+ },
+ Tables:{
+   "Invitation records": "Compact rows with stand numbers and labelled statuses.",
+   "Record search": "Search by company or stand number.",
+   "Status filtering": "Narrow records without losing sort order.",
+   "Sortable headers": "Reverse the sort direction on each column.",
+   "Column visibility": "Hide or restore the stand column.",
+   "Page selection": "Select a page or individual records across pages. Changing filters clears the selection.",
+   "Bulk export": "Download selected or filtered demo records as CSV.",
+   "Record detail": "Expand details inline without leaving the list.",
+   "Pagination": "Four rows per page with previous and next controls.",
+   "No matching records": "Clear filters to recover from an empty result.",
+ },
+ Feedback:{
+   "Loading placeholder": "Reserve the record area while data loads.",
+   "First use": "Explain the first action when there are no invitations.",
+   "Offline view": "Keep the saved copy visible while offline.",
+   "Partial failure": "Preserve usable records when delivery status is unavailable.",
+   "Error recovery": "Show a support reference and a retry button.",
+   "Access denied": "Explain which role can grant access.",
+   "Unsaved changes": "Cancel or discard a sample edit in a focused dialog.",
+   "Success toast": "Confirm a local save for three seconds.",
+   "Remove confirmation": "Name the affected item before removing a draft.",
+   "Undo removal": "Restore the draft without affecting any real invitations.",
+ },
+ Leads:{
+  'Lead management dialog':'Open a card, edit contact details and save or cancel.',
+  'Lead rating':'Move between Cold, Warm and Hot using the dialog.',
+  'Lead priority':'Choose VIP, Decision Maker, Key Account or Urgent.',
+  'Lead value':'Edit the estimated amount and check the board total.',
+  'Sales team picker':'Search the sample sales team, assign a member or choose Unassigned.',
+  'Follow-up planning':'Assign an owner, choose a date and record notes.',
+  'Kanban columns':'Review the three lanes and their live counts.',
+  'Lead cards':'Portrait, company, interest, value, date and owner.',
+  'Kanban drag tilt':'Drag by the grip. The card leans with speed and straightens when you pause.',
+  'Drag between ratings':'Drag a card by its handle or change rating in the dialog.',
+  'Lead filters':'Search contacts and companies or show VIP leads only.',
+  'Lead capture':'Add a sample contact directly into any lane.'
  },
  Motion:{
  'Toggle squash':'Switch reminders on and off. Try changing direction mid-slide.',
@@ -128,7 +195,9 @@ function Sample({name}:{name:string}){
   case 'Outline icons':return <div className="row">{[Users,Calendar,Search,Bell,Settings,ArrowUpRight].map((Icon,i)=><Icon key={i} size={16+i}/>)}</div>
   case 'Brand treatment':return <div><span className="brand">kapt.</span></div>
   case 'Keyboard focus':return <div><span className="chip" style={{outline:'3px solid #855200',outlineOffset:2}}>Focused</span></div>
-  default:return <div className="row"><span className="chip dark">Overview</span><span className="chip">Team</span>{name==='Buttons'&&<span className="chip gold">Selected</span>}</div>
+  case 'Navigation':
+  case 'Buttons':return <div className="row"><span className="chip dark">Overview</span><span className="chip">Team</span>{name==='Buttons'&&<span className="chip gold">Selected</span>}</div>
+  default:return null
  }
 }
 
@@ -137,6 +206,11 @@ export function Decisions({page,review}:{page:string,review:ReturnType<typeof us
  const {votes,update,failed,download,count}=review
  const all=page==='Review'
  return <section className="decisions">
+ {page==='Leads'&&<LeadsLab/>}
+ {page==='Feedback'&&<FeedbackLab/>}
+ {page==='Tables'&&<TablesLab/>}
+ {page==='Forms'&&<FormsLab/>}
+ {page==='Foundations'&&<FoundationsLab/>}
  <div className="between wrap"><h2>{all?count+' approved':'Review '+page.toLowerCase()}</h2>
  <button onClick={download}><Download size={16}/>Export decisions</button></div>
  <p>{failed?'Storage unavailable. Export before leaving.':'Saved in this browser only. Approvals do not change the live app.'}</p>

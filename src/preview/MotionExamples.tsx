@@ -1,5 +1,6 @@
 import {useEffect,useId,useLayoutEffect,useRef,useState,type ComponentType} from 'react'
-import {animate,motion,useMotionValue,useReducedMotion,useSpring,useTransform} from 'motion/react'
+import {animate,motion,useMotionValue,useReducedMotion,useTransform} from 'motion/react'
+import {useDragTilt} from './useDragTilt'
 import {Bell,Calendar,Download,Ellipsis,GripVertical,RotateCcw,Search,Trash2,X} from 'lucide-react'
 import portrait from '../assets/images/avatar_ayesha_khan_1797893693507.jpg'
 import artwork from '../../newdesignsystem/original-5ab2d714d0771c9e0db7b7cd21a0e19e.webp'
@@ -136,11 +137,9 @@ function Unroll(){
 }
 
 function Tilt(){
- const x=useMotionValue(0),y=useMotionValue(0),angle=useSpring(0,{stiffness:380,damping:28})
- const reduced=useReducedMotion()
+ const x=useMotionValue(0),y=useMotionValue(0)
+ const {angle,tilt,reduced}=useDragTilt()
  const pointer=useRef<{id:number,x:number,y:number,t:number}|null>(null)
- const rest=useRef(0)
- useEffect(()=>()=>clearTimeout(rest.current),[])
  function release(){
   pointer.current=null
   angle.set(0)
@@ -158,11 +157,9 @@ function Tilt(){
    if(!p||p.id!==e.pointerId)return
    const next=e.clientX-p.x
    const speed=(next-x.get())/Math.max(1,e.timeStamp-p.t)
-   angle.set(Math.max(-20,Math.min(20,speed*18)))
+   tilt(speed)
    p.t=e.timeStamp
    x.set(next);y.set(e.clientY-p.y)
-   clearTimeout(rest.current)
-   rest.current=window.setTimeout(()=>angle.set(0),75)
   }}
   onLostPointerCapture={release}
   onKeyDown={e=>{
