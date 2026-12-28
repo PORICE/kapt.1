@@ -1,4 +1,6 @@
 import { FilterToolbar } from '@/components/FilterToolbar'
+import {LiquidHeart} from './motion/LiquidHeart'
+import {dashboardDesign} from '../design-system/rollout'
 import {ShopSection} from './ShopSection'
 import {useEffect, useRef, useState, type ReactNode} from 'react'
 import {ArrowLeft, ArrowUpRight, CalendarDays, ClipboardList, MapPin, Package, Search, ShoppingBag, Sparkles} from 'lucide-react'
@@ -12,7 +14,7 @@ import {CurrencyConverterBar} from './CurrencyConverterBar'
 import {useCurrencyConverter} from '../utils/currencyConverter'
 import {formatMoney, formatPlural} from '../utils/format'
 import {SERVICE_CATEGORIES, type ServiceListing} from '../firebase/marketplaceService'
-import type {ExclusivesProduct} from '../firebase/phase3Service'
+import type {ExclusivesProduct,RentalPackageSpec} from '../firebase/phase3Service'
 import {SurfaceCard} from '../design-system/components/Primitives'
 
 export interface Rentals {
@@ -26,8 +28,9 @@ export interface Rentals {
   count: number
   cart: ReactNode
   orders: ReactNode
-  packageEditor: (id:string) => ReactNode
-  bundles: () => ReactNode
+  packageEditor: (id:string, favourite?:ReactNode) => ReactNode
+  packages: RentalPackageSpec[]
+  bundle: (pkg:RentalPackageSpec) => ReactNode
 }
 
 const labels: Record<string,string> = {
@@ -56,7 +59,8 @@ function groupOf(item: Item) {
   return 'services'
 }
 
-export function ExclusivesStore({services,rentals,serviceStatus,editor,history,notice,busy,onLeave}:{
+export function ExclusivesStore({scope,services,rentals,serviceStatus,editor,history,notice,busy,onLeave}:{
+  scope:string
   services: ServiceListing[]
   rentals?: Rentals
   serviceStatus?: ReactNode
@@ -67,6 +71,25 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
   onLeave: () => void
 }) {
   const [page,setPage] = useState(readPage)
+  const current=dashboardDesign==='current'
+  const storageKey='kapt.exclusives.saved.'+scope
+  const [saved,setSaved]=useState<string[]>(()=>{
+    try {
+      const data=JSON.parse(localStorage.getItem(storageKey) || '[]')
+      if(Array.isArray(data))return data.filter(id=>typeof id==='string')
+    }catch{/* Private browsing may disable local storage. */}
+    return []
+  })
+  const [temporary,setTemporary]=useState(false)
+  function favourite(i:Pick<Item,'key'|'title'>){
+    return <LiquidHeart key={i.key} label={'Save '+i.title} size={20} saved={saved.includes(i.key)}
+      className="listing-heart" onChange={liked=>{
+        const next=liked?[...saved,i.key]:saved.filter(id=>id!==i.key)
+        setSaved(next)
+        try{localStorage.setItem(storageKey,JSON.stringify(next));setTemporary(false)}
+        catch{setTemporary(true)}
+      }}/>
+  }
   const [filter,setFilter] = useState('All')
   const [search,setSearch] = useState('')
   const [category,setCategory] = useState('')
@@ -108,6 +131,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
   const collection = collections.find(section=>'category/'+section.slug===page)
   const matches = items.filter(i=>{
     if(collection) return groupOf(i)===collection.slug
+    if(filter==='Saved' && !saved.includes(i.key))return false
     if(category && i.category!==category) return false
     if(filter==='Rentals' && !i.product) return false
     if(filter==='Services' && (!i.listing || i.category==='experiences')) return false
@@ -142,11 +166,25 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
       ) : null
   const serviceCategory = Object.keys(SERVICE_CATEGORIES).includes(category)
   const showServiceStatus = filter !== 'Rentals' && (!category || serviceCategory)
-  const showRentalStatus = ['All', 'Rentals'].includes(filter) && (!category || !serviceCategory)
+  const showRentalStatus = ['All', 'Rentals','Saved'].includes(filter) && (!category || !serviceCategory)
   const resultsUnresolved = Boolean((showServiceStatus && serviceStatus) || (showRentalStatus && rentalStatus))
   const hasFilters = Boolean(search.trim() || category || filter !== 'All')
+  const packageItem=(pkg:RentalPackageSpec)=>({key:'package/'+pkg.id,title:pkg.name})
+  const packageDetail=rentals?.packages.find(pkg=>packageItem(pkg).key===page)
+  const packages=(rentals?.packages||[]).filter(pkg=>{
+    if(page==='packages')return true
+    if(category || !['All','Rentals','Saved'].includes(filter))return false
+    if(filter==='Saved' && !saved.includes(packageItem(pkg).key))return false
+    return !search.trim() || (current && (pkg.name+' '+pkg.subtitle).toLowerCase().includes(search.trim().toLowerCase()))
+  })
+  function packageCards(r:Rentals){
+    return packages.map(pkg=>current
+      ? <article className="listing-card listing-package" key={pkg.id}>{r.bundle(pkg)}{favourite(packageItem(pkg))}</article>
+      : r.bundle(pkg))
+  }
 
-    const card = (i:Item) => <button type="button" key={i.key} data-offer={i.key} onClick={()=>go(i.key)}
+  const card = (i:Item) => {
+    const listing = <button type="button" key={i.key} data-offer={i.key} onClick={()=>go(i.key)}
           className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-sm transition-shadow duration-100 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <span className="relative flex aspect-[4/3] w-full items-center overflow-hidden bg-secondary/40">
             <span className="absolute inset-0">{i.listing ? <ServiceCover listing={i.listing}/> : <ExclusivesArt category={i.category} title={i.title} product={i.product}/>}</span>
@@ -173,8 +211,11 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
             </span>
           </span>
         </button>
+    return current?<article key={i.key} className="listing-card">{listing}{favourite(i)}</article>:listing
+  }
   const back = item ? origin : ''
   return <div ref={anchor} tabIndex={-1} className="space-y-6 outline-none">
+    {temporary && <p role="status">Favourites are temporary because browser storage is unavailable.</p>}
     {!page ? (
       <SurfaceCard className="space-y-4">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -195,7 +236,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
         </label>
 
         <div className="kapt-filter-rail items-center" aria-label="Browse Exclusives" role="group">
-          {shortcuts.map(name=><Button variant={filter===name&&!category?'default':'outline'} key={name}
+          {(current?[...shortcuts,'Saved']:shortcuts).map(name=><Button variant={filter===name&&!category?'default':'outline'} key={name}
             aria-pressed={filter===name&&!category} className="rounded-full" onClick={()=>{setFilter(name);setCategory('')}}>{name}</Button>)}
         </div>
       </SurfaceCard>
@@ -212,14 +253,15 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
     <CurrencyConverterBar contextLabel="Service & rental pricing" />
     {page==='activity' ? <>{history}{rentals?.orders}</> :
      page==='cart' && rentals ? <div className="mx-auto max-w-2xl">{rentals.cart}</div> :
-     page.startsWith('package/') && rentals ? rentals.packageEditor(page.slice(8)) :
+     page.startsWith('package/') && rentals ?
+       rentals.packageEditor(page.slice(8),current && packageDetail && favourite(packageItem(packageDetail))) :
      page==='packages' && rentals ? <section className="space-y-4">
        <div className="space-y-2">
          <h2 className="font-display text-2xl font-semibold text-foreground">Rental packages</h2>
          {rentals.dates && <p className="text-sm text-muted-foreground">Delivery to your stand · {rentals.dates}</p>}
        </div>
        {rentalStatus}
-       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{rentals.bundles()}</div>
+       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{packageCards(rentals)}</div>
      </section> :
      collection ? <section className="space-y-4">
        <div className="space-y-2">
@@ -248,6 +290,7 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
          <div className="space-y-2">
            <div className="flex flex-wrap items-center gap-2">
              <span className="inline-flex rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-foreground">{labels[item.category] || item.category}</span>
+             {current && favourite(item)}
              <span className="inline-flex rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-muted-foreground">{item.product ? 'Rental equipment' : 'Service listing'}</span>
            </div>
            <div className="space-y-2">
@@ -297,17 +340,17 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
     <>
       {showServiceStatus && serviceStatus}
       {showRentalStatus && rentalStatus}
-      {!matches.length && !resultsUnresolved && <section className="space-y-2 rounded-2xl border border-border bg-card kapt-pad text-center">
-        <h2 className="font-semibold text-foreground">{hasFilters ? 'No matching listings' : 'No listings available yet'}</h2>
+      {!matches.length && !(current && packages.length) && !resultsUnresolved && <section className="space-y-2 rounded-2xl border border-border bg-card kapt-pad text-center">
+        <h2 className="font-semibold text-foreground">{filter==='Saved'&&!saved.length?'No saved listings yet':hasFilters ? 'No matching listings' : 'No listings available yet'}</h2>
         <p className="text-sm text-muted-foreground">
-          {hasFilters ? 'Clear your search and categories to browse all listings.' : 'Published services, experiences and available rentals will appear here.'}
+          {filter==='Saved'&&!saved.length?'Tap a heart to save a listing on this device.':hasFilters ? 'Clear your search and categories to browse all listings.' : 'Published services, experiences and available rentals will appear here.'}
         </p>
         {hasFilters && <Button variant="outline" onClick={clear}>Clear filters</Button>}
       </section>}
       <div className="space-y-6">
-        {rentals && !category && !search.trim() && ['All','Rentals'].includes(filter) &&
+        {rentals && packages.length>0 &&
           <ShopSection title="Rental packages" path="packages" wide>
-            {rentals.bundles()}
+            {packageCards(rentals)}
           </ShopSection>}
         {collections.map(({slug,title})=>{
           const entries = matches.filter(i=>groupOf(i)===slug)

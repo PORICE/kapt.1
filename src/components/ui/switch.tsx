@@ -1,7 +1,7 @@
 "use client"
 
 import { useLayoutEffect, useRef, useState, type ComponentProps } from "react"
-import { motion, useMotionValue, useReducedMotion, useSpring } from "motion/react"
+import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react"
 import { Switch as Primitive } from "radix-ui"
 import { cn } from "@/lib/utils"
 
@@ -23,6 +23,7 @@ function Switch({ size = "default", className, checked, defaultChecked, onChecke
   const drag = useRef<{ id: number; start: number; moved: boolean } | null>(null)
   const offset = useMotionValue(active ? travel : 0)
   const spring = useSpring(offset, { stiffness: 750, damping: 38, mass: 0.6 })
+  const stretch = useTransform(spring, x => 1 + .4 * Math.sin(Math.PI * Math.min(1, Math.max(0, x/travel))))
   const skipClick = useRef(false)
 
   useLayoutEffect(() => {
@@ -82,7 +83,7 @@ function Switch({ size = "default", className, checked, defaultChecked, onChecke
       <span aria-hidden="true" className="glass-switch-track" style={{ width, height }}>
         <Primitive.Thumb asChild>
           <motion.span data-slot="switch-thumb" className="glass-switch-knob"
-            style={{ x: reduce ? offset : spring }}>
+            style={{ x: reduce ? offset : spring, '--thumb-stretch': reduce ? 1 : stretch } as import('motion/react').MotionStyle}>
             <motion.span className="glass-switch-lens" style={{ width: knob, height: inner }}>
               <motion.span className="glass-switch-sweep" initial={false}
                 animate={{ x: active ? "100%" : "-100%" }} transition={{ duration: reduce ? 0 : 0.15 }}/>

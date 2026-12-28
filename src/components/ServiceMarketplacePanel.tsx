@@ -497,7 +497,8 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest, renta
     }
   }
 
-  return <ExclusivesStore services={[...samples,...published]} rentals={rentals} busy={busy} notice={notice}
+  return <ExclusivesStore key={JSON.stringify([userId,workspace.id])} scope={JSON.stringify([userId,workspace.id])}
+    services={[...samples,...published]} rentals={rentals} busy={busy} notice={notice}
     onLeave={()=>{setSelected(undefined);clearNotice()}}
     serviceStatus={!verified ? <p>Verify your email to browse services and experiences.</p>
       : listings.state==='loading' ? <CardGridSkeleton count={3} label="Loading services…" />

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KAPT · Rollout comparison</title>
+<style>
+body{margin:16px;min-width:320px;background:#e3e5e7;color:#171716;font:15px system-ui}
+header,main{display:flex;gap:16px;align-items:center}
+header{flex-wrap:wrap}
+select,button{font:inherit;padding:8px 14px;border:none;background:white;border-radius:30px}
+section{min-width:0;flex:1}
+h2{font-size:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+a{margin-left:auto;color:#174ea6;font:14px system-ui}
+output{font:14px system-ui;color:#414852}
+section>div{overflow:hidden;border-radius:16px;background:white;min-height:180px;position:relative}
+section[aria-busy=true]>div::after{content:attr(data-message);position:absolute;inset:0;display:grid;place-items:center;background:#fafaf8;color:#353535;padding:24px;text-align:center;pointer-events:none}
+@media(max-width:700px){main{flex-direction:column;align-items:stretch}}
+iframe{border:0;display:block;transform-origin:0 0}
+</style>
+<header><strong>KAPT · Local comparison</strong>
+<select aria-label="Role" id="role">
+<option value="careLocal=admin#admin/overview">Super Admin</option>
+<option value="careLocal=organiser#organiser/overview">Organiser</option>
+<option value="careLocal=customer#exhibitor/overview" selected>Exhibitor</option>
+<option value="careLocal=partner#partner/overview">Partner</option>
+<option value="salesLocal=seller#sales/home">Sales agent</option>
+<option value="salesLocal=lead#sales/team">Sales lead</option>
+<option value="careLocal=agent#care/overview">Care agent</option>
+<option value="careLocal=manager#care/overview">Care manager</option>
+<option value="salesLocal=visitor&exhibition=sales-preview-expo&ws=visitor-preview&stand=A14&mode=qr">Visitor stand</option>
+<option value="salesLocal=visitor">Onboarding</option>
+<option value="salesLocal=visitor&setup=exhibitor">Exhibitor setup</option>
+<option value="salesLocal=visitor&setup=organiser">Organiser setup</option>
+<option value="salesLocal=visitor&setup=partner">Partner setup</option>
+</select>
+<select aria-label="Screen" id="screenSize">
+<option value="1440">Desktop · 1440 × 900</option>
+<option value="1024">Tablet · 1024 × 768</option>
+<option value="768">Tablet · 768 × 1024</option>
+</select>
+<button id="zoom">Stack views</button>
+<button id="restart">Restart preview</button>
+<span>Local accounts · Use one comparison tab at a time</span></header>
+<main>
+<section aria-busy="true"><h2>Before <output>Starting…</output><a>Open before ↗</a></h2><div data-message="Loading the original dashboard…"><iframe title="Before"></iframe></div></section>
+<section aria-busy="true"><h2>After <output>Starting…</output><a>Open after ↗</a></h2><div data-message="Loading the updated dashboard…"><iframe title="After"></iframe></div></section>
+</main>
+<script type="module">
+if(!import.meta.env.DEV || location.hostname!=='localhost') throw Error('Local development only')
+const role=document.querySelector('#role'),size=document.querySelector('#screenSize'),zoom=document.querySelector('#zoom')
+const frames=document.querySelectorAll('iframe')
+const params=new URLSearchParams(location.search)
+if(['768','1024','1440'].includes(params.get('width'))) size.value=params.get('width')
+function fit(){
+ const width=Number(size.value),height=({768:1024,1024:768,1440:900})[width]
+ for(const frame of frames){
+  const scale=Math.min(1,frame.parentElement.clientWidth/width)
+  frame.width=width
+  frame.height=height
+  frame.style.transform='scale('+scale+')'
+  frame.parentElement.style.height=height*scale+'px'
+ }
+}
+let monitor
+function load(){
+ clearInterval(monitor)
+ const entry=role.value.startsWith('salesLocal=visitor')&&!role.value.includes('ws=')
+ const path=entry?'/onboarding?':'/?'
+ const started=performance.now()
+ const pending=new Map()
+ // Staff sessions are tied to one sign-in time. Start the second pane only
+ // once the first has saved its per-tab emulator session.
+ const staff=/^(careLocal=(admin|agent|manager)|salesLocal=(seller|lead))#/.test(role.value)
+ let deferred
+ frames.forEach((frame,i)=>{
+  const section=frame.closest('section')
+  const url=path+'quickLogin=1&design='+(i?'current':'classic')+'&'+role.value
+  section.querySelector('a').href=url
+  section.setAttribute('aria-busy','true')
+  section.querySelector('output').textContent='Loading…'
+  frame.parentElement.dataset.message='Opening '+role.selectedOptions[0].text+'…'
+  pending.set(frame,frame.contentDocument)
+  const start=()=>{frame.src=url.replace('quickLogin=1','quickLogin=1&compare=1')}
+  if(i && staff)deferred=start
+  else start()
+ })
+ monitor=setInterval(()=>{
+  const elapsed=Math.floor((performance.now()-started)/1000)
+  for(const [frame,previous] of pending){
+   const doc=frame.contentDocument
+   if(deferred && frame===frames[1]){
+    const first=frames[0].contentDocument
+    if(elapsed<20 && (!first || first===pending.get(frames[0]) || first.URL==='about:blank' || first.URL.includes('quickLogin=1')))continue
+    deferred()
+    deferred=null
+    continue
+   }
+   const section=frame.closest('section')
+   const status=section.querySelector('output')
+   const root=doc && doc!==previous ? doc.getElementById('root') : null
+   const shown=root && (root.querySelector('h1,form,button,a') || root.innerText.trim().length>70)
+   if(shown || elapsed>=20 || (doc!==previous && doc?.querySelector('#launch-retry:not([hidden])'))){
+    section.setAttribute('aria-busy','false')
+    status.textContent=shown?'':'Still waiting? Restart or open directly.'
+    if(shown || elapsed>=120) pending.delete(frame)
+   }else{
+    status.textContent=elapsed+'s'
+    frame.parentElement.dataset.message=root?.innerText.trim().startsWith('Checking sign-in')?'Checking local sign-in…':'Loading '+role.selectedOptions[0].text+'…'
+   }
+  }
+  if(!pending.size)clearInterval(monitor)
+ },350)
+}
+zoom.onclick=()=>{
+ const main=document.querySelector('main')
+ const stack=main.style.display!=='block'
+ main.style.display=stack?'block':'flex'
+ zoom.textContent=stack?'Side by side':'Stack views'
+ fit()
+}
+role.onchange=load
+document.querySelector('#restart').onclick=load
+size.onchange=fit
+const observer=new ResizeObserver(fit)
+frames.forEach(frame=>observer.observe(frame.closest('section')))
+window.addEventListener('pageshow',fit)
+document.addEventListener('visibilitychange',fit)
+fit()
+load()
+</script>
+</html>

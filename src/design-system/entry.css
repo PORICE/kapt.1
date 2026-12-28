@@ -1,0 +1,44 @@
+/* Shared entry surfaces retain each flow's native form and validation semantics. */
+html[data-presentation=current] :is(.ob,.visit,.staff-access) {
+  --blue:#1756cb;
+  --ink:var(--ds2-color-primary-text);
+  --muted:var(--ds2-color-secondary-text);
+  --edge:var(--ds2-color-cool-mist);
+  --soft:var(--ds2-color-field);
+  font-family:var(--ds2-font-family);
+  background:var(--ds2-wash);color:var(--ink);
+}
+html[data-presentation=current] .ob {background:var(--ds2-color-white)}
+html[data-presentation=current] .ob .ob-preview {
+  background:var(--ds2-wash);border-radius:var(--ds2-radius-card);
+}
+html[data-presentation=current] .ob .ob-preview::before {background:none}
+html[data-presentation=current] .ob .ob-logo {
+  border:var(--ds2-brand-border);border-radius:var(--ds2-brand-radius);
+  padding:var(--ds2-brand-padding);font-weight:var(--ds2-font-body-weight)
+}
+html[data-presentation=current] .ob .ob-logo i {display:none}
+html[data-presentation=current] :is(.visit,.staff-access,.ob) h1 {
+  font-weight:var(--ds2-font-page-heading-weight);letter-spacing:-.04em;
+}
+html[data-presentation=current] :is(.visit .v-card,.staff-access section) {
+  border-radius:var(--ds2-radius-card);background:white;box-shadow:none
+}
+html[data-presentation=current] :is(.visit,.staff-access,.ob) :is(.ob-primary,.ob-secondary,.staff-primary,.v-primary,.v-alt) {
+  border-radius:var(--ds2-radius-pill)
+}
+html[data-presentation=current] .staff-access section > svg {background:var(--ds2-color-sunshine);color:var(--ink)}
+html[data-presentation=current] .staff-access :is(p,small) {color:var(--muted)}
+html[data-presentation=current] :is(.visit,.staff-access,.ob) :is(input,textarea,select):not([type=radio],[type=checkbox],[type=file],[type=hidden],[type=range],[type=color],[aria-invalid=true],.ob-choice *) {
+  border-color:transparent;background-color:var(--ds2-color-field);border-radius:var(--ds2-radius-field);color:var(--ink)
+}
+html[data-presentation=current] :is(.visit,.staff-access,.ob) :is(input,button,select,textarea,a):focus-visible {
+  outline:var(--ds2-focus-width) solid var(--ds2-focus-color);outline-offset:var(--ds2-focus-offset)
+}
+html[data-presentation=current] [aria-label="Legal document"] [aria-pressed] {
+  border-radius:var(--ds2-radius-pill);border-color:transparent;background:var(--ds2-color-field);color:var(--ds2-color-primary-text)
+}
+html[data-presentation=current] [aria-label="Legal document"] [aria-pressed=true] {color:white;background:var(--ds2-color-charcoal)}
+html[data-presentation=current] .kapt-shell[data-page=discovery] {
+  background:var(--ds2-wash);--ds-surface:var(--ds2-color-white);--glass-depth:none;--ds-rcard:var(--ds2-radius-card)
+}

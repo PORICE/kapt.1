@@ -12,7 +12,8 @@ export function PackagePhoto({pkg, className}:{pkg:RentalPackageSpec; className?
     className={className ?? "aspect-[2/1] w-full rounded-xl object-cover"} alt=""/>
 }
 
-export function RentalPackageEditor({pkg, products, stock, initial, preview, replacing, onApply}: {
+export function RentalPackageEditor({pkg, products, stock, initial, preview, replacing, onApply, favourite}: {
+  favourite?: React.ReactNode
   pkg: RentalPackageSpec
   products: ExclusivesProduct[]
   stock: Map<string,number>
@@ -94,6 +95,7 @@ export function RentalPackageEditor({pkg, products, stock, initial, preview, rep
     <div className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-2xl font-semibold">Customize {pkg.name}</h2>
+        {favourite}
         <Button variant="outline" size="sm" onClick={()=>summary.current?.focus()}>Review package summary</Button>
       </div>
       <figure className="space-y-2">

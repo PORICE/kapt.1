@@ -139,7 +139,7 @@ export function ExhibitorLeadsKanban({
   return (
     <LayoutGroup id="exhibitor-leads-kanban">
       <div
-        className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start"
+        className="lead-pipeline grid grid-cols-1 md:grid-cols-3 gap-4 items-start"
         role="region"
         aria-label="Lead pipeline kanban board"
       >
@@ -154,6 +154,7 @@ export function ExhibitorLeadsKanban({
           return (
             <motion.section
               key={stage.rating}
+              data-rating={stage.rating.toLowerCase()}
               layout={!reduced}
               aria-label={`${stage.title} stage (${columnLeads.length})`}
               onDragOver={(event) => {

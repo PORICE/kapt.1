@@ -1,3 +1,4 @@
+import {dashboardDesign, useDashboardNight} from '../design-system/rollout'
 import { Button as UiButton } from '@/components/ui/button'
 import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@/components/ui/dropdown-menu'
@@ -64,6 +65,7 @@ export function AccountMenu({
   onSignOut,
 }: AccountMenuProps) {
   const [more, setMore] = React.useState(false)
+  const [night, setNight] = useDashboardNight(!!dashboard)
   const item = 'min-h-11 cursor-pointer gap-2 rounded-lg px-4 text-sm focus:bg-secondary focus:text-foreground'
   return (
     <DropdownMenu onOpenChange={open => { if (!open) setMore(false) }}>
@@ -98,6 +100,8 @@ export function AccountMenu({
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem className={item} onSelect={onOpenDashboard}><LayoutDashboard />My dashboard</DropdownMenuItem>
+        {dashboard && dashboardDesign === 'current' &&
+          <DropdownMenuCheckboxItem className="min-h-11" checked={night} onCheckedChange={setNight}>Night mode</DropdownMenuCheckboxItem>}
         {onReviewTerms && <DropdownMenuItem className={item} onSelect={onReviewTerms}><BookOpen />Review terms & privacy</DropdownMenuItem>}
         <DropdownMenuItem className={item} aria-expanded={more} onSelect={event => {
           event.preventDefault()
@@ -109,7 +113,7 @@ export function AccountMenu({
           <DropdownMenuItem className={item} onSelect={onOpenDesignSystem}><BookOpen />Design system reference</DropdownMenuItem>
           {isSuperAdmin && <>
             <DropdownMenuSeparator />
-            {!dashboard && <DropdownMenuGroup className="md:hidden">
+            {(!dashboard || dashboardDesign==='current') && <DropdownMenuGroup className={dashboard?'':'md:hidden'}>
               <DropdownMenuLabel>Switch role view</DropdownMenuLabel>
               <DropdownMenuRadioGroup value={demoRoleValue} onValueChange={onRoleChange}>
                 {roleOptions.map(opt => <DropdownMenuRadioItem key={opt.id} value={opt.id} className="min-h-11">{opt.label}</DropdownMenuRadioItem>)}

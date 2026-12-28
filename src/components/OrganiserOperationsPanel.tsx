@@ -1,3 +1,4 @@
+import {WorkspaceOverview} from '../components/WorkspaceOverview'
 import { useNotificationPage } from '../hooks/usePlatformNotifications';
 import {useDashboardReady} from '../pages/onboarding/workspaceEntry'
 import {InviteLink,SavedPlan} from '../pages/onboarding/SavedPlan'
@@ -1356,7 +1357,17 @@ export function OrganiserOperationsPanel({
         loading ? (
           <WorkspaceSkeleton label="Loading exhibition overview…" />
         ) : (
-        <StaggerGroup className="space-y-4">
+        <WorkspaceOverview role="Organiser" activity="Invitations" dates={invitations.map(i=>i.createdAt)}
+          schedule={exhibitions.map(e=>({date:e.startDate,title:e.name}))}
+          metrics={[
+            ['Invitations',invitations.length,()=>onTabChange('invitations')],
+            ['Overdue',overdueInvites.length,()=>onTabChange('invitations')],
+            ['Unpaid',openInvoices,()=>onTabChange('licences')],
+            ['Exhibitions',exhibitions.length,()=>onTabChange('exhibitions')],
+            ['Licences',totalPurchased,()=>onTabChange('licences')],
+            ['Available',availableLicences,()=>onTabChange('licences')]
+          ]}>
+        <StaggerGroup className="organiser-overview space-y-4">
           {(pendingApprovalsCount > 0 ||
             overdueSelectedInvoices.length > 0 ||
             dueSoonSelectedInvoices.length > 0 ||
@@ -1746,6 +1757,7 @@ export function OrganiserOperationsPanel({
             )}
           </SurfaceCard>
         </StaggerGroup>
+        </WorkspaceOverview>
         )
       )}
 

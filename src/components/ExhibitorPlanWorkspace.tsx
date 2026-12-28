@@ -1,3 +1,4 @@
+import {WorkspaceOverview} from '../components/WorkspaceOverview'
 import { useNotificationPage } from '../hooks/usePlatformNotifications';
 import { getTenantProfile, tenantSlug } from '../tenant/tenantProfile';
 import {useDashboardReady} from '../pages/onboarding/workspaceEntry'
@@ -1255,7 +1256,21 @@ export function ExhibitorPlanWorkspace({
       {loadError ? <LoadFailure operation="exhibitor records" error={loadError} retry={loadAll} /> : loading ? (
         <WorkspaceSkeleton label="Loading exhibition dashboard…" />
       ) : activeTab === 'overview' ? (
-        <StaggerGroup className="space-y-6">
+        <WorkspaceOverview role="Exhibitor" activity="Leads" dates={leads.map(l=>l.createdAt??l.captureDay)}
+          schedule={openTasks.map(t=>({date:t.dueDate,title:t.title}))}
+          preparation={[...openTasks,...completedTasks].map(t=>({
+            title:t.title,done:t.completed,due:t.dueDate,
+            toggle:taskLocked||!workspaceActor?undefined:()=>void handleToggleTask(t)
+          }))}
+          metrics={[
+            ['Leads',leads.length,()=>onTabChange('leads')],
+            ['Hot',leads.filter(l=>l.rating==="Hot").length,()=>onTabChange('leads')],
+            ['Overdue',overdueTasks.length,()=>onTabChange('tasks')],
+            ['Tasks',tasks.length,()=>onTabChange('tasks')],
+            ['Open',openTasks.length,()=>onTabChange('tasks')],
+            ['Done',completedTasksCount,()=>onTabChange('tasks')]
+          ]}>
+        <StaggerGroup className="exhibitor-overview space-y-6">
           {(overdueTasks.length > 0 || isOverBudget || isNearBudgetLimit || deliveredRentalsCount > 0) && (
             <SurfaceCard padding="p-4" className="space-y-4 border-warning/40 bg-warning/5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1604,6 +1619,7 @@ export function ExhibitorPlanWorkspace({
             </div>
           </div>
         </StaggerGroup>
+        </WorkspaceOverview>
       ) : activeTab === 'tasks' ? (() => {
         const displayedOpenTasks =
           taskFilter === 'overdue'

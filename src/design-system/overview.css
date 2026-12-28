@@ -1,0 +1,51 @@
+@media(min-width:768px){
+  body:has(.kapt-shell[data-design=current]){padding:clamp(8px,3.2vw,64px)}
+  body .kapt-shell[data-design=current] {
+    --dock-clearance:0px;
+    --frame-edge:clamp(16px,1.5vw,26px);
+    margin:auto;max-width:1480px;padding:var(--frame-edge) 0;
+    border-radius:calc(clamp(22px,2vw,36px)*1.7);
+    min-height:calc(100svh - 6.4vw)
+  }
+  body .kapt-shell[data-design=current] > main#kapt-main,
+  body .kapt-shell[data-design=current] .kapt-topbar > div{padding-inline:var(--frame-edge);max-width:none}
+}
+.kapt-shell .ds2.workspace-overview{
+  padding:0;background:transparent;min-height:0;color:inherit;
+  --panel:var(--ds2-color-panel-fill);--mute:var(--ds2-color-secondary-text);
+}
+.workspace-overview .snapshot button{display:block;text-align:left;background:none;padding:0;min-width:0;width:100%;font-size:14px}
+.workspace-overview .snapshot .slices>div{flex:1;min-width:0}
+.workspace-overview .snapshot .slices>div:nth-child(3){flex:1.6}
+.workspace-overview .snapshot .totals .row{font-size:inherit}
+.workspace-overview .snapshot .totals button{width:auto}
+.workspace-overview .snapshot button:hover{background:transparent;text-decoration:underline}
+.workspace-overview .portrait{background:linear-gradient(145deg,#777870,#262622);position:relative;overflow:hidden}
+.workspace-overview .portrait strong{position:absolute;inset:14% 0 auto;text-align:center;font-size:clamp(60px,7vw,110px);font-weight:300;color:#ffdb61}
+.workspace-overview .portrait div{min-width:0;overflow-wrap:anywhere}
+.workspace-overview .portrait button{flex:none;padding-inline:10px}
+.workspace-overview .steps div{min-width:0}
+.workspace-overview .steps span{padding-inline:6px;font-size:12px;overflow-wrap:anywhere;color:#171716}
+.workspace-overview .tasklist i{min-width:24px;width:auto;padding:4px;height:auto;border-radius:20px;font-style:normal}
+.workspace-overview .tasklist button span:nth-child(2){min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.workspace-overview .tasklist button[aria-pressed=true] span:nth-child(2){text-decoration:line-through}
+.workspace-overview .tasklist button:disabled{cursor:default}
+body .kapt-shell[data-design=current] .kapt-topbar .ds2-utility{width:44px;min-width:44px;max-width:44px;padding:0;flex:none}
+.workspace-overview .folds button.row{justify-content:start;text-align:left}
+.workspace-overview .week>div:first-child:not(.slot){display:block;padding:0;text-align:center;background:linear-gradient(#3333 40%,transparent 40%) center 54px/1px 6px repeat-y}
+.workspace-overview .week .slot:not(.dark){background:var(--ds-surface);color:var(--ds-ink)}
+.workspace-overview .week .slot{width:55%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.workspace-overview .week .slot.dark{color:white;background:#2f2f2f}
+.workspace-overview .bars small{color:#171716}
+.overview-details>summary{cursor:pointer;background:var(--ds2-color-panel-fill);border-radius:40px;padding:12px 20px;margin-bottom:16px}
+html[data-dashboard-night] .workspace-overview{--ink:#121212;color-scheme:dark}
+html[data-dashboard-night] .workspace-overview .bars button:not([aria-pressed=true]) i{background:#eee}
+html[data-dashboard-night] .workspace-overview button:hover{background:#ffffff21}
+@media(max-width:980px){
+  .ds2.workspace-overview .snapshot{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+  .ds2.workspace-overview .slices{width:100%}
+  .ds2.workspace-overview .snapshot .slices>div{flex:1}
+}
+.workspace-overview .snapshot .slices button{white-space:normal;overflow-wrap:anywhere}
+.kapt-shell[data-design=current]:has(.workspace-overview) [data-dashboard-header] [data-purpose]{display:none}
+.kapt-shell[data-design=current]:has(.workspace-overview) > footer{display:none}

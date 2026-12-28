@@ -1,5 +1,6 @@
-import {useState, useEffect} from 'react'
-import {Users, UserPlus, Monitor, Check, Mail, Zap, Link, ArrowUpRight, Play, Pause, RotateCcw, ChevronDown, Search, Calendar, Building, MapPin, Clock} from 'lucide-react'
+import {OverviewTimer} from '../components/OverviewTimer'
+import {useState} from 'react'
+import {Users, UserPlus, Monitor, Check, Mail, Zap, Link, ArrowUpRight, ChevronDown, Search, Calendar, Building, MapPin, Clock} from 'lucide-react'
 
 const photos = Object.values(import.meta.glob<string>('../assets/images/avatar_*.jpg',{eager:true,query:'?url',import:'default'}))
 const people = ['Ayesha Khan','Daniel Ortiz','Lena Park','Omar Siddiqui','Ravi Mehta','Sara Malik']
@@ -14,24 +15,6 @@ function Snapshot(){
  <div className="slices">{['Confirmed','Pending','Available','Held'].map((v,i)=><div key={v} style={{flex:[20,16,50,14][i]}}>{v}<span>{[20,16,50,14][i]}%</span></div>)}</div>
  <div className="between totals">{[Users,UserPlus,Monitor].map((Icon,i)=><div key={i}><div className="row"><Icon size={22}/><span>{[78,56,203][i]}</span></div>{['Exhibitors','Partners','Leads'][i]}</div>)}</div>
  </section>
-}
-
-function Timer(){
- const [time,tick]=useState(155)
- const [run,start]=useState(false)
- useEffect(()=>{
-  if(!run)return
-  const id=setInterval(()=>tick(t=>t+1),1000)
-  return ()=>clearInterval(id)
- },[run])
- return <div className="panel clockface"><h2>Session timer</h2>
- <div className="dial">
- <svg viewBox="0 0 120 120" aria-hidden="true">
- <circle cx="60" cy="60" r="51" fill="none" stroke="currentColor" strokeDasharray="0.8 4.54" style={{strokeWidth:5}}/>
- <circle cx="60" cy="60" r="51" fill="none" stroke="var(--sun)" strokeLinecap="round" pathLength="300" strokeDasharray={time%300+' 300'} transform="rotate(-90 60 60)" style={{strokeWidth:10}}/></svg>
- <div><div className="figure">{[Math.floor(time/60),time%60].map(n=>String(n).padStart(2,'0')).join(':')}</div><small>Live demo</small></div></div>
- <div className="between"><div className="row"><button aria-label="Start timer" aria-pressed={run} onClick={()=>start(true)}><Play size={17}/></button><button aria-label="Pause timer" onClick={()=>start(false)}><Pause size={17}/></button></div>
- <button aria-label="Reset timer" className="dark" onClick={()=>{start(false);tick(0)}}><RotateCcw size={17}/></button></div></div>
 }
 
 function Checklist(){
@@ -64,7 +47,7 @@ export function Overview({go}:{go:(s:string)=>void}){
  <div className="panel activity"><div className="between"><h2>Leads</h2><button aria-label="View insights" onClick={()=>go('Insights')}><ArrowUpRight size={20}/></button></div>
  <div className="row"><span className="figure">{leads.reduce((a,b)=>a+b)}</span> This week</div>
  <div className="bars">{leads.map((n,i)=><button key={i} aria-pressed={i===day} aria-label={days[i]+', '+n+' leads'} onClick={()=>select(i)}><i style={{height:n*1.2+'%'}}>{day===i&&<small>{n}</small>}</i>{days[i][0]}</button>)}</div></div>
- <Timer/><Checklist/>
+ <OverviewTimer demo/><Checklist/>
  <div className="panel folds">{['Exhibition','Stand details','Access badges','Venue contacts'].map((title,i)=><div key={title}><button aria-expanded={i===open} onClick={()=>expand(open===i?-1:i)}>{title}<ChevronDown size={18}/></button>
  {open===i&&<div className="row"><span className="round dark"><Building size={18}/></span>{['Aviation Expo · April 2027','Hall A · Stand C14','4 team passes','Ayesha Khan · Organiser'][i]}</div>}</div>)}</div>
  <Agenda/></div></>

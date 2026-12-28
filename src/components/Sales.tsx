@@ -54,6 +54,9 @@ import {
   SemanticStatus,
   type SemanticTone,
 } from '../design-system/components/Primitives'
+import { DashboardHeader } from '../design-system/components/DashboardHeader'
+import {WorkspaceOverview} from './WorkspaceOverview'
+import { dashboardDesign } from '../design-system/rollout'
 import { StaffShell, StaffNavigation } from './StaffShell'
 import { Progress } from './ui/progress'
 import { Chart3D } from './ui/chart-3d'
@@ -2158,6 +2161,7 @@ function Summary({ rows }: { rows: Client[] }) {
   )
 }
 function Admin({
+  navigate,
   feed,
   run,
   page,
@@ -2170,6 +2174,7 @@ function Admin({
   refreshing,
   onEscalateAll,
 }: Props & {
+  navigate:(page:string)=>void
   page: string
   eventId: string
   setEvent: (id: string) => void
@@ -2286,7 +2291,14 @@ function Admin({
         <Settings key={eventId + JSON.stringify(feed.policy)} feed={feed} run={run} />
       ) : (
         <>
-          <Summary rows={rows} />
+          {page==='Sales overview' && dashboardDesign==='current' ? <WorkspaceOverview role="Sales administration" activity="Registrations" dates={rows.map(t=>t.created)} metrics={[
+            ['Clients',rows.length,()=>navigate('Direct exhibitors')],
+            ['Paid',rows.filter(t=>t.paid).length,()=>navigate('Transactions')],
+            ['Activated',rows.filter(t=>t.activated).length,()=>navigate('Direct exhibitors')],
+            ['Agents',feed.team.filter(a=>!a.managerRole).length,()=>navigate('Sales agents')],
+            ['Sales',rows.length,()=>navigate('Sales reports')],
+            ['Unpaid',rows.filter(t=>!t.paid).length,()=>navigate('Transactions')]
+          ]}><Summary rows={rows}/></WorkspaceOverview>:<Summary rows={rows} />}
           {page === 'Sales overview' && (
             <Performance
               stats={feed.team
@@ -2601,7 +2613,15 @@ function HomePanel({
   const expiringCount = mySla.filter((x) => x.sla.isLinkRisk).length
   const hasQueueAlerts = overdueCount + dueTodayCount + paymentSlaCount + expiringCount > 0
   return (
-    <>
+    <WorkspaceOverview role="Sales agent" activity="Registrations" dates={myQueue.map(t=>t.created)}
+      metrics={[
+        ['Clients',myQueue.length,()=>shortcut('Clients')],
+        ['Overdue',overdueCount,()=>shortcut('Clients')],
+        ['Due today',dueTodayCount,()=>shortcut('Clients')],
+        ['Expiring',expiringCount,()=>shortcut('Clients')],
+        ['Paid',paid.length,()=>shortcut('Earnings')],
+        ['Today',day.length,()=>shortcut('Clients')]
+      ]}>
       <SurfaceCard className="space-y-3">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="space-y-2">
@@ -2748,8 +2768,20 @@ function HomePanel({
         })}
       </SurfaceCard>
       <Coverage eventId={event.id} run={run} feed={feed} register={register} />
-    </>
+    </WorkspaceOverview>
   )
+}
+function TeamOverview({stats,run}:{stats:Stats[],run:Run}){
+  const records=stats.flatMap(agent=>agent.records)
+  const show=()=>document.getElementById('team-performance')?.focus()
+  return <>
+    <WorkspaceOverview role="Sales lead" activity="Registrations" dates={records.map(r=>r.created)} metrics={[
+      ['Team',stats.length,show],['Active',stats.filter(a=>a.active).length,show],
+      ['Inactive',stats.filter(a=>!a.active).length,show],['Clients',records.length,show],
+      ['Paid',records.filter(r=>r.paid).length,show],['Activated',records.filter(r=>r.activated).length,show]
+    ]}/>
+    <div id="team-performance" tabIndex={-1}><Performance run={run} stats={stats}/></div>
+  </>
 }
 function Board() {
   const { user, authReady, signInWithGoogle, refreshProfile } = useAuth()
@@ -2950,8 +2982,10 @@ function Board() {
           icon={() => Users}
           go={() => window.scrollTo(0, 0)}
         />
-        <CardHeader title="Sales Manager" subtitle={feed.me.name + ' · Assigned team performance'} />
-        <Performance run={run} stats={feed.stats} />
+        {dashboardDesign==='current'
+          ? <DashboardHeader title="Sales Manager" purpose={feed.me.name + ' · Assigned team performance'} />
+          : <CardHeader title="Sales Manager" subtitle={feed.me.name + ' · Assigned team performance'} />}
+        <TeamOverview stats={feed.stats} run={run}/>
       </>
     )
   const { admin, me } = feed
@@ -3103,6 +3137,7 @@ function Board() {
         </>
       ) : admin ? (
         <Admin
+          navigate={go}
           page={page}
           feed={feed}
           run={run}

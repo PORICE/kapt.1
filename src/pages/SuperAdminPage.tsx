@@ -1,3 +1,4 @@
+import {WorkspaceOverview} from '../components/WorkspaceOverview'
 import {ValidatedForm,FormField} from '@/components/ValidatedForm'
 import { getTenantProfile, tenantSlug } from '../tenant/tenantProfile'
 import {AmountInput} from '@/components/AmountInput'
@@ -764,7 +765,17 @@ function SuperAdminPageInner({
           </SurfaceCard>
         ) : <WorkspaceSkeleton label="Loading platform records…" />
       ) : activeTab === 'overview' ? (
-        <StaggerGroup className="space-y-6">
+        <WorkspaceOverview role="Super Admin" activity="New accounts" dates={users.map(u=>u.createdAt)}
+          schedule={exhibitions.map(e=>({date:e.startDate,title:e.name}))}
+          metrics={[
+            ['Accounts',users.length,()=>onTabChange('accounts')],
+            ['Pending',pendingAccounts.length,()=>onTabChange('accounts')],
+            ['Unpaid',unpaidBatches.length,()=>onTabChange('billing')],
+            ['Exhibitions',exhibitions.length,()=>onTabChange('exhibitions')],
+            ['Partners',verifiedPartnerships,()=>onTabChange('exhibitions')],
+            ['Rentals',rentalOrders.length,()=>onTabChange('exclusives')]
+          ]}>
+        <StaggerGroup className="admin-overview space-y-6">
           <SurfaceCard className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-2">
               <h2 className="font-display text-lg font-semibold text-foreground">Legal documents</h2>
@@ -853,7 +864,7 @@ function SuperAdminPageInner({
               subtitle="Review pending verifications, invoices, dispatch and support requests."
             />
 
-            <div className="divide-y divide-secondary text-sm">
+            <div className="admin-actions divide-y divide-secondary text-sm">
               <div className="py-4 flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <div className="font-medium text-foreground">
@@ -951,6 +962,7 @@ function SuperAdminPageInner({
             </div>
           </SurfaceCard>
         </StaggerGroup>
+        </WorkspaceOverview>
       ) : activeTab === 'exhibitions' ? (
         <SurfaceCard className="space-y-4">
           {focusedExhibitionId && (() => {

@@ -34,6 +34,8 @@ const brandLabel=(value:string)=>{const name=tenantName();return name==='KAPT'?v
 const unbrandLabel=(value:string)=>{const name=tenantName();if(name==='KAPT')return value;const start=/^\w/.test(name)?'\\b':'';const end=/\w$/.test(name)?'\\b':'';return value.replace(new RegExp(start+escapePattern(name)+end,'g'),'KAPT')}
 
 const availability=['Available','Busy','On break','Away','Offline']
+import {WorkspaceOverview} from './WorkspaceOverview'
+import {dashboardDesign} from '../design-system/rollout'
 const filters:Record<string,(t:Ticket)=>boolean>={
   'All tickets':()=>true,Open:t=>t.open,'Live queue':t=>t.open&&!t.agent,'In progress':t=>t.status==='In progress',
   'Awaiting customer':t=>t.status==='Waiting for customer',Resolved:t=>!t.open,
@@ -362,7 +364,12 @@ function Desk({context}:{context?:Context}){
        <Input className="w-auto" type="date" aria-label="Through date UTC" value={until} onChange={e=>setUntil(e.target.value)}/>
        <Button variant="ghost" onClick={()=>{setSince('');setUntil('');setEvent('')}}>Reset</Button>
      </div>}
-     {!selected&&view==='Overview'&&<div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+     {!selected&&view==='Overview'&&dashboardDesign==='current'&&<WorkspaceOverview
+       role={manager?'Care manager':'Care agent'} activity="Tickets" dates={records.map(t=>t.created)}
+       metrics={['Open',manager?'Critical':'Priority','Pending','Overdue','Escalations','Resolved'].map(key=>[
+         key,records.filter(filters[key]).length,()=>go(key)
+       ])}/>}
+     {!selected&&view==='Overview'&&dashboardDesign==='classic'&&<div className="care-metrics grid grid-cols-2 gap-4 md:grid-cols-4">
        {Object.entries(filters).filter(([key])=>(manager?['Open','Live queue','Critical','Overdue']:['Open','Pending','Priority','Overdue']).includes(key)).map(([key,match])=>
          <button key={key} className="kapt-card p-4 text-left" onClick={()=>go(key)}>
            <span className="text-sm text-muted-foreground">{key}</span>

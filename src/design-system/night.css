@@ -1,0 +1,50 @@
+@media screen {
+  html[data-dashboard-night] body:has(.kapt-shell[data-design=current]) {
+    background:#101113;
+  }
+  html[data-dashboard-night] body .kapt-shell[data-design=current] {
+    color-scheme:dark;
+    --ds2-color-primary-text:#f6f6f4;
+    --ds2-color-secondary-text:#cececb;
+    --ds2-color-panel-fill:#292a2de6;
+    --ds2-color-field:#ffffff15;
+    --ds2-color-pending:#36373b;
+    --ds2-color-canvas-base:#18191b;
+    --ds2-wash:radial-gradient(ellipse at 95% 42%,#423b26,transparent 48%),#18191b;
+    --ds-surface:#292a2d;
+    --background:#18191b;
+    --card-foreground:var(--foreground);
+    --secondary:#36373b;
+    --secondary-foreground:var(--foreground);
+    --muted:#36373b;
+    --border:#5b5c61;
+    --ds-subtle:#c9c9c5;
+    --ds2-focus-color:var(--ds2-color-sunshine);
+    --ds2-brand-border:1px solid #fffa;
+    --ds2-nav-current:#111;
+  }
+  html[data-dashboard-night] body .kapt-shell[data-design=current] .kapt-dock {
+    background:#111;
+    --ds-ink:#111;
+  }
+  html[data-dashboard-night] body .kapt-shell[data-design=current] .kapt-rail button:is([aria-current=page],[data-target]) {
+    color:#171716!important;
+  }
+  html[data-dashboard-night] .kapt-shell[data-design=current] .pulse-plot {color:var(--ds2-color-sunshine)}
+  html[data-dashboard-night] .kapt-shell[data-design=current] .listing-card > [data-offer] {background:var(--ds-surface)}
+  html[data-dashboard-night] body .kapt-shell[data-design=current] :is(
+    .kapt-tiles .kapt-featured, .care-metrics .kapt-card:first-child,
+    .kapt-stages > button[aria-pressed=true], .month-cells [aria-current=date] > div:first-child,
+    .lead-pipeline [data-rating=warm] > div:first-child, .pill-more span,
+    [data-notification-trigger] > .absolute, .ds2-utility:hover,
+    .listing-card .listing-heart:not([aria-pressed=true]),
+    .kapt-table tbody tr:is([data-state=selected],[aria-selected=true],:has(input[type=checkbox]:checked))
+  ) {
+    --ds2-color-primary-text:#171716;
+    --ds-ink:#171716;
+    --ds-muted:#474638;
+    --foreground:var(--ds-ink);
+    --muted-foreground:var(--ds-muted);
+    color:var(--ds-ink);
+  }
+}

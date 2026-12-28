@@ -350,12 +350,12 @@ export function ExclusivesCatalogPanel({
         ? Math.max(0, (availabilityMap.get(product.id) ?? 0) - (cart.find(item => item.product.id === product.id)?.quantity ?? 0))
         : 0,
       add: addToCart, count: itemCount,
-      packageEditor: id => {
+      packageEditor: (id,favourite) => {
         const editing = RENTAL_PACKAGES.find(pkg=>pkg.id===id)
         if (!editing) return <p role="status">Package unavailable.</p>
         if (loading) return <p role="status">Checking stock…</p>
         if (loadError && !preview) return <Button onClick={loadData}>Retry loading equipment</Button>
-        return <RentalPackageEditor key={id} pkg={editing} products={products}
+        return <RentalPackageEditor key={id} pkg={editing} products={products} favourite={favourite}
           stock={startDate && endDate ? availabilityMap : new Map()}
           initial={cartPackage===editing && cart.length ? cart : undefined}
           preview={preview} replacing={cart.length>0}
@@ -370,8 +370,8 @@ export function ExclusivesCatalogPanel({
             window.location.hash='exhibitor/exclusives/cart'
           }}/>
       },
-      bundles: () => <>
-      {RENTAL_PACKAGES.map((pkg) => {
+      packages: RENTAL_PACKAGES,
+      bundle: (pkg) => {
             const pkgItems = pkg.productIds
               .map((pid) => products.find((p) => p.id === pid))
               .filter((p): p is ExclusivesProduct => Boolean(p));
@@ -412,8 +412,7 @@ export function ExclusivesCatalogPanel({
                 </span>
               </span>
             </button>
-          })}
-      </>,
+      },
       cart: <>
         <SurfaceCard className="space-y-4">
           <CardHeader

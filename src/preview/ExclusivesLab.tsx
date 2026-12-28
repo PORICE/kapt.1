@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {ArrowLeft,ArrowUpRight,Check,ChevronLeft,ChevronRight,Heart,Minus,Plus,Search,ShoppingBag,X} from 'lucide-react'
 import {collections,products,type Product} from './exclusiveSamples'
-import {LiquidHeart} from './MotionExamples'
+import {LiquidHeart} from '../components/motion/LiquidHeart'
 import './exclusives-lab.css'
 
 const money=(n:number)=>'$'+n.toLocaleString('en-US')

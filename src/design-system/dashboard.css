@@ -1,0 +1,270 @@
+/* Scope the approved presentation to signed-in workspaces during migration. */
+body .kapt-shell[data-design=current] {
+  --frame-edge:clamp(8px,1.25vw,24px);
+  --ds-surface:var(--ds2-color-white);
+  --ds-rcard:var(--ds2-radius-card);
+  --ds-rpanel:var(--ds2-radius-inner);
+  --ds-muted:var(--ds2-color-secondary-text);
+  --ds-ink:var(--ds2-color-primary-text);
+  --ds-panel:var(--ds2-color-field);
+  --ds-page:var(--ds2-color-canvas-base);
+  --foreground:var(--ds-ink);
+  --muted-foreground:var(--ds-muted);
+  --card:var(--ds-surface);
+  --glass-depth:none;
+  --glass-fill:var(--ds2-color-panel-fill);
+  --glass-edge:transparent;
+  background:var(--ds2-wash);
+  color:var(--ds-ink);
+  font:var(--ds2-font-body-weight) var(--ds2-font-body-size)/var(--ds2-font-body-line-height) var(--ds2-font-family);
+}
+@media screen and (min-width:768px) {
+  body:has(.kapt-shell[data-design=current]) {background:var(--ds2-color-outer-backdrop)}
+  body .kapt-shell[data-design=current] {
+    margin:var(--frame-edge);
+    min-height:calc(100dvh - 2 * var(--frame-edge));
+    border-radius:calc(var(--ds2-radius-card) * 1.7);
+    box-shadow:var(--ds2-shadow-frame);
+    padding-top:var(--ds2-space-2);
+    padding-bottom:var(--ds2-space-4);
+    background-size:100% 100vh;
+    background-attachment:fixed;
+    --dock-clearance:calc(var(--dock-width) + var(--ds2-space-4));
+  }
+  body .kapt-shell[data-design=current] > aside.kapt-dock {
+    left:calc(var(--frame-edge) + var(--ds2-space-3));
+    inset-block:calc(var(--frame-edge) + var(--ds2-space-4));
+  }
+  body .kapt-shell[data-design=current] > main#kapt-main {
+    padding-inline:clamp(16px,2vw,32px);
+  }
+  body .kapt-shell[data-design=current] .kapt-topbar > div {padding-inline:clamp(16px,2vw,32px)}
+}
+body .kapt-shell[data-design=current] main h1 {
+  font-weight:var(--ds2-font-page-heading-weight);
+  font-size:clamp(32px,3.4vw,var(--ds2-font-page-heading-size));
+  letter-spacing:-.045em;
+}
+body .kapt-shell[data-design=current] main :is([data-slot=card-title],h2.font-display,.kapt-card h3.font-display) {
+  font-size:clamp(18px,1.55vw,var(--ds2-font-card-title-size));
+  font-weight:var(--ds2-font-card-title-weight);
+  line-height:1.2;
+  letter-spacing:-.025em;
+}
+body .kapt-shell[data-design=current] main .font-display.tabular-nums.text-3xl {
+  font-weight:var(--ds2-font-card-number-weight);
+  font-size:clamp(24px,2.5vw,var(--ds2-font-card-number-size));
+}
+body .kapt-shell[data-design=current] main :is(.kapt-card,.kapt-tiles,[data-slot=card]):not(.kapt-featured,.kapt-breakdown) {
+  border-radius:var(--ds2-radius-card);
+  background:var(--ds-surface);
+  box-shadow:none;
+  border-color:transparent;
+}
+body .kapt-shell[data-design=current] main :is(.text-xs,small) {font-size:var(--ds2-font-caption-size)}
+body .kapt-shell[data-design=current] main table {font-variant-numeric:tabular-nums}
+body .kapt-shell[data-design=current] svg.lucide {stroke-width:var(--ds2-icon-stroke)}
+body .kapt-shell[data-design=current] :is(button,a,input,textarea,select,summary,[tabindex="0"]):focus-visible {
+  outline:var(--ds2-focus-width) solid var(--ds2-focus-color);
+  outline-offset:var(--ds2-focus-offset);
+}
+body .kapt-shell[data-design=current] :is(.kapt-dock,.kapt-breakdown) button:focus-visible {
+  outline-color:var(--ds2-color-sunshine);
+  outline-offset:calc(-1 * var(--ds2-focus-width));
+}
+body .kapt-shell[data-design=current] .kapt-topbar > div > :is(span.inline-flex,a) {
+  border:var(--ds2-brand-border);
+  border-radius:var(--ds2-brand-radius);
+  background:transparent;
+  padding:var(--ds2-brand-padding);
+}
+.kapt-shell[data-design=current] .kapt-topbar .kapt-mark {display:none}
+.listing-package > button:first-child {width:100%;border:0;border-radius:var(--ds2-radius-card);box-shadow:none}
+.listing-package > button:first-child > span:first-child {aspect-ratio:2/1}
+.listing-package > button:first-child > span:first-child > div {right:64px;flex-wrap:wrap}
+.shop-rail .listing-card > button:first-child:focus-visible {outline-offset:-4px}
+.kapt-shell[data-design=current] .care-metrics {gap:var(--ds2-space-2)}
+body .kapt-shell[data-design=current] main .care-metrics .kapt-card:first-child {
+  background:var(--ds2-color-sunshine);--muted-foreground:var(--ds2-color-charcoal)
+}
+.kapt-shell[data-design=current] .care-metrics .font-display {
+  display:block;margin-top:var(--ds2-space-3);font-weight:var(--ds2-font-metric-weight);
+  font-size:clamp(36px,4vw,64px);line-height:1.05;font-variant-numeric:tabular-nums
+}
+.kapt-shell[data-design=current] .care-metrics button:hover {filter:brightness(.97)}
+.kapt-shell[data-design=current] .partner-overview {gap:var(--ds2-space-2)}
+.kapt-shell[data-design=current] .partner-overview > div {min-width:0}
+.kapt-shell[data-design=current] .partner-overview .kapt-featured {background:var(--ds2-color-charcoal)}
+.kapt-shell[data-design=current] .partner-overview .kapt-featured svg.lucide {color:var(--ds2-color-sunshine)}
+.kapt-shell[data-design=current] .lead-pipeline [data-rating=hot] .kapt-badge-in {color:var(--ds2-color-primary-text)}
+.listing-card {position:relative;display:flex;min-width:0;scroll-snap-align:start}
+.listing-card > [data-offer] {width:100%;border:0;border-radius:var(--ds2-radius-card);box-shadow:none;background:white}
+.listing-card > [data-offer] > span:first-child > span.left-3 {max-width:calc(100% - 76px)}
+.listing-card > [data-offer] > span:first-child > span.right-3 {top:auto;bottom:12px}
+.listing-heart {
+  display:grid;place-items:center;width:44px;height:44px;border-radius:50%;flex:none;
+  background:var(--ds2-color-pending);cursor:pointer;margin-left:auto;
+}
+.listing-card > .listing-heart {position:absolute;right:12px;top:12px;background:white}
+.listing-heart svg {overflow:visible}
+.listing-heart[aria-pressed=true],.listing-heart svg g {color:#e43850}
+.kapt-shell[data-design=current] main .kapt-filter-rail [aria-pressed=true][data-slot=button] {
+  background:var(--ds2-button-primary);color:white;
+}
+.kapt-shell[data-design=current] .exhibitor-overview > .grid {gap:var(--ds2-space-2)}
+.kapt-shell[data-design=current] .exhibitor-overview > .kapt-metrics > .kapt-card {min-width:0}
+.kapt-shell[data-design=current] .lead-pipeline {gap:var(--ds2-space-3)}
+.kapt-shell[data-design=current] .lead-pipeline > section {
+  padding:0;min-width:0;background:transparent;border:0;
+}
+.kapt-shell[data-design=current] .lead-pipeline > section > div:first-child {
+  padding:12px 16px;gap:8px;border:0;border-radius:var(--ds2-radius-card);
+  background:var(--ds2-color-panel-fill);
+}
+.kapt-shell[data-design=current] .lead-pipeline [data-rating=warm] > div:first-child {background:var(--ds2-color-sunshine)}
+.kapt-shell[data-design=current] .lead-pipeline [data-rating=hot] > div:first-child {
+  background:var(--ds2-color-charcoal);color:white;--foreground:white;--muted-foreground:white;--ds-muted:white;--ds-ink:white;
+}
+.kapt-shell[data-design=current] .lead-pipeline article {
+  border-radius:var(--ds2-radius-card);background:var(--ds-surface);overflow-wrap:anywhere;
+}
+@media(min-width:768px) and (max-width:1023px) {
+  .kapt-shell[data-design=current] .lead-pipeline {grid-template-columns:repeat(3,minmax(264px,1fr));overflow:auto;padding:4px}
+}
+.kapt-shell[data-design=current] .organiser-overview > .grid {gap:var(--ds2-space-2)}
+.kapt-shell[data-design=current] .organiser-overview .kapt-stages > button {
+  padding:var(--ds2-space-2);border-radius:var(--ds2-radius-inner);
+  background:var(--ds2-color-field);border-color:transparent;
+}
+.kapt-shell[data-design=current] .organiser-overview .kapt-stages > button[aria-pressed=true] {
+  background:var(--ds2-color-sunshine);color:var(--ds2-color-primary-text);
+}
+.kapt-shell[data-design=current] .organiser-overview .kapt-stages > button[aria-pressed=true] span {color:inherit}
+.kapt-shell[data-design=current] .organiser-overview #stage-detail {padding:var(--ds2-space-3);border-radius:var(--ds2-radius-inner);background:var(--ds2-color-field)}
+.kapt-shell[data-design=current] .admin-overview {
+  display:grid;gap:var(--ds2-space-2);grid-template-columns:minmax(0,1fr);
+}
+.kapt-shell[data-design=current] .admin-overview > * {margin-block:0;min-width:0}
+.kapt-shell[data-design=current] .admin-overview > .grid,
+.kapt-shell[data-design=current] .admin-overview > .grid > .flex {gap:var(--ds2-space-2)}
+body .kapt-shell[data-design=current] main .admin-overview > .kapt-card:first-child {
+  background:var(--ds2-color-panel-fill);padding:var(--ds2-space-4) var(--ds2-space-6);
+}
+.kapt-shell[data-design=current] .admin-actions {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:var(--ds2-space-2);
+}
+.kapt-shell[data-design=current] .admin-actions > div {
+  padding:var(--ds2-space-4);border:0;border-radius:var(--ds2-radius-inner);background:var(--ds2-color-field);
+}
+.kapt-shell[data-design=current] .admin-actions > div > div:first-child {flex:1 1 200px}
+.kapt-shell[data-design=current] .admin-actions > div > div:first-child > div:first-child {font-size:var(--ds2-font-body-size);font-weight:600}
+.kapt-shell[data-design=current] .admin-actions > div > div:first-child > div + div {font-size:var(--ds2-font-caption-size);margin-top:4px}
+.kapt-shell[data-design=current] .admin-overview .kapt-breakdown {gap:var(--ds2-space-4)}
+.kapt-shell[data-design=current] .admin-overview .kapt-breakdown dl > div {border-top:1px solid #fff3;padding-block:var(--ds2-space-2)}
+.kapt-shell[data-design=current] .admin-overview .kapt-breakdown dt {color:var(--ds2-color-white)}
+body .kapt-shell[data-design=current] main .kapt-tiles {
+  background:transparent;padding:0;gap:var(--ds2-space-2);
+}
+body .kapt-shell[data-design=current] main .kapt-tiles .kapt-featured {
+  color:var(--ds2-color-primary-text);background:var(--ds2-color-sunshine);
+}
+.kapt-shell[data-design=current] .kapt-rail .kapt-lens {background:var(--ds2-color-sunshine);--glass-tint:var(--ds2-color-sunshine)}
+body .kapt-shell[data-design=current] .kapt-rail button:is([aria-current=page],[data-target]) {
+  color:var(--ds2-color-primary-text)!important;
+}
+body .kapt-shell[data-design=current] main .kapt-tiles .font-display.tabular-nums.text-3xl {
+  font-weight:var(--ds2-font-metric-weight);line-height:1.1;
+  font-size:clamp(32px,3vw,var(--ds2-font-metric-size))
+}
+.kapt-shell[data-design=current] .pulse-plot {color:var(--ds2-color-charcoal)}
+.kapt-shell[data-design=current] .kapt-breakdown .pulse-plot {color:var(--ds2-color-sunshine)}
+.kapt-shell[data-design=current] .kapt-breakdown .pulse-readout {color:var(--ds2-color-white)}
+.kapt-shell[data-design=current] .pulse-point[data-active]::after {
+  background:var(--ds2-color-sunshine);border:2px solid var(--ds2-color-charcoal)
+}
+.kapt-shell[data-design=current] .month-cells {gap:var(--ds2-space-1);background:transparent}
+.kapt-shell[data-design=current] .month-cells > div {border-radius:var(--ds2-radius-inner)}
+.kapt-shell[data-design=current] .month-cells > :is(:nth-child(7n),:nth-child(7n - 1)) {
+  background-image:repeating-linear-gradient(125deg,transparent 0 4px,var(--ds2-color-field) 4px 5px);
+}
+.kapt-shell[data-design=current] .month-cells > [aria-current=date] {
+  box-shadow:inset 0 0 0 2px var(--ds2-color-sunshine);
+}
+.kapt-shell[data-design=current] .month-cells [aria-current=date] > :first-child {
+  width:28px;line-height:28px;text-align:center;margin-left:auto;border-radius:50%;background:var(--ds2-color-sunshine)
+}
+.kapt-shell[data-design=current] [data-slot=switch] .glass-switch-lens {
+  background:white;height:var(--knob-height,100%) !important;
+  aspect-ratio:1;border-radius:50%;transform:scaleX(var(--thumb-stretch,1));
+}
+.kapt-shell[data-design=current] [data-slot=switch] {--knob-height:27px}
+.kapt-shell[data-design=current] [data-slot=switch][data-size=sm] {--knob-height:22px}
+.kapt-shell[data-design=current] [data-slot=switch][aria-checked=true] .glass-switch-track {background:var(--ds2-color-success-text)}
+.kapt-shell[data-design=current] .glass-switch-sweep {display:none}
+body .kapt-shell[data-design=current] [data-load-failure] {
+  background:var(--ds2-color-overdue);color:var(--ds2-color-overdue-text);
+  padding:var(--ds2-space-4);border:0;border-radius:var(--ds2-radius-inner);
+}
+body .kapt-shell[data-design=current] .kapt-skeleton {
+  background:var(--ds2-color-pending);border-radius:var(--ds2-radius-inner);
+}
+@media(prefers-reduced-motion:reduce) {
+  .kapt-shell[data-design=current] .kapt-skeleton,
+  .kapt-shell[data-design=current] .kapt-skeleton::after {animation:none}
+}
+@media(prefers-reduced-transparency:reduce) {
+  body .kapt-shell[data-design=current] {--ds2-color-panel-fill:var(--ds2-color-white)}
+}
+@media (min-width:768px) {
+  body .kapt-shell[data-design=current] main .kapt-table {
+    border-radius:var(--ds2-radius-inner);
+    background:var(--ds-surface);border-color:transparent;
+  }
+  body .kapt-shell[data-design=current] main .kapt-table :is(th,td) {
+    padding:var(--ds2-space-2) var(--ds2-space-3);
+    font-size:var(--ds2-font-body-size);
+  }
+  body .kapt-shell[data-design=current] main .kapt-table thead th {
+    background:var(--ds2-color-pending);color:var(--ds-ink);
+    font-size:var(--ds2-font-caption-size);font-weight:600;
+  }
+  body .kapt-shell[data-design=current] main .kapt-table tbody tr:hover {background:var(--ds2-color-field)}
+  body .kapt-shell[data-design=current] main .kapt-table tbody tr:is([data-state=selected],[aria-selected=true],:has(input[type=checkbox]:checked)) {
+    background:var(--ds2-color-sunshine);color:var(--ds-ink);
+  }
+}
+body .kapt-shell[data-design=current] {
+  --ds2-blue:#1756cb;
+  --ds-accent:var(--ds2-blue);
+  --ds-primary:var(--ds2-button-primary);
+  --ds-success:var(--ds2-color-success-text);
+  --ds-successSoft:var(--ds2-color-success);
+  --ds-danger:var(--ds2-color-overdue-text);
+  --ds-dangerSoft:var(--ds2-color-overdue);
+  --ds-warning:var(--ds2-color-waiting-text);
+  --ds-warningSoft:var(--ds2-color-waiting);
+}
+body .kapt-shell[data-design=current] main [data-slot=button]:is([data-variant=default],[data-variant=accent]) {
+  color:var(--ds2-color-white);background:var(--ds2-blue);
+}
+body .kapt-shell[data-design=current] main [data-slot=button]:is([data-variant=outline],[data-variant=secondary]) {
+  color:var(--ds-ink);background:var(--ds2-color-panel-fill);border-color:transparent;
+}
+body .kapt-shell[data-design=current] main [data-slot=button]:is([data-variant=outline],[data-variant=secondary]):hover {
+  background:var(--ds2-color-pending);
+}
+body .kapt-shell[data-design=current] main :is(input,select,textarea):not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],.bg-transparent,[data-glass-host] *) {
+  background-color:var(--ds2-color-field);border-radius:var(--ds2-radius-field);
+  box-shadow:none;min-height:44px;
+}
+body .kapt-shell[data-design=current] main :is(input,select,textarea):not([aria-invalid=true],[type=checkbox],[type=radio],[type=range],[type=file],[type=color],[data-glass-host] *) {
+  border-color:transparent;
+}
+.kapt-shell[data-design=current] main :is(input,textarea)::placeholder {color:var(--ds2-color-secondary-text);opacity:1}
+@media(forced-colors:active){
+  body .kapt-shell[data-design=current] main :is(input,select,textarea,button) {outline:1px solid ButtonText}
+}
+.kapt-shell[data-design=current] .kapt-topbar .font-display {
+  font-size:var(--ds2-brand-font-size);
+  font-weight:var(--ds2-font-body-weight);
+}

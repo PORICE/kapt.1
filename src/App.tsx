@@ -1,4 +1,7 @@
 import {salesPages,salesPath} from './components/salesNav'
+import {SupportMenu} from './components/DashboardUtilities'
+import {WorkspacePills} from './components/WorkspacePills'
+import {dashboardDesign} from './design-system/rollout'
 import DotSpotlightBackground from "@/components/ui/dot-spotlight-background"
 import { appendAuditLog } from './firebase/kaptService';
 import { registerExportAuditHandler } from './utils/exportNotification';
@@ -309,7 +312,7 @@ function KaptAppShell() {
     if (!element) return;
     element.scrollTop = 0;
     if (document.activeElement && document.activeElement !== document.body) return;
-    element.focus();
+    element.focus({preventScroll:dashboardDesign==='current' && element.hasAttribute('data-dashboard')});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, focusKey);
 
@@ -986,7 +989,7 @@ function KaptAppShell() {
     />
   );
   const accountMenu = user && <AccountMenu
-    compact={!desktopView}
+    compact={!desktopView || (inRoleDashboard && dashboardDesign==='current')}
     dashboard={inRoleDashboard}
     onReviewTerms={needsLegalAcceptance ? () => setLegalPanelOpen(true) : undefined}
     name={user.displayName || user.email || `${getTenantProfile().name} user`}
@@ -1020,7 +1023,7 @@ function KaptAppShell() {
   }
 
   return (
-    <div data-session={authReady ? "ready" : "pending"} data-page={activePage} className={`kapt-shell min-h-screen bg-background text-foreground flex flex-col ${inRoleDashboard ? (compactSidebar ? 'dock-compact' : 'dock-expanded') : ''}`}>
+    <div data-design={inRoleDashboard ? dashboardDesign : undefined} data-session={authReady ? "ready" : "pending"} data-page={activePage} className={`kapt-shell min-h-screen bg-background text-foreground flex flex-col ${inRoleDashboard && dashboardDesign === 'classic' ? (compactSidebar ? 'dock-compact' : 'dock-expanded') : ''}`}>
       {entry&&(!authReady||(user?.uid===entry.uid&&effectiveRole===entry.role))&&
         <React.Suspense fallback={null}><WorkspaceReveal entry={entry} checks={checks}
           permissions={authReady&&effectiveRole===entry.role} profile={!!profile} navigation={inRoleDashboard&&!!currentNavId}
@@ -1033,7 +1036,7 @@ function KaptAppShell() {
         Skip to content
       </a>
 
-      {inRoleDashboard && <aside className={`kapt-dock fixed inset-y-4 left-4 z-40 hidden flex-col rounded-full bg-card py-2 text-foreground md:flex w-(--dock-width)`}>
+      {inRoleDashboard && dashboardDesign === 'classic' && <aside className={`kapt-dock fixed inset-y-4 left-4 z-40 hidden flex-col rounded-full bg-card py-2 text-foreground md:flex w-(--dock-width)`}>
           {sidebarContents(compactSidebar, false)}
         </aside>}
       {inRoleDashboard && (
@@ -1043,7 +1046,7 @@ function KaptAppShell() {
         </dialog>
       )}
       {/* The dashboard rail owns module navigation on desktop. */}
-      <DotSpotlightBackground fixed />
+      {((!inRoleDashboard && activePage !== 'discovery') || dashboardDesign === 'classic') && <DotSpotlightBackground fixed />}
       <header className="kapt-topbar w-full z-30">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-8 min-h-16 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 sm:gap-4">
           {inRoleDashboard && <KaptLogo />}
@@ -1057,7 +1060,9 @@ function KaptAppShell() {
             />
           </a>}
 
-          {inRoleDashboard && (
+          {inRoleDashboard && dashboardDesign==='current' && desktopView
+            ? <WorkspacePills counts={sidebarCounts} items={roleNavItems} preferred={shortcutOrder}/>
+            : inRoleDashboard && (
             <nav ref={shortcutBar} className="workspace-pills relative flex max-md:order-last max-md:w-full overflow-x-auto [scrollbar-width:none]" aria-label="Workspace shortcuts">
               {shortcutItems.map(item=>(
                 <button key={item.id} type="button" aria-label={'Go to '+item.label}
@@ -1094,6 +1099,8 @@ function KaptAppShell() {
               aria-haspopup="dialog" aria-expanded={supportOpen} onClick={() => openSupport()}><HelpCircle size={20} /></UiButton>}
             <ViewExportMenu />
             {workspaceSearch}
+            {inRoleDashboard && dashboardDesign==='current' && <SupportMenu admin={activePage==='admin'}
+              openTickets={activePage==='admin'?()=>setAdminTab('support'):()=>openSupport()}/>}
             {!authReady ? (
               <div role="status" aria-label="Checking session…">
                 <span className="sr-only">Checking session…</span>

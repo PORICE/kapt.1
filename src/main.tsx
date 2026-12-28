@@ -3,9 +3,15 @@ import {loadTenantProfile} from './tenant/loadTenantProfile'
 import {getTenantProfile} from './tenant/tenantProfile'
 import {createRoot} from 'react-dom/client';
 import './index.css';
+import './design-system/entry.css'
+import {dashboardDesign} from './design-system/rollout'
 
 const designSystem2 = /^\/design-system-2\/?$/.test(location.pathname)
-if(!designSystem2 && import.meta.env.DEV && location.hostname==='localhost'){
+if (!location.pathname.startsWith('/design-system')) {
+  document.documentElement.dataset.presentation = dashboardDesign
+}
+const comparing=window.self!==window.top && new URLSearchParams(location.search).has('compare')
+if(!designSystem2 && import.meta.env.DEV && location.hostname==='localhost' && !comparing){
   void import('./preview/QuickLogin').then(({default:QuickLogin})=>{
     createRoot(document.body.appendChild(document.createElement('div'))).render(<QuickLogin/>)
   })
@@ -18,7 +24,10 @@ const entry = designSystem2 ? import('./preview/DesignSystem2')
   : stand && !localRole && !salesRole
   ? import('./pages/visitor/Stand')
   : import.meta.env.DEV && (localRole || salesRole)
-  ? import('./preview/LocalCare').then(module=>module.start().catch(()=>({default:module.Offline})))
+  ? import('./preview/LocalCare').then(module=>module.start().catch(error=>{
+    console.warn('Local preview startup failed',error?.code || error?.name)
+    return {default:module.Offline}
+  }))
   : /^\/design-system\/corbel\/?$/.test(location.pathname)
   ? import('./preview/Corbel')
   : /^\/design-system\/?$/.test(location.pathname)

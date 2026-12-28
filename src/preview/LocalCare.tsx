@@ -3,12 +3,14 @@ import {connectAuthEmulator, browserSessionPersistence, inMemoryPersistence, set
 import {connectFirestoreEmulator} from 'firebase/firestore'
 import {connectFunctionsEmulator, getFunctions, httpsCallable} from 'firebase/functions'
 import {auth, db} from '../firebase/config'
-import {localRole,salesRole} from '../localCare'
+import {comparisonStaff,localRole,salesRole} from '../localCare'
 import {getTenantProfile} from '../tenant/tenantProfile'
 
 async function previewSignIn(name:string){
-  const {user}=await signInWithEmailAndPassword(auth,name+'@care.example.invalid','kapt-local-'+name)
   const params=new URLSearchParams(location.search)
+  const email=name+'@care.example.invalid'
+  const user=comparisonStaff===name && params.has('quickLogin') && auth.currentUser?.email===email
+    ? auth.currentUser : (await signInWithEmailAndPassword(auth,email,'kapt-local-'+name)).user
   if(params.has('quickLogin') && ['admin','seller','lead','agent','manager'].includes(name)){
     const response=await fetch('/__kapt_preview_session',{method:'POST',headers:{Authorization:'Bearer '+await user.getIdToken()}})
     if(!response.ok)throw Error('Local session unavailable')
@@ -46,12 +48,13 @@ async function waitForEmulators(timeout=120000){
 
 export async function start() {
   if ((!localRole && !salesRole) || auth.app.options.projectId !== 'demo-kapt-local') throw new Error('Invalid preview')
-  await waitForEmulators()
   connectAuthEmulator(auth,'http://127.0.0.1:9198',{disableWarnings:true})
+  await waitForEmulators()
   connectFirestoreEmulator(db,'127.0.0.1',8188)
   const functions = getFunctions(auth.app)
   connectFunctionsEmulator(functions,'127.0.0.1',5101)
-  await setPersistence(auth,salesRole==='buyer'?browserSessionPersistence:inMemoryPersistence)
+  await setPersistence(auth,salesRole==='buyer'||comparisonStaff?browserSessionPersistence:inMemoryPersistence)
+  if(comparisonStaff)await auth.authStateReady()
   if(salesRole){
     if(salesRole==='visitor' && new URLSearchParams(location.search).has('ws'))return import('../pages/visitor/Stand')
     if(salesRole==='buyer'){

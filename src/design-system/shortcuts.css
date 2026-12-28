@@ -1,0 +1,52 @@
+.ds2-utility {width:44px;height:44px;border-radius:50%;display:grid;place-items:center;cursor:pointer;flex:none;background:var(--ds2-color-panel-fill)}
+.ds2-utility:hover {background:white}
+.ds2-destinations h2 {padding:8px 16px;font-size:18px;overflow-wrap:anywhere}
+.ds2-destinations a {display:block;padding:12px 16px;text-decoration:underline;overflow-wrap:anywhere}
+.kapt-shell[data-design=current] [data-notification-trigger] > .absolute {background:var(--ds2-color-sunshine);color:var(--ds2-color-primary-text)}
+.kapt-shell[data-design=current] .kapt-topbar > div {container-type:inline-size}
+body .kapt-shell[data-design=current] .kapt-topbar .ds2-shortcuts {
+  display:flex;flex:1;position:relative;overflow:clip;justify-content:center;
+  background:none;box-shadow:none;backdrop-filter:none;
+}
+.ds2-shortcuts .pill-ruler {
+  position:absolute;visibility:hidden;display:flex;width:max-content;pointer-events:none;right:0;
+}
+body .kapt-shell .ds2-shortcuts :is(button,.pill-ruler span) {
+  white-space:nowrap;padding:8px 12px;font:500 15px/1.35 var(--ds2-font-family);
+  color:var(--ds2-color-primary-text);min-height:40px;
+}
+.ds2-shortcuts .pill-strip {
+  display:flex;min-width:0;align-items:center;padding:4px;gap:4px;
+  background:var(--ds2-color-panel-fill);border-radius:var(--ds2-radius-pill);
+}
+body .kapt-shell .ds2-shortcuts button[aria-current=page] {color:white;background:var(--ds2-nav-current)}
+body .kapt-shell .ds2-shortcuts button:focus-visible {outline-offset:-3px}
+.ds2-shortcuts button:first-of-type {flex-shrink:1;min-width:0}
+.ds2-shortcuts .pill-more {display:flex;align-items:center;gap:6px}
+.ds2-shortcuts .pill-more span {
+  background:var(--ds2-color-sunshine);border-radius:50%;min-width:22px;font-size:13px;line-height:22px;
+}
+.ds2-destinations {
+  z-index:60;width:min(304px,90vw);padding:12px;border-radius:24px;
+  background:white;color:var(--ds2-color-primary-text);box-shadow:0 12px 36px #17171626;
+  max-height:min(420px,var(--radix-popover-content-available-height));overflow:auto;
+  font:500 15px/1.35 var(--ds2-font-family);
+}
+.ds2-destinations :is(label,button,p) {
+  display:flex;align-items:center;gap:8px;min-height:44px;width:100%;padding:8px 16px;border-radius:24px;
+}
+.ds2-destinations input {min-width:0;flex:1;outline:none}
+.ds2-destinations button {justify-content:space-between;text-align:left;cursor:pointer}
+.ds2-destinations :is(label,button:hover) {background:var(--ds2-color-field)}
+.ds2-destinations :is(label:focus-within,button:focus-visible) {outline:3px solid var(--ds2-focus-color)}
+@container (width < 950px) {
+  .kapt-shell[data-design=current] .kapt-topbar :is([aria-label="Export current view"] span,[aria-label^="Account menu for"] > span.truncate,[aria-label^="Account menu for"] > svg,.order-2.ml-auto) {display:none}
+  .kapt-shell[data-design=current] .kapt-topbar [aria-label^="Account menu for"] {padding:4px}
+}
+@container (width < 560px) {
+  .kapt-shell[data-design=current] .kapt-topbar > div > .ds2-shortcuts {order:5;flex-basis:100%}
+}
+@media(max-width:767px) {body .kapt-shell[data-design=current] .kapt-topbar .ds2-shortcuts {display:none}}
+@media(min-width:768px) and (max-width:980px) {
+  .kapt-shell[data-design=current] .kapt-topbar > div {flex-wrap:wrap;gap:8px}
+}

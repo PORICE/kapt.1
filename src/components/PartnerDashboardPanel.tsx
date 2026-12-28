@@ -1,3 +1,4 @@
+import {WorkspaceOverview} from '../components/WorkspaceOverview'
 import {useDashboardReady} from '../pages/onboarding/workspaceEntry'
 import { getTenantProfile, tenantSlug } from '../tenant/tenantProfile'
 import {AmountInput} from '@/components/AmountInput'
@@ -676,7 +677,16 @@ export function PartnerDashboardPanel({
           <SurfaceCard><TableSkeleton columns={activeTab === 'quotations' ? 5 : 4} label={activeTab === 'quotations' ? 'Loading quotations…' : 'Loading commissions…'} /></SurfaceCard>
         ) : <WorkspaceSkeleton label="Loading Stand Builder Partner dashboard…" />
       ) : activeTab === 'overview' ? (
-        <StaggerGroup className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <WorkspaceOverview role="Partner" activity="Quotations" dates={quotations.map(q=>q.createdAt)}
+          metrics={[
+            ['Quotes',quotations.length,()=>onTabChange('quotations')],
+            ['Revised',revised,()=>onTabChange('quotations')],
+            ['Briefs',briefs.length,()=>onTabChange('enquiries')],
+            ['Projects',projects.length,()=>onTabChange('projects')],
+            ['Active',activeBuilds,()=>onTabChange('projects')],
+            ['Completed',projects.length-activeBuilds,()=>onTabChange('projects')]
+          ]}>
+        <StaggerGroup className="partner-overview grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <div className="lg:col-span-7 space-y-4">
             <div className="min-w-0">
               {peak ? (
@@ -802,6 +812,7 @@ export function PartnerDashboardPanel({
             </SurfaceCard>
           </div>
         </StaggerGroup>
+        </WorkspaceOverview>
       ) : activeTab === 'enquiries' ? (
         <div className="space-y-6">
           {selectedBrief && (

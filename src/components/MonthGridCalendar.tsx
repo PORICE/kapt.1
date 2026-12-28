@@ -190,7 +190,7 @@ export function MonthGridCalendar({
           <div
             ref={slide} role="grid"
             aria-label={`Exhibitions in ${formatMonthName(safeKey)}`}
-            className="grid grid-cols-7 gap-px rounded-b-[12px] bg-border"
+            className="month-cells grid grid-cols-7 gap-px rounded-b-[12px] bg-border"
           >
             {cells.map((cell, index) =>
               cell === null ? (
@@ -200,6 +200,7 @@ export function MonthGridCalendar({
                   key={cell.date}
                   role="gridcell"
                   aria-label={cell.date}
+                  aria-current={cell.date===todayIso?'date':undefined}
                   className={`min-h-[112px] bg-card p-2 ${cell.date === todayIso ? 'ring-1 ring-inset ring-ring' : ''}`}
                 >
                   <div

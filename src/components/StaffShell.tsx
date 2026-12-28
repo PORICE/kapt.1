@@ -10,6 +10,9 @@ import { KaptLogo } from '../design-system/components/Primitives'
 import { GlassRail } from '../design-system/GlassRail'
 import { ChromeGlass } from '../design-system/Glass'
 import { Button } from './ui/button'
+import {StaffProfile, SupportMenu} from './DashboardUtilities'
+import {WorkspacePills} from './WorkspacePills'
+import {dashboardDesign} from '../design-system/rollout'
 import DotSpotlightBackground from './ui/dot-spotlight-background'
 import { RolePicker, switchWorkspace } from './RolePicker'
 import { navigateWithUnsavedCheck } from './useUnsavedNavigation'
@@ -80,7 +83,10 @@ export function StaffNavigation({
         )}
       {bar &&
         createPortal(
-          <nav
+          dashboardDesign==='current' ?
+          <WorkspacePills counts={counts} preferred={shortcuts} items={pages.map(name=>({
+            id:name,label:name,active:current===name,onClick:()=>go(name)
+          }))}/> : <nav
             aria-label="Workspace shortcuts"
             className="workspace-pills relative hidden md:flex overflow-x-auto [scrollbar-width:none]"
           >
@@ -115,7 +121,7 @@ export function StaffShell({
   preview?: ReactNode
   standalone?: boolean
 }) {
-  const { authReady, isSuperAdmin } = useAuth()
+  const { authReady, isSuperAdmin, user } = useAuth()
   const tenant = getTenantProfile()
   const [rail, setRail] = useState<HTMLElement | null>(null)
   const [bar, setBar] = useState<HTMLDivElement | null>(null)
@@ -140,13 +146,14 @@ export function StaffShell({
     <div
       data-session={authReady ? 'ready' : 'pending'}
       data-page={role}
+      data-design={standalone ? undefined : dashboardDesign}
       className={
         'kapt-shell min-h-screen bg-background text-foreground flex flex-col ' +
-        (standalone ? '' : compact ? 'dock-compact' : 'dock-expanded')
+        (standalone || dashboardDesign==='current' ? '' : compact ? 'dock-compact' : 'dock-expanded')
       }
     >
-      <DotSpotlightBackground fixed />
-      {!standalone && (
+      {(standalone || dashboardDesign === 'classic') && <DotSpotlightBackground fixed />}
+      {!standalone && dashboardDesign==='classic' && (
         <aside
           ref={setRail}
           className="kapt-dock fixed inset-y-4 left-4 z-40 hidden w-(--dock-width) flex-col rounded-full bg-card py-2 text-foreground md:flex"
@@ -190,9 +197,13 @@ export function StaffShell({
               <RolePicker value={role} mobile onChange={pick} />
             </div>
           )}
-          <div className="order-2 ml-auto hidden shrink-0 items-center gap-2 px-4 text-sm lg:flex">
+          <div hidden={dashboardDesign==="current"} className={dashboardDesign==="classic"?"order-2 ml-auto hidden shrink-0 items-center gap-2 px-4 text-sm lg:flex":"hidden"}>
             {role === 'care' ? 'Customer Care' : 'Sales Dashboard'}
           </div>
+            {!standalone && dashboardDesign==='current' && <>
+              <div className="order-2"><SupportMenu/></div>
+              <StaffProfile name={user?.displayName || user?.email || tenant.name} role={role} switchTo={canSwitch?pick:undefined}/>
+            </>}
         </div>
       </header>
       <main
