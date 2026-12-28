@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {ArrowLeft,ArrowUpRight,Check,ChevronLeft,ChevronRight,Heart,Minus,Plus,Search,ShoppingBag,X} from 'lucide-react'
 import {collections,products,type Product} from './exclusiveSamples'
+import {LiquidHeart} from './MotionExamples'
 import './exclusives-lab.css'
 
 const money=(n:number)=>'$'+n.toLocaleString('en-US')
@@ -66,7 +67,8 @@ export function ExclusivesLab(){
  const product=products.find(p=>p.id===id)
  function heart(p:Product){
   const liked=saved.includes(p.id)
-  return <button className="round favourite" aria-pressed={liked} aria-label={'Save '+p.title} onClick={()=>save(liked?saved.filter(v=>v!==p.id):[...saved,p.id])}><Heart size={18} fill={liked?'currentColor':'none'}/></button>
+  return <LiquidHeart key={p.id} className="round favourite" size={20} label={'Save '+p.title}
+   saved={liked} onChange={next=>save(current=>next?[...current,p.id]:current.filter(v=>v!==p.id))}/>
  }
  function card(p:Product){
   return <article className="shop-card" key={p.id}>{heart(p)}

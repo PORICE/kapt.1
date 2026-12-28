@@ -1,6 +1,6 @@
 # KAPT · Design System 2 review tracker
 
-Preview only. Each example has a separate decision in [Review](http://localhost:3000/design-system-2#review). Implementation status below is independent of approval. Decisions and revision notes stay in the current browser. Export decisions to share a snapshot. No approval applies changes globally.
+**All 133 decisions approved by the owner.** Follow the [implementation plan and individual rollout checklist](DESIGN-SYSTEM-2-ROLLOUT.md). The [Review](http://localhost:3000/design-system-2#review) counter and notes remain personal to each browser. The gallery is still a preview.
 
 | Section | Implementation | Review scope |
 |---|---|---|
@@ -13,6 +13,8 @@ Preview only. Each example has a separate decision in [Review](http://localhost:
 | [Feedback](http://localhost:3000/design-system-2#feedback) | Built in preview | Loading placeholder, First use, Offline view, Partial failure, Error recovery, Access denied, Unsaved changes, Success toast, Remove confirmation, Undo removal |
 
 ## Verification
+
+- Exclusives cards and product pages share the Motion liquid heart. Save a card, open its page, then unsave it and check the Saved filter. Reduced motion skips the wave and droplets.
 
 - Exclusives adds 10 individual decisions, bringing the preview to 133. Confirmed 23 cards, package gallery navigation, $874 + $520 = $1,394, and a sample service enquiry added to the preview bag.
 

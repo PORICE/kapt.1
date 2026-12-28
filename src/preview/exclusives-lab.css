@@ -21,7 +21,7 @@
 .ds2 .shop-cover span,.ds2 .shop-lab .favourite{position:absolute;top:12px;border-radius:99px;z-index:1}
 .ds2 .shop-cover span{left:12px;background:var(--sun);padding:8px 12px;font-size:14px}
 .ds2 .shop-lab .favourite{right:12px;background:white}
-.ds2 .shop-lab .favourite[aria-pressed=true]{color:#b4233b}
+.ds2 .shop-lab .favourite[aria-pressed=true],.ds2 .shop-lab .favourite svg g{color:#e43850}
 .ds2 .shop-caption{display:flex;flex-direction:column;flex:1;padding:16px;gap:4px}
 .ds2 .shop-lab h3,.ds2 .shop-lab legend{font-size:19px;letter-spacing:-.02em;font-weight:550}
 .ds2 .shop-caption>.between{margin-top:auto;padding-top:12px;font-size:14px}
