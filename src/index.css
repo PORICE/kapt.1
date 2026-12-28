@@ -112,8 +112,8 @@
 @layer base {
   body {
     font-family: var(--font-body);
-    background-color: var(--ds-page);
-    color: var(--ds-ink);
+    background-color: var(--ds2-color-canvas-base, var(--ds-page));
+    color: var(--ds2-color-primary-text, var(--ds-ink));
   }
 
   h1, h2, h3, h4, .font-display {
