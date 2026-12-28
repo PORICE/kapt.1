@@ -335,25 +335,25 @@ main[data-dashboard] .grid > * { min-width: 0; }
 
 :root {
   --radius:var(--ds-rinput);
-  --background:var(--ds-page);
-  --foreground:var(--ds-ink);
-  --card:var(--ds-surface);
+  --background:var(--ds2-color-canvas-base, var(--ds-page));
+  --foreground:var(--ds2-color-primary-text, var(--ds-ink));
+  --card:var(--ds2-color-white, var(--ds-surface));
   --card-foreground:var(--foreground);
   --popover:var(--card);
   --popover-foreground:var(--foreground);
-  --primary:var(--ds-primary);
-  --primary-foreground:var(--ds-inverse);
-  --secondary:var(--ds-panel);
+  --primary:var(--ds2-button-primary, var(--ds-primary));
+  --primary-foreground:var(--ds2-color-white, var(--ds-inverse));
+  --secondary:var(--ds2-color-panel-fill, var(--ds-panel));
   --secondary-foreground:var(--foreground);
   --muted:var(--secondary);
-  --muted-foreground:var(--ds-muted);
+  --muted-foreground:var(--ds2-color-secondary-text, var(--ds-muted));
   --accent:var(--ds-hover);
   --accent-foreground:var(--foreground);
-  --destructive:var(--ds-danger);
+  --destructive:var(--ds2-color-overdue-text, var(--ds-danger));
   --destructive-foreground:var(--ds-contrast);
-  --input:var(--ds-line);
-  --border:var(--ds-line);
-  --ring:var(--ds-accent);
+  --input:var(--ds2-color-field, var(--ds-line));
+  --border:var(--ds2-color-cool-mist, var(--ds-line));
+  --ring:var(--ds2-focus-color, var(--ds-accent));
   --chart-1:var(--ds-fill);
   --chart-2:#b4b4af;
   --chart-3:var(--ds-ink);
