@@ -44,6 +44,8 @@ if(process.env.GCLOUD_PROJECT===project && process.env.FIRESTORE_EMULATOR_HOST==
     if(!(await ref.get()).exists)await ref.create(document)
   }
 }
+const tenantRef=db.doc('tenants/default')
+if(!(await tenantRef.get()).exists)await tenantRef.create({id:'default',name:'KAPT',wordmark:'kapt.',tagline:'Everything exhibition. One place.',description:'KAPT is the global exhibition management and commercial services platform: exhibition discovery, role dashboards for organisers, exhibitors, partners and admins, and zero-account visitor booking.',supportEmail:'support@kapt.com',emailDomain:'kapt.com',colors:{primary:'#121212',accent:'#2455EE'}})
 const auth=requireCare('firebase-admin/auth').getAuth()
 const uid=role=>'care-preview-'+role
 const email=role=>role+'@care.example.invalid'
@@ -84,5 +86,6 @@ const lead=db.doc('salesAgents/'+email('lead'))
 if(!(await lead.get()).exists)await lead.set({email:email('lead'),name:names.lead,managerRole:true,eventId,active:true})
 if(!(await agent.get()).data().manager)await agent.update({manager:email('lead')})
 console.log('Sales preview http://localhost:3000/?salesLocal=seller#sales/home')
+await db.doc('previewStatus/local').set({ready:true,updatedAt:Date.now()})
 await db.terminate()
 console.log('Customer Care is ready at http://localhost:3000/?careLocal=admin#care/overview with npm run dev running.')

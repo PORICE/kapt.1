@@ -5,6 +5,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { notify, useConfirm, useToast } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
+import { getTenantProfile, senderEmail } from '../tenant/tenantProfile';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -743,7 +744,7 @@ export function AdminSupportPanel({
 
                 <div>
                   <label className="block text-sm font-medium text-muted-foreground mb-1" htmlFor="adm-tkt-team">
-                    Assigned KAPT permission group / team
+                    Assigned {getTenantProfile().name} permission group / team
                   </label>
                   <Input
                     id="adm-tkt-team"
@@ -1061,7 +1062,7 @@ export function AdminLaunchReadinessPanel({
                           eventType: 'admin_payment_reminder',
                           category: 'payments',
                           priority: 'action_required',
-                          description: `Sent payment reminder for ${b.invoiceNumber} (${formatMoney(b.kaptShareAmount)} KAPT share).`,
+                          description: `Sent payment reminder for ${b.invoiceNumber} (${formatMoney(b.kaptShareAmount)} ${getTenantProfile().name} share).`,
                           entityId: b.id,
                           exhibitionId: b.exhibitionId,
                           exhibitionName: b.exhibitionName,
@@ -1118,7 +1119,7 @@ export function AdminLaunchReadinessPanel({
                         </div>
                         <div className="text-sm text-muted-foreground">
                           {b.exhibitionName} · Due {formatDate(b.paymentDeadline)} ·{' '}
-                          {formatMoney(b.kaptShareAmount)} KAPT share
+                          {formatMoney(b.kaptShareAmount)} {getTenantProfile().name} share
                         </div>
                       </div>
                       <Button
@@ -1154,13 +1155,13 @@ export function AdminLaunchReadinessPanel({
                                   eventType: 'admin_payment_reminder',
                                   category: 'payments',
                                   priority: 'action_required',
-                                  description: `Sent payment reminder for ${b.invoiceNumber} (${formatMoney(b.kaptShareAmount)} KAPT share).`,
+                                  description: `Sent payment reminder for ${b.invoiceNumber} (${formatMoney(b.kaptShareAmount)} ${getTenantProfile().name} share).`,
                                   entityId: b.id,
                                   exhibitionId: b.exhibitionId,
                                   exhibitionName: b.exhibitionName,
                                 });
                                 setConfirmRemindId(null);
-                                showSuccess(`Sent billing@kapt.com payment reminder for ${b.invoiceNumber}.`);
+                                showSuccess(`Sent ${senderEmail('billing')} payment reminder for ${b.invoiceNumber}.`);
                                 await onMutated();
                               } catch (err) {
                                 notify.error(getErrorMessage(err));

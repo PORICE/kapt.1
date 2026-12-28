@@ -1,6 +1,7 @@
 import {defineSecret} from 'firebase-functions/params'
 import {onCall,HttpsError} from 'firebase-functions/v2/https'
 import {randomInt,randomUUID,scryptSync,timingSafeEqual} from 'node:crypto'
+import {normalizeTenant,tenantId} from './branding.mjs'
 
 const verifier=defineSecret('KAPT_OWNER_VERIFIER')
 const roles=['admin','sales','care']
@@ -32,6 +33,7 @@ export function staffService(db){
    const now=Date.now()
    const read=async ref=>(await tx.get(ref)).data()
    const admin=isOwner||!!await read(db.doc('admins/'+uid))
+   const tenant=normalizeTenant(await read(db.doc('tenants/'+tenantId())))
    const eligible=async()=>{
     if(admin)return true
     if(role==='sales')return (await read(db.collection('salesAgents').doc(email)))?.active===true
@@ -58,7 +60,7 @@ export function staffService(db){
      tx.update(ref,{state:'denied',decidedBy:uid})
      tx.create(queue.doc(item.id),{
       staffDecision:'denied',expires:now+3600000,to:[item.email],
-      message:{subject:'KAPT sign-in request declined',text:'Your '+({sales:'Sales',care:'Customer Care',admin:'Super Admin'})[item.role]+' sign-in request was declined by the KAPT owner. No access was granted. If you think this was a mistake, contact the owner before requesting access again.'}
+      message:{subject:tenant.name+' sign-in request declined',text:'Your '+({sales:'Sales',care:'Customer Care',admin:'Super Admin'})[item.role]+' sign-in request was declined by the '+tenant.name+' owner. No access was granted. If you think this was a mistake, contact the owner before requesting access again.'}
      })
      audit(tx,'denied',item.id)
     }else return send(ref,item)
@@ -110,7 +112,7 @@ export function staffService(db){
     const code=String(randomInt(10000000,100000000))
     const expires=Date.now()+10*60000
     tx.set(ref,{...r,state:'sent',expires,attempts:0,hash:digest(code,r.id).toString('hex'),approvedBy:uid})
-    tx.create(queue.doc(r.id),{staffDecision:'approved',expires,to:[r.email],message:{subject:'KAPT staff sign-in code',text:'Your KAPT '+r.role+' access code is '+code+'. It expires in 10 minutes. Never share this code. If you did not request it, contact KAPT.'}})
+    tx.create(queue.doc(r.id),{staffDecision:'approved',expires,to:[r.email],message:{subject:tenant.name+' staff sign-in code',text:'Your '+tenant.name+' '+r.role+' access code is '+code+'. It expires in 10 minutes. Never share this code. If you did not request it, contact '+tenant.name+'.'}})
     audit(tx,'approved',r.id)
     return {ok:true,code,expires}
    }

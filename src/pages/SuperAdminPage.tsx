@@ -1,4 +1,5 @@
 import {ValidatedForm,FormField} from '@/components/ValidatedForm'
+import { getTenantProfile, tenantSlug } from '../tenant/tenantProfile'
 import {AmountInput} from '@/components/AmountInput'
 import { Ellipsis } from 'lucide-react'
 import { Button as TableButton } from '@/components/ui/button'
@@ -149,9 +150,11 @@ const AUDIT_TARGET_TYPES: AuditLog['targetType'][] = [
 ];
 
 import { AdminServiceMarketplace } from '../components/ServiceMarketplacePanel';
+import { TenantSettingsPanel } from '../components/TenantSettingsPanel';
 
 export type AdminTab =
   | 'overview'
+  | 'tenant'
   | 'exhibitions'
   | 'requests'
   | 'accounts'
@@ -210,7 +213,7 @@ const PRODUCT_INVENTORY_STATUSES: ExclusivesInventoryStatus[] = [
 
 const COMMISSION_STATUSES: CommissionPaymentStatus[] = ['Issued', 'Paid', 'Overdue', 'Disputed'];
 
-export function SuperAdminPage({
+function SuperAdminPageInner({
   activeTab,
   onTabChange,
   refreshNonce = 0,
@@ -249,7 +252,10 @@ export function SuperAdminPage({
   }, [notifications]);
   const [mailHash, setMailHash] = useState(() => location.hash);
   useEffect(() => {
-    const sync = () => setMailHash(location.hash);
+    const sync = () => {
+      if (!location.hash.startsWith('#admin/communications')) return;
+      setMailHash(location.hash);
+    };
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
   }, []);
@@ -417,13 +423,13 @@ export function SuperAdminPage({
   const totalCommercialRevenue = totalLicenceKapt + totalRentalsGross + totalCommissionKapt;
 
   const [months, setMonths] = useState(6)
-  const invoices = [
+  const invoices = useMemo(() => [
     ...batches.filter(b=>b.paymentStatus !== 'Cancelled').map(b=>({createdAt:b.createdAt, amount:b.kaptShareAmount, status:b.paymentStatus})),
     ...commissions.map(c=>({createdAt:c.createdAt,amount:c.commissionAmount,status:c.paymentStatus}))
-  ]
-  const records = [...invoices,...rentalOrders.filter(o=>o.status !== 'Cancelled').map(o=>({createdAt:o.createdAt,amount:o.subtotal}))]
-  const steppedTrendPoints = monthly(records, months)
-  const periodTotal = steppedTrendPoints.reduce((sum,p)=>sum+p.value,0)
+  ], [batches, commissions])
+  const records = useMemo(() => [...invoices,...rentalOrders.filter(o=>o.status !== 'Cancelled').map(o=>({createdAt:o.createdAt,amount:o.subtotal}))], [invoices, rentalOrders])
+  const steppedTrendPoints = useMemo(() => monthly(records, months), [records, months])
+  const periodTotal = useMemo(() => steppedTrendPoints.reduce((sum,p)=>sum+p.value,0), [steppedTrendPoints])
   const invoiceTotal = (...statuses:string[]) => formatMoney(invoices.reduce((sum,r)=>sum+(statuses.includes(r.status)?r.amount:0),0))
 
   useSearchSource(()=>!isSuperAdmin?[]:[
@@ -457,7 +463,7 @@ export function SuperAdminPage({
       return {
         title: 'Super Admin — Exclusives Rental Logistics',
         subtitle: formatPlural(rentalOrders.length, 'rental order'),
-        filename: 'kapt-admin-exclusives-orders',
+        filename: `${tenantSlug()}-admin-exclusives-orders`,
         columns: ['Order #', 'Company', 'Stand', 'Exhibition', 'Start date', 'End date', 'Items', 'Subtotal', 'Status', 'Condition notes'],
         rows: rentalOrders.map((o) => [
           o.orderNumber,
@@ -478,13 +484,13 @@ export function SuperAdminPage({
       return {
         title: 'Super Admin — Partner Commissions',
         subtitle: `${formatPlural(unpaidCommissions.length, 'outstanding payment')} (${formatMoney(unpaidCommissions.reduce((s, c) => s + c.commissionAmount, 0))})`,
-        filename: 'kapt-admin-commissions',
+        filename: `${tenantSlug()}-admin-commissions`,
         summary: [
           { label: 'Total commissions', value: formatNumber(sortedCommissions.length) },
           { label: 'Outstanding', value: formatNumber(unpaidCommissions.length) },
           { label: 'Total fee volume', value: formatMoney(totalCommissionKapt) },
         ],
-        columns: ['Invoice', 'Exhibition', 'Stand builder', 'Contract value', 'KAPT 10% fee', 'Payment status'],
+        columns: ['Invoice', 'Exhibition', 'Stand builder', 'Contract value', `${getTenantProfile().name} 10% fee`, 'Payment status'],
         rows: sortedCommissions.map((c) => [
           c.invoiceNumber,
           c.exhibitionName,
@@ -497,9 +503,9 @@ export function SuperAdminPage({
     }
 
     return {
-      title: 'KAPT Super Admin Overview',
+      title: `${getTenantProfile().name} Super Admin Overview`,
       subtitle: `Last ${months} months UTC volume & platform operations`,
-      filename: 'kapt-super-admin-overview',
+      filename: `${tenantSlug()}-super-admin-overview`,
       summary: [
         { label: 'Total exhibitions', value: formatNumber(exhibitions.length) },
         { label: 'Verified partners', value: formatNumber(verifiedPartnerships) },
@@ -513,7 +519,7 @@ export function SuperAdminPage({
           columns: ['Stream', 'Amount'],
           rows: [
             ['Organiser Licences (80%)', formatMoney(totalLicenceKapt)],
-            ['KAPT Exclusives Rentals', formatMoney(totalRentalsGross)],
+            [`${getTenantProfile().name} Exclusives Rentals`, formatMoney(totalRentalsGross)],
             ['Stand Builder Commissions (10%)', formatMoney(totalCommissionKapt)],
             ['Total commercial volume', formatMoney(totalCommercialRevenue)],
           ],
@@ -546,7 +552,7 @@ export function SuperAdminPage({
           Super Admin access restricted
         </h1>
         <p className="text-sm text-muted-foreground">
-          Internal KAPT administrative operations are restricted to authorised staff accounts.
+          Internal {getTenantProfile().name} administrative operations are restricted to authorised staff accounts.
         </p>
       </SurfaceCard>
     );
@@ -720,12 +726,13 @@ export function SuperAdminPage({
 
   const tabTitles: Record<AdminTab, string> = {
     overview: 'Platform administration',
+    tenant: 'Tenant settings',
     exhibitions: 'Exhibitions & partnerships',
     requests: 'Requests',
     accounts: 'Account verification',
     billing: 'Organiser licence billing',
     marketplace: 'Service marketplace',
-    exclusives: 'KAPT Exclusives logistics & SKUs',
+    exclusives: `${getTenantProfile().name} Exclusives logistics & SKUs`,
     commissions: 'Partner 10% commissions',
     communications: 'Transactional email log',
     support: 'Centralised customer support',
@@ -748,6 +755,8 @@ export function SuperAdminPage({
 
       {activeTab === 'marketplace' ? (
         <AdminServiceMarketplace />
+      ) : activeTab === 'tenant' ? (
+        <TenantSettingsPanel />
       ) : loadError ? <LoadFailure operation="platform records" error={loadError} retry={loadAll} /> : loading ? (
         loadingColumns ? (
           <SurfaceCard>
@@ -820,7 +829,7 @@ export function SuperAdminPage({
                       : 0,
                   },
                   {
-                    label: 'KAPT Exclusives Rentals',
+                    label: `${getTenantProfile().name} Exclusives Rentals`,
                     amountLabel: formatMoney(totalRentalsGross),
                     percent: totalCommercialRevenue
                       ? (totalRentalsGross / totalCommercialRevenue) * 100
@@ -994,7 +1003,7 @@ export function SuperAdminPage({
                 },
               ]}
               csv={{
-                filename: 'kapt-admin-exhibitions.csv',
+                filename: `${tenantSlug()}-admin-exhibitions.csv`,
                 columns: [
                   { columnKey: 'name', header: 'Exhibition', value: (ex) => ex.name },
                   { columnKey: 'organiser', header: 'Organiser', value: (ex) => ex.organiserName },
@@ -1109,7 +1118,7 @@ export function SuperAdminPage({
                         const nextVerified = !ex.partnershipVerified;
                         const result = await confirm({
                           title: nextVerified
-                            ? `Verify ${ex.name} as a KAPT partner?`
+                            ? `Verify ${ex.name} as a ${getTenantProfile().name} partner?`
                             : `Remove verified-partner status from ${ex.name}?`,
                           description: nextVerified
                             ? 'The verified-partner badge becomes visible on the public exhibition directory and the organiser can activate commercial features.'
@@ -1251,7 +1260,7 @@ export function SuperAdminPage({
                 },
               ]}
               csv={{
-                filename: 'kapt-admin-accounts.csv',
+                filename: `${tenantSlug()}-admin-accounts.csv`,
                 columns: [
                   { columnKey: 'name', header: 'Name', value: (u) => u.displayName ?? '' },
                   { columnKey: 'name', header: 'Organisation', value: (u) => u.organisationName ?? '' },
@@ -1540,7 +1549,7 @@ export function SuperAdminPage({
                 },
               ]}
               csv={{
-                filename: 'kapt-admin-invoices.csv',
+                filename: `${tenantSlug()}-admin-invoices.csv`,
                 columns: [
                   { columnKey: 'invoice', header: 'Invoice', value: (b) => b.invoiceNumber },
                   { columnKey: 'invoice', header: 'Exhibition', value: (b) => b.exhibitionName },
@@ -1548,7 +1557,7 @@ export function SuperAdminPage({
                   { columnKey: 'licences', header: 'Licences assigned', value: (b) => b.assignedCount },
                   { columnKey: 'licences', header: 'Licences total', value: (b) => b.licenceQuantity },
                   { columnKey: 'deadline', header: 'Payment deadline', value: (b) => b.paymentDeadline },
-                  { columnKey: 'share', header: 'KAPT 80% share', value: (b) => b.kaptShareAmount },
+                  { columnKey: 'share', header: `${getTenantProfile().name} 80% share`, value: (b) => b.kaptShareAmount },
                   { columnKey: 'payment', header: 'Payment status', value: (b) => b.paymentStatus },
                 ],
               }}
@@ -1644,7 +1653,7 @@ export function SuperAdminPage({
                 },
                 {
                   key: 'share',
-                  header: 'KAPT 80%',
+                  header: `${getTenantProfile().name} 80%`,
                   searchValue: (b) => [formatMoney(b.kaptShareAmount)].join(" "),
                   align: 'right',
                   sortValue: (b) => b.kaptShareAmount,
@@ -1700,7 +1709,7 @@ export function SuperAdminPage({
                             title: `Mark ${b.invoiceNumber} ${nextStatus}?`,
                             description:
                               nextStatus === 'Paid'
-                                ? `Record the ${formatMoney(b.kaptShareAmount)} KAPT share for ${b.exhibitionName} as received. Only do this after the bank transfer clears; a receipt is logged for the organiser.`
+                                ? `Record the ${formatMoney(b.kaptShareAmount)} ${getTenantProfile().name} share for ${b.exhibitionName} as received. Only do this after the bank transfer clears; a receipt is logged for the organiser.`
                                 : nextStatus === 'Cancelled'
                                 ? `Cancelling stops collection of ${b.invoiceNumber}. Financial records and the audit history are preserved.`
                                 : `${b.invoiceNumber} will change from ${b.paymentStatus} to ${nextStatus}.`,
@@ -1710,7 +1719,7 @@ export function SuperAdminPage({
                             reasonLabel: 'Reason for payment status change (required)',
                             reasonPlaceholder:
                               nextStatus === 'Paid'
-                                ? 'e.g. Bank transfer received, reference KAPT-88213'
+                                ? `e.g. Bank transfer received, reference ${getTenantProfile().name}-88213`
                                 : 'e.g. Invoice superseded by a revised licence batch',
                           });
                           if (!result.confirmed) {
@@ -1745,7 +1754,7 @@ export function SuperAdminPage({
                       ['Organiser', b.organiserName],
                       ['Licences', `${formatNumber(b.assignedCount)} / ${formatNumber(b.licenceQuantity)}`],
                       ['Gross amount', formatMoney(b.grossAmount)],
-                      ['KAPT 80% share', formatMoney(b.kaptShareAmount)],
+                      [`${getTenantProfile().name} 80% share`, formatMoney(b.kaptShareAmount)],
                       ['Organiser 20% share', formatMoney(b.organiserShareAmount)],
                       ['Payment deadline', formatDate(b.paymentDeadline)],
                       ['Payment status', b.paymentStatus],
@@ -2104,7 +2113,7 @@ export function SuperAdminPage({
                     <th role="columnheader" scope="col" className="py-2 pr-4">Invoice & Exhibition</th>
                     <th role="columnheader" scope="col" className="py-2 px-4">Stand Builder</th>
                     <th role="columnheader" scope="col" className="py-2 px-4 text-right">Contract Value</th>
-                    <th role="columnheader" scope="col" className="py-2 px-4 text-right">KAPT 10% Fee</th>
+                    <th role="columnheader" scope="col" className="py-2 px-4 text-right">{getTenantProfile().name} 10% Fee</th>
                     <th role="columnheader" scope="col" className="py-2 pl-4 text-right">Payment Status</th>
                   </tr>
                 </thead>
@@ -2120,7 +2129,7 @@ export function SuperAdminPage({
                         <td role="cell" data-field="Contract Value" className="py-4 px-4 text-right font-mono tabular-nums text-muted-foreground">
                           {formatMoney(c.contractValue)}
                         </td>
-                        <td role="cell" data-field="KAPT 10% Fee" className="py-4 px-4 text-right font-mono font-semibold text-foreground tabular-nums">
+                        <td role="cell" data-field={`${getTenantProfile().name} 10% Fee`} className="py-4 px-4 text-right font-mono font-semibold text-foreground tabular-nums">
                           {formatMoney(c.commissionAmount)}
                         </td>
                         <td role="cell" data-field="Payment Status" className="py-4 pl-4 text-right">
@@ -2193,7 +2202,7 @@ export function SuperAdminPage({
           <SurfaceCard className={selectedMail ? 'lg:col-span-7' : 'lg:col-span-12'}>
             <CardHeader
               title="Email history"
-              subtitle="Recorded in KAPT. Log entries do not confirm external delivery."
+              subtitle={`Recorded in ${getTenantProfile().name}. Log entries do not confirm external delivery.`}
             />
             {notifications.length === 0 ? (
               <EmptyState
@@ -2277,7 +2286,7 @@ export function SuperAdminPage({
                     {selectedMail.bodyPreview}
                   </p>
                   <div className="pt-4 border-t border-secondary text-sm text-subtle">
-                    Powered by KAPT · {selectedMail.exhibitionName || 'KAPT Platform'}
+                    Powered by {getTenantProfile().name} · {selectedMail.exhibitionName || `${getTenantProfile().name} Platform`}
                   </div>
                 </div>
               </div>
@@ -2338,7 +2347,7 @@ export function SuperAdminPage({
                 },
               ]}
               csv={{
-                filename: 'kapt-admin-audit-log.csv',
+                filename: `${tenantSlug()}-admin-audit-log.csv`,
                 columns: [
                   { columnKey: 'when', header: 'Recorded at', value: (log) => formatTimestamp(log.createdAt) },
                   { columnKey: 'action', header: 'Action', value: (log) => log.action },
@@ -2349,7 +2358,7 @@ export function SuperAdminPage({
                 ],
               }}
               json={{
-                filename: 'kapt-admin-audit-log.json',
+                filename: `${tenantSlug()}-admin-audit-log.json`,
                 mapRow: (log) => {
                   const timestampMs = toTimestampMillis(log.createdAt);
                   return {
@@ -2416,3 +2425,5 @@ export function SuperAdminPage({
     </div>
   );
 }
+
+export const SuperAdminPage = React.memo(SuperAdminPageInner);

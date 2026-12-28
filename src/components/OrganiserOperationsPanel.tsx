@@ -29,7 +29,8 @@ import {
   formatPlural,
   formatRelative,
 } from '../utils/format';
-import { useExportSource } from '../utils/viewExport';
+import {useExportSource} from '../utils/viewExport';
+import {getTenantProfile, senderEmail, tenantSlug} from '../tenant/tenantProfile';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Mail,
@@ -570,13 +571,13 @@ export function OrganiserOperationsPanel({
       return {
         title: `Licence Batches — ${eventLabel}`,
         subtitle: formatPlural(batchHistory.length, 'licence batch'),
-        filename: `kapt-licence-batches-${eventLabel}`,
+        filename: `${tenantSlug()}-licence-batches-${eventLabel}`,
         summary: [
           { label: 'Total batches', value: formatNumber(batchHistory.length) },
           { label: 'Paid batches', value: formatNumber(batchHistory.filter((b) => b.paymentStatus === 'Paid').length) },
           { label: 'Total organiser share', value: formatMoney(batches.reduce((s, b) => s + b.organiserShareAmount, 0)) },
         ],
-        columns: ['Invoice', 'Exhibition', 'Licences assigned', 'Licences total', 'Gross', 'Organiser 20%', 'KAPT 80%', 'Payment deadline', 'Status'],
+        columns: ['Invoice', 'Exhibition', 'Licences assigned', 'Licences total', 'Gross', 'Organiser 20%', `${getTenantProfile().name} 80%`, 'Payment deadline', 'Status'],
         rows: batchHistory.map((b) => [
           b.invoiceNumber,
           b.exhibitionName,
@@ -598,7 +599,7 @@ export function OrganiserOperationsPanel({
     return {
       title: `Engagement Analytics — ${eventLabel}`,
       subtitle: formatPlural(engagementStats.length, 'participating stand'),
-      filename: `kapt-organiser-analytics-${eventLabel}`,
+      filename: `${tenantSlug()}-organiser-analytics-${eventLabel}`,
       summary: [
         { label: 'Interactions', value: formatNumber(totalInteractions) },
         { label: 'Unique visitors', value: formatNumber(totalUnique) },
@@ -778,7 +779,7 @@ export function OrganiserOperationsPanel({
       entityType: 'invitation',
       route: 'organiser/invitations',
     });
-    showSuccess('Invitation recorded in KAPT. No external email was sent.');
+    showSuccess(`Invitation recorded in ${getTenantProfile().name}. No external email was sent.`);
     await loadOperations(false);
   };
 
@@ -809,7 +810,7 @@ export function OrganiserOperationsPanel({
       entityType: 'invitation',
       route: 'organiser/invitations',
     });
-    showSuccess(`Logged ${formatPlural(count, 'exhibitor invitation')} in KAPT. No external email was sent.`);
+    showSuccess(`Logged ${formatPlural(count, 'exhibitor invitation')} in ${getTenantProfile().name}. No external email was sent.`);
     await loadOperations(false);
   };
 
@@ -851,7 +852,7 @@ export function OrganiserOperationsPanel({
         entityType: 'licence_batch',
         route: 'organiser/licences',
       });
-      showSuccess(`Issued invoice for ${formatNumber(batchCount * 50)} exhibitor licences via billing@kapt.com.`);
+      showSuccess(`Issued invoice for ${formatNumber(batchCount * 50)} exhibitor licences via ${senderEmail('billing')}.`);
       await loadOperations(false);
     } catch (err) {
       notify.error(getErrorMessage(err));
@@ -1095,7 +1096,7 @@ export function OrganiserOperationsPanel({
         entityId: invitation.id,
         route: 'organiser/invitations',
       });
-      showSuccess('Reminder recorded in KAPT', 'No external email was sent.');
+      showSuccess(`Reminder recorded in ${getTenantProfile().name}`, 'No external email was sent.');
     } catch (error) {
       notify.error(getErrorMessage(error));
     } finally {
@@ -1183,7 +1184,7 @@ export function OrganiserOperationsPanel({
         eventType: 'organiser_verification_submitted',
         category: 'system',
         priority: 'action_required',
-        description: `Submitted ${ex.name} to KAPT operations for partnership verification.`,
+        description: `Submitted ${ex.name} to ${getTenantProfile().name} operations for partnership verification.`,
         exhibitionId: ex.id,
         exhibitionName: ex.name,
         entityType: 'exhibition',
@@ -2014,7 +2015,7 @@ export function OrganiserOperationsPanel({
                               className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-border bg-secondary/50 p-3"
                             >
                               <span className="text-sm font-medium text-foreground">
-                                Submit {ex.name} to KAPT operations for partnership verification?
+                                Submit {ex.name} to {getTenantProfile().name} operations for partnership verification?
                               </span>
                               <div className="flex flex-wrap items-center gap-2 shrink-0">
                                 <Button
@@ -2399,7 +2400,7 @@ export function OrganiserOperationsPanel({
                 <p role="status" className="text-sm text-muted-foreground">
                   {inviteCount > availableLicences
                     ? `${formatNumber(availableLicences)} licences remaining — ${formatNumber(inviteCount - availableLicences)} of ${formatNumber(inviteCount)} will be recorded without a licence allocation.`
-                    : `${formatNumber(availableLicences)} of ${formatNumber(totalPurchased)} licences remaining for ${selectedEx?.name}. Recorded locally in KAPT.`}
+                    : `${formatNumber(availableLicences)} of ${formatNumber(totalPurchased)} licences remaining for ${selectedEx?.name}. Recorded locally in ${getTenantProfile().name}.`}
                 </p>
 
                 {showCsvBox && !csvText && currentId && profile?.role==='organiser' &&
@@ -2901,7 +2902,7 @@ export function OrganiserOperationsPanel({
             <SurfaceCard className="space-y-4">
               <CardHeader
                 title="Order exhibitor licence batch"
-                subtitle="Standard batches of 50 licences ($5,000 gross · 80% KAPT / 20% Organiser)."
+                subtitle={`Standard batches of 50 licences ($5,000 gross · 80% ${getTenantProfile().name} / 20% Organiser).`}
                 action={
                   <Button
                     variant="ghost"
@@ -2989,7 +2990,7 @@ export function OrganiserOperationsPanel({
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">KAPT payable (80%)</span>
+                    <span className="text-muted-foreground">{getTenantProfile().name} payable (80%)</span>
                     <span className="font-mono font-semibold text-foreground tabular-nums">
                       {formatMoney(batchCount * 4000)}
                     </span>
@@ -3037,7 +3038,7 @@ export function OrganiserOperationsPanel({
                       <th role="columnheader" scope="col" className="py-2 px-4">Licences</th>
                       <th role="columnheader" scope="col" className="py-2 px-4">Deadline</th>
                       <th role="columnheader" scope="col" className="py-2 px-4">Status</th>
-                      <th role="columnheader" scope="col" className="py-2 pl-4 text-right">KAPT Payable</th>
+                      <th role="columnheader" scope="col" className="py-2 pl-4 text-right">{getTenantProfile().name} Payable</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-secondary text-sm">
@@ -3084,7 +3085,7 @@ export function OrganiserOperationsPanel({
                                 )}
                               </div>
                             </td>
-                            <td role="cell" data-field="KAPT Payable" className="py-2 pl-4 text-right font-mono font-semibold text-foreground tabular-nums">
+                            <td role="cell" data-field={`${getTenantProfile().name} Payable`} className="py-2 pl-4 text-right font-mono font-semibold text-foreground tabular-nums">
                               {formatMoney(b.kaptShareAmount)}
                             </td>
                           </tr>
@@ -3198,7 +3199,7 @@ export function OrganiserOperationsPanel({
                   className="w-5 h-5 rounded-full border border-white/20"
                   aria-hidden="true"
                 />
-                <span className="text-sm font-mono text-background">KAPT</span>
+                <span className="text-sm font-mono text-background">{getTenantProfile().name}</span>
               </div>
 
               <div className="min-w-0 flex-1 space-y-4">
@@ -3243,7 +3244,7 @@ export function OrganiserOperationsPanel({
                 <div className="flex items-center justify-between text-sm text-muted-foreground pt-2 border-t border-border">
                   <span className="truncate">{selectedEx.venue}, {selectedEx.city}</span>
                   <span className="font-mono tabular-nums shrink-0">
-                    {formatDate(selectedEx.startDate)} · Powered by KAPT
+                    {formatDate(selectedEx.startDate)} · Powered by {getTenantProfile().name}
                   </span>
                 </div>
               </div>

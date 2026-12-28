@@ -2,6 +2,7 @@ import DotSpotlightBackground from "@/components/ui/dot-spotlight-background"
 import {ChromeGlass,useGlass} from '../design-system/Glass'
 import {variables,light} from '../design-system/tokens'
 import {lazy,Suspense,useEffect,useRef,useState,type ReactNode} from 'react'
+import {getTenantProfile} from '../tenant/tenantProfile'
 import {Dialog,DropdownMenu as Menu,Tabs,Tooltip} from 'radix-ui'
 import {motion,MotionConfig,useReducedMotion} from 'motion/react'
 import {useCountUp} from 'react-countup'
@@ -165,7 +166,7 @@ function Library({open,compare}:{open:(s:string)=>void,compare:(i:number)=>void}
       </button>)}</div>
       <h3>Earlier component studies</h3>
       {inspirations.map(([title,url,note])=><p key={url}><a target="_blank" rel="noreferrer" href={url}>{title} ↗</a> · {note}</p>)}
-      <p><a href="https://pageflows.com/" target="_blank" rel="noreferrer">Page Flows ↗</a> was unavailable during research. The dialog and toast examples are KAPT proposals.</p>
+      <p><a href="https://pageflows.com/" target="_blank" rel="noreferrer">Page Flows ↗</a> was unavailable during research. The dialog and toast examples are {getTenantProfile().name} proposals.</p>
     </section>
   </div>
 }
@@ -177,13 +178,14 @@ function Showcase(){
   const [dialog,open]=useState('')
   const [comparison,compare]=useState<number|null>(null)
   const reduced=useReducedMotion()
+  const tenant=getTenantProfile()
   function go(i:number){
     select(i)
     if(!i)window.scrollTo({top:0})
     else document.getElementById(pages[i].toLowerCase())?.scrollIntoView({block:'start'})
   }
   useEffect(()=>{
-    document.title='KAPT · Design system'
+    document.title=tenant.name+' · Design system'
     function sync(){
       const active=pages.reduce((last,name,i)=> (document.getElementById(name.toLowerCase())?.getBoundingClientRect().top??Infinity)<125?i:last,0)
       select(window.innerHeight+scrollY>=document.documentElement.scrollHeight-2?pages.length-1:active)
@@ -197,7 +199,7 @@ function Showcase(){
     <DotSpotlightBackground fixed />
     <div className="stage">
       <header>
-        <button className="capsule logo" onClick={()=>go(0)}><span>K</span>KAPT</button>
+        <button className="capsule logo" onClick={()=>go(0)}><span>{(tenant.wordmark[0]||'K').toUpperCase()}</span>{tenant.wordmark}</button>
         <nav className="capsule" data-glass-host=""><ChromeGlass/>{pages.map((name,i)=><button key={name} aria-current={current===i?'page':undefined} onClick={()=>go(i)}>{name}</button>)}</nav>
         <div className="right">
           <div className="capsule">
@@ -252,7 +254,7 @@ function Showcase(){
     <Dialog.Root open={!!dialog} onOpenChange={v=>{if(!v)open('')}}>
       <Dialog.Portal><Dialog.Overlay className="warm-overlay"/><Dialog.Content className="warm-modal">
         <div className="row"><Dialog.Title>{dialog}</Dialog.Title><Dialog.Close className="icon" aria-label="Close"><X/></Dialog.Close></div>
-        <Dialog.Description>{dialog==='Preview help'?'Use the rail to visit each example. Select the info icon to compare the supplied screenshots. Exit returns to KAPT without signing you out.':'Proposed dialog · Sample data only. No payments or invitations will be sent.'}</Dialog.Description>
+        <Dialog.Description>{dialog==='Preview help'?`Use the rail to visit each example. Select the info icon to compare the supplied screenshots. Exit returns to ${tenant.name} without signing you out.`:'Proposed dialog · Sample data only. No payments or invitations will be sent.'}</Dialog.Description>
         {dialog!=='Preview help'&&<form onSubmit={e=>{e.preventDefault();open('');toast.success('Preview confirmed')}}>
           {dialog.startsWith('Invite')?<label>Exhibitor email<input required type="email" placeholder="team@example.com"/></label>:dialog.startsWith('Add')?<label>Card nickname<input required placeholder="Event operations"/></label>:<label>Amount<input type="number" required min=".01" step=".01" placeholder="0.00"/></label>}
           <button className="pill">Confirm example</button>

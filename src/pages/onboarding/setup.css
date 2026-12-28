@@ -9,6 +9,7 @@
 .ob header,.ob-meta,.ob-logo,.ob-tag,.ob-sync,.ob-actions,.ob-consent {display:flex;align-items:center;gap:8px}
 .ob header,.ob-meta {justify-content:space-between}
 .ob-logo {font-size:24px;letter-spacing:-.06em}
+.ob-logo-img {height:32px;max-width:200px;object-fit:contain}
 .ob-logo i {background:var(--blue);color:white;border-radius:50%;width:32px;height:32px;display:grid;place-items:center;font-weight:600;font-style:normal;font-size:17px;letter-spacing:0}
 .ob-task {width:min(100%,460px);margin:auto;padding-block:32px}
 .ob .ob-meta {font-size:14px;color:var(--muted);margin-bottom:16px}
@@ -16,13 +17,13 @@
 .ob .ob-sync {font-size:13px;color:var(--muted)}
 .ob progress {appearance:none;width:100%;height:5px;display:block;margin-bottom:32px;border:none;border-radius:8px;overflow:hidden;background:var(--soft)}
 .ob progress::-webkit-progress-bar {background:var(--soft)}
-.ob progress::-webkit-progress-value {background:var(--blue);transition:width .22s ease-out}
+.ob progress::-webkit-progress-value {background:var(--blue);transition:width .12s ease-out}
 .ob progress::-moz-progress-bar {background:var(--blue)}
 .ob h1 {font-size:clamp(32px,3vw,44px);font-weight:600;letter-spacing:-.05em;line-height:1.1;outline:none;text-wrap:balance}
 .ob h1+p {color:var(--muted);font-size:16px;margin:12px 0 32px;overflow-wrap:anywhere}
 .ob .ob-stack,.ob .ob-choices {display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .ob .ob-choices {gap:12px}
-.ob button,.ob .ob-choice {display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:500;min-height:44px;cursor:pointer;color:var(--blue);border-radius:16px;transition:background .16s ease,border-color .16s ease}
+.ob button,.ob .ob-choice {display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:500;min-height:44px;cursor:pointer;color:var(--blue);border-radius:16px;transition:background .1s ease,border-color .1s ease}
 .ob button:disabled {opacity:.48;cursor:default}
 .ob button.ob-primary,.ob button.ob-secondary {min-height:52px;width:100%;border-radius:16px;background:var(--blue);color:white;font-weight:600}
 .ob button.ob-secondary {color:var(--ink);background:var(--soft)}
@@ -78,8 +79,8 @@
  .ob input {scroll-margin-bottom:112px}
 }
 @media(prefers-reduced-motion:no-preference){
- .ob-enter {animation:ob-in .22s ease-out}
- @keyframes ob-in {from {opacity:0;transform:translateY(6px)}}
+ .ob-enter {animation:ob-in .12s ease-out}
+ @keyframes ob-in {from {opacity:0;transform:translateY(2px)}}
 }
 @media(prefers-reduced-motion:reduce){.ob *,.ob progress::-webkit-progress-value {transition:none}}
 

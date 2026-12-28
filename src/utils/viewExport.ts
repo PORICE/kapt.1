@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { emitReportExportToast } from './exportNotification';
+import { getTenantProfile, tenantSlug } from '../tenant/tenantProfile';
 
 export interface ViewExportSummaryItem {
   label: string;
@@ -80,7 +81,7 @@ export function slugifyExportName(value: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 64);
-  return cleaned || 'kapt-report';
+  return cleaned || `${tenantSlug()}-report`;
 }
 
 export function escapeCsvCell(value: string | number | null | undefined): string {
@@ -311,16 +312,24 @@ export function buildViewPdfDocument(payload: ViewExportPayload): {
     })}`
   );
 
-  // Header band aligned to KAPT Ink (#1C1B18) & Accent (#ED592B)
-  doc.setFillColor(28, 27, 24);
+  const tenant = getTenantProfile();
+  const color = (value: string, fallback: [number, number, number]) => {
+    const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(value);
+    return match ? [parseInt(match[1], 16), parseInt(match[2], 16), parseInt(match[3], 16)] as [number, number, number] : fallback;
+  };
+  const [headerR, headerG, headerB] = color(tenant.colors.primary, [18, 18, 18]);
+  const [accentR, accentG, accentB] = color(tenant.colors.accent, [36, 85, 238]);
+
+  // Header band uses the tenant primary and accent colors.
+  doc.setFillColor(headerR, headerG, headerB);
   doc.rect(0, 0, pageWidth, 84, 'F');
-  doc.setFillColor(237, 89, 43);
+  doc.setFillColor(accentR, accentG, accentB);
   doc.rect(0, 84, pageWidth, 3, 'F');
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
-  doc.setTextColor(249, 147, 97);
-  doc.text('KAPT REPORT', marginX, 28);
+  doc.setTextColor(249, 249, 246);
+  doc.text((sanitizePdfText(tenant.name).toUpperCase() + ' REPORT').slice(0, 80), marginX, 28);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
@@ -458,7 +467,7 @@ export function buildViewPdfDocument(payload: ViewExportPayload): {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(115, 115, 112);
-    doc.text('kapt. | Everything exhibition. One place.', marginX, pageHeight - 22);
+    doc.text(sanitizePdfText(`${tenant.wordmark} | ${tenant.tagline}`), marginX, pageHeight - 22);
     doc.text(`Page ${p} of ${totalPages}`, pageWidth - marginX, pageHeight - 22, {
       align: 'right',
     });

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { getTenantProfile } from '../tenant/tenantProfile';
 import { CountUp } from '@/components/motion/CountUp';
 import { Button, CardHeader, EmptyState, SegmentedTabs, SemanticStatus, SurfaceCard } from '@/design-system/components/Primitives';
 import { formatDateRange, formatMoney, formatNumber, formatPlural } from '@/utils/format';
@@ -266,7 +267,7 @@ export function ExhibitorOrdersPanel({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <SurfaceCard className="lg:col-span-7 space-y-4">
           <CardHeader
-            title="KAPT Exclusives rental orders"
+            title={`${getTenantProfile().name} Exclusives rental orders`}
             subtitle={`Rental equipment ordered for ${workspace.companyName} · Stand ${workspace.standNumber || 'TBD'}.`}
             action={<Button variant="secondary" size="sm" onClick={onOpenExclusives}>Open Exclusives <ArrowUpRight size={16} aria-hidden="true" /></Button>}
           />
@@ -295,7 +296,7 @@ export function ExhibitorOrdersPanel({
             <EmptyState
               icon={<Package className="w-6 h-6" aria-hidden="true" />}
               title="No rental orders yet"
-              description="Confirmed KAPT Exclusives orders will appear here with live delivery status, SLA alerts, and totals."
+              description={`Confirmed ${getTenantProfile().name} Exclusives orders will appear here with live delivery status, SLA alerts, and totals.`}
               action={
                 <div className="flex flex-wrap justify-center gap-2">
                   <Button type="button" variant="primary" size="sm" onClick={onOpenExclusives}>

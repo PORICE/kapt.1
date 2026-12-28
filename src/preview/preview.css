@@ -12,7 +12,7 @@ body{background:var(--canvas);color:var(--ink);font:400 14px/1.45 var(--font-bod
 :is(button,a,input,select):where(:not(#glass *)){font:inherit;color:inherit}
 button,select{cursor:pointer}
 button:disabled{opacity:.4;cursor:default}
-button:where(:not(#glass *)),.paper,.panel,.capsule,body,.wallet-grid button,td{transition:background-color .2s ease,color .2s ease,filter .15s ease-out,transform .1s ease-out,box-shadow .15s ease-out}
+button:where(:not(#glass *)),.paper,.panel,.capsule,body,.wallet-grid button,td{transition:background-color .1s ease,color .1s ease,filter .1s ease-out,transform .08s ease-out,box-shadow .1s ease-out}
 button:active:enabled:where(:not(#glass *)){transform:scale(.98);scale:1}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible,.pill[data-example=Focus]{outline:2px solid var(--accent)!important;outline-offset:2px;box-shadow:none!important}
 svg.lucide{stroke-width:1.5;flex-shrink:0}

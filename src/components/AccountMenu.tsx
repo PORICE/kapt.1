@@ -2,6 +2,7 @@ import { Button as UiButton } from '@/components/ui/button'
 import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@/components/ui/dropdown-menu'
 import React from 'react';
+import { getTenantProfile } from '../tenant/tenantProfile';
 import {
   BookOpen,
   ChevronDown,
@@ -89,7 +90,7 @@ export function AccountMenu({
               <AvatarBadge aria-hidden="true" className="ring-card" style={{ backgroundColor: '#22c55e' }} />
             </Avatar>
             <div className="min-w-0 space-y-1">
-              <p className="text-sm font-semibold text-foreground">{name || 'KAPT account'}</p>
+              <p className="text-sm font-semibold text-foreground">{name || `${getTenantProfile().name} account`}</p>
               {email && <p className="text-xs font-normal text-muted-foreground">{email}</p>}
               <p className="text-xs font-normal text-muted-foreground">{roleLabel}{organisationName && ' · ' + organisationName}</p>
             </div>

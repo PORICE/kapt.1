@@ -3,7 +3,6 @@ import { Switch } from '@/components/ui/switch'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu'
 import { Columns3, Rows3 } from 'lucide-react'
 import { StatusSummary } from './StatusSummary'
-import { AnimatePresence } from 'motion/react'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { Button as UiButton } from '@/components/ui/button'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
@@ -248,11 +247,10 @@ export function AdminDataTable<T>({
   const totalPages = Math.max(1, Math.ceil(sortedRows.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const [fullPage,setFullPage]=useState(false)
-  const [wide,setWide]=useState(false)
+  const [wide,setWide]=useState(()=>typeof window==='undefined'?false:window.matchMedia('(min-width: 768px)').matches)
   useEffect(()=>{
     const media=window.matchMedia('(min-width: 768px)')
     const refresh=()=>setWide(media.matches)
-    refresh()
     media.addEventListener('change',refresh)
     return ()=>media.removeEventListener('change',refresh)
   },[])
@@ -848,7 +846,7 @@ export function AdminDataTable<T>({
             const group=pageRows.slice(start,start+groupSize)
             return <RowGroup key={index} first={!index} columns={detailColumns.length+Number(selectable)}
               count={group.length} windowed={windowed}>{()=> (
-            <AnimatePresence initial={false}>{pageRows.length === 0 ? (
+            <>{pageRows.length === 0 ? (
               <TableRow role="row" key="empty">
                 <TableCell role="cell"
                   colSpan={detailColumns.length + (selectable ? 1 : 0)}
@@ -905,7 +903,7 @@ export function AdminDataTable<T>({
                   </MovingRow>
                 );
               })
-            )}</AnimatePresence>
+            )}</>
             )}</RowGroup>
           })}
         </Table>

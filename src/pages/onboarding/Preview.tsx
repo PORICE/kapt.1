@@ -1,5 +1,6 @@
 import { roles, type Draft } from './flow'
 import { Layers3 } from 'lucide-react'
+import { getTenantProfile } from '../../tenant/tenantProfile'
 
 export default function Preview({role,data,stand}:{role:Draft['selectedRole'];data?:Draft;stand?:{logo:string;stand:string;hall:string;sides:string;size:string;type:string}}){
   const name=data?.organisationName?.trim()
@@ -24,7 +25,7 @@ export default function Preview({role,data,stand}:{role:Draft['selectedRole'];da
       </g>
       {sides===1&&<path d="M94 299V150l95 48v149Z" fill="url(#ob-glass)" stroke="white"/>}
       <g transform="matrix(1 -.5 0 1 107 224)" fill="white">
-        {stand?.logo?<image href={stand.logo} x="40" y="-54" width="100" height="76" />:<text x="91" textAnchor="middle" fontSize={name?Math.min(21,275/Math.min(25,name.length)):42} fontWeight="650">{name ? (name.length>25?name.slice(0,24)+'…':name) : 'kapt.'}</text>}
+        {stand?.logo?<image href={stand.logo} x="40" y="-54" width="100" height="76" />:<text x="91" textAnchor="middle" fontSize={name?Math.min(21,275/Math.min(25,name.length)):42} fontWeight="650">{name ? (name.length>25?name.slice(0,24)+'…':name) : getTenantProfile().wordmark}</text>}
         <rect x="63" y="18" width="56" height="3" rx="1.5" opacity=".6"/>
       </g>
       <path fill="white" d="M76 139 302 26l222 111-21 11L302 48 96 150Z"/>

@@ -3,8 +3,9 @@ import {connectFirestoreEmulator,doc,getDoc,getFirestore} from 'firebase/firesto
 import { ArrowLeft, MapPin, CalendarDays } from 'lucide-react'
 import {app,databaseId} from '../../firebase/app'
 import {PUBLIC_EXHIBITION_STATUSES} from '../../firebase/publicExhibitions'
-import type {Exhibition} from '../../firebase/kaptService'
+import type { Exhibition} from '../../firebase/kaptService'
 import type { BookingProfile } from '../../firebase/phase4Service'
+import { getTenantProfile } from '../../tenant/tenantProfile'
 import { formatDate } from '../../utils/format'
 import Journey from './Journey'
 import './visitor.css'
@@ -22,6 +23,7 @@ export default function Stand(){
   const [brand,brandPage]=useState<{logo?:string;description?:string}>({})
   const [failed,fail]=useState(false)
   const [attempt,retry]=useState(0)
+  const tenant = getTenantProfile()
   useEffect(()=>{
     let active=true
     async function load(){
@@ -38,7 +40,7 @@ export default function Stand(){
     return ()=>{active=false}
   },[attempt])
   return <main className="visit">
-    <header><a href={directory}><ArrowLeft size={17}/> Exhibition directory</a><b>kapt.</b></header>
+    <header><a href={directory}><ArrowLeft size={17}/> Exhibition directory</a>{tenant.logoUrl?<img src={tenant.logoUrl} alt={tenant.name} style={{height:'28px',width:'auto',objectFit:'contain'}}/>:<b>{tenant.wordmark}</b>}</header>
     {!info ? <section className="v-card" role="status">{failed?<><h1>We couldn’t open this stand.</h1>{local && eventId==='sales-preview-expo' && workspace!=='visitor-preview'
       ? <><p>This test stand may have expired or be unpublished.</p><p><a className="underline" href={directory+'&ws=visitor-preview&stand=A14&mode=qr'}>Open sample stand A14</a></p></>
       : <p>Check the link or find the exhibitor in the directory.</p>}<button onClick={()=>retry(n=>n+1)}>Try again</button></>:'Opening the stand…'}</section>:

@@ -15,6 +15,7 @@ import {Designer,Phone,Code,QrActions} from './DigitalStand'
 import {Services,Team} from './ExhibitorExtras'
 import {Drawer} from '../../design-system/components/Primitives'
 import {LegalDocumentView} from '../../components/LegalDocumentView'
+import {getTenantProfile} from '../../tenant/tenantProfile'
 import type {LegalDocument} from '../../content/legalDocuments'
 
 
@@ -31,7 +32,7 @@ export function ExhibitorSetup({seed,back}:{seed?:Draft;back:()=>void}){
  const home='/?'+local
  if(invalid||!context||!user)return <Shell role="exhibitor" title={invalid?'Check your invitation.':error?'Setup paused.':'Opening your invitation…'} hint={invalid?'The link may be expired, already used or linked to another account. Ask your organiser for a new link.':error||'Checking your exhibition details.'} back={back}>
    {error&&<button className="ob-primary" onClick={retry}>Retry</button>}
-   {invalid&&<a href={home}>Return to KAPT</a>}
+   {invalid&&<a href={home}>Return to {getTenantProfile().name}</a>}
  </Shell>
  const d=edits??form
  const event=context.events.find(e=>e.id===d.event)
@@ -111,7 +112,7 @@ export function ExhibitorSetup({seed,back}:{seed?:Draft;back:()=>void}){
          {d.goals.includes('New leads')&&<a href={dashboard+'leads'}>Prepare lead capture</a>}
          {!d.team.length&&<a href={dashboard+'team'}>Add your team</a>}
        </>}
-       <a className="ex-launch" onClick={result.pending||!user||context?.links.some(l=>l.completed)?undefined:rememberEntry(user.uid,'exhibitor',event?.name||d.stand)} href={result.pending?home:dashboard+'overview'}>{result.pending?'Return to KAPT':'Open workspace'} <ArrowRight/></a>
+       <a className="ex-launch" onClick={result.pending||!user||context?.links.some(l=>l.completed)?undefined:rememberEntry(user.uid,'exhibitor',event?.name||d.stand)} href={result.pending?home:dashboard+'overview'}>{result.pending?`Return to ${getTenantProfile().name}`:'Open workspace'} <ArrowRight/></a>
      </div>
    </Shell>
  }

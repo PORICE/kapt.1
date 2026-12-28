@@ -14,6 +14,7 @@ import {FieldValue,getFirestore} from 'firebase-admin/firestore'
 import {onCall,HttpsError} from 'firebase-functions/v2/https'
 import {onSchedule} from 'firebase-functions/v2/scheduler'
 import {active,canHandle,canRead,closed,prioritize,route,targets,weights} from './policy.mjs'
+import {normalizeTenant,tenantId,tenantPrefix} from './branding.mjs'
 
 initializeApp()
 const database='ai-studio-kaptdesignsystem-f057036c-ff17-4f30-9637-b44b58a18c61'
@@ -76,11 +77,12 @@ export async function execute(auth,d) {
     const staff=await get(member(uid))
     const admin=!system && (email==='bensonporice@gmail.com'||!!await get(db.collection('admins').doc(uid)))
     const customer=d.customer===true
-    const me=customer?null:admin?{admin:true,uid,name:'KAPT support'}:active(staff)&&staff.email===email?staff:null
+    const policy={...settings,...await get(config)}
+    const tenant=normalizeTenant(await get(db.doc('tenants/'+tenantId())))
+    const me=customer?null:admin?{admin:true,uid,name:tenant.name+' support'}:active(staff)&&staff.email===email?staff:null
     const manager=me?.admin||me?.role==='Manager'
     const owner=t=>customer && t.owner===uid
     const allowed=t=>owner(t)||canRead(me,t)
-    const policy={...settings,...await get(config)}
     for(const role of Object.keys(categories)){
       const scoped=policy.categories[role]?.filter(c=>categories[role].includes(c))
       policy.categories[role]=scoped?.length?scoped:categories[role]
@@ -160,7 +162,7 @@ export async function execute(auth,d) {
       const next={...policy.categories}
       for(const role of Object.keys(categories))if(d[role]!==undefined){
         next[role]=list(d[role])
-        check(next[role].every(c=>categories[role].includes(c)),'Choose KAPT software categories only.')
+        check(next[role].every(c=>categories[role].includes(c)),`Choose ${tenant.name} software categories only.`)
       }
       const departments=d.departments?list(d.departments):policy.departments
       check(departments.length && Object.values(next).every(values=>values.length&&values.every(v=>v.length<=80)),'Keep at least one category and department')
@@ -217,7 +219,7 @@ export async function execute(auth,d) {
         phone:String(d.phone||'').slice(0,40),country:String(d.country||'').slice(0,80),zone,start:d.start,end:d.end,
         categories:list(d.categories),languages:list(d.languages),events:d.events?list(d.events):[],allEvents:!!d.allEvents,
         capacity:d.capacity,critical:!!d.critical,finance:!!d.finance,transfer:!!d.transfer,knowledge:!!d.knowledge}
-      check(profile.categories.every(c=>c==='*'||Object.values(categories).flat().includes(c)),'Choose a KAPT software category.')
+      check(profile.categories.every(c=>c==='*'||Object.values(categories).flat().includes(c)),`Choose a ${tenant.name} software category.`)
       if(op==='edit'){
         const a=await get(member(d.id))
         check(a?.email===address)
@@ -230,11 +232,11 @@ export async function execute(auth,d) {
         const count=col('Config').doc('employees')
         const n=((await get(count))?.n||0)+1
         if(!prior)tx.set(count,{n})
-        result.id=prior?.employeeId||'KAPT-CC-'+String(n).padStart(4,'0')
+        result.id=prior?.employeeId||tenantPrefix(tenant)+'-CC-'+String(n).padStart(4,'0')
         tx.set(ref,{...profile,employeeId:result.id,state:'Invited',expires:now+604800000})
         const origin=process.env.CARE_ORIGIN
         if(origin){
-          tx.create(col('Mail').doc(),{to:[address],message:{subject:'Activate KAPT Customer Care',text:'Sign in with your verified work email within seven days at '+origin+'/#care/activate'}})
+          tx.create(col('Mail').doc(),{to:[address],message:{subject:'Activate '+tenant.name+' Customer Care',text:'Sign in with your verified work email within seven days at '+origin+'/#care/activate'}})
         }
         result.mailQueued=!!origin
       }
@@ -264,7 +266,7 @@ export async function execute(auth,d) {
       check(['exhibitor','organiser','partner'].includes(user?.role))
       const counter=col('Config').doc('tickets')
       const n=((await get(counter))?.n||0)+1
-      const key='KAPT-'+new Date(now).getUTCFullYear()+'-'+String(n).padStart(6,'0')
+      const key=tenantPrefix(tenant)+'-'+new Date(now).getUTCFullYear()+'-'+String(n).padStart(6,'0')
       const category=either(d.category,policy.categories[user.role])
       let eventId='',event,workspace
       if(d.workspaceId){
@@ -378,7 +380,7 @@ export async function execute(auth,d) {
           recipientUids:[who],role:'care',category:'support',priority:urgent?'urgent':'informational',
           title:label,description:'Ticket '+t.id,entityType:'supportTicket',entityId:t.id,
           ...(t.eventId?{exhibitionId:t.eventId}:{}),
-          senderUid:'kapt',senderName:'KAPT Customer Care',actionStatus:'none',
+          senderUid:'kapt',senderName:tenant.name+' Customer Care',actionStatus:'none',
           destination:{role:'care',route:'care/notifications',tab:'notifications',entityId:t.id},
           createdAt:FieldValue.serverTimestamp()
         })
@@ -410,8 +412,8 @@ export async function execute(auth,d) {
           const [name,domain]=address.split('@')
           const replyTo=name+'+'+t.replyToken+'@'+domain
           const text=me&&message?message:'Your ticket is '+t.status.toLowerCase()+'.'
-          tx.create(col('Mail').doc(),{to:[t.mailbox],replyTo,from:(me?.name.split(' ')[0].replace(/[^a-zA-Z-]/g,'')||'Support')+' at KAPT Customer Care <'+address+'>',
-            message:{subject:'KAPT Customer Care · '+t.id,text:text+'\n\n'+(process.env.CARE_ORIGIN||'')+' · '+t.id}})
+          tx.create(col('Mail').doc(),{to:[t.mailbox],replyTo,from:(me?.name.split(' ')[0].replace(/[^a-zA-Z-]/g,'')||'Support')+' at '+tenant.name+' Customer Care <'+address+'>',
+            message:{subject:tenant.name+' Customer Care · '+t.id,text:text+'\n\n'+(process.env.CARE_ORIGIN||'')+' · '+t.id}})
         }
       }
       if((t.escalated||t.threshold>=90||!t.agent)&&!closed(t)){

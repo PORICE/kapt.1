@@ -1,6 +1,7 @@
 import {useRef,useState} from 'react'
 import {CalendarDays,Copy,Download,Share2,MapPin} from 'lucide-react'
 import {QrCodeSvg} from '../../components/QrCodeSvg'
+import {tenantSlug} from '../../tenant/tenantProfile'
 import {Field} from './ExhibitorCards'
 import type {Form,Show} from './exhibitorFlow'
 
@@ -39,7 +40,7 @@ export function QrActions({url,live}:{url:string;live:boolean}){
        svg.setAttribute('xmlns','http://www.w3.org/2000/svg')
        const a=document.createElement('a')
        a.href='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg.outerHTML)
-       a.download='kapt-stand-qr.svg';a.click()
+       a.download=tenantSlug()+'-stand-qr.svg';a.click()
      }else if(type==='share')await navigator.share({url})
      else{await navigator.clipboard.writeText(url);say('Stand link copied.')}
    }catch{say('Use the stand link below to copy or share manually.')}

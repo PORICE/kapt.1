@@ -5,6 +5,7 @@ import './exhibitor.css'
 import './setup.css'
 import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogDescription } from '../../components/ui/dialog'
 import { CircleHelp } from 'lucide-react'
+import { getTenantProfile } from '../../tenant/tenantProfile'
 
 const Preview = lazy(()=>import('./Preview'))
 const icons = {exhibitor:BriefcaseBusiness,organiser:Building2,partner:Handshake}
@@ -27,6 +28,7 @@ export function Shell({title,hint,role,children,back,progress,status,data,previe
  title:string;hint:string;role:Draft['selectedRole'];children:ReactNode;back?:()=>void
  progress?:{index:number;total:number;optional?:boolean};status?:ReactNode;data?:Draft;preview?:ReactNode
 }){
+  const tenant = getTenantProfile()
   const [open,setOpen]=useState(false)
   const [wide,setWide]=useState(()=>matchMedia('(min-width:851px)').matches)
   useEffect(()=>{
@@ -58,7 +60,7 @@ export function Shell({title,hint,role,children,back,progress,status,data,previe
   return <main className="ob" id="kapt-main">
     <section className="ob-panel">
       <header>
-        <b className="ob-logo"><i>K</i>kapt.</b>
+        {tenant.logoUrl?<img className="ob-logo-img" src={tenant.logoUrl} alt={tenant.name}/>:<b className="ob-logo"><i>{(tenant.wordmark[0]||'K').toUpperCase()}</i>{tenant.wordmark}</b>}
         {status}
         <div className="ob-tools">
           <button type="button" className="ob-toggle" aria-expanded={open} aria-controls="ob-preview" onClick={()=>setOpen(!open)}><Eye size={16}/>{open?'Hide':'Preview'}</button>
@@ -66,8 +68,8 @@ export function Shell({title,hint,role,children,back,progress,status,data,previe
             <DialogTrigger asChild><button type="button" aria-label="Help & Support"><CircleHelp/></button></DialogTrigger>
             <DialogContent>
               <DialogTitle>Help & Support</DialogTitle>
-              <DialogDescription>For KAPT sign-in or registration issues, include the step where you got stuck. Leave out passwords and payment details.</DialogDescription>
-              <a className="inline-flex min-h-11 items-center underline" href="mailto:support@kapt.com">Email support@kapt.com</a>
+              <DialogDescription>For {tenant.name} sign-in or registration issues, include the step where you got stuck. Leave out passwords and payment details.</DialogDescription>
+              <a className="inline-flex min-h-11 items-center underline" href={'mailto:'+tenant.supportEmail}>Email {tenant.supportEmail}</a>
             </DialogContent>
           </Dialog>
         </div>

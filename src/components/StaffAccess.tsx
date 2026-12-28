@@ -2,6 +2,7 @@ import {createContext,useContext,useCallback,useEffect,useRef,useState,type Reac
 import {getFunctions,httpsCallable} from 'firebase/functions'
 import {LockKeyhole,ShieldCheck,MailCheck} from 'lucide-react'
 import {auth} from '../firebase/config'
+import {getTenantProfile} from '../tenant/tenantProfile'
 import {useAuth,noteStaffAccess} from '../firebase/authContext'
 import {DashboardHeader,pagePurpose} from '@/design-system/components/DashboardHeader'
 import {Button} from './ui/button'
@@ -84,6 +85,7 @@ function Requests(){
 
 export default function StaffAccess({role,children}:{role:Role;children:ReactNode}){
  const {user,signInWithGoogle,signOutUser}=useAuth()
+ const tenant=getTenantProfile()
  const [status,set]=useState<Status>({state:'checking'})
  const [error,warn]=useState('')
  const [code,enter]=useState('')
@@ -129,11 +131,11 @@ export default function StaffAccess({role,children}:{role:Role;children:ReactNod
  const title=!user?'Staff sign-in':!user.emailVerified?'Verify your work email':state==='sent'?'Check your email':state==='pending'?'Waiting for approval':state==='checking'?'Checking access…':state==='unauthorised'?'Access unavailable':names[role]+' sign-in'
  return <main className="staff-access">
   <section aria-labelledby="access-title">
-   <b>kapt.</b>
+   <b>{tenant.wordmark}</b>
    {state==='sent'?<MailCheck/>:<LockKeyhole/>}
    <small>{names[role]} · Staff only</small>
    <h1 id="access-title" aria-live="polite">{title}</h1>
-   {!user?<><p>Use the work account assigned to you by KAPT.</p>
+   {!user?<><p>Use the work account assigned to you by {tenant.name}.</p>
     <button className="staff-primary" onClick={()=>signInWithGoogle().catch(()=>warn('Sign-in was interrupted. Try again.'))}>Continue with Google</button></>:
     <>
      <p>{user.email}</p>
@@ -159,7 +161,7 @@ export default function StaffAccess({role,children}:{role:Role;children:ReactNod
      <button onClick={()=>void signOutUser()}>Sign out</button>
     </>}
    {error&&<><p role="alert">{error}</p>{state==='checking'&&<button onClick={()=>run('status')}>Retry</button>}</>}
-   <a href="/">Back to KAPT</a>
+   <a href="/">Back to {tenant.name}</a>
   </section>
  </main>
 }

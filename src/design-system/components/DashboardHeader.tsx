@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 export const pagePurpose = {
   admin: {
     overview: 'Review commercial activity and operations that need attention.',
+    tenant: 'Edit the tenant brand, colours, contact details and asset links.',
     exhibitions: 'Review event publication and organiser partnerships.',
     requests: 'Review staff sign-ins and email each decision to the requester.',
     accounts: 'Check account details and decide verification requests.',

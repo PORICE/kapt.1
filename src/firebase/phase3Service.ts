@@ -23,6 +23,7 @@ import { logCentralEmail } from './phase2Service';
 import { emitPlatformEvent } from './notificationService';
 import { seedPhase4DemoData } from './phase4Service';
 import { seedPhase5DemoData } from './phase5Service';
+import { getTenantProfile, senderEmail } from '../tenant/tenantProfile';
 import {
   formatDateRange,
   formatMoney,
@@ -484,7 +485,7 @@ export async function placeRentalOrder(params: {
     const expId = sanitizeId(`exp-rent-${id.slice(0, 24)}`);
     await setDoc(doc(db, 'workspaces', params.workspace.id, 'expenses', expId), {
       id: expId,
-      title: clamp(`KAPT Exclusives ${orderNumber}: ${itemSummary}`, 140),
+      title: clamp(`${getTenantProfile().name} Exclusives ${orderNumber}: ${itemSummary}`, 140),
       category: 'Equipment rentals',
       estimatedAmount: totalAmount,
       committedAmount: totalAmount,
@@ -495,10 +496,10 @@ export async function placeRentalOrder(params: {
     });
 
     await logCentralEmail({
-      senderIdentity: 'exclusives@kapt.com',
+      senderIdentity: senderEmail('exclusives'),
       recipientEmail: params.ownerEmail || 'exhibitor@example.com',
       recipientName: params.workspace.companyName,
-      subject: `KAPT Exclusives Order ${orderNumber} confirmed (${params.exhibition.name})`,
+      subject: `${getTenantProfile().name} Exclusives Order ${orderNumber} confirmed (${params.exhibition.name})`,
       bodyPreview: `Stand ${params.workspace.standNumber || 'TBD'} equipment reserved for ${formatDateRange(params.exhibition.startDate, params.exhibition.endDate)}. Items: ${itemSummary}. Rental ${formatMoney(subtotal)} + refundable deposit ${formatMoney(depositAmount)}.`,
       triggerEvent: 'Rental order confirmation',
       exhibitionName: params.exhibition.name,
@@ -1244,8 +1245,8 @@ export async function submitOrReviseQuotation(params: {
       }
 
       await logCentralEmail({
-        senderIdentity: 'partners@kapt.com',
-        recipientEmail: 'exhibitor-team@kapt-verified.com',
+        senderIdentity: senderEmail('partners'),
+        recipientEmail: `exhibitor-team@${getTenantProfile().emailDomain}`,
         recipientName: params.brief.companyName,
         subject: `New stand quotation received from ${params.partner.companyName}`,
         bodyPreview: `${params.partner.companyName} submitted a quotation of ${formatMoney(safeAmount)} (${formatPlural(params.deliveryDays, 'day')} delivery) for ${params.brief.standDimensions} at ${params.brief.exhibitionName}.`,
@@ -1388,11 +1389,11 @@ export async function acceptQuotationAndCreateProject(params: {
     await batch.commit();
 
     await logCentralEmail({
-      senderIdentity: 'partners@kapt.com',
-      recipientEmail: params.actorEmail || 'partner@kapt-verified.com',
+      senderIdentity: senderEmail('partners'),
+      recipientEmail: params.actorEmail || `partner@${getTenantProfile().emailDomain}`,
       recipientName: params.selectedQuotation.partnerName,
       subject: `Stand project awarded: ${params.brief.companyName} (${params.brief.exhibitionName})`,
-      bodyPreview: `Contract value ${formatMoney(contractValue)}. Net builder proceeds ${formatMoney(builderNetProceeds)} after 10% KAPT platform commission (${formatMoney(commissionAmount)}, invoice ${invoiceNumber}).`,
+      bodyPreview: `Contract value ${formatMoney(contractValue)}. Net builder proceeds ${formatMoney(builderNetProceeds)} after 10% ${getTenantProfile().name} platform commission (${formatMoney(commissionAmount)}, invoice ${invoiceNumber}).`,
       triggerEvent: 'Stand project awarded',
       exhibitionName: params.brief.exhibitionName,
       actorUid: params.actorUid,
@@ -1898,7 +1899,7 @@ export async function seedFullDemoSuite(params: {
       ...(ex.id === 'exh-international-aviation-expo-2027'
         ? {
             welcomeMessage:
-              'Welcome to KICC Nairobi! Complete stand rigging filings and book your KAPT Exclusives furniture before 1 April.',
+              `Welcome to KICC Nairobi! Complete stand rigging filings and book your ${getTenantProfile().name} Exclusives furniture before 1 April.`,
             bannerTagline: 'Official Partner Portal · 14–16 Apr 2027',
           }
         : {}),
@@ -2032,7 +2033,7 @@ export async function seedFullDemoSuite(params: {
     },
     {
       id: 'tsk-demo-2',
-      title: 'Reserve KAPT Exclusives boardroom & 4K display',
+      title: `Reserve ${getTenantProfile().name} Exclusives boardroom & 4K display`,
       category: 'Equipment Rentals',
       assignee: actorName,
       dueDate: '2027-03-05',
@@ -2087,7 +2088,7 @@ export async function seedFullDemoSuite(params: {
     },
     {
       id: 'exp-demo-rental',
-      title: 'KAPT Exclusives KEX-2027-4410: Executive Display & Meeting Set',
+      title: `${getTenantProfile().name} Exclusives KEX-2027-4410: Executive Display & Meeting Set`,
       category: 'Equipment rentals',
       estimatedAmount: 1752,
       committedAmount: 1752,
@@ -2388,11 +2389,11 @@ export async function seedFullDemoSuite(params: {
     // Centralised email notification logs
     batch4.set(doc(db, 'notifications', 'mail-demo-1'), {
       id: 'mail-demo-1',
-      senderIdentity: 'billing@kapt.com',
+      senderIdentity: senderEmail('billing'),
       recipientEmail: email,
       recipientName: 'East Africa Aviation Forum',
       subject: 'Payment confirmed for INV-2027-4018',
-      bodyPreview: '50 exhibitor licences ($5,000 gross · $4,000 KAPT · $1,000 Organiser share) reconciled as Paid.',
+      bodyPreview: `50 exhibitor licences ($5,000 gross · $4,000 ${getTenantProfile().name} · $1,000 Organiser share) reconciled as Paid.`,
       triggerEvent: 'Licence batch settled',
       exhibitionName: 'International Aviation Expo',
       status: 'Logged',
@@ -2401,10 +2402,10 @@ export async function seedFullDemoSuite(params: {
     });
     batch4.set(doc(db, 'notifications', 'mail-demo-2'), {
       id: 'mail-demo-2',
-      senderIdentity: 'exclusives@kapt.com',
+      senderIdentity: senderEmail('exclusives'),
       recipientEmail: email,
       recipientName: 'AeroTech Africa Ltd',
-      subject: 'KAPT Exclusives Order KEX-2027-4410 delivered to Stand B12',
+      subject: `${getTenantProfile().name} Exclusives Order KEX-2027-4410 delivered to Stand B12`,
       bodyPreview: 'Business package delivered to Hall 2 Stand B12 ahead of International Aviation Expo opening.',
       triggerEvent: 'Rental delivery update',
       exhibitionName: 'International Aviation Expo',
@@ -2414,11 +2415,11 @@ export async function seedFullDemoSuite(params: {
     });
     batch4.set(doc(db, 'notifications', 'mail-demo-3'), {
       id: 'mail-demo-3',
-      senderIdentity: 'partners@kapt.com',
+      senderIdentity: senderEmail('partners'),
       recipientEmail: email,
       recipientName: 'Apex Exhibition Builds',
       subject: 'Stand project awarded: AeroTech Africa Ltd ($12,500)',
-      bodyPreview: 'Net builder proceeds $11,250 after 10% KAPT commission ($1,250 · invoice COM-2027-8841).',
+      bodyPreview: `Net builder proceeds $11,250 after 10% ${getTenantProfile().name} commission ($1,250 · invoice COM-2027-8841).`,
       triggerEvent: 'Stand project awarded',
       exhibitionName: 'International Aviation Expo',
       status: 'Logged',
@@ -2443,7 +2444,7 @@ export async function seedFullDemoSuite(params: {
     await appendAuditLog({
       actorUid: uid,
       actorName,
-      action: 'Seeded full KAPT Phase 1-5 demo dataset',
+      action: `Seeded full ${getTenantProfile().name} Phase 1-5 demo dataset`,
       targetType: 'exhibition',
       targetId: 'demo-suite-all-roles',
       details: 'Populated 5 exhibitions, workspaces, Exclusives SKUs, verified builders, booking profiles, leads, stats & support tickets.',

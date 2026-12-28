@@ -4,6 +4,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { PanelLeftClose, PanelLeftOpen, type LucideIcon } from 'lucide-react'
 import { useAuth } from '../firebase/authContext'
+import { getTenantProfile } from '../tenant/tenantProfile'
 import { localRole, salesRole } from '../localCare'
 import { KaptLogo } from '../design-system/components/Primitives'
 import { GlassRail } from '../design-system/GlassRail'
@@ -115,6 +116,7 @@ export function StaffShell({
   standalone?: boolean
 }) {
   const { authReady, isSuperAdmin } = useAuth()
+  const tenant = getTenantProfile()
   const [rail, setRail] = useState<HTMLElement | null>(null)
   const [bar, setBar] = useState<HTMLDivElement | null>(null)
   const [compact, setCompact] = useState(() => {
@@ -180,7 +182,7 @@ export function StaffShell({
           ref={setBar}
           className="mx-auto flex min-h-16 max-w-[1380px] items-center justify-between gap-2 px-4 sm:px-8 [&>.workspace-pills]:order-1"
         >
-          <a href={home.href} title="Back to KAPT" aria-label="Back to KAPT">
+          <a href={home.href} title={'Back to ' + tenant.name} aria-label={'Back to ' + tenant.name}>
             <KaptLogo />
           </a>
           {canSwitch && (

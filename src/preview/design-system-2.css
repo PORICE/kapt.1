@@ -1,0 +1,243 @@
+.ds2{
+ --ink:#2f2f2f; --sun:#ffdb61; --paper:#fff; --mute:#62625e; --panel:rgba(255,255,255,.65);
+ --wash:radial-gradient(ellipse at 95% 42%,#ffedaa,transparent 48%),radial-gradient(ellipse at 14% 110%,#fff3c7,transparent 56%),linear-gradient(125deg,#e3e5e7 30%,#f9f5df);
+ --radius:clamp(22px,2vw,36px); --pad:clamp(16px,1.5vw,26px);
+ background:#a6adb8;color:#171716;font:500 15px/1.35 "Urbanist Variable",sans-serif;min-height:100svh;padding:clamp(8px,3.2vw,64px);color-scheme:light;
+}
+.ds2 :is(h1,h2,h3,p,button,input,textarea){font:inherit;color:inherit;letter-spacing:inherit;margin:0}
+.ds2 button{cursor:pointer;border:0;background:var(--panel);padding:0 16px;min-height:40px;border-radius:100px;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background .18s,color .18s}
+.ds2 button:hover{background:white}
+.ds2 :focus-visible{outline:3px solid #855200;outline-offset:2px}
+.ds2 svg{stroke-width:1.5;flex:none}
+.ds2 .frame{max-width:1480px;margin:auto;background:var(--wash);border-radius:calc(var(--radius) * 1.7);padding:var(--pad);box-shadow:0 40px 60px -32px #14172188}
+.ds2 .row,.ds2 .between,.ds2 nav{display:flex;align-items:center;gap:8px}
+.ds2 .between{justify-content:space-between}
+.ds2 nav{padding:4px;background:var(--panel);border-radius:100px;gap:0}
+.ds2 nav button{background:transparent}
+.ds2 .dark,.ds2 button.dark:hover{background:var(--ink);color:white}
+.ds2 .brand{border:1px solid #3338;padding:6px 14px;font-size:24px;border-radius:100px;letter-spacing:-1px}
+.ds2 h1{font-size:clamp(34px,3.4vw,54px);font-weight:450;letter-spacing:-.035em;margin:36px 0 22px}
+.ds2 h2{font-size:clamp(19px,1.48vw,24px);letter-spacing:-.02em}
+.ds2 .gallery{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
+.ds2 .panel{background:var(--panel);padding:var(--pad);border-radius:var(--radius);min-width:0}
+.ds2 .gallery img{border-radius:16px;margin-bottom:12px;width:100%}
+.ds2 header{flex-wrap:wrap}
+@media(max-width:1050px){.ds2 nav{order:3;width:100%;overflow:auto}.ds2 nav button{flex:auto}}
+
+.ds2 .snapshot{margin-bottom:28px;font-size:14px;align-items:end}
+.ds2 .slices{display:flex;gap:4px;width:52%}
+.ds2 .slices span,.ds2 .steps span{display:block;padding:12px 14px;border-radius:99px;margin-top:8px}
+.ds2 .slices div:first-child span,.ds2 .steps div:nth-child(2) span{background:var(--ink);color:white}
+.ds2 .gold,.ds2 .slices div:nth-child(2) span,.ds2 .steps div:first-child span,.ds2 button.gold:hover{background:var(--sun);color:#171716}
+.ds2 .hatch,.ds2 .slices div:nth-child(3) span{background:repeating-linear-gradient(125deg,transparent 0 7px,#fff 7px 9px)}
+.ds2 .slices div:last-child span{border:1px solid #3338}
+.ds2 .totals{gap:clamp(16px,3vw,52px)}
+.ds2 .totals span{font-size:clamp(42px,4.6vw,76px);font-weight:300;line-height:1.05}
+.ds2 .totals .row{align-items:end}
+.ds2 .totals svg{background:#0001;border-radius:6px;padding:3px;margin-bottom:6px}
+.ds2 .board,.ds2 .schedule{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;grid-auto-rows:minmax(clamp(288px,22vw,370px),auto)}
+.ds2 .figure{font-size:clamp(32px,2.65vw,48px);font-weight:350;line-height:1.15}
+.ds2 .portrait{background-size:cover;background-position:center;border-radius:var(--radius);align-items:end;color:white;padding:var(--pad);font-size:14px}
+.ds2 .portrait button{background:#2224;border:1px solid white}
+.ds2 .clockface,.ds2 .activity,.ds2 .agenda,.ds2 .tasklist,.ds2 .checklist{display:flex;flex-direction:column;justify-content:space-between}
+.ds2 .round,.ds2 :is(.clockface,.activity .between) button{border-radius:50%;display:inline-grid;place-items:center;padding:0;width:40px;height:40px;flex:none}
+.ds2 .bars{height:60%;display:flex;background:repeating-linear-gradient(90deg,#0002 0 2px,transparent 2px 6px) center/100% 1px no-repeat}
+.ds2 .bars button{padding:0;background:none;flex:1;flex-direction:column;justify-content:end;gap:20px;font-size:13px}
+.ds2 .bars i{width:7px;background:var(--ink);border-radius:8px;position:relative}
+.ds2 .bars i:after{content:"";position:absolute;inset:auto 0 -14px;height:7px;border-radius:50%;background:inherit}
+.ds2 .bars button[aria-pressed=true] i,.ds2 .bars small{background:var(--sun)}
+.ds2 .bars small{position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);padding:5px 10px;border-radius:50px;font-style:normal}
+.ds2 .dial{position:relative;height:65%;display:grid;place-items:center;text-align:center}
+.ds2 .dial svg{position:absolute;height:100%;width:100%}
+.ds2 .checklist{grid-column:4;grid-row:1/3;padding:var(--pad) 12px 12px}
+.ds2 .checklist>.between,.ds2 .steps{padding-inline:8px}
+.ds2 .steps{display:flex;font-size:14px;margin:14px 0 48px}
+.ds2 .steps div{flex:1;border-left:1px solid #3335}
+.ds2 .steps span{border-radius:14px;background:#ccc}
+.ds2 .tasklist{border-radius:var(--radius);padding:var(--pad) 16px;flex:1;box-shadow:0 -16px 0 -8px #92928f,0 -32px 0 -16px white;gap:8px}
+.ds2 .tasklist button{background:transparent;text-align:left;padding:0;justify-content:start;font-size:14px}
+.ds2 .tasklist small,.ds2 .slot small{display:block;opacity:.76}
+.ds2 .tasklist .round{color:#222;background:white}
+.ds2 .tasklist i{margin-left:auto;border-radius:50%;background:#ffffff25;height:18px;width:18px;display:grid;place-items:center}
+.ds2 .tasklist button[aria-pressed=true] i{background:var(--sun);color:black}
+.ds2 .tasklist button[aria-pressed=true]>span{opacity:.68}
+.ds2 .folds{display:grid;align-content:space-between}
+.ds2 .folds button{width:100%;background:none;justify-content:space-between;padding:0}
+.ds2 .folds button[aria-expanded=true] svg{transform:rotate(180deg)}
+.ds2 .folds>div+div{border-top:1px dashed #3333;padding-top:6px}
+.ds2 .agenda{grid-column:span 2}
+.ds2 .agenda button{font-size:13px;padding-inline:12px}
+.ds2 .week{height:80%;position:relative;display:grid;grid-template-columns:repeat(7,1fr);font-size:14px}
+.ds2 .week>div:not(.slot){text-align:center;color:var(--mute);background:linear-gradient(#3333 40%,transparent 40%) center 54px/1px 6px repeat-y;background-clip:content-box}
+.ds2 .week>div:first-child{background:none;padding-top:52px;display:flex;flex-direction:column;justify-content:space-around;text-align:left}
+.ds2 .slot{position:absolute;left:17%;top:29%;padding:8px 14px;border-radius:14px;width:52%}
+.ds2 .slot:last-child{left:44%;top:66%;background:white}
+.ds2 :is(.row,.slot,td,button) img{display:inline-block;width:36px;height:36px;object-fit:cover;border-radius:50%}
+.ds2 .slot img{margin-left:-8px;width:26px;height:26px}
+.ds2 .wrap{flex-wrap:wrap}
+.ds2 label.row{background:var(--panel);padding:0 16px;min-height:44px;border-radius:100px;max-width:100%}
+.ds2 label.row input{background:transparent;border:none;min-width:0}
+.ds2 .roster{overflow:auto;margin-top:8px}
+.ds2 table{width:100%;text-align:left;white-space:nowrap;border-collapse:separate;border-spacing:0 4px}
+.ds2 :is(td,th){padding:12px;border:none}
+.ds2 th{color:var(--mute);font-weight:500}
+.ds2 td:first-child{border-radius:99px 0 0 99px}
+.ds2 td:last-child{border-radius:0 99px 99px 0}
+.ds2 td button{background:transparent;padding:0}
+.ds2 tbody tr{cursor:pointer}
+.ds2 .badge{background:#e2f5df;color:#245338;padding:7px 14px;border-radius:100px}
+.ds2 .badge:before{content:"● ";font-size:12px}
+.ds2 .pending{background:#ececec;color:#555}
+.ds2 .schedule{grid-template-columns:1fr 2fr 1fr}
+.ds2 .schedule>.panel:first-child button{display:flex;width:100%;margin-top:10px;padding:6px 8px;justify-content:start}
+.ds2 .month{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin-top:20px}
+.ds2 .month button{padding:0;border-radius:12px;min-height:52px}
+.ds2 .month button:first-of-type{grid-column:4}
+.ds2 .month button:nth-child(7n+10):not(.gold),.ds2 .month button:nth-child(7n+11):not(.gold){background:repeating-linear-gradient(130deg,#eee 0 4px,white 4px 6px)}
+.ds2 .record{text-align:center}
+.ds2 .record .cover{height:100px;border-radius:20px;background:radial-gradient(ellipse at 66% 0%,#241502 22%,#ffdb61 33%,#512600 38%,#161410 64%)}
+.ds2 .record img{margin:-45px auto 8px;border-radius:50%;border:4px solid white;width:90px;height:90px;object-fit:cover}
+.ds2 .record p{margin-top:18px}
+.ds2 .record i{flex:1;border-bottom:1px dashed #3334}
+.ds2 .months button{padding:0 6px;font-size:13px}
+.ds2 .months{gap:0}
+.ds2 .gauge{width:80%;aspect-ratio:2;margin:48px auto 24px;position:relative;display:grid;align-items:end;text-align:center}
+.ds2 .gauge:before{content:"";position:absolute;inset:0;border-radius:100vw 100vw 0 0;background:conic-gradient(from 270deg at 50% 100%,var(--sun) 32.5%,var(--ink) 32.5%);mask:radial-gradient(circle at bottom,transparent 53%,black 54%)}
+@media(max-width:1120px){
+.ds2 .board,.ds2 .schedule{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ds2 .checklist{grid-column:2;grid-row:2/4}
+.ds2 .schedule>.panel:nth-child(2){order:3;grid-column:span 2}
+}
+@media(max-width:780px){.ds2 .snapshot{display:grid;gap:24px}.ds2 .slices{width:100%;font-size:12px}.ds2 .slices span{padding:10px 8px}.ds2 .totals{gap:4px}}
+@media(max-width:610px){
+.ds2 .board,.ds2 .schedule{display:flex;flex-direction:column}
+.ds2 .board>*,.ds2 .agenda{min-height:300px}
+.ds2 .bars{height:168px}.ds2 .dial{height:180px}.ds2 .week{height:200px}
+.ds2 .slot img{display:none}.ds2 .agenda strong{font-size:13px;text-align:center}.ds2 .agenda button{padding:0 8px}
+.ds2 nav{border-radius:22px;flex-wrap:wrap}.ds2 nav button{width:33%;font-size:13px;padding:0}
+.ds2 .totals span{font-size:34px}.ds2 .totals .row{gap:2px}
+.ds2 .month button{min-height:40px}.ds2 .tasklist{gap:16px}
+}
+@media(prefers-reduced-motion:reduce){.ds2 button{transition:none}}
+.ds2 .decisions{margin-top:32px}
+.ds2 .decisions p{color:var(--mute);margin:4px 0 12px}
+.ds2 .decisions>div>h2{margin:16px 0}
+.ds2 .choice{display:flex;flex-direction:column;gap:12px;justify-content:end}
+.ds2 .choice>.row:last-child{margin-top:auto}
+.ds2 .choice textarea{background:white;border:1px solid #0002;padding:12px;border-radius:16px;width:100%}
+.ds2 .swatch{height:92px;border-radius:16px}
+.ds2 .chip{display:inline-block;background:white;border-radius:99px;padding:10px 14px}
+.ds2 .chip.dark{background:var(--ink)}
+.ds2 .chip.gold{background:var(--sun)}
+.ds2 .specimen{line-height:1.08;letter-spacing:-.025em;overflow-wrap:anywhere}
+.ds2 footer{margin-top:24px}
+.ds2 .week>div:not(.slot){background:none;position:relative}
+.ds2 .week>div:not(.slot,:first-child):after{content:'';position:absolute;top:48px;bottom:0;left:50%;border-left:1px dashed #3333}
+.ds2 .panel.dark{background:var(--ink);color:white}
+
+@media(max-width:400px){.ds2 .chip{padding:8px;font-size:13px}.ds2 .choice button{padding-inline:12px}.ds2 .row.wrap{gap:4px}.ds2 .brand{font-size:20px}.ds2 .week{font-size:12px}}
+.ds2 .frame{background-image:linear-gradient(transparent 78%,#f6f0d7),var(--wash);background-size:100% clamp(940px,70vw,1170px);background-repeat:no-repeat;background-color:#f6f0d7}
+.ds2 .decisions{padding-top:16px;border-top:1px solid #3332}
+.ds2 .schedule>.panel:first-child button.person{display:grid;grid-template-columns:40px 1fr;text-align:left;border-radius:18px;padding:12px;margin-top:4px}
+.ds2 .person small,.ds2 .person i{display:block;color:var(--mute)}
+.ds2 .person i{grid-column:span 2;height:5px;border-radius:8px}
+.ds2 .person[aria-pressed=true]{background:white;box-shadow:inset 0 0 0 2px var(--sun)}
+.ds2 .record h2:nth-of-type(2){margin:32px 0 16px;text-align:left}
+.ds2 .record .row span{padding:12px 8px;flex:1;background:#dceaf3;border-radius:12px;font-size:13px}
+.ds2 .record .row span+span{background:#fce7dc}
+.ds2 .month button{background-color:#efefed}
+.ds2 .month button.gold{background:var(--sun)}
+.ds2 .month button:not(.gold):hover{background:white}
+.ds2 .plan{grid-column:1/-1}
+.ds2 .zones{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:20px}
+.ds2 .zones button{border-radius:12px;background:repeating-linear-gradient(125deg,#ebebe8 0 4px,#f7f7f7 4px 6px);min-height:116px;flex-direction:column}
+.ds2 .zones button:nth-child(2),.ds2 .zones button:last-child{grid-column:span 2}
+.ds2 .zones button[aria-pressed=true]{background:var(--ink);color:white}
+.ds2 .zones span{background:var(--sun);color:#171716;width:36px;line-height:36px;border-radius:50%}
+.ds2 .choice>.specimen,.ds2 .choice>.swatch{margin-bottom:auto}
+.ds2 .steps div{text-indent:6px}
+.ds2 .steps span{text-indent:0}
+.ds2 .tasklist button:hover{background:#ffffff0d}
+@media(max-width:700px){.ds2 .zones{grid-template-columns:1fr 1fr}}
+@media(min-width:1121px){.ds2 .month button{min-height:76px}.ds2 header nav{margin-left:auto}}
+@media(max-width:1120px) and (min-width:611px){.ds2 .schedule .month button{min-height:64px}}
+
+.ds2 .preview-head{container-type:inline-size}
+.ds2 .head-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ds2 .track{flex:1;min-width:0;display:flex;justify-content:flex-end;position:relative;overflow:clip;padding:5px 0}
+.ds2 .capsule,.ds2 .measure{display:flex;align-items:center;gap:0;padding:4px;background:var(--panel);border-radius:100px;width:max-content;white-space:nowrap;flex:none}
+.ds2 .measure{position:absolute;visibility:hidden;pointer-events:none}
+.ds2 .measure span,.ds2 .capsule button{display:inline-flex;gap:6px;padding:0 14px;align-items:center}
+.ds2 .capsule button:not(.dark){background:none}
+.ds2 .capsule button:not(.dark):hover{background:white}
+.ds2 .capsule button:focus-visible{outline-offset:-2px}
+.ds2 .more b,.ds2 .utilities b{background:var(--sun);font-size:12px;line-height:20px;text-align:center;padding:0 5px;min-width:20px;border-radius:20px;color:var(--ink);font-weight:650}
+.ds2 .utilities .round{position:relative;width:44px;height:44px}
+.ds2 .utilities b{position:absolute;right:-4px;top:-4px}
+.ds2 .review-link{order:2}
+.ds2 .head-row .utilities{order:3}
+.ds2 .preview-box{margin:24px auto;background:var(--wash);padding:var(--pad);border-radius:var(--radius);box-shadow:0 12px 32px #302c1814}
+.ds2 .preview-box.Tablet{max-width:768px}
+.ds2 .location{margin-top:36px}
+.ds2 .location h2{font-size:clamp(28px,4cqw,46px);font-weight:420}
+.ds2 .location>span{padding:8px 14px;background:var(--panel);border-radius:24px}
+@container (max-width:720px){
+ .ds2 .head-row{gap:8px}
+ .ds2 .head-row .track{order:4;flex:1 0 100%;justify-content:start}
+ .ds2 .head-row .utilities{margin-left:auto}
+ .ds2 .head-row .review-link{font-size:13px;padding:0 10px}
+}
+@container (max-width:420px){
+ .ds2 .head-row .review-link{order:5}
+ .ds2 .head-row:has(.review-link) .track{flex:1 0 116px}
+ .ds2 .head-row .review-link svg{display:none}
+ .ds2 .head-row .utilities{gap:4px}
+ .ds2 .head-row .brand{font-size:20px;padding:6px 10px}
+}
+
+.ds2 .more[data-state=open]{background:white}
+.ds2 .more[data-state=open] svg.lucide-chevron-down{transform:rotate(180deg)}
+.ds2-overflow{
+ z-index:100; width:min(232px,calc(100vw - 20px));max-height:min(320px,var(--radix-popover-content-available-height));
+ padding:6px;border-radius:20px;background:#fffef9;color:#171716;font:500 15px/1.35 "Urbanist Variable",sans-serif;
+ box-shadow:0 12px 36px #302c1826,0 0 0 1px #302c180d;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scroll-padding-top:48px;
+}
+.ds2-overflow label,.ds2-overflow button{display:flex;align-items:center;gap:8px;padding:0 12px;min-height:38px}
+.ds2-overflow label{position:sticky;top:-6px;background:#fffef9;color:#62625e;border-bottom:1px solid #17171615}
+.ds2-overflow input[type=search]{font:inherit;color:inherit;background:transparent;border:none;padding:0;min-width:0;width:100%;box-shadow:none}
+.ds2-overflow h3{margin:10px 12px 2px;font:inherit;color:#62625e;font-size:12px}
+.ds2-overflow button{font:inherit;color:inherit;background:transparent;width:100%;border-radius:14px;justify-content:space-between;border:none;cursor:pointer}
+.ds2-overflow button:hover,.ds2-overflow button:focus-visible{background:#ffedaa;outline:none}
+@media(pointer:coarse){.ds2-overflow button{min-height:44px}}
+.ds2 .utilities button[aria-expanded=true]{background:var(--sun)}
+.ds2-utility{width:min(288px,calc(100vw - 20px));padding:12px;display:grid;gap:8px;scroll-padding:8px}
+.ds2-utility :is(.between,.row){display:flex;align-items:center;gap:10px}
+.ds2-utility .between{justify-content:space-between}
+.ds2-utility h2{font:inherit;font-size:19px;letter-spacing:-.02em}
+.ds2-utility img{width:40px;height:40px;border-radius:50%;object-fit:cover}
+.ds2-utility small{display:block;color:#62625e}
+.ds2-utility button{background:#f3f2ec;justify-content:center;border-radius:18px;gap:6px}
+.ds2-utility .between button{width:auto}
+.ds2-utility .between button[aria-label=Close]{padding:0;width:34px;min-height:34px}
+.ds2-utility .menu-line{justify-content:space-between}
+.ds2-utility button.dark{background:#2f2f2f;color:white}
+.ds2-utility button:is(:hover,:focus-visible){color:#171716;background:#ffedaa}
+.ds2-utility summary{cursor:pointer;padding:8px 0;font-weight:600}
+.ds2-utility details+details{border-top:1px solid #17171615}
+.ds2-utility label{position:static;display:block;padding:4px 0;border:0}
+.ds2-utility textarea{font:inherit;background:white;width:100%;padding:10px;border:1px solid #17171633;border-radius:12px;margin-top:6px}
+.ds2-utility svg{stroke-width:1.5;flex:none}
+.ds2-utility .role-options{display:grid;gap:2px;max-height:min(184px,40svh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.ds2-utility .role-options button{justify-content:space-between;background:transparent;font-size:14px}
+.ds2-utility .role-options button:is(:hover,:focus-visible,[aria-pressed=true]){background:#ffedaa}
+.ds2 button.role-pill{height:44px;padding:0 14px 0 16px;gap:10px;line-height:1;font-weight:550}
+.ds2 .role-pill span,.ds2-role-menu small{display:grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:#1717160c;font-size:12px}
+.ds2 .role-pill[data-state=open]{background:white}
+.ds2 .role-pill[data-state=open] svg:last-child{transform:rotate(180deg)}
+.ds2-role-menu{z-index:100;width:272px;max-height:min(352px,var(--radix-dropdown-menu-content-available-height));overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:6px;background:#fffef9;color:#171716;border-radius:20px;box-shadow:0 12px 36px #302c1826,0 0 0 1px #302c180d;font:500 15px/1.35 "Urbanist Variable",sans-serif}
+.ds2-role-menu [role=menuitemradio]{display:flex;align-items:center;gap:8px;min-height:42px;border-radius:14px;padding:0 12px;cursor:pointer;outline:none}
+.ds2-role-menu small{margin-left:auto}
+.ds2-role-menu [data-highlighted]{background:#1717160a}
+.ds2-role-menu [data-state=checked]{background:#ffdb61}
+.ds2 .visitor-example{display:grid;gap:12px;max-width:420px;margin:auto}
+.ds2 .visitor-example input{display:block;width:100%;margin-top:4px;border:1px solid #17171626;border-radius:14px;padding:12px;background:white}

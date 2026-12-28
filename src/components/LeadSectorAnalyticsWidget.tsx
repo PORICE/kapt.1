@@ -252,7 +252,7 @@ export function LeadSectorAnalyticsWidget({
                   radius={[0, 6, 6, 0]}
                   maxBarSize={26}
                   isAnimationActive={true}
-                  animationDuration={280}
+                  animationDuration={120}
                   onClick={(entry) => {
                     const payload = entry?.payload as SectorDatum | undefined;
                     if (payload && !payload.isUntagged) {

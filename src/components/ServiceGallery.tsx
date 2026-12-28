@@ -69,7 +69,7 @@ export function ServiceGallery({listing}:{listing: ServiceListing}) {
         {photos.map((photo,i)=><button key={photo} type="button" aria-pressed={index===i}
           aria-label={'Show photo '+(i+1)} onClick={()=>setIndex(i)}
           className="group relative aspect-[4/3] min-w-0 overflow-hidden rounded-xl border border-border bg-secondary/40 ring-offset-background transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-primary/25">
-          <img src={url(photo)} className="size-full object-cover transition duration-200 group-hover:scale-[1.03]" alt=""/>
+          <img src={url(photo)} className="size-full object-cover" alt=""/>
           {index!==i && <span className="absolute inset-0 bg-background/10 transition group-hover:bg-transparent" aria-hidden="true" />}
         </button>)}
       </div>

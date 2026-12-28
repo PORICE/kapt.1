@@ -1,4 +1,5 @@
 import {quickLogin} from './scripts/quick-login'
+import {localPreview} from './scripts/local-preview'
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
@@ -17,6 +18,7 @@ const scanAssets = [
 export default defineConfig(() => {
   return {
     plugins: [
+      localPreview(),
       quickLogin(),
       react(),
       tailwindcss(),

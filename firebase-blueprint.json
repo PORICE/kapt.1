@@ -453,7 +453,8 @@
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "senderIdentity": {
           "type": "string",
-          "enum": ["hello@kapt.com", "organisers@kapt.com", "exhibitors@kapt.com", "partners@kapt.com", "billing@kapt.com", "exclusives@kapt.com", "notifications@kapt.com"]
+          "maxLength": 120,
+          "pattern": "^(hello|organisers|exhibitors|partners|billing|exclusives|notifications)@[a-z0-9-]+([.][a-z0-9-]+)+$"
         },
         "recipientEmail": { "type": "string", "minLength": 3, "maxLength": 120 },
         "recipientName": { "type": "string", "minLength": 1, "maxLength": 100 },

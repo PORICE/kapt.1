@@ -5,7 +5,7 @@
 .visit header b{font-size:24px;letter-spacing:-.055em}
 .visit a,.visit button{min-height:44px;font-size:15px;font-weight:500;color:var(--blue);cursor:pointer}
 .visit svg{width:19px;height:19px;flex:none}
-.visit button{justify-content:center;border-radius:16px;transition:background .16s ease}
+.visit button{justify-content:center;border-radius:16px;transition:background .1s ease}
 .visit button:disabled{opacity:.5;cursor:default}
 .visit :is(button,input,a,select):focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .v-layout{display:grid;grid-template-columns:2fr 3fr;gap:24px;align-items:start}
@@ -60,8 +60,8 @@
  .visit fieldset button{padding:8px 12px}
 }
 @media(prefers-reduced-motion:no-preference){
- .visit h1{animation:v-in .2s ease-out}
- @keyframes v-in{from{opacity:0;transform:translateY(4px)}}
+ .visit h1{animation:v-in .12s ease-out}
+ @keyframes v-in{from{opacity:0;transform:translateY(2px)}}
 }
 @media(prefers-reduced-motion:reduce){.visit button{transition:none}}
 

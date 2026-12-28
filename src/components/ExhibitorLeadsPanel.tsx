@@ -1,4 +1,5 @@
 import { FilterToolbar } from '@/components/FilterToolbar'
+import { tenantSlug } from '../tenant/tenantProfile'
 import {AmountInput} from '@/components/AmountInput'
 import {trackSync} from './pendingSync'
 import { ValidatedForm, FormField } from './ValidatedForm'
@@ -939,7 +940,7 @@ export function ExhibitorLeadsPanel({
     return {
       title: `Stand Leads — ${workspace.companyName}`,
       subtitle: filters.length > 0 ? `${scope} (${filters.join(' · ')})` : scope,
-      filename: `kapt-leads-${workspace.exhibitionName}`,
+      filename: `${tenantSlug()}-leads-${workspace.exhibitionName}`,
       summary: [
         { label: 'Matching leads', value: formatNumber(filteredLeads.length) },
         { label: 'VIP visitors', value: formatNumber(filteredLeads.filter((l) => normalizeLeadPriorityTag(l.priorityTag) === 'VIP').length) },

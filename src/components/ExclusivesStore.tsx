@@ -147,9 +147,9 @@ export function ExclusivesStore({services,rentals,serviceStatus,editor,history,n
   const hasFilters = Boolean(search.trim() || category || filter !== 'All')
 
     const card = (i:Item) => <button type="button" key={i.key} data-offer={i.key} onClick={()=>go(i.key)}
-          className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-sm transition-shadow duration-100 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <span className="relative flex aspect-[4/3] w-full items-center overflow-hidden bg-secondary/40">
-            <span className="absolute inset-0 transition-transform duration-200 group-hover:scale-[1.02]">{i.listing ? <ServiceCover listing={i.listing}/> : <ExclusivesArt category={i.category} title={i.title} product={i.product}/>}</span>
+            <span className="absolute inset-0">{i.listing ? <ServiceCover listing={i.listing}/> : <ExclusivesArt category={i.category} title={i.title} product={i.product}/>}</span>
             <span className="absolute left-3 top-3 inline-flex rounded-full bg-card/92 px-3 py-1 text-xs font-semibold text-foreground shadow-sm backdrop-blur">{labels[i.category] || i.category}</span>
             {i.product && !remaining(i) && <span className="absolute right-3 top-3 inline-flex rounded-full bg-card/92 px-3 py-1 text-xs font-semibold text-muted-foreground shadow-sm backdrop-blur">Unavailable</span>}
           </span>

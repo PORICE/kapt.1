@@ -12,19 +12,9 @@ import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '@
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
 import { Command, CommandInput, CommandList, CommandItem, CommandEmpty } from '@/components/ui/command'
 import { FieldLabel } from '@/components/ui/field';
-import { m as motion } from 'motion/react';
-import { useMotionPreference } from '@/components/motion/useMotionPreference';
-import {
-  CARD_EASE,
-  cardEntranceVariants,
-  reducedCardVariants,
-  useInStaggerGroup,
-} from '@/components/motion/CardReveal';
-import { timing } from '@/components/motion/timing';
 import React from 'react';
 import { Check, AlertTriangle, ChevronDown, RefreshCw } from 'lucide-react';
-
-const MotionCard = motion.create(Card);
+import { getTenantProfile } from '../../tenant/tenantProfile';
 
 export function KaptLogo({
   variant = 'default',
@@ -35,26 +25,38 @@ export function KaptLogo({
 }) {
   const iconSize = size === 'sm' ? 'h-6 w-6' : size === 'lg' ? 'h-9 w-9' : 'h-7 w-7';
   const textSize = size === 'sm' ? 'text-xl' : size === 'lg' ? 'text-3xl' : 'text-xl';
+  const logoSize = size === 'sm' ? 'h-6' : size === 'lg' ? 'h-9' : 'h-7';
+  const tenant = getTenantProfile();
 
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 select-none">
-      <span
-        className={`${iconSize} inline-flex items-center justify-center kapt-mark rounded-full`}
-        aria-hidden="true"
-      >
-        <svg viewBox="0 0 20 20" fill="none" className="w-[58%] h-[58%]">
-          <path
-            d="M4.5 4.5V15.5M4.5 10L11.5 4.5M7.5 8.5L14.5 15.5"
-            stroke="var(--ds-white)"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </span>
-      <span className={`font-display font-semibold tracking-[-0.035em] text-foreground ${textSize}`}>
-        kapt.
-      </span>
+      {tenant.logoUrl ? (
+        <img src={tenant.logoUrl} alt={tenant.name} className={`${logoSize} w-auto max-w-[200px] object-contain`} />
+      ) : (
+        <>
+          {tenant.markUrl ? (
+            <img src={tenant.markUrl} alt="" aria-hidden="true" className={`${iconSize} rounded-full object-contain`} />
+          ) : (
+            <span
+              className={`${iconSize} inline-flex items-center justify-center kapt-mark rounded-full`}
+              aria-hidden="true"
+            >
+              <svg viewBox="0 0 20 20" fill="none" className="w-[58%] h-[58%]">
+                <path
+                  d="M4.5 4.5V15.5M4.5 10L11.5 4.5M7.5 8.5L14.5 15.5"
+                  stroke="var(--ds-white)"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
+          )}
+          <span className={`font-display font-semibold tracking-[-0.035em] text-foreground ${textSize}`}>
+            {tenant.wordmark}
+          </span>
+        </>
+      )}
       {variant !== 'default' && (
         <span className="text-sm font-medium text-muted-foreground tracking-normal">
           {variant}
@@ -136,7 +138,6 @@ export function SurfaceCard({
   children,
   className = '',
   padding = 'kapt-pad',
-  animateEntrance = true,
 }: {
   children: React.ReactNode;
   className?: string;
@@ -145,42 +146,11 @@ export function SurfaceCard({
   style?: React.CSSProperties;
   animateEntrance?: boolean;
 }) {
-  const reduce = useMotionPreference();
-  const inStagger = useInStaggerGroup();
   const classes = `kapt-card block gap-0 overflow-visible ring-0 bg-card rounded-2xl border-0 shadow-none ${padding} ${className}`;
-
-  if (!animateEntrance) {
-    return (
-      <Card ref={ref} style={style} className={classes}>
-        {children}
-      </Card>
-    );
-  }
-
-  if (inStagger) {
-    return (
-      <MotionCard
-        ref={ref}
-        style={style}
-        variants={reduce ? reducedCardVariants : cardEntranceVariants}
-        className={classes}
-      >
-        {children}
-      </MotionCard>
-    );
-  }
-
   return (
-    <MotionCard
-      ref={ref}
-      style={style}
-      initial={reduce ? false : 'hidden'}
-      animate="visible"
-      variants={reduce ? reducedCardVariants : cardEntranceVariants}
-      className={classes}
-    >
+    <Card ref={ref} style={style} className={classes}>
       {children}
-    </MotionCard>
+    </Card>
   );
 }
 

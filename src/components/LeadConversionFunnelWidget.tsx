@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { tenantSlug } from '../tenant/tenantProfile';
 import { AnimatePresence, m as motion } from 'motion/react';
 import {
   Cell,
@@ -207,7 +208,7 @@ export function LeadConversionFunnelWidget({
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const slug = companyName.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32) || 'exhibitor';
-    const filename = `kapt-conversion-funnel-${slug}.csv`;
+    const filename = `${tenantSlug()}-conversion-funnel-${slug}.csv`;
     const a = document.createElement('a');
     a.href = url;
     a.download = filename;
@@ -269,7 +270,7 @@ export function LeadConversionFunnelWidget({
                   dataKey="plotValue"
                   data={funnel.data}
                   isAnimationActive={!reduced}
-                  animationDuration={280}
+                  animationDuration={120}
                   onMouseEnter={(entry) => {
                     const payload = entry?.payload as FunnelStageDatum | undefined;
                     if (payload) setHoveredStageKey(payload.key);

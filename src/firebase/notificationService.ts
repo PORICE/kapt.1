@@ -13,6 +13,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './config';
+import { getTenantProfile } from '../tenant/tenantProfile';
 
 export type NotificationCategory =
   | 'messages'
@@ -192,7 +193,7 @@ export async function emitPlatformEvent(params: EmitPlatformEventParams): Promis
     title: clamp(params.title, 160),
     description: clamp(params.description, 600),
     senderUid: actorUid,
-    senderName: clamp(params.actorName || 'KAPT', 100),
+    senderName: clamp(params.actorName || getTenantProfile().name, 100),
     role: params.role,
     ...(params.exhibitionId ? { exhibitionId: sanitizeId(params.exhibitionId) } : {}),
     ...(params.exhibitionName ? { exhibitionName: clamp(params.exhibitionName, 140) } : {}),

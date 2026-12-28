@@ -18,6 +18,7 @@ import type {
   SupportTicket,
 } from '../firebase/phase5Service';
 import { formatDateTime, formatRelative, toIsoTimestamp, toTimestampMillis } from '../utils/format';
+import { getTenantProfile } from '../tenant/tenantProfile';
 
 /* ------------------------------------------------------------------ */
 /* Conversation helpers                                               */
@@ -27,7 +28,7 @@ const CANNED_REPLIES = [
   {
     id: 'outside-kapt',
     label: 'Refer to organiser or supplier',
-    body: 'KAPT support handles account, billing and software questions. Please contact your organiser or supplier directly for physical services at the exhibition. If a KAPT feature is failing, tell us which page you were using.',
+    body: `${getTenantProfile().name} support handles account, billing and software questions. Please contact your organiser or supplier directly for physical services at the exhibition. If a ${getTenantProfile().name} feature is failing, tell us which page you were using.`,
   },
   {
     id: 'looking-now',
@@ -37,7 +38,7 @@ const CANNED_REPLIES = [
   {
     id: 'need-reference',
     label: 'Request reference',
-    body: 'Which KAPT page were you on, what did you click and what message appeared? Please leave out passwords and payment details.',
+    body: `Which ${getTenantProfile().name} page were you on, what did you click and what message appeared? Please leave out passwords and payment details.`,
   },
   {
     id: 'routed',
@@ -143,7 +144,7 @@ export function supportThreadMessages(ticket: SupportTicket): SupportMessage[] {
     legacy.push({
       id: `${ticket.id}-legacy-resolution`,
       authorUid: 'kapt-support',
-      authorName: ticket.assignedTeam || 'KAPT Support',
+      authorName: ticket.assignedTeam || `${getTenantProfile().name} Support`,
       authorRole: 'kapt',
       body: ticket.resolutionNotes.trim(),
       createdAt: toIsoString(ticket.updatedAt ?? ticket.createdAt),
@@ -328,7 +329,7 @@ export function SupportThread({ ticket }: { ticket: SupportTicket }) {
               <div className="text-sm font-semibold text-foreground">
                 {message.authorName}
                 <span className="ml-2 font-normal text-subtle">
-                  {isKapt ? 'KAPT Support' : 'Customer'}
+                  {isKapt ? `${getTenantProfile().name} Support` : 'Customer'}
                 </span>
               </div>
               <time
@@ -497,7 +498,7 @@ export function SupportComposer({
         <span className="text-sm text-subtle">
           {isKapt
             ? 'Replies are logged in-app; no external email is sent.'
-            : 'Replies are stored on the ticket and visible to KAPT Support.'}
+            : `Replies are stored on the ticket and visible to ${getTenantProfile().name} Support.`}
         </span>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button

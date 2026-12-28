@@ -29,15 +29,10 @@ import {
 } from './kaptService';
 import { formatDate, formatMoney, formatPlural } from '../utils/format';
 import { emitPlatformEvent } from './notificationService';
+import { getTenantProfile, senderEmail, type SenderLocal } from '../tenant/tenantProfile';
 
-export type SenderIdentity =
-  | 'hello@kapt.com'
-  | 'organisers@kapt.com'
-  | 'exhibitors@kapt.com'
-  | 'partners@kapt.com'
-  | 'billing@kapt.com'
-  | 'exclusives@kapt.com'
-  | 'notifications@kapt.com';
+export type SenderIdentity = `${SenderLocal}@${string}`;
+
 
 export interface ExhibitionBranding extends Exhibition {
   welcomeMessage?: string;
@@ -720,11 +715,11 @@ export async function purchaseLicenceBatch(params: {
     });
 
     await logCentralEmail({
-      senderIdentity: 'billing@kapt.com',
+      senderIdentity: senderEmail('billing'),
       recipientEmail: params.organiserEmail || 'organiser@example.com',
       recipientName: params.organiserName,
       subject: `Licence invoice ${invoiceNumber} issued for ${params.exhibition.name}`,
-      bodyPreview: `${formatPlural(licenceQuantity, 'exhibitor licence')} (${formatPlural(batches, 'batch')}). Gross ${formatMoney(grossAmount)} · KAPT payable ${formatMoney(kaptShareAmount)} · Organiser 20% share ${formatMoney(organiserShareAmount)}. Settlement due by ${formatDate(paymentDeadline)}.`,
+      bodyPreview: `${formatPlural(licenceQuantity, 'exhibitor licence')} (${formatPlural(batches, 'batch')}). Gross ${formatMoney(grossAmount)} · ${getTenantProfile().name} payable ${formatMoney(kaptShareAmount)} · Organiser 20% share ${formatMoney(organiserShareAmount)}. Settlement due by ${formatDate(paymentDeadline)}.`,
       triggerEvent: 'Licence invoice issued',
       exhibitionName: params.exhibition.name,
       actorUid: params.organiserUid,
@@ -810,15 +805,15 @@ export async function updateLicenceBatchPaymentStatus(params: {
       action: `Invoice ${params.batch.invoiceNumber} marked ${params.paymentStatus}`,
       targetType: 'licenceBatch',
       targetId: id,
-      details: `${params.batch.exhibitionName} · ${formatMoney(params.batch.kaptShareAmount)} KAPT share${
+      details: `${params.batch.exhibitionName} · ${formatMoney(params.batch.kaptShareAmount)} ${getTenantProfile().name} share${
         params.reason ? ` · Reason: ${params.reason}` : ''
       }`,
     });
 
     if (params.paymentStatus === 'Paid') {
       await logCentralEmail({
-        senderIdentity: 'billing@kapt.com',
-        recipientEmail: 'organiser@kapt-verified.com',
+        senderIdentity: senderEmail('billing'),
+        recipientEmail: `organiser@${getTenantProfile().emailDomain}`,
         recipientName: params.batch.organiserName,
         subject: `Payment confirmed for ${params.batch.invoiceNumber}`,
         bodyPreview: `Payment for ${params.batch.licenceQuantity} exhibitor licences (${params.batch.exhibitionName}) has been reconciled.`,
@@ -944,11 +939,11 @@ export async function sendExhibitorInvitation(params: {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     }], {
-      senderIdentity: 'exhibitors@kapt.com',
+      senderIdentity: senderEmail('exhibitors'),
       recipientEmail: emailNorm,
       recipientName: params.contactName || params.companyName,
       subject: `You're invited to your ${params.exhibition.name} exhibitor workspace`,
-      bodyPreview: `${params.organiserName} has invited ${params.companyName} (Stand ${params.standNumber || 'TBD'}) to prepare for ${params.exhibition.name} on KAPT.`,
+      bodyPreview: `${params.organiserName} has invited ${params.companyName} (Stand ${params.standNumber || 'TBD'}) to prepare for ${params.exhibition.name} on ${getTenantProfile().name}.`,
       triggerEvent: 'Exhibitor invitation',
       exhibitionName: params.exhibition.name,
       actorUid: params.organiserUid,
@@ -993,7 +988,7 @@ export async function bulkImportInvitations(params: {
 
   try {
     await commitInvitations(params, records, {
-      senderIdentity: 'exhibitors@kapt.com',
+      senderIdentity: senderEmail('exhibitors'),
       recipientEmail: cappedRows[0].contactEmail.toLowerCase(),
       recipientName: `${cappedRows.length} exhibitors`,
       subject: `Bulk invitation dispatch for ${params.exhibition.name}`,
@@ -1026,7 +1021,7 @@ export async function recordInvitationReminder(
       if (current.sentCount >= 100) throw new Error('This invitation has reached its reminder limit.');
       const count = current.sentCount + 1;
       const message = notificationRecord({
-        senderIdentity: 'exhibitors@kapt.com',
+        senderIdentity: senderEmail('exhibitors'),
         recipientEmail: current.contactEmail,
         recipientName: current.contactName,
         subject: 'Reminder: Activate your ' + current.exhibitionName + ' exhibitor workspace',
@@ -1419,11 +1414,11 @@ export async function inviteWorkspaceTeamMember(params: {
     });
 
     await logCentralEmail({
-      senderIdentity: 'exhibitors@kapt.com',
+      senderIdentity: senderEmail('exhibitors'),
       recipientEmail: params.email.toLowerCase(),
       recipientName: params.name,
       subject: `Join ${params.companyName}'s team for ${params.exhibitionName}`,
-      bodyPreview: `You have been invited as ${params.roleTitle} inside ${params.companyName}'s KAPT exhibitor workspace (included in the company licence).`,
+      bodyPreview: `You have been invited as ${params.roleTitle} inside ${params.companyName}'s ${getTenantProfile().name} exhibitor workspace (included in the company licence).`,
       triggerEvent: 'Team member invitation',
       exhibitionName: params.exhibitionName,
       actorUid: params.actorUid,

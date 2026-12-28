@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { notify } from '../design-system/components/Feedback'
+import { getTenantProfile } from '../tenant/tenantProfile'
 import { usePlatformNotifications } from '../hooks/usePlatformNotifications'
 import { NotificationCenter, NotificationHistoryList, platformToCenterItem, type CenterItem } from './NotificationCenter'
 import { NotificationPreferencesPanel } from './NotificationPreferencesPanel'
@@ -143,7 +144,7 @@ export function useStaffInbox({role, uid, current, pages, go, detail, eventId, a
       <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] sm:max-w-4xl overflow-y-auto [grid-template-columns:minmax(0,1fr)]"
         onCloseAutoFocus={e => { e.preventDefault(); trigger.current?.querySelector('button')?.focus() }}>
         <DialogTitle>{dialog === 'preferences' ? 'Notification preferences' : 'Notification history'}</DialogTitle>
-        <DialogDescription>{dialog === 'preferences' ? 'These settings apply across your KAPT dashboards. Essential notices remain enabled.' : 'Review activity, archived notices and outstanding actions.'}</DialogDescription>
+        <DialogDescription>{dialog === 'preferences' ? `These settings apply across your ${getTenantProfile().name} dashboards. Essential notices remain enabled.` : 'Review activity, archived notices and outstanding actions.'}</DialogDescription>
         {dialog === 'preferences' ? <NotificationPreferencesPanel uid={uid} /> : history}
       </DialogContent>
     </Dialog>

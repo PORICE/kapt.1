@@ -1,8 +1,10 @@
+import {useEffect} from 'react'
 import {connectAuthEmulator, browserSessionPersistence, inMemoryPersistence, setPersistence, signInWithEmailAndPassword} from 'firebase/auth'
 import {connectFirestoreEmulator} from 'firebase/firestore'
 import {connectFunctionsEmulator, getFunctions, httpsCallable} from 'firebase/functions'
 import {auth, db} from '../firebase/config'
 import {localRole,salesRole} from '../localCare'
+import {getTenantProfile} from '../tenant/tenantProfile'
 
 async function previewSignIn(name:string){
   const {user}=await signInWithEmailAndPassword(auth,name+'@care.example.invalid','kapt-local-'+name)
@@ -17,8 +19,34 @@ async function previewSignIn(name:string){
   }
 }
 
+const wait=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms))
+
+// The dev server starts the emulators when they are missing. Wait for them and
+// the seed data so the preview does not fall back to the unavailable page.
+async function waitForEmulators(timeout=120000){
+  const copy=document.getElementById('launch-copy')
+  const deadline=Date.now()+timeout
+  let first=true
+  while(Date.now()<deadline){
+    let response:Response|null=null
+    try{
+      response=await fetch('/__kapt_preview_ready'+(first?'?start=1':''),{cache:'no-store'})
+    }catch{/* The dev server may still be starting. */}
+    first=false
+    if(response?.ok){
+      const status=await response.json()
+      if(status.ready)return
+      if(status.error)throw new Error(status.error)
+    }
+    if(copy)copy.textContent='Starting the local preview'
+    await wait(1000)
+  }
+  throw new Error('Local preview did not start')
+}
+
 export async function start() {
   if ((!localRole && !salesRole) || auth.app.options.projectId !== 'demo-kapt-local') throw new Error('Invalid preview')
+  await waitForEmulators()
   connectAuthEmulator(auth,'http://127.0.0.1:9198',{disableWarnings:true})
   connectFirestoreEmulator(db,'127.0.0.1',8188)
   const functions = getFunctions(auth.app)
@@ -41,10 +69,23 @@ export async function start() {
 }
 
 export function Offline(){
+  useEffect(()=>{
+    let stopped=false
+    let timer:ReturnType<typeof setTimeout>
+    const check=async()=>{
+      try{
+        const response=await fetch('/__kapt_preview_ready',{cache:'no-store'})
+        if(!stopped && response.ok && (await response.json()).ready){location.reload();return}
+      }catch{/* Keep retrying. */}
+      if(!stopped)timer=setTimeout(check,3000)
+    }
+    timer=setTimeout(check,3000)
+    return ()=>{stopped=true;clearTimeout(timer)}
+  },[])
   return <main className="mx-auto max-w-xl space-y-4 p-8">
     <h1 className="text-2xl font-semibold">{salesRole?'Sales preview unavailable or link expired':'Local Customer Care is unavailable'}</h1>
-    <p>Start the Firebase emulators with <code>npm run care:local</code> and check the preview account is active.</p>
+    <p>The local preview could not start. Check the terminal running <code>npm run dev</code> for the emulator error. This page rechecks automatically and loads when the preview is ready.</p>
     <button className="rounded-full bg-primary px-4 py-2 text-primary-foreground" onClick={()=>location.reload()}>Retry</button>
-    <a className="ml-4 underline" href="/">Back to KAPT</a>
+    <a className="ml-4 underline" href="/">Back to {getTenantProfile().name}</a>
   </main>
 }

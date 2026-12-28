@@ -1,4 +1,5 @@
 import { normaliseUrl } from '../../utils/format'
+import { getTenantProfile } from '../../tenant/tenantProfile'
 
 export const roles = {
   exhibitor: ['Exhibitor', 'Collect leads, book meetings and prepare your stand.'],
@@ -45,7 +46,7 @@ export interface Step {
 }
 export function flow(role: Draft['selectedRole']): Step[] {
   return [
-    {id:'role',title:'How will you use KAPT?',hint:'Choose the experience that fits you best.',keys:[]},
+    {id:'role',title:`How will you use ${getTenantProfile().name}?`,hint:'Choose the experience that fits you best.',keys:[]},
     {id:'personal',title:'First, let’s meet you.',hint:'This is the name people will see in your workspace.',keys:['displayName']},
     {id:'business',title:role === 'organiser' ? 'Introduce your organisation.' : 'Introduce your business.',hint:'We’ll use these details to personalise your workspace.',keys:['organisationName','country']},
     {id:'extras',title:'Add contact details.',hint:'You can skip this and finish later.',optional:true,keys:role === 'partner' ? ['phone','website','serviceLocations'] : ['phone','website']},

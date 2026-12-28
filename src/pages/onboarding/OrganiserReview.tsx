@@ -7,6 +7,7 @@ import {formatDate,formatMoney} from '../../utils/format'
 import {licenceQuote,minusOneDay} from '../../firebase/phase2Service'
 import {SummaryCard} from './steps'
 import {Shell} from './Shell'
+import {getTenantProfile} from '../../tenant/tenantProfile'
 import {rows,type Plan} from './organiserFlow'
 
 export function Billing({d}:{d:Plan}){
@@ -15,7 +16,7 @@ export function Billing({d}:{d:Plan}){
   <article className="ex-card">
    <small>Exhibitor licences · One batch</small>
    <h2>{formatMoney(q.grossAmount)} · {q.licenceQuantity} licences</h2>
-   <p>KAPT payable {formatMoney(q.kaptShareAmount)} · Your share {formatMoney(q.organiserShareAmount)}</p>
+   <p>{getTenantProfile().name} payable {formatMoney(q.kaptShareAmount)} · Your share {formatMoney(q.organiserShareAmount)}</p>
    <footer>Settlement due by {formatDate(minusOneDay(d.startDate))} if ordered.</footer>
   </article>
   <p>Request batches separately in Licences. Each allocated invitation uses a licence. Estimates do not reserve any.</p>

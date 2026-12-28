@@ -25,5 +25,5 @@ html:has(.space-reveal[open]){overflow:hidden}
 .space-meter{display:flex;align-items:baseline;gap:16px;font-variant-numeric:tabular-nums}
 .space-meter progress{flex:1;height:8px;accent-color:#155be4}
 @media(max-width:520px){.space-content{gap:24px}.space-emblem{width:80px;border-radius:24px}}
-@media(prefers-reduced-motion:no-preference){.space-emblem span,.space-controls{animation:space-in 200ms ease-out}}
-@keyframes space-in{from{opacity:0;transform:translateY(4px)}}
+@media(prefers-reduced-motion:no-preference){.space-emblem span,.space-controls{animation:space-in 120ms ease-out}}
+@keyframes space-in{from{opacity:0;transform:translateY(2px)}}

@@ -22,6 +22,7 @@ import { logCentralEmail } from './phase2Service';
 import { emitPlatformEvent } from './notificationService';
 import { formatDate, toIsoDate } from '../utils/format';
 import { emitExportActivity, emitReportExportToast } from '../utils/exportNotification';
+import { getTenantProfile, senderEmail, tenantSlug } from '../tenant/tenantProfile';
 
 export type AppointmentStatus =
   | 'Scheduled'
@@ -346,9 +347,9 @@ export function downloadAppointmentIcs(apt: Appointment, zone: string): void {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//KAPT Exhibition Platform//EN',
+    `PRODID:-//${getTenantProfile().name} Exhibition Platform//EN`,
     'BEGIN:VEVENT',
-    `UID:${apt.id}@kapt.app`,
+    `UID:${apt.id}@${getTenantProfile().emailDomain}`,
     `DTSTAMP:${formatIcsUtc(new Date())}`,
     `DTSTART:${formatIcsUtc(startDateObj)}`,
     `DTEND:${formatIcsUtc(endDateObj)}`,
@@ -363,7 +364,7 @@ export function downloadAppointmentIcs(apt: Appointment, zone: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `kapt-meeting-${apt.standNumber}-${dateCompact}.ics`;
+  a.download = `${tenantSlug()}-meeting-${apt.standNumber}-${dateCompact}.ics`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -423,7 +424,7 @@ export function exportLeadsToCsv(leads: WorkspaceLead[], companyName: string): v
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const slug = companyName.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32) || 'exhibitor';
-  const filename = `kapt-leads-${slug}.csv`;
+  const filename = `${tenantSlug()}-leads-${slug}.csv`;
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
@@ -928,7 +929,7 @@ export async function bookAppointment(params: {
     if (params.actorUid) {
       // The booking is already committed. A failed email log must not look like a failed booking.
       await logCentralEmail({
-        senderIdentity: 'notifications@kapt.com',
+        senderIdentity: senderEmail('notifications'),
         recipientEmail: appointment.visitorEmail,
         recipientName: appointment.visitorName,
         subject: `Stand meeting confirmed with ${appointment.companyName} (${formatDate(appointment.slotDate)} · ${appointment.slotTime})`,
@@ -1402,7 +1403,7 @@ export async function bulkImportLeadsCsv(params: {
       estimatedValue: Math.max(0, Math.round(row.estimatedValue ?? 0)),
       assignedTo: '',
       followUpDate: '',
-      notes: 'Imported via KAPT Exhibitor CSV intake.',
+      notes: `Imported via ${getTenantProfile().name} Exhibitor CSV intake.`,
       consentGranted: true,
       captureDay: todayIso,
       createdAt: serverTimestamp(),

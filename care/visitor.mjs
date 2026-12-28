@@ -1,5 +1,6 @@
 import {onCall,HttpsError} from 'firebase-functions/v2/https'
 import {FieldValue} from 'firebase-admin/firestore'
+import {readTenant} from './branding.mjs'
 
 const requireValid=ok=>{if(!ok)throw new HttpsError('failed-precondition','Meeting unavailable')}
 const slotKey=(date,time)=>date+'_'+time.replace(/[^0-9]/g,'')
@@ -15,12 +16,13 @@ export async function notifyVisitorActivity(db,event,meeting){
   const entityType=meeting?'appointment':'lead'
   const eventKey=entityType+'-'+entityId
   const id='evt-'+eventKey
+  const tenant=await readTenant(db)
   await db.collection('notificationEvents').doc(id).create({
     id,eventKey,entityId,entityType,eventType:meeting?'appointment_booked':'qr_lead_checked_in',
     category:meeting?'appointments':'leads',priority:meeting?'action_required':'informational',
     actionStatus:meeting?'pending':'none',title:meeting?'New stand meeting booked':'New QR stand check-in',
     description:meeting?'A visitor booked a meeting at '+record.slotTime+' on '+record.slotDate+'.':'A visitor shared details at stand '+profile.standNumber+'.',
-    recipientUids:[profile.ownerUid],senderUid:'kapt',senderName:'KAPT',role:'exhibitor',
+    recipientUids:[profile.ownerUid],senderUid:'kapt',senderName:tenant.name,role:'exhibitor',
     exhibitionId:profile.exhibitionId,exhibitionName:profile.exhibitionName,
     destination:{role:'exhibitor',route:'exhibitor/leads',tab:'leads',entityId,exhibitionId:profile.exhibitionId},
     createdAt:FieldValue.serverTimestamp()

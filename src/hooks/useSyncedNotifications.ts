@@ -12,6 +12,7 @@ import {
   type NotificationLog,
 } from '../firebase/phase2Service';
 import type { BellNotification } from '../components/ui/bell-badge';
+import { getTenantProfile } from '../tenant/tenantProfile';
 
 export interface NotificationTarget {
   nonce: number;
@@ -368,7 +369,7 @@ export function useSyncedNotifications({
         : undefined;
       return {
         id: n.id,
-        who: n.recipientName || n.senderIdentity || 'KAPT',
+        who: n.recipientName || n.senderIdentity || getTenantProfile().name,
         what: n.subject || n.bodyPreview || n.triggerEvent,
         meta: [n.exhibitionName, n.status].filter(Boolean).join(' · ') || undefined,
         unread: readAt === undefined,

@@ -5,7 +5,7 @@ Support covers KAPT software, accounts and platform billing. A failed lead expor
 ## Interactive localhost preview
 
 - [x] Added explicit development-only preview links for [Customer](http://localhost:3000/?careLocal=customer#care/overview), [Agent](http://localhost:3000/?careLocal=agent#care/overview), [Manager](http://localhost:3000/?careLocal=manager#care/overview) and [Admin](http://localhost:3000/?careLocal=admin#care/overview). Regular KAPT sessions keep the connected project.
-- [x] Added `npm run care:local` to start the emulators or reuse them and prepare four test accounts. Run alongside `npm run dev`. Leave both terminals open. Local data is temporary and mail stays in the emulator.
+- [x] Added `npm run care:local` to start the emulators or reuse them and prepare four test accounts. `npm run dev` starts the emulators and seed data automatically when they are missing, and local preview pages wait for them instead of showing the unavailable page. Local data is temporary and mail stays in the emulator.
 - [x] Verified four simultaneous tabs in one browser using `node tests/care-preview.mjs`. The agent becomes available on opening the preview. Verified request assignment, live reply, manager and admin visibility, resolution and rating with no off-device requests.
 
 ## Local implementation

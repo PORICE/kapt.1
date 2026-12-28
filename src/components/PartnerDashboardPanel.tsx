@@ -1,4 +1,5 @@
 import {useDashboardReady} from '../pages/onboarding/workspaceEntry'
+import { getTenantProfile, tenantSlug } from '../tenant/tenantProfile'
 import {AmountInput} from '@/components/AmountInput'
 import { ValidatedForm, FormField } from './ValidatedForm'
 import { DashboardHeader, pagePurpose } from '@/design-system/components/DashboardHeader'
@@ -284,7 +285,7 @@ export function PartnerDashboardPanel({
       return {
         title: `Stand Construction Briefs — ${partnerLabel}`,
         subtitle: formatPlural(briefs.length, 'open brief'),
-        filename: 'kapt-partner-briefs',
+        filename: `${tenantSlug()}-partner-briefs`,
         summary: [
           { label: 'Open briefs', value: formatNumber(briefs.length) },
           { label: 'Quoted by you', value: formatNumber(quotations.length) },
@@ -305,7 +306,7 @@ export function PartnerDashboardPanel({
       return {
         title: `Stand Quotations — ${partnerLabel}`,
         subtitle: formatPlural(quotations.length, 'quotation'),
-        filename: 'kapt-partner-quotations',
+        filename: `${tenantSlug()}-partner-quotations`,
         summary: [
           { label: 'Total quotes', value: formatNumber(quotations.length) },
           { label: 'Accepted', value: formatNumber(quotations.filter((q) => q.status === 'Accepted').length) },
@@ -331,13 +332,13 @@ export function PartnerDashboardPanel({
       return {
         title: `Stand Delivery Projects — ${partnerLabel}`,
         subtitle: formatPlural(ownedProjects.length, 'project'),
-        filename: 'kapt-partner-projects',
+        filename: `${tenantSlug()}-partner-projects`,
         summary: [
           { label: 'Projects', value: formatNumber(ownedProjects.length) },
           { label: 'Contract value', value: formatMoney(ownedProjects.reduce((s, p) => s + p.contractValue, 0)) },
           { label: 'Net proceeds', value: formatMoney(ownedProjects.reduce((s, p) => s + p.builderNetProceeds, 0)) },
         ],
-        columns: ['Exhibition', 'Exhibitor', 'Contract value', 'KAPT commission', 'Net proceeds', 'Stage'],
+        columns: ['Exhibition', 'Exhibitor', 'Contract value', `${getTenantProfile().name} commission`, 'Net proceeds', 'Stage'],
         rows: ownedProjects.map((p) => [
           p.exhibitionName,
           p.exhibitorCompany,
@@ -352,7 +353,7 @@ export function PartnerDashboardPanel({
     return {
       title: `Partner Commissions — ${partnerLabel}`,
       subtitle: formatPlural(ownedCommissions.length, 'commission statement'),
-      filename: 'kapt-partner-commissions',
+      filename: `${tenantSlug()}-partner-commissions`,
       summary: [
         { label: 'Total commission', value: formatMoney(ownedCommissions.reduce((s, c) => s + c.commissionAmount, 0)) },
         { label: 'Open items', value: formatNumber(ownedCommissions.filter((c) => c.paymentStatus !== 'Paid').length) },
@@ -763,7 +764,7 @@ export function PartnerDashboardPanel({
                     percent: totalContractValue ? (netBuilderRevenue / totalContractValue) * 100 : 0,
                   },
                   {
-                    label: 'KAPT commission (10%)',
+                    label: `${getTenantProfile().name} commission (10%)`,
                     amountLabel: formatMoney(totalCommissionDue),
                     percent: totalContractValue ? (totalCommissionDue / totalContractValue) * 100 : 0,
                   },
@@ -1001,7 +1002,7 @@ export function PartnerDashboardPanel({
                         </span>
                       </div>
                       <div className="text-xs text-subtle tabular-nums">
-                        KAPT commission (10%): {formatMoney(Math.round((Number(quoteAmount) || 0) * 0.1))}
+                        {getTenantProfile().name} commission (10%): {formatMoney(Math.round((Number(quoteAmount) || 0) * 0.1))}
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center justify-end gap-2">
@@ -1377,7 +1378,7 @@ export function PartnerDashboardPanel({
                             <span className="font-mono text-foreground">{formatMoney(builderNet)}</span>
                           </div>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-subtle">KAPT fee (10%)</span>
+                            <span className="text-subtle">{getTenantProfile().name} fee (10%)</span>
                             <span className="font-mono text-muted-foreground">{formatMoney(commission)}</span>
                           </div>
                           <div className="flex items-center justify-between gap-2">
@@ -1481,7 +1482,7 @@ export function PartnerDashboardPanel({
                               ];
                             });
                           exportPartnerRowsCsv(
-                            'kapt-selected-quotations.csv',
+                            `${tenantSlug()}-selected-quotations.csv`,
                             ['Exhibitor', 'Exhibition', 'Amount USD', 'Builder Net USD', 'Delivery Days', 'Status', 'Scope'],
                             rows
                           );
@@ -1858,7 +1859,7 @@ export function PartnerDashboardPanel({
                             </div>
                             <div className="text-sm text-muted-foreground mt-1 tabular-nums">
                               Contract {formatMoney(p.contractValue)} · Net proceeds{' '}
-                              {formatMoney(p.builderNetProceeds)} · KAPT commission{' '}
+                              {formatMoney(p.builderNetProceeds)} · {getTenantProfile().name} commission{' '}
                               {formatMoney(p.commissionAmount)}
                             </div>
                           </div>
@@ -1967,7 +1968,7 @@ export function PartnerDashboardPanel({
                               <span className="font-mono font-semibold tabular-nums text-success">{formatMoney(p.builderNetProceeds)}</span>
                             </div>
                             <div className="flex justify-between gap-2">
-                              <span className="text-subtle">KAPT fee (10%)</span>
+                              <span className="text-subtle">{getTenantProfile().name} fee (10%)</span>
                               <span className="font-mono tabular-nums text-muted-foreground">{formatMoney(p.commissionAmount)}</span>
                             </div>
                             {sourceBrief && (
@@ -2060,7 +2061,7 @@ export function PartnerDashboardPanel({
           {commissions.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-4">
               <p className="text-sm text-muted-foreground tabular-nums">
-                {formatMoney(totalCommissionDue)} total KAPT commission · {formatNumber(openCommissions)} awaiting settlement
+                {formatMoney(totalCommissionDue)} total {getTenantProfile().name} commission · {formatNumber(openCommissions)} awaiting settlement
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <SegmentedTabs
@@ -2122,7 +2123,7 @@ export function PartnerDashboardPanel({
                         c.paymentStatus,
                       ]);
                     exportPartnerRowsCsv(
-                      'kapt-selected-commissions.csv',
+                      `${tenantSlug()}-selected-commissions.csv`,
                       ['Invoice', 'Exhibition', 'Contract Value USD', 'Rate %', 'Commission USD', 'Status'],
                       rows
                     );
@@ -2159,7 +2160,7 @@ export function PartnerDashboardPanel({
             <EmptyState
               icon={<Receipt className="w-6 h-6" aria-hidden="true" />}
               title="No matching commission statements"
-              description="Switch back to All statements to review paid and open KAPT invoices."
+              description={`Switch back to All statements to review paid and open ${getTenantProfile().name} invoices.`}
               action={
                 <Button size="sm" variant="secondary" onClick={() => setCommissionStatusFilter('All')}>
                   Show all statements

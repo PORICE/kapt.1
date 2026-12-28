@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react'
+import { getTenantProfile, tenantSlug } from '../tenant/tenantProfile'
 import { getFunctions, httpsCallable } from 'firebase/functions'
 import { doc, onSnapshot } from 'firebase/firestore'
 import {
@@ -1170,6 +1171,7 @@ function Detail({
   const [notice, setNotice] = useState('')
   const [escalating, setEscalating] = useState(false)
   const [images, setImages] = useState<{ logo?: string; photo?: string }>({})
+  const tenant = getTenantProfile()
   const sla = getClientSla(t)
   const clientAudit = audit.filter(
     (item) =>
@@ -1188,7 +1190,7 @@ function Detail({
     location.origin + '/' + (salesRole ? '?salesLocal=buyer' : '') + '#sales/activate/' + t.id + '/' + t.token
   const amount = cash(t.total, t.currency)
   const receipt = [
-    t.sandbox ? 'KAPT TEST RECEIPT' : 'KAPT receipt',
+    t.sandbox ? `${tenant.name} TEST RECEIPT` : `${tenant.name} receipt`,
     t.company,
     t.event + ' · Stand ' + t.stand,
     t.receipt,
@@ -1200,9 +1202,9 @@ function Detail({
       ? ['Received ' + cash(t.received, t.currency), 'Change ' + cash(t.change, t.currency)]
       : []),
   ]
-  const userID = 'KAPT-' + t.id.slice(5, 17).toUpperCase()
+  const userID = tenantSlug().toUpperCase() + '-' + t.id.slice(5, 17).toUpperCase()
   const text = [
-    '*Welcome to KAPT!* 👋',
+    `*Welcome to ${tenant.name}!* 👋`,
     t.event + ' · ' + t.company + ' · Stand ' + t.stand,
     'Exhibitor ID · ' + userID,
     'Collect leads, schedule meetings, hire services, rent equipment and download your exhibition reports.',
@@ -1212,7 +1214,7 @@ function Detail({
       : t.activated
         ? 'Sign in at ' + location.origin
         : 'Please request a fresh activation link.',
-    'Welcome aboard! — The KAPT Team',
+    `Welcome aboard! — The ${tenant.name} Team`,
   ].join('\n')
   const encoded = encodeURIComponent(text)
   async function save(format: string) {
@@ -1243,7 +1245,7 @@ function Detail({
       return
     }
     pdf.setFontSize(24)
-    pdf.text('KAPT', 105, 30, { align: 'center' })
+    pdf.text(tenant.name, 105, 30, { align: 'center' })
     pdf.setFontSize(16)
     pdf.text(t.company, 105, 52, { align: 'center', maxWidth: 180 })
     pdf.addImage(canvas, 'PNG', 35, 70, 140, 140)
@@ -1447,7 +1449,7 @@ function Detail({
               {t.email && (
                 <a
                   className="underline"
-                  href={'mailto:' + encodeURIComponent(t.email) + '?subject=KAPT&body=' + encoded}
+                  href={'mailto:' + encodeURIComponent(t.email) + '?subject=' + encodeURIComponent(tenant.name) + '&body=' + encoded}
                 >
                   Email
                 </a>
@@ -1907,7 +1909,7 @@ function Agents({ feed, run }: Props) {
         <Action run={run} op="agent" done={() => setEdit(undefined)} title="Save agent">
           <CardHeader
             title={edit.email ? 'Edit agent' : 'Authorise a sales agent'}
-            subtitle="Access requires a verified KAPT sign-in with this email."
+            subtitle={`Access requires a verified ${getTenantProfile().name} sign-in with this email.`}
             action={
               <Button type="button" variant="ghost" onClick={() => setEdit(undefined)}>
                 Cancel
@@ -2231,7 +2233,7 @@ function Admin({
           .join(','),
       ),
     ].join('\n')
-    download(new Blob([csv], { type: 'text/csv' }), 'kapt-sales.csv')
+    download(new Blob([csv], { type: 'text/csv' }), `${tenantSlug()}-sales.csv`)
   }
   return (
     <>
@@ -2895,7 +2897,7 @@ function Board() {
     return (
       <SurfaceCard className="space-y-4">
         <CardHeader
-          title={activation ? 'Activate your exhibitor workspace' : 'KAPT Sales'}
+          title={activation ? 'Activate your exhibitor workspace' : `${getTenantProfile().name} Sales`}
           subtitle={activation ? 'Use your registered email.' : 'Use your authorised work account.'}
         />
         <Button onClick={() => void signInWithGoogle()}>Sign in with Google</Button>

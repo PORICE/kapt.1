@@ -2,6 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {ArrowRight,Check,RotateCw} from 'lucide-react'
 import {GlassSlideToConfirm} from '../../../vendor/liquid-glass/glass-slide-to-confirm'
 import {finishEntry,type Checks,type readEntry} from './workspaceEntry'
+import {getTenantProfile} from '../../tenant/tenantProfile'
 import './reveal.css'
 
 type Props={
@@ -38,7 +39,7 @@ export default function WorkspaceReveal({entry,checks,permissions,profile,naviga
    if(!welcome)return
    const el=dialog.current!
    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
-   const animation=el.animate([{opacity:1},{opacity:0}],{delay:reduced?450:750,duration:reduced?0:250,fill:'forwards'})
+   const animation=el.animate([{opacity:1},{opacity:0}],{delay:reduced?200:300,duration:reduced?0:120,fill:'forwards'})
    animation.onfinish=dismiss
    return ()=>animation.cancel()
  },[welcome])
@@ -62,7 +63,7 @@ export default function WorkspaceReveal({entry,checks,permissions,profile,naviga
     </div>
     <div aria-live="polite" aria-atomic="true">
       <p className="space-label">{entry.role} workspace</p>
-      <h1 id="space-title">{welcome?'Welcome to KAPT':failed?'Setup paused.':remaining?'Your space is loading.':'Your space is ready.'}</h1>
+      <h1 id="space-title">{welcome?'Welcome to '+getTenantProfile().name:failed?'Setup paused.':remaining?'Your space is loading.':'Your space is ready.'}</h1>
       <p>{welcome?entry.label:failed?'Your setup is saved. Check your connection or workspace access and try again.':remaining?remaining[1]+'…':'Everything is in its place.'}</p>
     </div>
     {welcome?<div className="space-exit" aria-hidden="true"/>:failed?

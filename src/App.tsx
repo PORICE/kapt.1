@@ -7,6 +7,7 @@ import { hasUnsavedNavigation, navigateWithUnsavedCheck } from './components/use
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from './components/ui/dialog'
 import { ConnectionNotice } from './components/LoadFailure'
 import { light, variables } from './design-system/tokens'
+import { applyTenantTheme, getTenantProfile } from './tenant/tenantProfile'
 
 import {adminPages,careLink} from './components/careNavigation'
 import { DropdownMenu as RoleMenu } from 'radix-ui'
@@ -95,6 +96,7 @@ const PARTNER_NAV: { id: PartnerTab; label: string }[] = [
 
 const ADMIN_NAV: { id: AdminTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
+  { id: 'tenant', label: 'Tenant' },
   { id: 'exhibitions', label: 'Exhibitions' },
   { id: 'accounts', label: 'Accounts' },
   { id: 'requests', label: 'Requests' },
@@ -125,7 +127,7 @@ const legacyRoutes: [RegExp, AdminTab, OrganiserTab | 'help', ExhibitorTab | 'he
   [/\b(task|checklist|deadline)\b/, 'launch', 'announcements', 'tasks', 'projects'],
   [/\b(team|member|colleague)\b/, 'accounts', 'invitations', 'team', 'profile'],
   [/\b(document|floorplan|floor\s*plan|file|approval)\b/, 'audit', 'branding', 'documents', 'projects'],
-  [/\b(brand|branding|white-label|logo)\b/, 'exhibitions', 'branding', 'overview', 'profile'],
+  [/\b(brand|branding|white-label|logo|tenant)\b/, 'tenant', 'branding', 'overview', 'profile'],
   [/\b(exhibition|event|edition|renew|launch)\b/, 'exhibitions', 'exhibitions', 'overview', 'overview'],
   [/\b(audit|verif|account|role|profile|security)\b/, 'audit', 'overview', 'team', 'profile'],
   [/\b(announcement|broadcast|notice)\b/, 'communications', 'announcements', 'announcements', 'announcements'],
@@ -150,9 +152,12 @@ function useDashboardTab<T extends string>(role: string, modules: { id: T }[], f
     return activeRole === role ? modules.find(item => item.id === target)?.id ?? fallback : fallback;
   };
   const [tab, setTab] = useState<T>(read);
+  const tabRef = React.useRef(tab);
+  tabRef.current = tab;
   useEffect(() => {
     const sync = (event: HashChangeEvent) => {
       const next = read();
+      if (next === tabRef.current) return;
       if (role !== 'exhibitor' || next === tab || !hasUnsavedNavigation()) {
         setTab(next);
         return;
@@ -169,18 +174,19 @@ function useDashboardTab<T extends string>(role: string, modules: { id: T }[], f
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
   }, [role, modules, fallback, tab]);
-  return [tab, next => {
+  const select = React.useCallback((next: T) => {
     const navigate = () => {
       window.location.hash = role + '/' + next;
       setTab(next);
     };
     if (next !== tab && role === 'exhibitor') navigateWithUnsavedCheck(navigate);
     else navigate();
-  }];
+  }, [role, tab]);
+  return [tab, select];
 }
 
 const moduleIcons: Record<string, typeof LayoutDashboard> = {
-  overview: LayoutDashboard, tasks: ListChecks, budget: Wallet, exclusives: Package, builders: Hammer,
+  overview: LayoutDashboard, tenant: Briefcase, tasks: ListChecks, budget: Wallet, exclusives: Package, builders: Hammer,
   leads: Contact, reports: ChartColumn, team: Users, documents: FileText,
   exhibitions: CalendarDays, invitations: Mail, licences: Wallet, analytics: ChartColumn, branding: Briefcase,
   announcements: Bell, enquiries: Mail, quotations: FileText, service_quotes: Mail, projects: Briefcase,
@@ -218,6 +224,13 @@ import {WorkspaceTip} from './pages/onboarding/WorkspaceTip'
 import {EntryContext,readEntry,type Checks} from './pages/onboarding/workspaceEntry'
 const WorkspaceReveal=React.lazy(()=>import('./pages/onboarding/WorkspaceReveal'))
 function KaptAppShell() {
+  const tenant = getTenantProfile()
+  const [, setTenantRevision] = React.useState(0)
+  React.useEffect(() => {
+    const sync = () => setTenantRevision((value) => value + 1)
+    window.addEventListener('kapt:tenant-updated', sync)
+    return () => window.removeEventListener('kapt:tenant-updated', sync)
+  }, [])
   const [entry,setEntry]=useState(readEntry)
   const [checks,reportEntry]=React.useReducer((state:Checks,patch:Partial<Checks>)=>({...state,...patch}),
     {context:false,configuration:false,dashboard:false,failed:false})
@@ -277,8 +290,14 @@ function KaptAppShell() {
   const [partnerTab, setPartnerTab] = useDashboardTab<PartnerTab>('partner', PARTNER_NAV, 'overview');
   const [adminTab, setAdminTab] = useDashboardTab<AdminTab>('admin', ADMIN_NAV, 'overview');
   const [routeRole, setRouteRole] = useState(() => location.hash.slice(1).split('/')[0]);
+  const routeRoleRef = React.useRef(routeRole);
   useEffect(() => {
-    const sync = () => setRouteRole(location.hash.slice(1).split('/')[0]);
+    const sync = () => {
+      const next = location.hash.slice(1).split('/')[0];
+      if (next === routeRoleRef.current) return;
+      routeRoleRef.current = next;
+      setRouteRole(next);
+    };
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
   }, []);
@@ -442,7 +461,7 @@ function KaptAppShell() {
       }
       const routeRole = dest.route.split('/')[0];
       if ((dest.role && dest.role !== effectiveRole) || routeRole !== (effectiveRole === 'super_admin' ? 'admin' : effectiveRole)) {
-        notify.info('This item belongs to a different KAPT role. Switch to that workspace to view it.');
+        notify.info(`This item belongs to a different ${getTenantProfile().name} role. Switch to that workspace to view it.`);
         return;
       }
       if (routeRole === 'admin') setActivePage('admin');
@@ -748,7 +767,7 @@ function KaptAppShell() {
     ] as const;
     const desktopGroups: [string, string[]][] =
       effectiveRole === 'super_admin' ? [
-        ['', ['overview']], ['Management', ['exhibitions', 'accounts', 'requests', 'marketplace']],
+        ['', ['overview']], ['Management', ['tenant', 'exhibitions', 'accounts', 'requests', 'marketplace']],
         ['Commercial', ['billing', 'exclusives', 'commissions']], ['Operations', ['communications', 'support', 'launch', 'audit']],
       ] : effectiveRole === 'organiser' ? [
         ['', ['overview']], ['Management', ['exhibitions', 'invitations', 'licences']],
@@ -767,7 +786,7 @@ function KaptAppShell() {
             if (mobile) drawer.current?.close()
             handleRoleSelectChange(value)
           }}/>
-        ) : <span className="rail-brand pl-2 font-display text-xl font-semibold tracking-tight">KAPT</span>}
+        ) : <span className="rail-brand pl-2 font-display text-xl font-semibold tracking-tight">{tenant.name}</span>}
         {mobile && <UiButton variant="ghost" size="icon" aria-label="Close navigation" className="inline-flex h-11 w-11 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => drawer.current?.close()}><X size={20} aria-hidden="true" /></UiButton>}
       </div>
 
@@ -945,7 +964,7 @@ function KaptAppShell() {
       if (rowCount !== undefined) details.push(formatPlural(rowCount, 'record'));
       void appendAuditLog({
         actorUid: user.uid,
-        actorName: user.displayName || 'KAPT user',
+        actorName: user.displayName || `${getTenantProfile().name} user`,
         action: 'Export initiated',
         // A view may contain several records. Attribute that export to its operator.
         targetType: target?.targetType ?? 'user',
@@ -970,7 +989,7 @@ function KaptAppShell() {
     compact={!desktopView}
     dashboard={inRoleDashboard}
     onReviewTerms={needsLegalAcceptance ? () => setLegalPanelOpen(true) : undefined}
-    name={user.displayName || user.email || 'KAPT user'}
+    name={user.displayName || user.email || `${getTenantProfile().name} user`}
     email={user.email ?? undefined}
     photoUrl={user.photoURL ?? undefined}
     organisationName={profile?.organisationName}
@@ -1166,7 +1185,7 @@ function KaptAppShell() {
               <>
                 <DialogTitle>Notification history</DialogTitle>
                 <DialogDescription>
-                  Full record of your KAPT activity, including archived items and unresolved actions.
+                  Full record of your {tenant.name} activity, including archived items and unresolved actions.
                 </DialogDescription>
                 <NotificationHistoryList
                   items={centerItems}
@@ -1194,7 +1213,7 @@ function KaptAppShell() {
               <>
                 <DialogTitle>Notification preferences</DialogTitle>
                 <DialogDescription>
-                  Control how KAPT reaches you across all dashboards. Essential security, support and exhibition announcements cannot be disabled.
+                  Control how {tenant.name} reaches you across all dashboards. Essential security, support and exhibition announcements cannot be disabled.
                 </DialogDescription>
                 <NotificationPreferencesPanel key={user?.uid} uid={user?.uid ?? ''} />
               </>
@@ -1211,13 +1230,13 @@ function KaptAppShell() {
               <DialogTitle>Help & Support</DialogTitle>
               <DialogDescription>
                 {activePage === 'admin'
-                  ? 'Review KAPT account, billing and software requests.'
-                  : 'For help with KAPT sign-in, registration or workspace access, include the exhibition name and the step where you got stuck. Leave out passwords and payment details.'}
+                  ? 'Review ' + tenant.name + ' account, billing and software requests.'
+                  : 'For help with ' + tenant.name + ' sign-in, registration or workspace access, include the exhibition name and the step where you got stuck. Leave out passwords and payment details.'}
               </DialogDescription>
               {activePage === 'admin' && isSuperAdmin && (
                 <UiButton onClick={() => { setSupportOpen(false); setAdminTab('support'); }}>Open support queue</UiButton>
               )}
-              <a className="inline-flex min-h-11 items-center underline underline-offset-4" href="mailto:support@kapt.com">Email support@kapt.com</a>
+              <a className="inline-flex min-h-11 items-center underline underline-offset-4" href={'mailto:' + tenant.supportEmail}>Email {tenant.supportEmail}</a>
             </DialogContent>
           </Dialog>
         )}
@@ -1237,7 +1256,7 @@ function KaptAppShell() {
               </UiButton>
             ) : (
               <a className="inline-flex min-h-11 items-center underline underline-offset-4"
-                href={'mailto:support@kapt.com?subject=' + encodeURIComponent('Request ' + ROLE_LABELS[requestedRole] + ' access')}>
+                href={'mailto:' + tenant.supportEmail + '?subject=' + encodeURIComponent('Request ' + ROLE_LABELS[requestedRole] + ' access')}>
                 Request access by email
               </a>
             )}
@@ -1311,8 +1330,8 @@ function KaptAppShell() {
 
       {!(inRoleDashboard && effectiveRole === 'exhibitor') && <footer className="border-t border-border/80 bg-card mt-8">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
-          <span>kapt. · Everything exhibition. One place.</span>
-          <span>Powered by KAPT</span>
+          <span>{tenant.wordmark} · {tenant.tagline}</span>
+          <span>Powered by {tenant.name}</span>
         </div>
       </footer>}
 
@@ -1367,7 +1386,7 @@ function WorkspaceRoute() {
   const role=sales?'sales':care?'care':'admin'
   const gated=sales?!hash.startsWith('#sales/activate/'):care?localRole!=='customer':isSuperAdmin||section==='#admin'
   const view=sales?<Sales/>:care?<Care/>:<KaptAppShell/>
-  return <React.Suspense fallback={<p role="status">Opening KAPT…</p>}>
+  return <React.Suspense fallback={<p role="status">Opening {getTenantProfile().name}…</p>}>
     {gated?(authReady?<StaffAccess key={role+user?.uid} role={role}>{view}</StaffAccess>:<p role="status">Checking sign-in…</p>):view}
   </React.Suspense>
 }
@@ -1384,6 +1403,7 @@ export default function App() {
     Object.entries(variables(light)).forEach(([key, value]) =>
       root.style.setProperty(key, String(value))
     )
+    applyTenantTheme(getTenantProfile())
   }, [])
 
   return (

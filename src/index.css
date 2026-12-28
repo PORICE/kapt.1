@@ -24,13 +24,13 @@
   --font-body:"Urbanist Variable",system-ui,sans-serif;
   --font-display:var(--font-body);
   --font-mono:var(--font-body);
-  --ui-fast:150ms ease-out;
-  --ui-switch:200ms ease;
-  --ui-press:100ms ease-out;
+  --ui-fast:100ms ease-out;
+  --ui-switch:140ms ease-out;
+  --ui-press:70ms ease-out;
   /* Motion */
-  --feedback-time: 150ms;
-  --icon-time: 180ms;
-  --panel-time: 240ms;
+  --feedback-time: 100ms;
+  --icon-time: 110ms;
+  --panel-time: 150ms;
   --ease-enter: cubic-bezier(.2, 0, 0, 1);
   --ease-leave: cubic-bezier(.4, 0, 1, 1);
   --kapt-ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
@@ -70,19 +70,6 @@
 .kapt-insight-surface {background:var(--ds-graphite);color:var(--ds-white)}
 .kapt-skeleton {
   background-color: var(--ds-line);
-  background-image: linear-gradient(90deg, var(--ds-line) 0%, var(--ds-panel) 50%, var(--ds-line) 100%);
-  background-size: 200% 100%;
-}
-
-@keyframes kapt-shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .kapt-skeleton {
-    animation: kapt-shimmer 180ms ease-out;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -206,11 +193,11 @@ main[data-dashboard] .grid > * { min-width: 0; }
 }
 
 @keyframes kapt-enter {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0; transform: translateY(2px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes kapt-slide {
-  from { opacity: .4; transform: translateX(24px); }
+  from { opacity: .8; transform: translateX(8px); }
   to { opacity: 1; transform: translateX(0); }
 }
 @keyframes kapt-export-progress-fill {
@@ -222,18 +209,12 @@ main[data-dashboard] .grid > * { min-width: 0; }
   to { transform: scaleX(0); }
 }
 @keyframes kapt-badge-scale-in {
-  0% { opacity: 0; transform: scale(0.75); }
-  60% { opacity: 1; transform: scale(1.05); }
-  100% { opacity: 1; transform: scale(1); }
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
 }
 @keyframes kapt-filter-panel-reveal {
-  0% { opacity: 0; transform: translateY(-6px) scale(0.99); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
-}
-@keyframes kapt-chip-pop {
-  0% { transform: scale(0.94); }
-  65% { transform: scale(1.03); }
-  100% { transform: scale(1); }
+  from { opacity: 0; transform: translateY(-2px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .kapt-export-progress,
 .kapt-toast-timer {
@@ -248,49 +229,37 @@ main[data-dashboard] .grid > * { min-width: 0; }
   transform-origin: top center;
 }
 @media (prefers-reduced-motion: no-preference) {
-  main > * { animation: kapt-enter 180ms var(--kapt-ease-settle); }
-  .pointer-events-auto:is([role=status],[role=alert]) { animation: kapt-enter 200ms var(--kapt-ease-settle); }
-  .kapt-drawer[open] { animation: kapt-slide 240ms var(--kapt-ease-settle); }
-  .kapt-export-progress { animation: kapt-export-progress-fill 260ms var(--kapt-ease-settle) forwards; }
+  main > * { animation: kapt-enter 120ms var(--kapt-ease-settle); }
+  .pointer-events-auto:is([role=status],[role=alert]) { animation: kapt-enter 120ms var(--kapt-ease-settle); }
+  .kapt-drawer[open] { animation: kapt-slide 140ms var(--kapt-ease-settle); }
+  .kapt-export-progress { animation: kapt-export-progress-fill 160ms var(--kapt-ease-settle) forwards; }
   .kapt-toast-timer { animation: kapt-toast-countdown 5000ms linear forwards; }
-  .kapt-badge-in { animation: kapt-badge-scale-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-  .kapt-filter-panel-in { animation: kapt-filter-panel-reveal 220ms var(--kapt-ease-settle) both; }
-  .kapt-search-clear-in { animation: kapt-badge-scale-in 150ms var(--kapt-ease-settle) both; }
+  .kapt-badge-in { animation: kapt-badge-scale-in 120ms var(--kapt-ease-settle) both; }
+  .kapt-filter-panel-in { animation: kapt-filter-panel-reveal 120ms var(--kapt-ease-settle) both; }
+  .kapt-search-clear-in { animation: kapt-badge-scale-in 90ms var(--kapt-ease-settle) both; }
   .kapt-search-shell {
     border-radius: var(--ds-rinput);
-    transition: box-shadow 180ms var(--kapt-ease-settle), background-color 180ms var(--kapt-ease-settle);
+    transition: box-shadow 120ms var(--kapt-ease-settle), background-color 120ms var(--kapt-ease-settle);
   }
   .kapt-search-shell:focus-within {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 14%, transparent);
   }
   .kapt-search-shell svg {
-    transition: color 160ms var(--kapt-ease-settle), transform 160ms var(--kapt-ease-settle);
-  }
-  .kapt-search-shell:focus-within svg:first-child {
-    transform: scale(1.06);
+    transition: color 100ms var(--kapt-ease-settle);
   }
   .kapt-chip-transition {
-    transition: background-color 160ms var(--kapt-ease-settle), border-color 160ms var(--kapt-ease-settle), color 160ms var(--kapt-ease-settle), box-shadow 160ms var(--kapt-ease-settle), transform 140ms var(--kapt-ease-settle);
+    transition: background-color 100ms var(--kapt-ease-settle), border-color 100ms var(--kapt-ease-settle), color 100ms var(--kapt-ease-settle), box-shadow 100ms var(--kapt-ease-settle), transform 90ms var(--kapt-ease-settle);
   }
   .kapt-chip-transition:active {
-    transform: scale(0.96);
-  }
-  .kapt-chip-transition[aria-pressed="true"] {
-    animation: kapt-chip-pop 190ms var(--kapt-ease-settle);
+    transform: scale(0.98);
   }
   .kapt-funnel-cell {
-    transform-box: fill-box;
-    transform-origin: center;
-    transition: fill-opacity 180ms var(--kapt-ease-settle), stroke 180ms var(--kapt-ease-settle), stroke-width 180ms var(--kapt-ease-settle), transform 220ms cubic-bezier(0.22, 1, 0.36, 1), filter 180ms var(--kapt-ease-settle);
-  }
-  .kapt-funnel-cell[data-active="true"] {
-    transform: scale(1.035);
-    filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.14));
+    transition: fill-opacity 100ms var(--kapt-ease-settle), stroke 100ms var(--kapt-ease-settle), stroke-width 100ms var(--kapt-ease-settle);
   }
   .group:hover .kapt-toast-timer,
   .group:focus-within .kapt-toast-timer { animation-play-state: paused; }
   button, input, select, textarea { transition: background-color var(--feedback-time), border-color var(--feedback-time), box-shadow var(--feedback-time); }
-  nav button { transition-duration: 180ms; }
+  nav button { transition-duration: 120ms; }
 }
 
 :root {
@@ -401,18 +370,18 @@ nav button > svg.lucide, button[aria-label]:has(> svg:only-child) > svg.lucide {
   :is([data-slot="sheet-content"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"],
       [data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"], [data-slot="popover-content"],
       [data-slot="select-content"], [data-slot$="-overlay"], [data-slot="tooltip-content"])[data-state] {
-    --travel: translateY(-4px);
-    --speed: 180ms;
+    --travel: translateY(-2px);
+    --speed: 140ms;
     animation: none;
     transition: opacity var(--speed), transform var(--speed) var(--kapt-ease-settle);
     &[data-slot$="-overlay"] { --travel: none }
-    &[data-slot$="dialog-content"] { --travel: scale(.98); --speed: 200ms }
+    &[data-slot$="dialog-content"] { --travel: translateY(-2px); --speed: 140ms }
     &[data-slot="sheet-content"] {
       --speed: var(--panel-time);
-      --travel: translateX(24px);
-      &[data-side="left"] { --travel: translateX(-24px) }
-      &[data-side="top"] { --travel: translateY(-24px) }
-      &[data-side="bottom"] { --travel: translateY(24px) }
+      --travel: translateX(8px);
+      &[data-side="left"] { --travel: translateX(-8px) }
+      &[data-side="top"] { --travel: translateY(-8px) }
+      &[data-side="bottom"] { --travel: translateY(8px) }
     }
     &[data-state="closed"] {
       animation: kapt-presence var(--speed);
@@ -423,16 +392,16 @@ nav button > svg.lucide, button[aria-label]:has(> svg:only-child) > svg.lucide {
     @starting-style { opacity: 0; transform: var(--travel) }
   }
   dialog[aria-label="Dashboard navigation"] {
-    transition: opacity 220ms, transform 220ms var(--kapt-ease-settle), display 220ms allow-discrete, overlay 220ms allow-discrete;
-    &:not([open]) { opacity: 0; transform: translateX(-24px); pointer-events: none }
-    @starting-style { opacity: 0; transform: translateX(-24px) }
+    transition: opacity 140ms, transform 140ms var(--kapt-ease-settle), display 140ms allow-discrete, overlay 140ms allow-discrete;
+    &:not([open]) { opacity: 0; transform: translateX(-8px); pointer-events: none }
+    @starting-style { opacity: 0; transform: translateX(-8px) }
   }
   @supports (interpolate-size: allow-keywords) {
     details::details-content {
       interpolate-size: allow-keywords;
       overflow: clip;
       block-size: 0;
-      transition: block-size 220ms, content-visibility 220ms allow-discrete;
+      transition: block-size 120ms, content-visibility 120ms allow-discrete;
     }
     details[open]::details-content { block-size: auto }
   }
@@ -442,18 +411,17 @@ nav button > svg.lucide, button[aria-label]:has(> svg:only-child) > svg.lucide {
 .kapt-morph[data-active=true] > :first-child, .kapt-morph[data-active=false] > :last-child { opacity: 0 }
 @media (prefers-reduced-motion: no-preference) {
   .kapt-morph > svg { transition: opacity var(--icon-time), scale var(--icon-time) var(--ease-enter), filter var(--icon-time) var(--ease-enter) }
-  .kapt-morph[data-active=true] > :first-child, .kapt-morph[data-active=false] > :last-child { scale: .65; filter: blur(4px) }
-  button .lucide-chevron-down, .kapt-plus { transition: rotate 260ms var(--kapt-ease-settle) }
+  .kapt-morph[data-active=true] > :first-child, .kapt-morph[data-active=false] > :last-child { scale: .85; filter: blur(2px) }
+  button .lucide-chevron-down, .kapt-plus { transition: rotate 120ms var(--kapt-ease-settle) }
   button[aria-expanded=true] .lucide-chevron-down { rotate: 180deg }
 }
 .kapt-plus[data-open=true] { rotate: 45deg }
 
 @media (prefers-reduced-motion: no-preference) {
   [data-slot="tooltip-content"][data-state] {
-    clip-path: inset(0);
-    transition: clip-path 200ms var(--kapt-ease-settle), opacity 150ms;
-    &[data-state="closed"] { clip-path: inset(0 100% 0 0) }
-    @starting-style { clip-path: inset(0 100% 0 0) }
+    transition: opacity 100ms var(--kapt-ease-settle);
+    &[data-state="closed"] { opacity: 0 }
+    @starting-style { opacity: 0 }
   }
 }
 button[data-compact-label]::after {
@@ -467,7 +435,7 @@ button[data-compact-label]::after {
   padding: var(--spacing-1) var(--spacing-2);
   pointer-events: none;
   clip-path: inset(0 100% 0 0);
-  transition: clip-path 200ms var(--kapt-ease-settle);
+  transition: clip-path 100ms var(--kapt-ease-settle);
 }
 button[data-compact-label]:focus-visible::after { clip-path: inset(0) }
 @media (hover:hover) and (pointer:fine) {
@@ -476,8 +444,8 @@ button[data-compact-label]:focus-visible::after { clip-path: inset(0) }
 
 @media (prefers-reduced-motion: no-preference) {
   [data-reveal] {
-    transition: opacity 160ms 60ms, transform 220ms var(--kapt-ease-settle);
-    @starting-style { opacity: 0; transform: translateY(-4px) }
+    transition: opacity 100ms, transform 120ms var(--kapt-ease-settle);
+    @starting-style { opacity: 0; transform: translateY(-2px) }
   }
 }
 
@@ -505,7 +473,7 @@ button[data-compact-label]:focus-visible::after { clip-path: inset(0) }
       border-radius: inherit;
       background: radial-gradient(180px circle at var(--spot-x,50%) var(--spot-y,50%), var(--foreground), transparent);
       opacity: 0;
-      transition: opacity 200ms;
+      transition: opacity 100ms;
     }
     &:has(:focus-visible):not([data-lit])::after { --spot-x: 50%; --spot-y: 50% }
     &[data-lit]::after, &:has(:focus-visible)::after { opacity: .035 }
@@ -518,7 +486,7 @@ button[data-compact-label]:focus-visible::after { clip-path: inset(0) }
   @supports (interpolate-size: allow-keywords) {
     [data-reveal] {
       interpolate-size: allow-keywords;
-      transition: height 220ms var(--kapt-ease-settle), opacity 160ms 60ms, transform 220ms var(--kapt-ease-settle), overflow 220ms allow-discrete;
+      transition: height 120ms var(--kapt-ease-settle), opacity 100ms, transform 120ms var(--kapt-ease-settle), overflow 120ms allow-discrete;
       @starting-style { height: 0; opacity: 0; overflow: clip }
     }
   }
@@ -560,7 +528,7 @@ button[data-compact-label]:focus-visible::after { clip-path: inset(0) }
 @media (prefers-reduced-motion: no-preference) {
   [data-slot="command-list"] {
     overscroll-behavior: none;
-    transition: translate var(--panel-time) cubic-bezier(.2,.9,.3,1.2);
+    transition: translate var(--panel-time) var(--ease-enter);
   }
   button:has([data-confirmed="true"]) {
     animation: kapt-confirm var(--panel-time) var(--ease-enter);
@@ -602,10 +570,10 @@ button[data-compact-label]:focus-visible::after { clip-path: inset(0) }
 }
 @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
   :is(.dock-compact, .dock-expanded) {
-    transition: padding-left 220ms cubic-bezier(.2,.8,.2,1);
+    transition: padding-left 120ms cubic-bezier(.2,.8,.2,1);
   }
   :is(.dock-compact, .dock-expanded) > aside.kapt-dock {
-    transition: width 220ms cubic-bezier(.2,.8,.2,1), border-radius 220ms cubic-bezier(.2,.8,.2,1);
+    transition: width 120ms cubic-bezier(.2,.8,.2,1), border-radius 120ms cubic-bezier(.2,.8,.2,1);
   }
 }
 
@@ -630,10 +598,10 @@ button[data-compact-label]:focus-visible::after { clip-path: inset(0) }
 }
 
 body,.kapt-shell,.kapt-topbar,.kapt-dock,.kapt-topbar > div > :is(nav,div),.kapt-card,tbody tr {
-  transition:color var(--ui-switch),background-color var(--ui-switch),border-color var(--ui-switch),translate var(--ui-fast);
+  transition:color var(--ui-switch),background-color var(--ui-switch),border-color var(--ui-switch);
 }
-.kapt-shell {transition-property:color,background-color,padding-left;transition-duration:200ms}
-.kapt-shell > aside {transition-property:color,background-color,width;transition-duration:200ms}
+.kapt-shell {transition-property:color,background-color,padding-left;transition-duration:140ms}
+.kapt-shell > aside {transition-property:color,background-color,width;transition-duration:140ms}
 .kapt-card, .kapt-tiles {
   border-radius:var(--ds-rcard);
   box-shadow:0 2px 12px rgb(0 0 0 / .035);
@@ -721,15 +689,12 @@ td .kapt-status {font-size:var(--ds-sizeHeader)}
 [data-slot=button][aria-busy=true] {cursor:wait}
 [data-slot=button]:disabled {translate:none;filter:none}
 [data-slot=button],button {transition:background-color var(--ui-fast),color var(--ui-fast),filter var(--ui-fast),translate var(--ui-fast),scale var(--ui-press)}
-:is(nav button,[role=tab],[aria-pressed]) {transition-duration:200ms}
+:is(nav button,[role=tab],[aria-pressed]) {transition-duration:120ms}
 @media(hover:hover) {
   [data-variant=default]:enabled:hover{filter:brightness(1.06)}
 }
 @media(prefers-reduced-motion:no-preference) {
   button:enabled:active:not(.ds-ref button,[data-glass-host]),button[data-press]:not(.ds-ref button,[data-glass-host]) {scale:.98}
-}
-@media(hover:hover) and (prefers-reduced-motion:no-preference) {
-  [data-variant=default]:enabled:hover:not([data-glass-host]) {translate:0 -1px}
 }
 
 .kapt-featured {
@@ -878,3 +843,9 @@ aside.kapt-dock nav {flex:0 1 auto}
     inset: -12px;
   }
 }
+
+/* Keep glass kit label and icon feedback short across the app. */
+[data-glass-tempo=quick] { --glass-swap-time: 110ms !important; --glass-letter-time: 110ms !important; }
+[data-glass-in], [data-glass-letter] { animation-duration: 110ms !important; }
+[data-glass-letter] { animation-delay: 0ms !important; }
+[data-glass-draw] { animation-duration: 120ms !important; animation-delay: 0ms !important; }

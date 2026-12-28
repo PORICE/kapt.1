@@ -2,11 +2,13 @@ import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from './config';
 import {
   LEGAL_DOCUMENTS,
+  withTenantBranding,
   LegalDocument,
   LegalDocumentId,
   LegalSection,
   LEGAL_VERSION_PATTERN,
 } from '../content/legalDocuments';
+import { getTenantProfile } from '../tenant/tenantProfile';
 
 /**
  * Legal document service.
@@ -74,17 +76,20 @@ export async function getPublishedLegalDocument(
 export async function getLegalDocumentForDisplay(
   id: LegalDocumentId
 ): Promise<LegalDocument> {
+  const tenantName = getTenantProfile().name;
   const bundled = LEGAL_DOCUMENTS[id];
   const published = await getPublishedLegalDocument(id);
-  if (!published) return bundled;
-  return {
-    ...bundled,
-    title: published.title,
-    version: published.version,
-    effectiveDate: published.effectiveDate,
-    summary: published.summary,
-    sections: published.sections?.length ? published.sections : bundled.sections,
-  };
+  const document = !published
+    ? bundled
+    : {
+        ...bundled,
+        title: published.title,
+        version: published.version,
+        effectiveDate: published.effectiveDate,
+        summary: published.summary,
+        sections: published.sections?.length ? published.sections : bundled.sections,
+      };
+  return withTenantBranding(document, tenantName);
 }
 
 /** Read the published version of both legal documents. */

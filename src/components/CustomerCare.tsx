@@ -7,10 +7,10 @@ import {auth, db} from '../firebase/config'
 import {useAuth} from '../firebase/authContext'
 import {Button, SurfaceCard, CardHeader, EmptyState, ErrorState, Skeleton} from '../design-system/components/Primitives'
 import {Input} from './ui/input'
+import {getTenantProfile} from '../tenant/tenantProfile'
 import {Textarea} from './ui/textarea'
 import type {CareAlert} from './StaffInbox'
 import {StaffShell,StaffNavigation} from './StaffShell'
-import {AnimatePresence, m as motion} from 'motion/react'
 import {useMotionPreference} from './motion/useMotionPreference'
 import {Bell, Inbox, ArrowLeft, Headphones, Plus, Send, Search, Clock, CheckCircle, Users, BookOpen, Calendar, Settings, ChartColumn, ShieldAlert, Menu, Lock, LayoutDashboard, MessagesSquare, TicketCheck, Timer, CircleAlert, MessageSquareText, ListChecks, Star, Workflow, Building2, ScrollText} from 'lucide-react'
 
@@ -28,6 +28,10 @@ const api=async <T,>(op:string,params:Params={})=>(await httpsCallable<Params,T>
 const date=(n:number)=>new Date(n).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})
 const minutes=(n:number)=>Math.ceil(n/60000)+' min'
 const errorText=(e:unknown)=>e instanceof Error && !/internal|not-found|failed to fetch/i.test(e.message)?e.message:'Customer Care could not connect. Retry or use the existing support queue.'
+const escapePattern=(value:string)=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
+const tenantName=()=>getTenantProfile().name
+const brandLabel=(value:string)=>{const name=tenantName();return name==='KAPT'?value:value.replace(/\bKAPT\b/g,()=>name)}
+const unbrandLabel=(value:string)=>{const name=tenantName();if(name==='KAPT')return value;const start=/^\w/.test(name)?'\\b':'';const end=/\w$/.test(name)?'\\b':'';return value.replace(new RegExp(start+escapePattern(name)+end,'g'),'KAPT')}
 
 const availability=['Available','Busy','On break','Away','Offline']
 const filters:Record<string,(t:Ticket)=>boolean>={
@@ -42,7 +46,7 @@ const icons:Record<string,typeof Inbox>={
  'Ticket queue':ListChecks,Departments:Building2,Incidents:CircleAlert,Automation:Workflow,Satisfaction:Star,
  'Activity logs':ScrollText,'Saved replies':MessageSquareText,Overview:LayoutDashboard,Team:Users,Escalations:ShieldAlert,Shifts:Clock,Performance:ChartColumn,Settings,Notifications:Bell,'Knowledge base':BookOpen,Exhibitions:Calendar,Resolved:CheckCircle}
 function Select({options,...props}:React.SelectHTMLAttributes<HTMLSelectElement>&{options:string[]}){
-  return <select {...props} className="min-h-11 min-w-0 max-w-full rounded-xl border border-border bg-card px-3 text-sm">{options.map(o=><option key={o}>{o}</option>)}</select>
+  return <select {...props} className="min-h-11 min-w-0 max-w-full rounded-xl border border-border bg-card px-3 text-sm">{options.map(o=><option key={o} value={o}>{brandLabel(o)}</option>)}</select>
 }
 function Form({run,op,extra,children,label,done}:{run:Run;op:string;extra?:Params;children?:React.ReactNode;label:string;done?:(result:Result)=>void}){
  const [busy,setBusy]=useState(false)
@@ -52,6 +56,7 @@ function Form({run,op,extra,children,label,done}:{run:Run;op:string;extra?:Param
    e.preventDefault()
    const form=e.currentTarget
    const data:Params={...Object.fromEntries(new FormData(form)),...extra}
+   if(op==='settings')for(const key of ['exhibitor','organiser','partner','departments'])if(typeof data[key]==='string')data[key]=unbrandLabel(data[key] as string)
    form.querySelectorAll<HTMLInputElement>('input[type=checkbox]').forEach(i=>data[i.name]=i.checked)
    for(const k of ['impact','severity','rating','capacity'])if(k in data)data[k]=Number(data[k])
    const snapshot=JSON.stringify(data)
@@ -67,11 +72,11 @@ function Form({run,op,extra,children,label,done}:{run:Run;op:string;extra?:Param
 }
 function Request({context,run,open,categories}:{categories:string[];context:Context;run:Run;open:(id:string)=>void}){
  return <Form run={run} op="create" extra={context} label="Submit request" done={r=>open(r.id!)}>
-   <CardHeader title="What’s happening in KAPT?" subtitle={[context.exhibitionName,context.page].filter(Boolean).join(' · ')}/>
+   <CardHeader title={`What’s happening in ${getTenantProfile().name}?`} subtitle={[context.exhibitionName,context.page].filter(Boolean).join(' · ')}/>
    <label className="block">Subject<Input required name="subject" maxLength={140}/></label>
    <div className="grid gap-4 sm:grid-cols-2">
      <label className="grid gap-2">Category<Select name="category" options={categories} defaultValue={context.page==='leads'?'Lead collection':'Technical'}/></label>
-     <label>KAPT reference (optional)<Input name="reference" maxLength={160}/></label>
+     <label>{getTenantProfile().name} reference (optional)<Input name="reference" maxLength={160}/></label>
      <label className="grid gap-2">Severity<select name="severity" defaultValue="20" className="min-h-11 min-w-0 rounded-xl px-3">
        {['General question','Minor issue','Partially affected','Major disruption','Blocked without workaround'].map((x,i)=><option key={x} value={[5,10,20,30,40][i]}>{x}</option>)}
      </select></label>
@@ -80,7 +85,7 @@ function Request({context,run,open,categories}:{categories:string[];context:Cont
      </select></label>
    </div>
    <label className="block">Required language, if any<Input name="language" maxLength={50}/></label>
-   <label className="block">Details<Textarea required name="body" maxLength={4000} placeholder="Which KAPT feature did you use? What happened? Leave out passwords and payment details."/></label>
+   <label className="block">Details<Textarea required name="body" maxLength={4000} placeholder={`Which ${getTenantProfile().name} feature did you use? What happened? Leave out passwords and payment details.`}/></label>
  </Form>
 }
 function Thread({ticket:t,feed,run,back,revision}:{ticket:Ticket;feed:Feed;run:Run;back:()=>void;revision:number}){
@@ -109,7 +114,7 @@ function Thread({ticket:t,feed,run,back,revision}:{ticket:Ticket;feed:Feed;run:R
  return <div className="space-y-4">
    <Button variant="ghost" onClick={back}><ArrowLeft/> Back to tickets</Button>
    <CardHeader title={t.subject} subtitle={[t.id,t.priority,t.status,t.eventName,t.page,t.reference].filter(Boolean).join(' · ')}/>
-   {me&&<p>{[t.customer,t.company,t.category].filter(Boolean).join(' · ')}</p>}
+   {me&&<p>{[t.customer,t.company,brandLabel(t.category)].filter(Boolean).join(' · ')}</p>}
    <p className="text-sm">{t.assignee?'Assigned to '+t.assignee:t.open?me?'Unassigned':'Your request is in the queue.':'Resolved'} {t.open&&' · '+(t.responded?'Resolution':'First response')+' target '+date(t.responded?t.resolveDue:t.replyDue)}</p>
    {error&&<ErrorState description={error} onRetry={()=>setRetry(x=>x+1)}/>}
    {history[0]?.seq>1&&<Button variant="secondary" loading={busy} onClick={async()=>{
@@ -133,7 +138,7 @@ function Thread({ticket:t,feed,run,back,revision}:{ticket:Ticket;feed:Feed;run:R
       mode==='Link incident'?<select required name="incident" aria-label="Incident"><option value="">Select an incident</option>{feed.resources.filter(r=>r.kind==='Incident'&&r.eventId===t.eventId).map(r=><option key={r.id} value={r.id}>{r.title}</option>)}</select>:
       <>
         {mode==='Transfer'&&<select required aria-label="Transfer to" name="to"><option value="">Select employee</option>{team.filter(a=>a.uid!==t.agent&&a.state==='Active').map(a=><option value={a.uid} key={a.uid}>{a.name} · {a.presence}</option>)}</select>}
-        {me&&mode==='Reply'&&<select value="" aria-label="Insert saved reply" onChange={e=>draft(body+e.target.value)}><option value="">Insert saved reply</option><option value="KAPT support handles account, billing and software questions. Please contact your organiser or supplier directly for physical services at the exhibition. If a KAPT feature is failing, tell us which page you were using.">Refer to organiser or supplier</option>{feed.resources.filter(r=>r.kind==='Reply').map(r=><option key={r.id} value={r.body}>{r.title}</option>)}</select>}
+        {me&&mode==='Reply'&&<select value="" aria-label="Insert saved reply" onChange={e=>draft(body+e.target.value)}><option value="">Insert saved reply</option><option value={`${getTenantProfile().name} support handles account, billing and software questions. Please contact your organiser or supplier directly for physical services at the exhibition. If a ${getTenantProfile().name} feature is failing, tell us which page you were using.`}>Refer to organiser or supplier</option>{feed.resources.filter(r=>r.kind==='Reply').map(r=><option key={r.id} value={r.body}>{r.title}</option>)}</select>}
         <label className="block">{mode==='Internal note'?'Private · Customer Care only':mode==='Resolve'?'Resolution sent to customer':mode==='Reply'?'Message':'Reason'}
          <Textarea required name={['Transfer','Escalate'].includes(mode)?'reason':'body'} maxLength={['Transfer','Escalate'].includes(mode)?500:4000} value={body} onChange={e=>draft(e.target.value)}/>
         </label>
@@ -302,20 +307,12 @@ function Desk({context}:{context?:Context}){
    {pages.map(page=>{
      const Icon=icons[page]||Inbox
      return <React.Fragment key={page}>{!customer&&['Team','Performance','Knowledge base','Settings'].includes(page)&&<div className="my-2 border-t border-border"/>}<Button size="sm" className={customer?'':'w-full justify-start'} variant={page===view?'default':customer?'outline':'ghost'} aria-current={page===view?'page':undefined} onClick={()=>go(page)}>
-       {!customer&&<Icon size={16}/>}{page}        <AnimatePresence>
-          {customer&&page==='Notifications'&&feed.alerts.length>0&&(
-            <motion.span
-              key={feed.alerts.length}
-              initial={reducedMotion?{opacity:1}:{scale:0.4,opacity:0}}
-              animate={reducedMotion?{opacity:1}:{scale:1,opacity:1}}
-              exit={reducedMotion?{opacity:0}:{scale:0.4,opacity:0}}
-              transition={reducedMotion?{duration:0}:{type:'spring',stiffness:680,damping:14,mass:0.65}}
-              className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ef4444] px-1 text-xs font-bold leading-none text-white tabular-nums"
-            >
-              {feed.alerts.length>9?'9+':feed.alerts.length}
-            </motion.span>
-          )}
-        </AnimatePresence>
+       {!customer&&<Icon size={16}/>}{page}
+       {customer&&page==='Notifications'&&feed.alerts.length>0&&(
+         <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ef4444] px-1 text-xs font-bold leading-none text-white tabular-nums">
+           {feed.alerts.length>9?'9+':feed.alerts.length}
+         </span>
+       )}
      </Button></React.Fragment>
    })}
  </nav>
@@ -390,13 +387,13 @@ function Desk({context}:{context?:Context}){
           })}
           {!feed.exhibitions.length&&<EmptyState title="No assigned exhibitions"/>}
         </>:
-        view==='Ticket queue'?feed.queue.length?feed.queue.map(t=><p className="border-b border-border py-3" key={t.id}>{t.id} · {t.category} · {t.eventName} · {t.priority} · Reply by {date(t.replyDue)}</p>):<EmptyState title="No eligible requests waiting"/>:
+        view==='Ticket queue'?feed.queue.length?feed.queue.map(t=><p className="border-b border-border py-3" key={t.id}>{t.id} · {brandLabel(t.category)} · {t.eventName} · {t.priority} · Reply by {date(t.replyDue)}</p>):<EmptyState title="No eligible requests waiting"/>:
         view==='New request'&&context?<Request categories={feed.categories} run={run} context={context} open={id=>{setView('My tickets');open(id)}}/>:
         ['Team','Shifts'].includes(view)?<Team feed={feed} now={now} run={run}/>:
         sharedSettings&&policy?<Form key={view} run={run} op="settings" extra={{weights:policy.weights,targets:policy.targets}} label="Save settings" done={()=>{setPolicy(undefined);setNotice('Settings saved')}}>
           {view==='Departments'&&<>
-          <label className="block">Departments, comma separated<Textarea name="departments" defaultValue={policy.departments.join(', ')}/></label>
-          {Object.entries(policy.categories).map(([role,values])=><label key={role} className="block">{role} categories<span className="block text-sm text-muted-foreground">Available in KAPT · {feed.catalog?.[role].join(', ')}</span><Textarea required name={role} defaultValue={values.join(', ')}/></label>)}
+          <label className="block">Departments, comma separated<Textarea name="departments" defaultValue={policy.departments.map(brandLabel).join(', ')}/></label>
+          {Object.entries(policy.categories).map(([role,values])=><label key={role} className="block">{role} categories<span className="block text-sm text-muted-foreground">Available in {getTenantProfile().name} · {feed.catalog?.[role].map(brandLabel).join(', ')}</span><Textarea required name={role} defaultValue={values.map(brandLabel).join(', ')}/></label>)}
           </>}
           {view==='Automation'&&<>
           <h3>Routing weights · total must equal 100</h3>
@@ -450,6 +447,6 @@ export default function CustomerCare(){
            className="rounded-full px-3 py-2 capitalize hover:underline aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground">{role}</a>)}</>
          :<a className="underline" href={previewLink('admin')}>Open local Customer Care preview</a>}
      </nav>}>
-     {localRole==='customer'?<SurfaceCard><CustomerDesk context={{page:'overview',workspaceId:'care-preview-workspace',exhibitionName:'KAPT Preview Expo'}}/></SurfaceCard>:<Desk key={user?.uid}/>}
+     {localRole==='customer'?<SurfaceCard><CustomerDesk context={{page:'overview',workspaceId:'care-preview-workspace',exhibitionName:`${getTenantProfile().name} Preview Expo`}}/></SurfaceCard>:<Desk key={user?.uid}/>}
  </StaffShell>
 }

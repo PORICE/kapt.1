@@ -46,7 +46,7 @@ export async function prepare(cover: HTMLElement) {
     if (reduced.matches) finish();
     else {
       cover.addEventListener('transitionend', finish, { once: true });
-      window.setTimeout(finish, 260);
+      window.setTimeout(finish, 140);
     }
   }
 

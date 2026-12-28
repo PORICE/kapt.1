@@ -50,6 +50,7 @@ import {
   toIsoDate,
 } from '../utils/format';
 import { emitReportExportToast } from '../utils/exportNotification';
+import { getTenantProfile, senderEmail, tenantSlug } from '../tenant/tenantProfile';
 
 // ---------------------------------------------------------------------------
 // Types & Constants
@@ -136,7 +137,9 @@ export interface SupportFaqItem {
   answer: string;
 }
 
-export const SUPPORT_FAQS: SupportFaqItem[] = [
+export function getSupportFaqs(): SupportFaqItem[] {
+  const tenantName = getTenantProfile().name;
+  return [
   {
     id: 'faq-access',
     category: 'Account access',
@@ -149,14 +152,14 @@ export const SUPPORT_FAQS: SupportFaqItem[] = [
     category: 'Billing',
     question: 'When must organiser exhibitor licence invoices be settled?',
     answer:
-      'Per KAPT billing terms (§19.4), all outstanding organiser licence batch invoices must be paid at least one day prior to exhibition opening. Exhibitors retain essential live access during any pending billing reconciliation.',
+      `Per ${tenantName} billing terms (§19.4), all outstanding organiser licence batch invoices must be paid at least one day prior to exhibition opening. Exhibitors retain essential live access during any pending billing reconciliation.`,
   },
   {
     id: 'faq-technical',
     category: 'Technical',
-    question: 'What can KAPT support help me with?',
+    question: `What can ${tenantName} support help me with?`,
     answer:
-      'We help with KAPT sign-in, workspace access, billing, QR codes, lead exports and other software issues. For physical work at an exhibition, contact your organiser or supplier.',
+      `We help with ${tenantName} sign-in, workspace access, billing, QR codes, lead exports and other software issues. For physical work at an exhibition, contact your organiser or supplier.`,
   },
   {
     id: 'faq-appointments',
@@ -180,6 +183,7 @@ export const SUPPORT_FAQS: SupportFaqItem[] = [
       'Exhibitor workspaces remain open for a 5-day post-exhibition reporting window. After expiration, editing locks into read-only archive mode while invoices, rentals, and contractual records are preserved.',
   },
 ];
+}
 
 function sanitizeId(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 128);
@@ -515,7 +519,8 @@ export function buildExhibitorHtmlReport(params: {
   attributedGrossProfit: number | null;
 }): string {
   const { workspace, exhibition, metrics, expenses, attributedGrossProfit } = params;
-  const accent = exhibition?.primaryColor || '#111315';
+  const tenant = getTenantProfile();
+  const accent = exhibition?.primaryColor || tenant.colors.primary;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -545,7 +550,7 @@ export function buildExhibitorHtmlReport(params: {
 <body>
   <div class="sheet">
     <div class="hero">
-      <small>KAPT EXHIBITION PERFORMANCE REPORT · STAND ${escapeHtml(workspace.standNumber)}</small>
+      <small>${escapeHtml(tenant.name.toUpperCase())} EXHIBITION PERFORMANCE REPORT · STAND ${escapeHtml(workspace.standNumber)}</small>
       <h1>${escapeHtml(workspace.companyName)}</h1>
       <p>${escapeHtml(workspace.exhibitionName)}${exhibition ? ` · ${escapeHtml(exhibition.venue)}, ${escapeHtml(exhibition.city)} (${escapeHtml(formatDateRange(exhibition.startDate, exhibition.endDate))})` : ''}</p>
     </div>
@@ -583,7 +588,7 @@ export function buildExhibitorHtmlReport(params: {
     </div>
     <div class="footer">
       <span>Generated ${formatDate(new Date())}</span>
-      <span>Powered by KAPT</span>
+      <span>Powered by ${escapeHtml(tenant.name)}</span>
     </div>
   </div>
 </body>
@@ -710,7 +715,7 @@ export function downloadConsolidatedExhibitionZip(params: {
     2
   );
 
-  const zipFilename = `kapt-${slug}-export.zip`;
+  const zipFilename = `${tenantSlug()}-${slug}-export.zip`;
   downloadZipArchive(zipFilename, [
     {
       name: 'exhibition-performance-report.html',
@@ -777,7 +782,7 @@ export function downloadOrganiserPerformanceCsv(params: {
     ),
   ];
 
-  const filename = `kapt-organiser-report-${sanitizeId(params.exhibition.id)}.csv`;
+  const filename = `${tenantSlug()}-organiser-report-${sanitizeId(params.exhibition.id)}.csv`;
   downloadTextFile(filename, lines.join('\n'));
   emitReportExportToast({
     format: 'csv',
@@ -801,13 +806,14 @@ export function downloadOrganiserPerformanceHtml(params: {
   const totalAppts = exStats.reduce((s, x) => s + x.appointmentsCount, 0);
   const orgShare = exBatches.reduce((s, b) => s + b.organiserShareAmount, 0);
 
+  const tenant = getTenantProfile();
   const html = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8" />
-<title>Organiser Performance Report — ${escapeHtml(params.exhibition.name)}</title>
+<title>${escapeHtml(tenant.name)} Organiser Performance Report — ${escapeHtml(params.exhibition.name)}</title>
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #111315; background: #F6F7F9; padding: 32px; }
   .card { max-width: 860px; margin: 0 auto; background: #fff; border: 1px solid #E5E7EB; border-radius: 18px; overflow: hidden; }
-  .head { background: ${escapeHtml(params.exhibition.primaryColor || '#111315')}; color: #fff; padding: 26px 30px; }
+  .head { background: ${escapeHtml(params.exhibition.primaryColor || tenant.colors.primary)}; color: #fff; padding: 26px 30px; }
   .head h1 { margin: 4px 0; font-size: 24px; }
   .content { padding: 26px 30px; }
   .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px; }
@@ -837,7 +843,7 @@ export function downloadOrganiserPerformanceHtml(params: {
   </div>
 </div></body></html>`;
 
-  const filename = `kapt-organiser-summary-${sanitizeId(params.exhibition.id)}.html`;
+  const filename = `${tenantSlug()}-organiser-summary-${sanitizeId(params.exhibition.id)}.html`;
   downloadTextFile(filename, html, 'text/html;charset=utf-8;');
   emitReportExportToast({
     format: 'html',
@@ -922,14 +928,14 @@ export async function createSupportTicket(params: {
   attachments?: SupportAttachment[];
 }): Promise<string> {
   if (!SUPPORT_TICKET_CATEGORIES.includes(params.category)) {
-    throw new Error('Choose a KAPT software or account issue.');
+    throw new Error(`Choose a ${getTenantProfile().name} software or account issue.`);
   }
   const id = sanitizeId(`tkt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
   const assignedTeam = defaultTeamForCategory(params.category);
   const initialMessage: SupportMessage = {
     id: `${id}-m1`,
     authorUid: sanitizeId(params.requesterUid),
-    authorName: clamp(params.requesterName || 'KAPT User', 100),
+    authorName: clamp(params.requesterName || `${getTenantProfile().name} User`, 100),
     authorRole: 'customer',
     body: clamp(params.description, 1000),
     ...(params.attachments?.length
@@ -942,8 +948,8 @@ export async function createSupportTicket(params: {
     await setDoc(doc(db, 'supportTickets', id), {
       id,
       requesterUid: sanitizeId(params.requesterUid),
-      requesterName: clamp(params.requesterName || 'KAPT User', 100),
-      requesterEmail: clamp(params.requesterEmail || 'support@kapt.com', 120),
+      requesterName: clamp(params.requesterName || `${getTenantProfile().name} User`, 100),
+      requesterEmail: clamp(params.requesterEmail || getTenantProfile().supportEmail, 120),
       requesterRole: params.requesterRole,
       category: params.category,
       priority: params.priority,
@@ -960,9 +966,9 @@ export async function createSupportTicket(params: {
     });
 
     await logCentralEmail({
-      senderIdentity: 'hello@kapt.com',
-      recipientEmail: params.requesterEmail || 'support@kapt.com',
-      recipientName: params.requesterName || 'KAPT Customer',
+      senderIdentity: senderEmail('hello'),
+      recipientEmail: params.requesterEmail || getTenantProfile().supportEmail,
+      recipientName: params.requesterName || `${getTenantProfile().name} Customer`,
       subject: `Support request received [${id}]: ${clamp(params.subject, 90)}`,
       bodyPreview: `Routed to ${assignedTeam} (${params.priority} priority · ${params.category}).`,
       triggerEvent: 'Support ticket opened',
@@ -972,7 +978,7 @@ export async function createSupportTicket(params: {
 
     await appendAuditLog({
       actorUid: params.requesterUid,
-      actorName: params.requesterName || 'KAPT Customer',
+      actorName: params.requesterName || `${getTenantProfile().name} Customer`,
       action: `Support ticket ${id} opened (${params.priority})`,
       targetType: 'supportTicket',
       targetId: id,
@@ -1133,7 +1139,7 @@ export async function updateSupportTicketAdmin(params: {
       updates.messages = arrayUnion({
         id: `msg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
         authorUid: 'kapt-support',
-        authorName: clamp(params.actorName || 'KAPT Support', 100),
+        authorName: clamp(params.actorName || `${getTenantProfile().name} Support`, 100),
         authorRole: 'kapt',
         body: note,
         createdAt: new Date().toISOString(),
@@ -1158,7 +1164,7 @@ export async function updateSupportTicketAdmin(params: {
 
     if (params.status === 'Resolved') {
       await logCentralEmail({
-        senderIdentity: 'hello@kapt.com',
+        senderIdentity: senderEmail('hello'),
         recipientEmail: params.ticket.requesterEmail,
         recipientName: params.ticket.requesterName,
         subject: `Support ticket ${params.ticket.id} resolved`,
@@ -1208,7 +1214,7 @@ export async function replySupportTicket(params: {
     id: `msg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     authorUid: params.authorRole === 'kapt' ? 'kapt-support' : sanitizeId(params.authorUid),
     authorName: clamp(
-      params.authorName || (params.authorRole === 'kapt' ? 'KAPT Support' : 'KAPT User'),
+      params.authorName || (params.authorRole === 'kapt' ? `${getTenantProfile().name} Support` : `${getTenantProfile().name} User`),
       100
     ),
     authorRole: params.authorRole,
@@ -1242,7 +1248,7 @@ export async function replySupportTicket(params: {
 
     if (isKapt) {
       await logCentralEmail({
-        senderIdentity: 'hello@kapt.com',
+        senderIdentity: senderEmail('hello'),
         recipientEmail: params.ticket.requesterEmail,
         recipientName: params.ticket.requesterName,
         subject: `Support reply on ${params.ticket.id}: ${params.ticket.subject}`,
@@ -1262,7 +1268,7 @@ export async function replySupportTicket(params: {
         title: 'Support replied to your ticket',
         description: `${params.ticket.subject}: ${body ? clamp(body, 160) : `${formatPlural(attachments.length, 'attachment')} added`}`,
         actorUid: params.actorUid,
-        actorName: params.authorName || 'KAPT Support',
+        actorName: params.authorName || `${getTenantProfile().name} Support`,
         recipientUids: [params.ticket.requesterUid],
         role: params.ticket.requesterRole,
         exhibitionName: params.ticket.exhibitionName,
@@ -1283,7 +1289,7 @@ export async function replySupportTicket(params: {
       action: `Reply added to ticket ${params.ticket.id}`,
       targetType: 'supportTicket',
       targetId: params.ticket.id,
-      details: `${isKapt ? 'KAPT Support' : 'Customer'} · ${
+      details: `${isKapt ? `${getTenantProfile().name} Support` : 'Customer'} · ${
         body ? clamp(body, 120) : `${formatPlural(attachments.length, 'attachment')}`
       }`,
     });
@@ -1301,11 +1307,11 @@ export async function sendLicencePaymentReminderAdmin(params: {
   actorName: string;
 }): Promise<void> {
   await logCentralEmail({
-    senderIdentity: 'billing@kapt.com',
+    senderIdentity: senderEmail('billing'),
     recipientEmail: `${sanitizeId(params.batch.organiserName.toLowerCase())}@organiser.example.com`,
     recipientName: params.batch.organiserName,
     subject: `Payment reminder: Invoice ${params.batch.invoiceNumber} due ${formatDate(params.batch.paymentDeadline)}`,
-    bodyPreview: `Settlement of ${formatMoney(params.batch.kaptShareAmount)} KAPT share (${formatPlural(params.batch.licenceQuantity, 'licence')}) is required at least 1 day before ${params.batch.exhibitionName} opens.`,
+    bodyPreview: `Settlement of ${formatMoney(params.batch.kaptShareAmount)} ${getTenantProfile().name} share (${formatPlural(params.batch.licenceQuantity, 'licence')}) is required at least 1 day before ${params.batch.exhibitionName} opens.`,
     triggerEvent: 'Organiser payment deadline reminder',
     exhibitionName: params.batch.exhibitionName,
     actorUid: params.actorUid,
@@ -1339,8 +1345,8 @@ export async function runExhibitionReportingTransitionAdmin(params: {
     const linkedWs = params.workspaces.filter((w) => w.exhibitionId === id);
 
     await logCentralEmail({
-      senderIdentity: 'notifications@kapt.com',
-      recipientEmail: 'exhibitors@kapt.com',
+      senderIdentity: senderEmail('notifications'),
+      recipientEmail: senderEmail('exhibitors'),
       recipientName: `${formatPlural(linkedWs.length, 'active exhibitor')} · ${params.exhibition.name}`,
       subject: `${params.exhibition.name} reporting window open (5 days remaining)`,
       bodyPreview: `Exhibition concluded. Download your branded PDF report, CSVs, and consolidated ZIP export within 5 days before workspace editing expires.`,
@@ -1355,7 +1361,7 @@ export async function runExhibitionReportingTransitionAdmin(params: {
       action: `Opened 5-day reporting period for ${params.exhibition.name}`,
       targetType: 'exhibition',
       targetId: id,
-      details: `${formatPlural(linkedWs.length, 'workspace')} notified via notifications@kapt.com${
+      details: `${formatPlural(linkedWs.length, 'workspace')} notified via ${senderEmail('notifications')}${
         params.reason ? ` · Reason: ${params.reason}` : ''
       }`,
     });
@@ -1392,8 +1398,8 @@ export async function expireOverdueWorkspacesAdmin(params: {
     await batch.commit();
 
     await logCentralEmail({
-      senderIdentity: 'notifications@kapt.com',
-      recipientEmail: 'exhibitors@kapt.com',
+      senderIdentity: senderEmail('notifications'),
+      recipientEmail: senderEmail('exhibitors'),
       recipientName: `${formatPlural(targets.length, 'workspace')} · ${params.exhibition.name}`,
       subject: `Workspace archive notice: ${params.exhibition.name}`,
       bodyPreview: `The 5-day reporting window has ended. ${formatPlural(targets.length, 'exhibitor workspace')} transitioned to read-only archive while preserving financial and rental records.`,
@@ -1430,7 +1436,7 @@ export function downloadCompanyFinancialLedgerCsv(params: {
     'Exhibition',
     'Customer / Partner',
     'Gross Amount ($)',
-    'KAPT Share ($)',
+    `${getTenantProfile().name} Share ($)`,
     'Counterparty Share ($)',
     'Status',
   ];
@@ -1447,7 +1453,7 @@ export function downloadCompanyFinancialLedgerCsv(params: {
       b.paymentStatus,
     ]),
     ...params.rentalOrders.map((r) => [
-      'KAPT Exclusives rentals',
+      `${getTenantProfile().name} Exclusives rentals`,
       r.orderNumber,
       r.exhibitionName,
       r.companyName,
@@ -1469,7 +1475,7 @@ export function downloadCompanyFinancialLedgerCsv(params: {
   ];
 
   const csv = [headers, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
-  const filename = `kapt-financial-reconciliation-${toIsoDate()}.csv`;
+  const filename = `${tenantSlug()}-financial-reconciliation-${toIsoDate()}.csv`;
   downloadTextFile(filename, csv);
   emitReportExportToast({
     format: 'csv',
@@ -1555,7 +1561,7 @@ export function computeCommercialLaunchReadiness(params: {
       section: 'Platform foundation',
       title: 'Centralised email infrastructure',
       passed: params.notifications.length > 0,
-      evidence: `${formatPlural(params.notifications.length, 'outbound log')} via @kapt.com`,
+      evidence: `${formatPlural(params.notifications.length, 'outbound log')} via @${getTenantProfile().emailDomain}`,
     },
 
     // 2. Organiser operations (5)
@@ -1570,7 +1576,7 @@ export function computeCommercialLaunchReadiness(params: {
       id: 'org-2',
       section: 'Organiser operations',
       title: 'Exhibitor invitations & bulk import',
-      passed: params.notifications.some((n) => n.senderIdentity === 'exhibitors@kapt.com') || params.workspaces.some((w) => w.accessSource === 'organiser_invited'),
+      passed: params.notifications.some((n) => n.senderIdentity === senderEmail('exhibitors')) || params.workspaces.some((w) => w.accessSource === 'organiser_invited'),
       evidence: 'Single + CSV importer operational',
     },
     {
@@ -1622,7 +1628,7 @@ export function computeCommercialLaunchReadiness(params: {
       section: 'Exhibitor operations',
       title: 'Budget management',
       passed: params.rentalOrders.length > 0 || hasAnyActiveOrExpiredWs,
-      evidence: 'Auto-populated KAPT orders + manual costs',
+      evidence: `Auto-populated ${getTenantProfile().name} orders + manual costs`,
     },
     {
       id: 'exh-5',
@@ -1636,7 +1642,7 @@ export function computeCommercialLaunchReadiness(params: {
     {
       id: 'com-1',
       section: 'Commercial operations',
-      title: 'KAPT Exclusives catalogue',
+      title: `${getTenantProfile().name} Exclusives catalogue`,
       passed: params.products.length >= 6,
       evidence: `${formatPlural(params.products.length, 'SKU')} across 6 categories`,
     },
@@ -1775,7 +1781,7 @@ export async function seedPhase5DemoData(params: {
       priority: 'Urgent',
       subject: 'Lead export stops before the download starts',
       description:
-        'I can see leads in KAPT, but clicking Export returns an error instead of downloading the CSV.',
+        `I can see leads in ${getTenantProfile().name}, but clicking Export returns an error instead of downloading the CSV.`,
       exhibitionName: 'International Aviation Expo',
       workspaceId: 'ws-demo-aerotech',
       status: 'In progress',
@@ -1788,7 +1794,7 @@ export async function seedPhase5DemoData(params: {
           authorUid: uid,
           authorName: name,
           authorRole: 'customer',
-          body: 'I can see leads in KAPT, but clicking Export returns an error instead of downloading the CSV.',
+          body: `I can see leads in ${getTenantProfile().name}, but clicking Export returns an error instead of downloading the CSV.`,
           createdAt: hoursAgo(3),
         },
         {
@@ -1823,7 +1829,7 @@ export async function seedPhase5DemoData(params: {
       exhibitionName: 'International Aviation Expo',
       status: 'Resolved',
       assignedTeam: 'Billing & Reconciliation',
-      resolutionNotes: 'Settled in full ($4,000 KAPT / $1,000 Organiser share).',
+      resolutionNotes: `Settled in full ($4,000 ${getTenantProfile().name} / $1,000 Organiser share).`,
       firstResponseAt: hoursAgoTs(46),
       resolvedAt: hoursAgoTs(45),
       messages: [
@@ -1840,7 +1846,7 @@ export async function seedPhase5DemoData(params: {
           authorUid: 'kapt-support',
           authorName: 'Billing & Reconciliation',
           authorRole: 'kapt',
-          body: 'Settled in full ($4,000 KAPT / $1,000 Organiser share). The remittance advice is attached to the invoice record in the Billing tab.',
+          body: `Settled in full ($4,000 ${getTenantProfile().name} / $1,000 Organiser share). The remittance advice is attached to the invoice record in the Billing tab.`,
           createdAt: hoursAgo(45),
         },
       ],
@@ -1853,7 +1859,7 @@ export async function seedPhase5DemoData(params: {
       requesterRole: 'partner',
       category: 'Technical',
       priority: 'Normal',
-      subject: 'Cannot update my KAPT service listing',
+      subject: `Cannot update my ${getTenantProfile().name} service listing`,
       description:
         'I save my new service description, but the old one returns when I reload the listing.',
       exhibitionName: 'International Aviation Expo',

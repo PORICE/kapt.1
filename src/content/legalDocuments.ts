@@ -315,6 +315,36 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
   ],
 };
 
+const brandLegalText = (value: string, tenantName: string) =>
+  tenantName === 'KAPT' ? value : value.replace(/\bKAPT\b/g, () => tenantName);
+
+export function withTenantBranding(
+  document: LegalDocument,
+  tenantName = 'KAPT'
+): LegalDocument {
+  if (!tenantName || tenantName === 'KAPT') return document;
+  return {
+    ...document,
+    title: brandLegalText(document.title, tenantName),
+    summary: brandLegalText(document.summary, tenantName),
+    sections: document.sections.map((section) => ({
+      ...section,
+      heading: brandLegalText(section.heading, tenantName),
+      paragraphs: section.paragraphs?.map((text) => brandLegalText(text, tenantName)),
+      bullets: section.bullets?.map((text) => brandLegalText(text, tenantName)),
+    })),
+  };
+}
+
+export function getLegalDocuments(
+  tenantName = 'KAPT'
+): Record<LegalDocumentId, LegalDocument> {
+  return {
+    terms: withTenantBranding(TERMS_DOCUMENT, tenantName),
+    privacy: withTenantBranding(PRIVACY_DOCUMENT, tenantName),
+  };
+}
+
 export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
   terms: TERMS_DOCUMENT,
   privacy: PRIVACY_DOCUMENT,

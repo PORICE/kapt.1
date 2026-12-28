@@ -1,4 +1,5 @@
 import { ValidatedForm, FormField } from './ValidatedForm'
+import { getTenantProfile } from '../tenant/tenantProfile'
 import {useDraft} from './useDraft'
 import { CardGridSkeleton, ListSkeleton } from './Skeletons'
 import { MovingRow } from '@/components/motion/MovingRow'
@@ -414,7 +415,7 @@ export function StandMarketplacePanel({
             <SurfaceCard className="space-y-4">
               <CardHeader
                 title="Guided stand design brief"
-                subtitle="Verified KAPT stand builders review your validated brief and respond with binding quotations."
+                subtitle={`Verified ${getTenantProfile().name} stand builders review your validated brief and respond with binding quotations.`}
                 action={<SemanticStatus tone={briefStep === 3 ? 'success' : 'info'} label={`Step ${briefStep} of 3`} />}
               />
               <div className="grid grid-cols-3 gap-2 text-xs font-medium">
@@ -772,7 +773,7 @@ export function StandMarketplacePanel({
                         {briefQuotes.length === 0 ? (
                           <div className="rounded-lg border border-dashed border-border bg-card p-4">
                             <div className="text-sm font-medium text-foreground">Awaiting quotations</div>
-                            <p className="mt-1 text-sm leading-5 text-muted-foreground">Your brief is visible to verified KAPT stand builders. Quotations appear here live when a builder responds.</p>
+                            <p className="mt-1 text-sm leading-5 text-muted-foreground">Your brief is visible to verified {getTenantProfile().name} stand builders. Quotations appear here live when a builder responds.</p>
                           </div>
                         ) : (() => {
                           const isComparing = compareQuotesBriefId === brief.id && briefQuotes.length >= 2;
@@ -868,7 +869,7 @@ export function StandMarketplacePanel({
                                               <span className="tabular-nums text-foreground">{formatPlural(q.deliveryDays, 'day')}</span>
                                             </div>
                                             <div className="flex items-baseline justify-between gap-2 text-xs text-subtle">
-                                              <span>KAPT 10% / Net</span>
+                                              <span>{getTenantProfile().name} 10% / Net</span>
                                               <span className="font-mono tabular-nums">
                                                 {formatMoney(commission)} / {formatMoney(builderNet)}
                                               </span>
@@ -1027,7 +1028,7 @@ export function StandMarketplacePanel({
                       <span className="tabular-nums text-foreground">{formatPlural(selectedQuotation.deliveryDays, 'day')}</span>
                     </div>
                     <div className="flex items-center justify-between gap-4">
-                      <span className="text-muted-foreground">KAPT commission (10%)</span>
+                      <span className="text-muted-foreground">{getTenantProfile().name} commission (10%)</span>
                       <span className="text-right font-mono tabular-nums text-foreground">
                         {formatMoney(selectedCommission)}
                         {formatConverted(selectedCommission, 'USD') && (
@@ -1059,7 +1060,7 @@ export function StandMarketplacePanel({
                         <span className="font-mono font-semibold tabular-nums">{formatMoneyCode(selectedQuotation.amount)}</span>?
                       </div>
                       <p className="text-muted-foreground">
-                        10% KAPT commission ({formatMoneyCode(selectedCommission)}), builder net {formatMoneyCode(selectedBuilderNet)}. Other competing quotes will be declined.
+                        10% {getTenantProfile().name} commission ({formatMoneyCode(selectedCommission)}), builder net {formatMoneyCode(selectedBuilderNet)}. Other competing quotes will be declined.
                       </p>
                       <div className="flex flex-wrap justify-end gap-2">
                         <Button
@@ -1140,7 +1141,7 @@ export function StandMarketplacePanel({
                           </span>
                         </div>
                         <div className="flex items-center justify-between gap-4">
-                          <span className="text-muted-foreground">KAPT commission (10%)</span>
+                          <span className="text-muted-foreground">{getTenantProfile().name} commission (10%)</span>
                           <span className="font-mono tabular-nums text-foreground">{formatMoney(proj.commissionAmount)}</span>
                         </div>
                         <div className="flex items-center justify-between gap-4">
@@ -1163,11 +1164,11 @@ export function StandMarketplacePanel({
             <div className="space-y-2 text-sm text-muted-foreground">
               <div className="flex gap-2">
                 <ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-success" />
-                <p>Only verified KAPT stand builders can respond to your brief.</p>
+                <p>Only verified {getTenantProfile().name} stand builders can respond to your brief.</p>
               </div>
               <div className="flex gap-2">
                 <CircleDollarSign className="mt-1 h-4 w-4 shrink-0 text-foreground" />
-                <p>Review the quote, then confirm the award. KAPT commission is 10% of the contract value; builder net proceeds are shown before you confirm.</p>
+                <p>Review the quote, then confirm the award. {getTenantProfile().name} commission is 10% of the contract value; builder net proceeds are shown before you confirm.</p>
               </div>
               <div className="flex gap-2">
                 <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-foreground" />
@@ -1182,7 +1183,7 @@ export function StandMarketplacePanel({
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <CardHeader
             title={`Verified stand builders (${formatNumber(partners.length)})`}
-            subtitle="Builders verified for KAPT exhibition stand projects."
+            subtitle={`Builders verified for ${getTenantProfile().name} exhibition stand projects.`}
           />
           {partners.length > 0 && (
             <div className="relative min-w-0 sm:w-72">
@@ -1215,7 +1216,7 @@ export function StandMarketplacePanel({
           <EmptyState
             icon={<Hammer className="h-6 w-6" aria-hidden="true" />}
             title="No verified stand builders listed yet"
-            description="Builders appear here once they are verified by KAPT. Publish a brief now so verified builders receive it immediately."
+            description={`Builders appear here once they are verified by ${getTenantProfile().name}. Publish a brief now so verified builders receive it immediately.`}
             action={
               !showBriefForm ? (
                 <Button type="button" size="sm" variant="secondary" onClick={() => openGuidedBrief()}>
@@ -1228,7 +1229,7 @@ export function StandMarketplacePanel({
           <EmptyState
             icon={<Search className="h-6 w-6" aria-hidden="true" />}
             title="No matching stand builders"
-            description="Clear your location or capability filter to view all verified KAPT stand builders."
+            description={`Clear your location or capability filter to view all verified ${getTenantProfile().name} stand builders.`}
             action={
               <Button type="button" size="sm" variant="secondary" onClick={() => setBuilderSearch('')}>
                 Clear search

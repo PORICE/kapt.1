@@ -1,9 +1,10 @@
 import {Building2,Images,ShieldCheck,MapPin} from 'lucide-react'
 import {Field,ImageField} from './ExhibitorCards'
 import {labels,type Business,type Props} from './partnerFlow'
+import {getTenantProfile} from '../../tenant/tenantProfile'
 export function Identity({d,ctx,index,set,email}:Props&{email:string}){
  if(index===0)return <article className="ex-card">
-   <small>Partner workspace</small><h2>{d.organisationName||'Your business on KAPT'}</h2>
+   <small>Partner workspace</small><h2>{d.organisationName||`Your business on ${getTenantProfile().name}`}</h2>
    <p><Building2/>Choose the services you offer</p><p><Images/>Show examples of your work</p><p><ShieldCheck/>Review verification requirements</p>
  </article>
  if(index===1)return <>

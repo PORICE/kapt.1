@@ -2,7 +2,8 @@ import { Button as UiButton } from '@/components/ui/button'
 import React, { useEffect, useState } from 'react';
 import { Drawer, Button } from '../design-system/components/Primitives';
 import { notify } from '../design-system/components/Feedback';
-import { LEGAL_DOCUMENTS, LegalDocumentId } from '../content/legalDocuments';
+import { getLegalDocuments, LegalDocumentId } from '../content/legalDocuments';
+import { getTenantProfile } from '../tenant/tenantProfile';
 import { LegalDocumentView } from './LegalDocumentView';
 import { updateLegalAcceptance } from '../firebase/kaptService';
 import { useAuth } from '../firebase/authContext';
@@ -33,8 +34,9 @@ export function LegalAcceptancePanel({
   const [accepted, setAccepted] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const termsVersion = requiredVersions?.terms ?? LEGAL_DOCUMENTS.terms.version;
-  const privacyVersion = requiredVersions?.privacy ?? LEGAL_DOCUMENTS.privacy.version;
+  const documents = getLegalDocuments(getTenantProfile().name);
+  const termsVersion = requiredVersions?.terms ?? documents.terms.version;
+  const privacyVersion = requiredVersions?.privacy ?? documents.privacy.version;
 
   useEffect(() => {
     if (!open) {
@@ -73,7 +75,7 @@ export function LegalAcceptancePanel({
     }
   };
 
-  const document = LEGAL_DOCUMENTS[tab];
+  const document = documents[tab];
 
   return (
     <Drawer

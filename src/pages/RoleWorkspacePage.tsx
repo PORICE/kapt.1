@@ -5,6 +5,7 @@ import {useSearchSource} from '../components/WorkspaceSearch'
 import { subscribeMySupportTickets, type SupportTicket } from '../firebase/phase5Service'
 import {defaultExhibitionColor} from '../design-system/tokens'
 import {useSelection} from '@/components/useSelection'
+import {getTenantProfile} from '../tenant/tenantProfile'
 import { WorkspaceSkeleton } from '@/components/Skeletons'
 import { LoadFailure } from '@/components/LoadFailure'
 import { venueZone, zones } from '@/utils/venueTime'
@@ -549,7 +550,7 @@ export function RoleWorkspacePage({
         <SurfaceCard>
           <CardHeader
             title="Create exhibition"
-            subtitle="Submitted exhibitions enter Pending verification until confirmed by KAPT Admin."
+            subtitle={`Submitted exhibitions enter Pending verification until confirmed by ${getTenantProfile().name} Admin.`}
             action={
               <Button variant="ghost" size="sm" onClick={() => { void requestCloseCreate(); }}>
                 <X className="w-4 h-4" />

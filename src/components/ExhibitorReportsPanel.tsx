@@ -1,4 +1,5 @@
 import { useAuth } from '../firebase/authContext';
+import { getTenantProfile, tenantSlug } from '../tenant/tenantProfile';
 import type { ExportFormat } from '../utils/exportNotification';
 import { AmountInput } from '@/components/AmountInput';
 import { CountUp } from '@/components/motion/CountUp';
@@ -216,7 +217,7 @@ export function ExhibitorReportsPanel({
     onDownload: (format, count) => recordExport('Performance and ROI', format, count),
     title: `Exhibition Performance & ROI — ${workspace.companyName}`,
     subtitle: `${workspace.exhibitionName} · Stand ${workspace.standNumber} · ${windowInfo.label}`,
-    filename: `kapt-roi-report-${slug}`,
+    filename: `${tenantSlug()}-roi-report-${slug}`,
     summary: [
       { label: 'Total leads', value: formatNumber(metrics.totalLeads) },
       { label: 'Qualified leads', value: `${formatNumber(metrics.qualifiedLeads)} (${formatPercent(metrics.qualificationRate, 1)})` },
@@ -252,7 +253,7 @@ export function ExhibitorReportsPanel({
           e.estimatedAmount,
           e.committedAmount,
           e.actualAmount,
-          e.source === 'kapt_order' ? 'KAPT synced' : 'Manual',
+          e.source === 'kapt_order' ? `${getTenantProfile().name} synced` : 'Manual',
         ]),
       },
     ],
@@ -758,7 +759,7 @@ export function ExhibitorReportsPanel({
                   expenses,
                   attributedGrossProfit,
                 });
-                const filename = `kapt-report-${slug}.html`;
+                const filename = `${tenantSlug()}-report-${slug}.html`;
                 downloadTextFile(filename, html, 'text/html;charset=utf-8;');
                 recordExport('Branded performance report', 'html', expenses.length);
                 notify.reportExport({
@@ -785,7 +786,7 @@ export function ExhibitorReportsPanel({
             <UiButton variant="plain" size="custom"
               type="button"
               onClick={() => {
-                const filename = `kapt-leads-${slug}.csv`;
+                const filename = `${tenantSlug()}-leads-${slug}.csv`;
                 downloadTextFile(filename, buildLeadsCsvString(leads));
                 recordExport('Leads register', 'csv', leads.length);
                 notify.reportExport({
@@ -813,7 +814,7 @@ export function ExhibitorReportsPanel({
             <UiButton variant="plain" size="custom"
               type="button"
               onClick={() => {
-                const filename = `kapt-appointments-${slug}.csv`;
+                const filename = `${tenantSlug()}-appointments-${slug}.csv`;
                 downloadTextFile(filename, buildAppointmentsCsvString(appointments));
                 recordExport('Appointment history', 'csv', appointments.length);
                 notify.reportExport({
@@ -843,7 +844,7 @@ export function ExhibitorReportsPanel({
             <UiButton variant="plain" size="custom"
               type="button"
               onClick={() => {
-                const filename = `kapt-expenses-${slug}.csv`;
+                const filename = `${tenantSlug()}-expenses-${slug}.csv`;
                 downloadTextFile(filename, buildExpensesCsvString(expenses));
                 recordExport('Expense ledger', 'csv', expenses.length);
                 notify.reportExport({

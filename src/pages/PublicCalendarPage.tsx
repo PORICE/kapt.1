@@ -9,6 +9,7 @@ import { Button as UiButton } from '@/components/ui/button'
 import { Input } from '@/components/ui/input';
 import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
+import { getTenantProfile, tenantSlug } from '../tenant/tenantProfile';
 import {
   formatDate,
   formatMonthBadge,
@@ -107,9 +108,9 @@ function exhibitionIcs(ex: Exhibition): string {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//KAPT//Exhibitions//EN',
+    `PRODID:-//${getTenantProfile().name}//Exhibitions//EN`,
     'BEGIN:VEVENT',
-    `UID:kapt-${ex.id}@kapt.app`,
+    `UID:${tenantSlug()}-${ex.id}@${getTenantProfile().emailDomain}`,
     `DTSTAMP:20260101T000000Z`,
     `DTSTART:${ex.startDate.replace(/-/g, '')}T000000`,
     `DTEND:${end.replace(/-/g, '')}T000000`,
@@ -559,7 +560,7 @@ export function PublicCalendarPage({
                 tone={selectedExhibition.partnershipVerified ? 'success' : 'neutral'}
                 label={
                   selectedExhibition.partnershipVerified
-                    ? 'Verified KAPT Partner'
+                    ? `Verified ${getTenantProfile().name} Partner`
                     : 'Independent Listing'
                 }
               />
@@ -618,7 +619,7 @@ export function PublicCalendarPage({
               )}
               <a
                 href={`data:text/calendar;charset=utf-8,${encodeURIComponent(exhibitionIcs(selectedExhibition))}`}
-                download={`kapt-exhibition-${selectedExhibition.startDate.replace(/-/g, '')}.ics`}
+                download={`${tenantSlug()}-exhibition-${selectedExhibition.startDate.replace(/-/g, '')}.ics`}
                 className="inline-flex items-center gap-2 font-medium text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground"
               >
                 <CalendarPlus className="w-4 h-4 text-foreground" aria-hidden="true" />
@@ -634,7 +635,7 @@ export function PublicCalendarPage({
               </h2>
               <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
                 {selectedExhibition.partnershipVerified
-                  ? 'This exhibition is an official KAPT partner. Access your exhibitor workspace or request direct onboarding.'
+                  ? `This exhibition is an official ${getTenantProfile().name} partner. Access your exhibitor workspace or request direct onboarding.`
                   : 'This listing is independent and does not imply an official organiser partnership. Exhibitors may still request direct workspace access.'}
               </p>
 
@@ -1034,8 +1035,8 @@ export function PublicCalendarPage({
                 <strong className="font-semibold">Payment &amp; terms.</strong> The commercial term is{' '}
                 <strong className="font-semibold">USD 100 per exhibition workspace</strong>.{' '}
                 <strong className="font-semibold">No card payment is collected on this screen</strong>; payment,
-                invoicing, refunds, cancellation, taxes, and KAPT/organiser revenue share follow the KAPT commercial
-                terms. Workspace access is created once you confirm; billing status is tracked separately, not
+                invoicing, refunds, cancellation, taxes, and {getTenantProfile().name}/organiser revenue share follow the{' '}
+                {getTenantProfile().name} commercial terms. Workspace access is created once you confirm; billing status is tracked separately, not
                 represented as already paid here. Licence share / commission terms apply per exhibition. Review
                 applicable Terms of Service, Privacy Policy, invoice instructions, cancellation policy, and legal
                 approvals before committing.
@@ -1047,7 +1048,7 @@ export function PublicCalendarPage({
                 </summary>
                 <ul className="mt-2 list-disc space-y-2 pl-4 text-sm text-muted-foreground">
                   <li>One USD 100 workspace per exhibition per exhibitor, unless otherwise confirmed in writing.</li>
-                  <li>KAPT and organiser share arrangements follow published licence terms.</li>
+                  <li>{getTenantProfile().name} and organiser share arrangements follow published licence terms.</li>
                   <li>Rentals, stand construction, services, and exclusives are separate ordered items with their own terms.</li>
                   <li>Appointment/QR shares only the details a visitor chooses to share with this exhibitor.</li>
                   <li>Cancellation, refunds, invoicing timing, taxes, and dispute resolution are confirmed on invoices or a separate order confirmation.</li>

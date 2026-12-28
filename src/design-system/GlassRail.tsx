@@ -26,8 +26,8 @@ export function GlassRail({children,className,current}:{children:ReactNode;class
       velocity*=Math.exp(-(drag?40:33)*dt)
       y+=velocity*dt
       if(reduced || (Math.abs(goal-y)<.15 && Math.abs(velocity)<3)){y=goal;velocity=0}
-      const stretch=reduced?0:Math.min(.14,Math.abs(velocity)/9500)
-      pill.style.transform='translate3d(0,'+y+'px,0) scale('+(1+(drag && !reduced ? .035:0))+','+(1+stretch+(drag && !reduced ? .09:0))+')'
+      const stretch=reduced || !drag ?0:Math.min(.04,Math.abs(velocity)/12000)
+      pill.style.transform='translate3d(0,'+y+'px,0) scale('+(1+(drag && !reduced ? .02:0))+','+(1+stretch+(drag && !reduced ? .04:0))+')'
       pill.dataset.y=String(y)
       if(glass) pill.dispatchEvent(new Event('glass-measure'))
       frame=velocity || y!==goal ? requestAnimationFrame(draw):0
@@ -35,6 +35,13 @@ export function GlassRail({children,className,current}:{children:ReactNode;class
     function move(to:number){
       goal=to
       if(!Number.isFinite(y)) y=to
+      if(!drag){
+        cancelAnimationFrame(frame);frame=0;y=goal;velocity=0
+        pill.style.transform='translate3d(0,'+y+'px,0)'
+        pill.dataset.y=String(y)
+        if(glass) pill.dispatchEvent(new Event('glass-measure'))
+        return
+      }
       if(!frame){prior=performance.now()-16;frame=requestAnimationFrame(draw)}
     }
     let boxes: {item:HTMLButtonElement;top:number;bottom:number}[]=[]

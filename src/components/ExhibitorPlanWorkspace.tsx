@@ -1,4 +1,5 @@
 import { useNotificationPage } from '../hooks/usePlatformNotifications';
+import { getTenantProfile, tenantSlug } from '../tenant/tenantProfile';
 import {useDashboardReady} from '../pages/onboarding/workspaceEntry'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Ellipsis } from 'lucide-react';
@@ -585,7 +586,7 @@ export function ExhibitorPlanWorkspace({
     return {
       title: `Exhibition Budget — ${workspace.companyName}`,
       subtitle: scope,
-      filename: `kapt-budget-${workspace.exhibitionName}`,
+      filename: `${tenantSlug()}-budget-${workspace.exhibitionName}`,
       summary: [
         { label: 'Budget cap', value: formatMoney(plannedBudget) },
         { label: 'Estimated', value: formatMoney(totalEstimated) },
@@ -600,7 +601,7 @@ export function ExhibitorPlanWorkspace({
         e.estimatedAmount,
         e.committedAmount,
         e.actualAmount,
-        e.source === 'kapt_order' ? 'KAPT synced' : 'Manual',
+        e.source === 'kapt_order' ? `${getTenantProfile().name} synced` : 'Manual',
       ]),
     };
   }, 2, activeTab === 'budget');
@@ -628,7 +629,7 @@ export function ExhibitorPlanWorkspace({
         completed: false,
       },
       {
-        title: 'Reserve KAPT Exclusives furniture & AV package',
+        title: `Reserve ${getTenantProfile().name} Exclusives furniture & AV package`,
         category: 'Equipment Rentals',
         assignee: user?.displayName || 'Coordinator',
         dueDate: '2027-03-01',
@@ -1406,7 +1407,7 @@ export function ExhibitorPlanWorkspace({
                         <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-foreground"><Armchair size={16} aria-hidden="true" /></span>
                         <div className="space-y-2">
                           <div className="text-sm font-semibold text-foreground">Order equipment</div>
-                          <div className="text-sm text-muted-foreground">Reserve KAPT Exclusives for your stand</div>
+                          <div className="text-sm text-muted-foreground">Reserve {getTenantProfile().name} Exclusives for your stand</div>
                         </div>
                       </div>
                       <ArrowUpRight size={16} aria-hidden="true" className="mt-1 shrink-0 text-muted-foreground" />

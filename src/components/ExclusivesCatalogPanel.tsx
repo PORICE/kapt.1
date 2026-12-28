@@ -1,4 +1,5 @@
 import { ListSkeleton } from './Skeletons';
+import { getTenantProfile } from '../tenant/tenantProfile';
 import {PackagePhoto, RentalPackageEditor} from './RentalPackageEditor'
 import { AnimatePresence } from 'motion/react'
 import { MovingRow } from '@/components/motion/MovingRow'
@@ -380,9 +381,9 @@ export function ExclusivesCatalogPanel({
               pkgItems.every(p=>(availabilityMap.get(p.id)??0)>0)
             return <button type="button" key={pkg.id} disabled={loading || submitting}
               onClick={()=>window.location.hash='exhibitor/exclusives/package/'+pkg.id}
-              className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
+              className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-sm transition-shadow duration-100 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
               <span className="relative flex aspect-[4/3] w-full items-center overflow-hidden bg-secondary/40">
-                <span className="absolute inset-0 transition-transform duration-200 group-hover:scale-[1.02]">
+                <span className="absolute inset-0">
                   <PackagePhoto pkg={pkg} className="h-full w-full object-cover" />
                 </span>
                 <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
@@ -626,7 +627,7 @@ export function ExclusivesCatalogPanel({
       {/* Exhibitor Active Orders & Receipt Confirmation */}
       <SurfaceCard className="space-y-4">
         <CardHeader
-          title="My KAPT Exclusives rental orders"
+          title={`My ${getTenantProfile().name} Exclusives rental orders`}
           subtitle="Track live logistics dispatch, inspect itemized breakdowns, and confirm equipment arrival in bulk or individually."
           action={deliveredOrders.length > 0 ? (
             <SemanticStatus

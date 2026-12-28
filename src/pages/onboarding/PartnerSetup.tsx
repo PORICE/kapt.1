@@ -4,6 +4,7 @@ import {ArrowRight,Check,FolderOpen} from 'lucide-react'
 import {useAuth} from '../../firebase/authContext'
 import {normaliseUrl} from '../../utils/format'
 import {Shell} from './Shell'
+import {getTenantProfile} from '../../tenant/tenantProfile'
 import {SummaryCard} from './steps'
 import {SetupConsent} from './SetupConsent'
 import {clearDevice} from './useDraft'
@@ -99,7 +100,7 @@ export default function PartnerSetup({seed,back}:{seed?:Draft;back:()=>void}){
       {cards.map(([title,...values],i)=><SummaryCard key={title} title={title} onEdit={busy?undefined:()=>{edit(d);go(i+1)}} rows={[{label:required[i+1]?'Required':'Optional',value:values.filter(Boolean).join(' · ')||'Not provided'}]}/>)}
       {['Not submitted','More information required'].includes(ctx.state)&&(ctx.requirements.some(r=>!d.evidence.some(f=>f.name===r.name))?
         <p>Complete the verification attachments to submit for review. You can still save your profile.</p>:
-        <label className="ex-check"><input type="checkbox" checked={submit} onChange={e=>request(e.target.checked)}/>Submit my business profile{d.evidence.length?' and attached documents':''} for KAPT verification</label>)}
+        <label className="ex-check"><input type="checkbox" checked={submit} onChange={e=>request(e.target.checked)}/>Submit my business profile{d.evidence.length?' and attached documents':''} for {getTenantProfile().name} verification</label>)}
       <SetupConsent {...{docs,consent,accept}}/>
     </>}
     {error&&<p role="alert">{error}</p>}

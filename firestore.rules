@@ -539,10 +539,9 @@ service cloud.firestore {
         'bodyPreview', 'triggerEvent', 'exhibitionName', 'status', 'actorUid', 'createdAt'
       ]) &&
       data.id is string && data.id == notificationId && isValidId(data.id) &&
-      data.senderIdentity in [
-        'hello@kapt.com', 'organisers@kapt.com', 'exhibitors@kapt.com',
-        'partners@kapt.com', 'billing@kapt.com', 'exclusives@kapt.com', 'notifications@kapt.com'
-      ] &&
+      data.senderIdentity is string &&
+      data.senderIdentity.size() <= 120 &&
+      data.senderIdentity.matches('^(hello|organisers|exhibitors|partners|billing|exclusives|notifications)@[a-z0-9-]+([.][a-z0-9-]+)+$') &&
       data.recipientEmail is string && data.recipientEmail.size() >= 3 && data.recipientEmail.size() <= 120 &&
       data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 100 &&
       data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 160 &&
@@ -1732,6 +1731,11 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'updatedAt']);
       allow delete: if false;
+    }
+
+    match /tenants/{tenantId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdmin();
     }
 
     match /notifications/{notificationId} {

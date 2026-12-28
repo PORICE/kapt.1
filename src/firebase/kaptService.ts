@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './config';
 import { UserProfile, UserRole, VerificationStatus } from './authContext';
+import { getTenantProfile } from '../tenant/tenantProfile';
 
 export type ExhibitionStatus =
   | 'Draft'
@@ -143,7 +144,7 @@ export async function completeUserOnboarding(params: {
   if (!params.sessionOnly) batch.delete(doc(db, 'onboardingDrafts', uid));
   batch.set(doc(db, 'users', uid), {
     uid,
-    displayName: clampString(params.displayName || 'KAPT User', 80),
+    displayName: clampString(params.displayName || `${getTenantProfile().name} User`, 80),
     role: params.role,
     organisationName: clampString(params.organisationName, 120),
     verificationStatus,

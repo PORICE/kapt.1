@@ -3,6 +3,7 @@ import {requireSession} from './staff.mjs'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { Timestamp } from 'firebase-admin/firestore'
 import { getAuth } from 'firebase-admin/auth'
+import { readTenant, tenantPrefix } from './branding.mjs'
 
 const check = (ok, msg = 'Not authorised') => {
   if (!ok) throw new HttpsError('failed-precondition', msg)
@@ -196,6 +197,7 @@ export function salesService(db) {
         if (e.code !== 'auth/user-not-found') throw e
       }
     }
+    const tenant = await readTenant(db)
     return db.runTransaction(async (tx) => {
       const get = async (ref) => (await tx.get(ref)).data()
       const read = async (query) => docs(await tx.get(query))
@@ -519,7 +521,7 @@ export function salesService(db) {
           startDate,
           endDate,
           industry: optional(d.industry),
-          organiserName: 'KAPT',
+          organiserName: tenant.name,
           organiserUid: 'kapt-direct',
           independent: true,
           partnershipVerified: false,
@@ -854,7 +856,7 @@ export function salesService(db) {
         t.paidAt = now
         t.token = refCode()
         t.validUntil = now + policy.hours * 3600000
-        t.receipt = 'KAPT-' + refCode().slice(0, 16).toUpperCase()
+        t.receipt = tenantPrefix(tenant) + '-' + refCode().slice(0, 16).toUpperCase()
         tx.create(col('Ledger').doc(t.receipt), {
           sale: t.id,
           agent: t.seller,
@@ -871,7 +873,7 @@ export function salesService(db) {
           tx.create(db.collection('careMail').doc(), {
             to: [t.email],
             message: {
-              subject: 'KAPT receipt ' + t.receipt,
+              subject: tenant.name + ' receipt ' + t.receipt,
               text:
                 t.event +
                 ' · ' +

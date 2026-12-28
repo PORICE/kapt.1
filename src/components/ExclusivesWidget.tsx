@@ -44,7 +44,7 @@ export function ExclusivesWidget({onBrowse}: {onBrowse: () => void}) {
     </div>
     <div className="relative aspect-[2/1] w-full overflow-hidden rounded-xl bg-secondary">
       {examples.map(([,photo], i) => <img key={photo} src={'/assets/'+photo+'.jpg'} alt=""
-        className="absolute inset-0 size-full object-cover motion-safe:transition-opacity motion-safe:duration-200"
+        className="absolute inset-0 size-full object-cover motion-safe:transition-opacity motion-safe:duration-100"
         style={{opacity: index === i ? 1 : 0}}/>)}
     </div>
     <div className="@container space-y-2">
