@@ -112,6 +112,26 @@ body .kapt-shell[data-design=current] main[data-module=invitations] .kapt-card:h
 }
 
 /* Exhibitor workspace and catalogue */
+.lead-view-picker {
+  display:flex;flex-wrap:wrap;width:fit-content;gap:4px;padding:4px;
+  background:var(--ds2-color-panel-fill);border-radius:var(--ds2-radius-pill);
+  & button {display:flex;align-items:center;gap:8px;padding:8px 16px;min-height:44px;border-radius:inherit}
+  & button[aria-pressed=true] {background:var(--ds2-color-charcoal);color:white}
+  & span {padding:2px 8px;border-radius:inherit;background:color-mix(in srgb,currentColor 10%,transparent);font-variant-numeric:tabular-nums}
+  & small {display:none}
+}
+.lead-views:has([data-connect-view] [data-load-failure]) .lead-view-picker small {display:inline}
+.lead-views [data-pipeline-view] > .space-y-6 > :not(:last-child) {margin-block-end:var(--ds2-space-2)}
+body .kapt-shell[data-design=current] main [data-connect-view] {
+  & .kapt-metrics {grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch}
+  & .kapt-metrics .truncate {white-space:normal;overflow-wrap:anywhere}
+  & .kapt-metrics > .kapt-card {min-width:0}
+  @media (max-width:1120px) {
+    & .kapt-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+    & .kapt-metrics + .grid {grid-template-columns:1fr}
+    & .kapt-metrics + .grid > div {grid-column:1;min-width:0}
+  }
+}
 body .kapt-shell[data-design=current] main[data-module=exclusives] {
   & .store-intro {padding:0;background:transparent}
   & .store-intro>label {background:var(--ds-surface);border:0;border-radius:var(--ds2-radius-pill);padding-block:4px}

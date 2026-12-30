@@ -139,10 +139,34 @@ import {
   WorkspaceLead,
 } from '../firebase/phase4Service';
 import { ExhibitorConnectPanel } from './ExhibitorConnectPanel';
+import { dashboardDesign } from '../design-system/rollout';
 import { ExhibitorLeadsPanel } from './ExhibitorLeadsPanel';
 import { ExhibitorReportsPanel } from './ExhibitorReportsPanel';
 import { ExhibitorOrdersPanel } from './ExhibitorOrdersPanel';
 import { computePostExhibitionWindow } from '../firebase/phase5Service';
+
+function LeadViews({children, count, meetings}: {
+  children: [React.ReactElement, React.ReactElement]
+  count: number
+  meetings: number
+}) {
+  const [showMeetings, setShowMeetings] = useState(false)
+  if (dashboardDesign === 'classic') return <div className="space-y-6">{children}</div>
+  const [connect, pipeline] = children
+  return <div className="lead-views space-y-4">
+    <div role="group" aria-label="Lead workspace" className="lead-view-picker">
+      <button type="button" aria-pressed={!showMeetings} onClick={() => setShowMeetings(false)}>
+        Leads <span>{formatNumber(count)}</span>
+      </button>
+      <button type="button" aria-pressed={showMeetings} onClick={() => setShowMeetings(true)}>
+        QR &amp; meetings <span>{formatNumber(meetings)}</span>
+        <small>Check connection</small>
+      </button>
+    </div>
+    <div hidden={showMeetings} data-pipeline-view="">{pipeline}</div>
+    <div hidden={!showMeetings} data-connect-view="">{connect}</div>
+  </div>
+}
 
 export type ExhibitorTab =
   | 'overview'
@@ -2442,7 +2466,7 @@ export function ExhibitorPlanWorkspace({
           onProjectConfirmed={loadAll}
         />
       ) : activeTab === 'leads' ? (
-        <div className="space-y-6">
+        <LeadViews key={workspace.id} count={leads.length} meetings={scheduledMeetingsCount}>
           <ExhibitorConnectPanel
             workspace={workspace}
             exhibition={exhibition}
@@ -2468,7 +2492,7 @@ export function ExhibitorPlanWorkspace({
               }
             }}
           />
-        </div>
+        </LeadViews>
       ) : activeTab === 'reports' ? (
         <ExhibitorReportsPanel
           workspace={workspace}

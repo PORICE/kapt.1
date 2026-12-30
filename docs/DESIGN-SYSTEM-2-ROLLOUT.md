@@ -22,7 +22,8 @@ These checks describe the local build. The per-decision list below requires ever
 - [x] Checked Super Admin role options, Escape dismissal and software support. Switched on Night mode, reloaded, verified the checked preference and restored light mode with Space.
 - [x] Saved the Essential package from its card, checked Saved and the detail heart, cleared with Space, then confirmed Saved was empty.
 - [x] Checked initial welcome, exhibitor, organiser, partner and visitor stand layouts at the three widths without submitting details.
-- [ ] Verify populated records, including lead moves and assignment. Local Exhibitor Leads & QR displayed the Connect meetings and availability error. Service and rental listing data was absent.
+- [x] Repaired local Exhibitor Leads & QR initialization. Checked both panels and search retention at all three widths.
+- [ ] Verify populated records, including lead moves and assignment. Service and rental listing data was absent.
 - [ ] Finish individual page comparisons, remaining motion examples, theme contrast, keyboard and reduced-motion checks, visitor phone details, performance measurements and safe removal of superseded styles. Browser captures returned blank frames intermittently. Use the live panes for comparison.
 
 [Compare individual pages on localhost](#secondary-page-comparisons)
@@ -244,6 +245,18 @@ Use localhost:3000 with isolated data. Compare 1440×900, 1024×768 and 768×102
 
 ## Evidence log
 
+49 · Repaired only the missing organiserUid on the running demo workspace. Fresh booking profile creation and subsequent loads succeeded. At 1440, 1024 and 768 the Classic and Current panes rendered booking content. Current passed search retention, Enter/Space navigation, column counts and main overflow checks. Reload passed. UI standards, TypeScript, whitespace checks and build passed with existing Vite warnings. No meetings or leads submitted. The screenshots in build/rollout-check use leads-before-, pipeline- and meetings- followed by the width.
+
+48 · Tightened spacing between lead search and the pipeline. Extended keyboard checks to enter a search, switch panels and confirm the query is retained.
+
+47 · Added tests/rollout-leads.mjs. It explicitly waits for booking content even when the panel is hidden, checks keyboard switching and reopens the comparison after reload.
+
+46 · Connect uses two metric columns on tablet, four on desktop and wrapping queue hints. Its QR and meetings sheets stack until both columns fit.
+
+45 · Current opens on the lead pipeline. QR & meetings keeps both views mounted with a scheduled count and a connection warning. Classic retains its stacked panels.
+
+44 · Reproduced Exhibitor Leads & QR at 1440, 1024 and 768. Retry repeated the undefined organiserUid error on booking profile creation. The local workspace seed now uses the same organiser as its exhibition. No live records or access rules changed.
+
 43 · [Page comparisons](#secondary-page-comparisons) cover 75 destinations × 3 widths. Both themes and selected destinations were checked. All 225 Current layouts had a heading, no dock and zero header and main overflow. The Leads error is recorded separately. The public calendar, visitor stand, welcome, three setup entry points and two owner gates fit all three widths. TypeScript, UI standards, Vite build and whitespace checks passed. Vite reported large chunks.
 
 42 · The access indicator now waits for a real staff sign-in control. Initial access checks no longer get reported as blocked pages.
@@ -423,7 +436,7 @@ Run `node tests/rollout-pages.mjs` and `node tests/rollout-entry.mjs` with the l
 | Exhibitor | Orders | [1440](http://localhost:3000/rollout.html?width=1440&role=Exhibitor&page=Orders) | [1024](http://localhost:3000/rollout.html?width=1024&role=Exhibitor&page=Orders) | [768](http://localhost:3000/rollout.html?width=768&role=Exhibitor&page=Orders) | Layout checked |
 | Exhibitor | Exclusives | [1440](http://localhost:3000/rollout.html?width=1440&role=Exhibitor&page=Exclusives) | [1024](http://localhost:3000/rollout.html?width=1024&role=Exhibitor&page=Exclusives) | [768](http://localhost:3000/rollout.html?width=768&role=Exhibitor&page=Exclusives) | Layout checked |
 | Exhibitor | Stand builders | [1440](http://localhost:3000/rollout.html?width=1440&role=Exhibitor&page=Stand%20builders) | [1024](http://localhost:3000/rollout.html?width=1024&role=Exhibitor&page=Stand%20builders) | [768](http://localhost:3000/rollout.html?width=768&role=Exhibitor&page=Stand%20builders) | Layout checked |
-| Exhibitor | Leads | [1440](http://localhost:3000/rollout.html?width=1440&role=Exhibitor&page=Leads) | [1024](http://localhost:3000/rollout.html?width=1024&role=Exhibitor&page=Leads) | [768](http://localhost:3000/rollout.html?width=768&role=Exhibitor&page=Leads) | Connect error visible |
+| Exhibitor | Leads | [1440](http://localhost:3000/rollout.html?width=1440&role=Exhibitor&page=Leads) | [1024](http://localhost:3000/rollout.html?width=1024&role=Exhibitor&page=Leads) | [768](http://localhost:3000/rollout.html?width=768&role=Exhibitor&page=Leads) | Pipeline and QR verified on local preview |
 | Exhibitor | Reports | [1440](http://localhost:3000/rollout.html?width=1440&role=Exhibitor&page=Reports) | [1024](http://localhost:3000/rollout.html?width=1024&role=Exhibitor&page=Reports) | [768](http://localhost:3000/rollout.html?width=768&role=Exhibitor&page=Reports) | Layout checked |
 | Exhibitor | Team | [1440](http://localhost:3000/rollout.html?width=1440&role=Exhibitor&page=Team) | [1024](http://localhost:3000/rollout.html?width=1024&role=Exhibitor&page=Team) | [768](http://localhost:3000/rollout.html?width=768&role=Exhibitor&page=Team) | Layout checked |
 | Exhibitor | Documents | [1440](http://localhost:3000/rollout.html?width=1440&role=Exhibitor&page=Documents) | [1024](http://localhost:3000/rollout.html?width=1024&role=Exhibitor&page=Documents) | [768](http://localhost:3000/rollout.html?width=768&role=Exhibitor&page=Documents) | Layout checked |
