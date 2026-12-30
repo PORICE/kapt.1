@@ -8,7 +8,11 @@ import {CountUp} from './motion/CountUp'
 import {Button} from './ui/button'
 import {Skeleton} from './ui/skeleton'
 import {Input} from './ui/input'
-import {ServiceCover, ServiceGallery} from './ServiceGallery'
+import {ShopCard,ShopMedia,ShopShelf} from './ShopDisplay'
+import {PackagePhoto} from './RentalPackageEditor'
+import {Heart,Minus,Plus} from 'lucide-react'
+import './workspace-shop.css'
+import {ServiceCover, ServiceGallery, serviceProfile} from './ServiceGallery'
 import {ExclusivesArt} from './ExclusivesArt'
 import {CurrencyConverterBar} from './CurrencyConverterBar'
 import {useCurrencyConverter} from '../utils/currencyConverter'
@@ -24,7 +28,9 @@ export interface Rentals {
   retry: () => void
   dates: string
   remaining: (product: ExclusivesProduct) => number
-  add: (product: ExclusivesProduct) => void
+  add: (product: ExclusivesProduct, quantity?:number) => void
+  preview:boolean
+  stock:Map<string,number>
   count: number
   cart: ReactNode
   orders: ReactNode
@@ -59,6 +65,40 @@ function groupOf(item: Item) {
   return 'services'
 }
 
+function StoreDetail({item,rentals,heart,editor,action,openBag,converted}:{
+  item:Item;rentals?:Rentals;heart:ReactNode;editor:ReactNode;action:string;openBag:()=>void;converted:(n:number)=>string|null|undefined
+}){
+  const [photo,show]=useState(0)
+  const [count,setCount]=useState(1)
+  const {product,listing}=item
+  const pictures=listing?serviceProfile(listing).photos.map(name=><img key={name} src={'/assets/services/'+name+'.jpg'} alt={item.title}/>):
+    [<ExclusivesArt key={item.key} category={item.category} title={item.title} product={product}/>]
+  const limit=product&&rentals?Math.max(0,Math.min(20-rentals.count,rentals.remaining(product))):0
+  const quantity=Math.min(count,limit)
+  const total=(product?.rentalPrice??0)*(quantity||1)
+  return <div className="shop-detail">
+    <ShopMedia photos={pictures} heart={heart} photo={photo} show={show}/>
+    <div className="shop-info">
+      <div className="between wrap"><small>{product?.dimensions||labels[item.category]||item.category}</small>
+        <small>{listing?.location||rentals?.dates}</small></div>
+      <h2>{item.title}</h2><p>{item.description}</p>
+      {product&&rentals&&<>
+        <div className="between">Quantity<div className="row">
+          <button className="round" aria-label="Decrease quantity" disabled={quantity<=1} onClick={()=>setCount(quantity-1)}><Minus size={16}/></button>
+          {quantity}
+          <button className="round" aria-label="Increase quantity" disabled={quantity>=limit} onClick={()=>setCount(quantity+1)}><Plus size={16}/></button>
+        </div></div>
+        <div className="between wrap"><strong>{formatMoney(total)} / event</strong>
+          <button className="dark" disabled={!quantity||rentals.loading||!!rentals.loadError} onClick={()=>{rentals.add(product,quantity);openBag()}}>Add to bag</button>
+        </div>
+        {converted(total)&&<small>{converted(total)}</small>}
+        <small role="status">{rentals.preview?'Demo inventory · ':''}{!rentals.dates?'Dates unavailable':rentals.count>=20?'Bag limit reached (20 items)':!limit?'Unavailable':limit+' available to add'} · {product.deliveryNotes}</small>
+      </>}
+      {listing&&<div className="shop-request" aria-label={action}>{editor}</div>}
+    </div>
+  </div>
+}
+
 export function ExclusivesStore({scope,services,rentals,serviceStatus,editor,history,notice,busy,onLeave}:{
   scope:string
   services: ServiceListing[]
@@ -83,7 +123,7 @@ export function ExclusivesStore({scope,services,rentals,serviceStatus,editor,his
   const [temporary,setTemporary]=useState(false)
   function favourite(i:Pick<Item,'key'|'title'>){
     return <LiquidHeart key={i.key} label={'Save '+i.title} size={20} saved={saved.includes(i.key)}
-      className="listing-heart" onChange={liked=>{
+      className={current?"round favourite":"listing-heart"} onChange={liked=>{
         const next=liked?[...saved,i.key]:saved.filter(id=>id!==i.key)
         setSaved(next)
         try{localStorage.setItem(storageKey,JSON.stringify(next));setTemporary(false)}
@@ -109,6 +149,7 @@ export function ExclusivesStore({scope,services,rentals,serviceStatus,editor,his
       const previous = Array.from(anchor.current?.querySelectorAll<HTMLElement>('[data-offer],[data-section]') || [])
         .find(el=>(el.dataset.offer || el.dataset.section)===last.current)
       if(last.current.startsWith('category/') && /^(service|rent)\//.test(page)) setOrigin(last.current)
+      else if(current && last.current==='packages' && page.startsWith('package/')) setOrigin('packages')
       if(!page) setOrigin('')
       if(previous) previous.focus()
       else if (!location.hash.startsWith(base + '/activity/')) {anchor.current?.focus({preventScroll:true}); anchor.current?.closest('main')?.scrollTo(0,0); window.scrollTo(0,0)}
@@ -213,7 +254,72 @@ export function ExclusivesStore({scope,services,rentals,serviceStatus,editor,his
         </button>
     return current?<article key={i.key} className="listing-card">{listing}{favourite(i)}</article>:listing
   }
-  const back = item ? origin : ''
+  const back = item || packageDetail ? origin : ''
+  const [section,setSection]=useState('All')
+  if(current){
+    const groups=[{slug:'packages',title:'Rental packages'},...collections.slice(3),...collections.slice(0,3)]
+    const selected=page==='packages'?'packages':collection?.slug??section
+    const home=!page||!!collection||page==='packages'
+    const showAll=selected==='All'||selected==='Saved'
+    const expanded=!!search.trim()||selected!=='All'
+    const shelves=groups.map(({title,slug})=>{
+      if(!showAll&&selected!==slug)return null
+      const bundles=slug==='packages'
+      const cards=bundles&&rentals?packages.map(pkg=>{
+        const offer=packageItem(pkg)
+        const parts=pkg.productIds.map(id=>rentals.products.find(p=>p.id===id))
+        const raw=parts.reduce((sum,p)=>sum+(p?.rentalPrice||0),0)
+        const complete=parts.every(p=>p&&rentals.stock.get(p.id))
+        return <ShopCard key={offer.key} offer={offer.key} href={base+'/'+offer.key} open={()=>go(offer.key)}
+          heart={favourite(offer)} cover={<PackagePhoto pkg={pkg}/>} badge={'Save '+pkg.bundleDiscountPct+'%'}
+          info={parts.length+' items included'} title={pkg.name}
+          price={loading?'Checking stock…':complete?formatMoney(raw-Math.round(raw*pkg.bundleDiscountPct/100))+' / event':'Limited availability'} action="Customize"/>
+      }):matches.filter(i=>groupOf(i)===slug).map(i=>
+        <ShopCard key={i.key} offer={i.key} href={base+'/'+i.key} open={()=>go(i.key)} heart={favourite(i)}
+          cover={i.listing?<ServiceCover listing={i.listing}/>:<ExclusivesArt category={i.category} title={i.title} product={i.product}/>}
+          badge={i.product&&!remaining(i)?'Unavailable':undefined} info={i.product?.dimensions||labels[i.category]||i.category}
+          title={i.title} price={price(i)} action={i.product&&!remaining(i)?'View':action(i)}/>)
+      return cards.length?<ShopShelf key={slug+selected} title={title} bundles={bundles} all={expanded}
+        expand={()=>go(bundles?'packages':'category/'+slug)}>{cards}</ShopShelf>:null
+    })
+    const choose=(slug:string)=>{
+      if(page)go()
+      setSection(slug);setFilter(slug==='Saved'?'Saved':'All');setCategory('')
+    }
+    const browse=home&&!page
+    return <div ref={anchor} tabIndex={-1} className="outline-none">
+      <div className="ds2 workspace-shop">
+        <h1>Exclusives</h1>
+        <div className="shop-lab">
+          <div className="between wrap">
+            {browse?<label className="row"><Search size={16}/><input ref={searchInput} type="search" aria-label="Search Exclusives" placeholder="Search Exclusives" value={search} onChange={e=>setSearch(e.target.value)}/></label>:
+              <button className="row shop-back" disabled={busy} onClick={()=>go(back)}><ArrowLeft size={16}/>Back to Exclusives</button>}
+            <div className="row wrap">
+              <button className="shop-history" disabled={busy} onClick={()=>go('activity')}>My requests &amp; orders</button>
+              {rentals&&<button className="row shop-bag" disabled={busy} onClick={()=>go('cart')}><ShoppingBag size={17}/>Bag ({rentals.count})</button>}
+            </div>
+          </div>
+          {temporary&&<small role="status">Saved listings are temporary while browser storage is unavailable.</small>}
+          {notice}
+          {home?<><div className="row wrap">{[{slug:'All',title:'All'},...groups,{slug:'Saved',title:'Saved'}].map(({slug,title})=>
+            <button key={slug} className={selected===slug?'dark':''} aria-pressed={selected===slug} onClick={()=>choose(slug)}>{slug==='Saved'&&<Heart size={16}/>}{title}</button>)}</div>
+            {(showAll||['rentals','packages'].includes(selected))&&rentalStatus}
+            {(showAll||!['rentals','packages'].includes(selected))&&serviceStatus}
+            {!shelves.some(Boolean)&&!loading&&<div className="between panel">{selected==='Saved'&&!saved.length?'Tap a heart to save a listing.':'No matching listings.'}<button onClick={()=>{choose('All');clear()}}>Show everything</button></div>}
+            {shelves}
+          </>:page==='cart'||page==='activity'?null:
+            packageDetail&&rentals?rentals.packageEditor(packageDetail.id,favourite(packageItem(packageDetail))):
+            item?<StoreDetail key={item.key} item={item} rentals={rentals} heart={favourite(item)} action={action(item)}
+              converted={amount=>formatConverted(amount,'USD')} openBag={()=>go('cart')}
+              editor={item.listing?editor(item.listing,action(item)):null}/>:
+            <p role="status">{(page.startsWith('service/')?serviceStatus:rentalStatus)??'This listing is no longer available.'}</p>}
+        </div>
+      </div>
+      {page==='activity'?<>{history}{rentals?.orders}</>:page==='cart'&&rentals?<div className="mx-auto max-w-2xl">{rentals.cart}</div>:null}
+      <details className="shop-currency"><summary>Currency converter</summary><CurrencyConverterBar contextLabel="Service & rental pricing"/></details>
+    </div>
+  }
+
   return <div ref={anchor} tabIndex={-1} className="space-y-6 outline-none">
     {current && page && <h1 className="sr-only">Exclusives · {item?.title ?? (page==='cart'?'Cart':page==='activity'?'My requests & orders':page.startsWith('package')?'Rental packages':collection?.title ?? 'Catalogue')}</h1>}
     {temporary && <p role="status">Favourites are temporary because browser storage is unavailable.</p>}

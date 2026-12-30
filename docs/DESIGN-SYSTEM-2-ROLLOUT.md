@@ -24,7 +24,7 @@ These checks describe the local build. The per-decision list below requires ever
 - [x] Checked initial welcome, exhibitor, organiser, partner and visitor stand layouts at the three widths without submitting details.
 - [x] Repaired local Exhibitor Leads & QR initialization. Checked both panels and search retention at all three widths.
 - [x] Verified populated lead moves and assignment in the local emulator. See evidence 61.
-- [ ] Verify populated service and rental listings.
+- [x] Verify populated service and rental listings (local demo inventory).
 - [ ] Finish individual page comparisons, remaining motion examples, theme contrast, keyboard and reduced-motion checks, visitor phone details, performance measurements and safe removal of superseded styles. Browser captures returned blank frames intermittently. Use the live panes for comparison.
 
 [Compare individual pages on localhost](#secondary-page-comparisons)
@@ -156,15 +156,15 @@ Use localhost:3000 with isolated data. Compare 1440×900, 1024×768 and 768×102
 
 ### [Exclusives](http://localhost:3000/design-system-2#exclusives)
 
-- [ ] DS2-068 · Package cards
-- [ ] DS2-069 · Product cards
-- [ ] DS2-070 · Collection shelves
-- [ ] DS2-071 · Saved listings
-- [ ] DS2-072 · Product gallery
-- [ ] DS2-073 · Package contents
-- [ ] DS2-074 · Rental detail
-- [ ] DS2-075 · Service profile
-- [ ] DS2-076 · Experience profile
+- [x] DS2-068 · Package cards
+- [x] DS2-069 · Product cards
+- [x] DS2-070 · Collection shelves
+- [x] DS2-071 · Saved listings
+- [x] DS2-072 · Product gallery
+- [x] DS2-073 · Package contents
+- [x] DS2-074 · Rental detail
+- [x] DS2-075 · Service profile
+- [x] DS2-076 · Experience profile
 - [ ] DS2-077 · Preview bag
 
 ### [Leads](http://localhost:3000/design-system-2#leads)
@@ -245,6 +245,32 @@ Use localhost:3000 with isolated data. Compare 1440×900, 1024×768 and 768×102
 - [ ] DS2-133 · Activity list
 
 ## Evidence log
+
+74 · Chrome localhost checks passed at 1440, 1024 and 768 px for populated catalogue, package, rental, service and experience pages without horizontal page overflow. Checked photo switches, package $874 → $1,530 with lounge extra, quantity, View all return, saved, search, two-item bag, quote review and gallery bag. Checked Classic/current comparison links at 1024. TypeScript, build, UI standards and diff check passed. Existing checkout and request history retained. No submission or payment tested.
+
+73 · Extended checks to experience galleries, package pricing before and after extras, and return from View all.
+
+72 · Added local browser regression coverage for the catalogue, all three product types, favourites, bag, and reference gallery.
+
+71 · Matched service option rows, price and review action to the reference. Corrected thumbnail corners and spacing in tablet review.
+
+70 · Added direct before/after comparisons for the catalogue, a package, rental and service at all rollout widths.
+
+69 · Service details now open directly to selectable requirements. Retained draft, cancel and review before send.
+
+68 · Scoped gallery spacing, search and product controls to the current workspace.
+
+67 · Connected shared shelves, saved items and product galleries to Exhibitor inventory, bag and enquiry routes.
+
+66 · The live package editor now uses the gallery’s photo rail and two-column product sheet. Included items select photos, extras update totals, and individual adjustments, stock limits, deposit and replacement notices remain available.
+
+65 · Equipment quantity now flows into the existing cart in one update, capped by stock and the twenty-item limit. Standard cart and package pricing rules remain in force.
+
+64 · The gallery now renders the same ShopCard, ShopShelf and ShopMedia as the app. Its preview-only bag remains separate.
+
+63 · Added shared shelves, listing cards and product media with the exact Design System 2 stylesheet. Captured the previous local catalogue, equipment, service and Essential package layouts at all three widths.
+
+62 · Enabled the existing demo photos, equipment and service listings in the reserved localhost exhibitor workspace. Real inventory remains preferred. Demo orders and quote requests use the existing preview safeguards.
 
 61 · Verified the populated board at 1440, 1024 and 768 using Chrome and demo-kapt-local. Dragged Ayesha Khan from Cold to Hot, changed Alex Kim to Maya Patel by keyboard, verified both fields in Firestore and on reload, then restored both. Confirmed VIP, search, QR tools, six cards and two per stage in the live comparisons. Desktop pointer at tablet widths, no physical touchscreen test. TypeScript, UI standards, whitespace and build passed with Vite warnings.
 

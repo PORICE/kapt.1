@@ -1,3 +1,4 @@
+import {dashboardDesign} from '../design-system/rollout'
 import { Switch } from '@/components/ui/switch'
 import { useGlass } from '@/design-system/Glass'
 import { Checkbox as GlassCheckbox } from '../../vendor/liquid-glass/controls/Checkbox'
@@ -327,7 +328,7 @@ function RequestEditor({ listing, workspace, initial, onDraft, onSend, busy, onC
       setSending(true)
       try { await onSend(composedDetails) } finally { setSending(false) }
     }}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2 text-xs font-medium">
+      <div className={dashboardDesign==='current' && step===1?'sr-only':"flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2 text-xs font-medium"}>
         <div className="flex items-center gap-2">
           <span className={step === 1 ? 'text-foreground font-semibold' : 'text-success'}>
             1. Scope &amp; requirements
@@ -343,8 +344,8 @@ function RequestEditor({ listing, workspace, initial, onDraft, onSend, busy, onC
       {step === 1 ? (
         <>
           <fieldset disabled={pending} aria-describedby={id}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <legend className="text-sm font-semibold">What do you need?</legend>
+            <legend>What do you need?</legend>
+            <div className={dashboardDesign==='current'?'hidden':"flex flex-wrap items-center justify-between gap-2"}>
               {options.length > 1 && (
                 <div className="flex items-center gap-2">
                   <Button type="button" size="sm" variant="ghost" disabled={pending || selected.length === options.length}
@@ -354,9 +355,11 @@ function RequestEditor({ listing, workspace, initial, onDraft, onSend, busy, onC
                 </div>
               )}
             </div>
-            <p id={id} className="text-sm text-muted-foreground">Select one or more services to include in your brief.</p>
+            <p id={id} className={dashboardDesign==='current'?'sr-only':"text-sm text-muted-foreground"}>Select one or more services to include in your brief.</p>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              {options.map(option=>glass ? <GlassCheckbox key={option} label={option} checked={selected.includes(option)}
+              {options.map(option=>dashboardDesign==='current'?<label className="part" key={option}>{option}
+                <input type="checkbox" disabled={pending} checked={selected.includes(option)} onChange={e=>save(e.target.checked?[...selected,option]:selected.filter(s=>s!==option),notes)}/>
+              </label>:glass ? <GlassCheckbox key={option} label={option} checked={selected.includes(option)}
                 disabled={pending} onChange={checked=>save(checked ? [...selected,option] : selected.filter(s=>s!==option),notes)} />
                 : <label key={option} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm has-[:checked]:border-primary">
                 <Checkbox checked={selected.includes(option)} onCheckedChange={checked=>
@@ -371,10 +374,10 @@ function RequestEditor({ listing, workspace, initial, onDraft, onSend, busy, onC
               value={notes} maxLength={2000} onChange={event=>save(selected,event.target.value)}/>
           </label>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button size="sm" variant="secondary" type="button" disabled={pending} onClick={onCancel}>Cancel</Button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {dashboardDesign==='current'?<strong>Price on request</strong>:<Button size="sm" variant="secondary" type="button" disabled={pending} onClick={onCancel}>Cancel</Button>}
             <Button size="sm" type="submit" disabled={pending}>
-              Next: Review request
+              {dashboardDesign==='current'?'Review request':'Next: Review request'}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </div>
@@ -510,11 +513,11 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest, renta
         <p className={mutedClass}>{samples.includes(listing)
           ? 'Demo only. This request stays in this preview and will not reach a provider.'
           : 'Request a provider quote in 2 quick steps. No booking or payment is made.'}</p>
-        {selected===listing.id ? <>
+        {selected===listing.id || (dashboardDesign==='current' && selected===undefined) ? <>
           {draft.notice(listing.id,()=>setSelected(undefined))}
           <RequestEditor listing={listing} workspace={workspace} key={listing.id} busy={busy} initial={draft.field(listing.id)[0] ?? ''}
             onDraft={draft.field(listing.id)[1]}
-            onSend={details=>sendRequest(details,listing)} onCancel={()=>setSelected(undefined)} />
+            onSend={details=>sendRequest(details,listing)} onCancel={()=>setSelected('')} />
         </> : <Button disabled={busy} data-create="" aria-expanded={false} onClick={()=>setSelected(listing.id)}>{action}</Button>}
       </>
     }}

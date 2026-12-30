@@ -1,0 +1,28 @@
+body .kapt-shell[data-design=current] main .workspace-shop.ds2 {
+  padding:0;
+  min-height:0;
+  background:transparent;
+  & h1 {margin-top:0}
+  & .shop-lab {margin-bottom:0}
+  & .shop-lab input[type=search] {min-height:0;padding:0;background:transparent;box-shadow:none;border:0}
+  & .shop-lab :is(.shop-back,.shop-history) {background:none;padding-inline:0}
+  & .shop-thumbs button {border-radius:16px}
+  & .shop-lab .shop-cover img {border-radius:0}
+  & .shop-caption {overflow-wrap:anywhere}
+  & .shop-request, & .shop-request form {display:grid;gap:16px;min-width:0}
+  & .shop-request > p {font-size:14px;order:1}
+  & .shop-request form {padding:0;border:0;background:none;max-width:none}
+  & .shop-request fieldset > .grid {display:block}
+  & .shop-request form button[type=submit] {background:var(--ink);color:white}
+  & .shop-info input[type=checkbox] {flex:none;margin-left:auto}
+}
+.shop-currency {margin-top:24px;font-size:14px}
+.shop-currency summary {cursor:pointer}
+html[data-dashboard-night] .workspace-shop.ds2 {
+  --panel:var(--ds-surface);
+  color:var(--ds-ink);
+  & :is(.shop-card,.shop-info) {background:var(--ds-surface)}
+  & .shop-lab small {color:inherit}
+  & :is(.shop-caption .row,.shop-photo>.row,.shop-cover span,button:not(.dark)) {color:#171716}
+  & .bundles .shop-caption .row, & button.shop-bag {color:white}
+}

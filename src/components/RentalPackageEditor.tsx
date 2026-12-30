@@ -1,5 +1,7 @@
 import {useRef, useState} from 'react'
-import {Minus, Plus, RotateCcw} from 'lucide-react'
+import {ShopMedia} from './ShopDisplay'
+import {dashboardDesign} from '../design-system/rollout'
+import {ArrowUpRight, Minus, Plus, RotateCcw} from 'lucide-react'
 import {ExclusivesArt} from './ExclusivesArt'
 import {Button, SemanticStatus} from '../design-system/components/Primitives'
 import type {ExclusivesProduct, RentalPackageSpec} from '../firebase/phase3Service'
@@ -22,6 +24,7 @@ export function RentalPackageEditor({pkg, products, stock, initial, preview, rep
   replacing: boolean
   onApply: (entries: Entry[], standard: boolean) => void
 }) {
+  const [photo,show]=useState(0)
   const summary = useRef<HTMLHeadingElement>(null)
   const itemHeading = useRef<HTMLHeadingElement>(null)
   const included = products.filter(p=>pkg.productIds.includes(p.id))
@@ -60,6 +63,60 @@ export function RentalPackageEditor({pkg, products, stock, initial, preview, rep
       }
     }
     setQty(next)
+  }
+
+  if(dashboardDesign==='current'){
+    const pictures=[<PackagePhoto key={pkg.id} pkg={pkg}/>,...included.map(p=><ExclusivesArt key={p.id} product={p} title={p.name} category={p.category}/>)]
+    const units=included.map(p=>qty[p.id]||0)
+    const amount=units[0]||0
+    const uniform=units.every(n=>n===amount)
+    const adjust=(product:ExclusivesProduct,value:number)=>setQty(old=>({...old,[product.id]:value}))
+    function stepper(p:ExclusivesProduct){
+      const n=qty[p.id]||0
+      return <div className="row">
+        <button className="round" aria-label={'Decrease '+p.name} disabled={!n} onClick={()=>adjust(p,n-1)}><Minus size={16}/></button>
+        {n}
+        <button className="round" aria-label={'Increase '+p.name} disabled={n>=(stock.get(p.id)||0)||count>=20} onClick={()=>adjust(p,n+1)}><Plus size={16}/></button>
+      </div>
+    }
+    function scale(delta:number){
+      setQty(Object.fromEntries(products.map(p=>[p.id,qty[p.id]?qty[p.id]+delta:0])))
+    }
+    return <div className="shop-detail">
+      <ShopMedia photos={pictures} heart={favourite} photo={photo} show={show}/>
+      <div className="shop-info">
+        <div className="between"><small>{pkg.productIds.length} items · Save {pkg.bundleDiscountPct}%</small><small>{preview?'Demo inventory': 'Rental package'}</small></div>
+        <h2>{pkg.name}</h2><p>{pkg.subtitle}</p>
+        <h3>Included in your package</h3>
+        {included.map((p,i)=><button className="part" key={p.id} onClick={()=>show(i+1)}>
+          {pictures[i+1]}{p.name}{!stock.get(p.id)?' · Unavailable':qty[p.id]!==1?' × '+(qty[p.id]||0):''}<ArrowUpRight size={16}/>
+        </button>)}
+        {incomplete&&<small role="status">Some items are unavailable. Only available equipment can be added.</small>}
+        {!!extras.length&&<h3>Recommended extras</h3>}
+        {extras.map(p=><label key={p.id} className="part">
+          <ExclusivesArt product={p} title={p.name} category={p.category}/>
+          {p.name} · {stock.get(p.id)?'+'+formatMoney(p.rentalPrice):'Unavailable'}
+          <input type="checkbox" checked={!!qty[p.id]} disabled={!qty[p.id]&&((stock.get(p.id)||0)<(amount||1)||count+(amount||1)>20)}
+            onChange={e=>adjust(p,e.target.checked?(amount||1):0)}/>
+        </label>)}
+        <div className="between"><span>Quantity</span><div className="row">
+          <button className="round" disabled={!uniform||amount<=1||entries.some(e=>e.quantity<=1)} aria-label="Decrease quantity" onClick={()=>scale(-1)}><Minus size={16}/></button>
+          {uniform?amount:'Custom'}
+          <button className="round" disabled={!uniform||!amount||count+entries.length>20||entries.some(e=>e.quantity>=(stock.get(e.product.id)||0))} aria-label="Increase quantity" onClick={()=>scale(1)}><Plus size={16}/></button>
+        </div></div>
+        <details><summary>Adjust individual items</summary>
+          {products.map(p=><div key={p.id} className="between wrap"><span>{p.name} · {formatMoney(p.rentalPrice)}</span>{stepper(p)}</div>)}
+          <button disabled={!canReset} onClick={()=>setQty(defaultQuantities)}>Reset package</button>
+          <button onClick={applyDoublePreset}>Double setup</button>
+        </details>
+        {restriction&&<small role="status">{restriction}</small>}
+        {replacing&&<small>Applying this package replaces the items in your bag.</small>}
+        <div className="between wrap"><strong>{formatMoney(subtotal)} / event</strong>
+          <button className="dark" disabled={!!restriction} onClick={()=>onApply(entries,standard)}>{replacing?'Replace bag':'Add to bag'}</button>
+        </div>
+        <small>{standard?'Package savings of '+formatMoney(discount)+' included.':'Standard package discount does not apply.'} Refundable deposit {formatMoney(deposit)} · Total {formatMoney(subtotal+deposit)}</small>
+      </div>
+    </div>
   }
 
   function row(product: ExclusivesProduct) {

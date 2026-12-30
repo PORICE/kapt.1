@@ -82,7 +82,9 @@ export function ExclusivesCatalogPanel({
   const [bulkConfirmingOrders, setBulkConfirmingOrders] = useState(false);
   const [inspectedOrderId, setInspectedOrderId] = useState<string | null>(null);
 
-  const preview = demoRole==='exhibitor' && !inventory.length && !loading
+  const demo = demoRole==='exhibitor' || (import.meta.env.DEV && location.hostname==='localhost' &&
+    user?.uid==='care-preview-customer' && workspace.id==='care-preview-workspace')
+  const preview = demo && !inventory.length && !loading
   const products = preview ? demoRentalProducts : inventory
   const [cartPackage,setCartPackage] = useState<RentalPackageSpec>()
   const { formatConverted } = useCurrencyConverter()
@@ -133,7 +135,7 @@ export function ExclusivesCatalogPanel({
     return map;
   }, [products, activeOrders, startDate, endDate]);
 
-  const addToCart = (product: ExclusivesProduct) => {
+  const addToCart = (product: ExclusivesProduct, quantity=1) => {
     const avail = availabilityMap.get(product.id) ?? 0;
     setConfirmMessage(null);
     setConfirmCheckoutInline(false);
@@ -143,13 +145,15 @@ export function ExclusivesCatalogPanel({
     setCart((prev) => {
       const existing = prev.find((item) => item.product.id === product.id);
       const currentQty = existing?.quantity ?? 0;
-      if (currentQty >= avail) return prev;
+      const room=20-prev.reduce((sum,line)=>sum+line.quantity,0)
+      const amount=Math.min(room,avail-currentQty,Math.floor(quantity))
+      if (!(amount>0)) return prev;
       if (existing) {
         return prev.map((item) =>
-          item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
+          item.product.id === product.id ? { ...item, quantity: item.quantity + amount } : item
         );
       }
-      return [...prev, { product, quantity: 1 }];
+      return [...prev, { product, quantity: amount }];
     });
     notifyCurrencyConversionUpdate({ source: 'amount', label: 'Rental cart updated' });
   };
@@ -342,14 +346,14 @@ export function ExclusivesCatalogPanel({
   if (!user) return null
   return <>
   <ExhibitorServiceDirectory workspace={workspace} userId={user.uid} canRequest={canRequest}
-    verified={user.emailVerified} demo={demoRole === 'exhibitor'}
+    verified={user.emailVerified} demo={demo}
     rentals={{
       products, loading, loadError, retry: loadData,
       dates: startDate && endDate ? formatDateRange(startDate,endDate) : '',
       remaining: product => startDate && endDate
         ? Math.max(0, (availabilityMap.get(product.id) ?? 0) - (cart.find(item => item.product.id === product.id)?.quantity ?? 0))
         : 0,
-      add: addToCart, count: itemCount,
+      add: addToCart, count: itemCount, preview, stock:availabilityMap,
       packageEditor: (id,favourite) => {
         const editing = RENTAL_PACKAGES.find(pkg=>pkg.id===id)
         if (!editing) return <p role="status">Package unavailable.</p>

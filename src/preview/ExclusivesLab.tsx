@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {ArrowLeft,ArrowUpRight,Check,ChevronLeft,ChevronRight,Heart,Minus,Plus,Search,ShoppingBag,X} from 'lucide-react'
+import {ArrowLeft,Check,Heart,Minus,Plus,Search,ShoppingBag,X} from 'lucide-react'
 import {collections,products,type Product} from './exclusiveSamples'
 import {LiquidHeart} from '../components/motion/LiquidHeart'
 import './exclusives-lab.css'
@@ -9,17 +9,8 @@ const link=(id:string)=>'#exclusives/'+id
 const route=()=>location.hash.split('/')[1]||''
 type Line={product:Product;summary:string;total?:number}
 
-function Shelf({title,list,all,render,expand}:{title:string;list:Product[];all:boolean;render:(p:Product)=>React.ReactNode;expand:()=>void}){
- const rail=useRef<HTMLDivElement>(null)
- return <section>
- <div className="between"><h2>{title}</h2>
- {!all&&<div className="row"><button onClick={expand}>View all <ArrowUpRight size={16}/></button>
- {[-1,1].map(dir=><button key={dir} className="round" aria-label={(dir<0?'Previous ':'Next ')+title} onClick={()=>rail.current?.scrollBy({left:dir*rail.current.clientWidth*.8})}>{dir<0?<ChevronLeft size={18}/>:<ChevronRight size={18}/>}</button>)}</div>}
- </div>
- <div className={'shop-grid '+(all?'expanded':'')+(list[0].group===0?' bundles':'')} ref={rail}>{list.map(render)}</div>
- </section>
-}
-
+import {ArrowUpRight} from 'lucide-react'
+import {ShopCard,ShopShelf,ShopMedia} from '../components/ShopDisplay'
 function Profile({p,add,heart}:{p:Product;add:(l:Line)=>void;heart:React.ReactNode}){
  const [photo,show]=useState(0)
  const [count,quantity]=useState(1)
@@ -30,12 +21,7 @@ function Profile({p,add,heart}:{p:Product;add:(l:Line)=>void;heart:React.ReactNo
  const total=p.price?(p.price+extraProducts.reduce((sum,item)=>sum+item.price!,0))*count:undefined
  function update(){confirm(false)}
  return <div className="shop-detail">
- <div className="shop-media">
- <div className="shop-photo"><img src={p.photos[photo]} alt={p.parts?.[photo-1]?.title||p.title}/>{heart}
- {p.photos.length>1&&<div className="row"><button aria-label="Previous photo" className="round" onClick={()=>show((photo+p.photos.length-1)%p.photos.length)}><ChevronLeft/></button><span>{photo+1} / {p.photos.length}</span><button aria-label="Next photo" className="round" onClick={()=>show((photo+1)%p.photos.length)}><ChevronRight/></button></div>}
- </div>
- {p.photos.length>1&&<div className="shop-thumbs">{p.photos.map((src,i)=><button key={src} aria-label={'Photo '+(i+1)} aria-pressed={i===photo} onClick={()=>show(i)}><img src={src} alt=""/></button>)}</div>}
- </div>
+ <ShopMedia photos={p.photos.map((src,i)=><img key={src} src={src} alt={p.parts?.[i-1]?.title||p.title}/>)} heart={heart} photo={photo} show={show}/>
  <div className="shop-info">
  <div className="between"><small>{p.info}</small><small>Nairobi</small></div>
  <h2>{p.title}</h2><p>{p.description}</p>
@@ -71,12 +57,10 @@ export function ExclusivesLab(){
    saved={liked} onChange={next=>save(current=>next?[...current,p.id]:current.filter(v=>v!==p.id))}/>
  }
  function card(p:Product){
-  return <article className="shop-card" key={p.id}>{heart(p)}
-  <a href={link(p.id)} onClick={()=>{scroll.current=window.scrollY}}>
-  <div className="shop-cover"><img loading="lazy" src={p.photos[0]} alt=""/>{p.discount&&<span>Save {p.discount}%</span>}</div>
-  <div className="shop-caption"><small>{p.parts?p.parts.length+' items included':p.info}</small><h3>{p.title}</h3>
-  <div className="between wrap"><span>{p.price?money(p.price)+' / event':'Price on request'}</span><span className="row">{p.action}<ArrowUpRight size={15}/></span></div></div>
-  </a></article>
+  return <ShopCard key={p.id} heart={heart(p)} href={link(p.id)} open={()=>{scroll.current=window.scrollY}}
+    cover={<img loading="lazy" src={p.photos[0]} alt=""/>} badge={p.discount?'Save '+p.discount+'%':undefined}
+    info={p.parts?p.parts.length+' items included':p.info} title={p.title}
+    price={p.price?money(p.price)+' / event':'Price on request'} action={p.action}/>
  }
  const matches=products.filter(p=>(category==='All'||category===collections[p.group]||category==='Saved'&&saved.includes(p.id))&&[p.title,p.info,p.description].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
  return <div className="shop-lab">
@@ -91,7 +75,7 @@ export function ExclusivesLab(){
  {!matches.length&&<div className="between panel">{category==='Saved'&&!saved.length?'Tap a heart to save a listing.':'No matching listings.'}<button onClick={()=>{set('All');find('')}}>Show everything</button></div>}
  {collections.map((title,i)=>{
  const list=matches.filter(p=>p.group===i)
- return list.length?<Shelf key={title+category} title={title} list={list} all={category!=='All'||!!search} render={card} expand={()=>{set(title);window.scrollTo(0,0)}}/>:null
+ return list.length?<ShopShelf key={title+category} title={title} bundles={i===0} all={category!=='All'||!!search} expand={()=>{set(title);window.scrollTo(0,0)}}>{list.map(card)}</ShopShelf>:null
  })}
  </>}
  </div>
