@@ -1460,7 +1460,7 @@ export async function saveLeadNotes(workspaceId: string, leadId: string, notes: 
 }
 
 type LeadQualificationPatch = Partial<Pick<WorkspaceLead,
-  'rating' | 'priorityTag' | 'tags' | 'interestCategory' | 'estimatedValue' | 'assignedTo' | 'followUpDate' | 'notes'
+  'fullName' | 'email' | 'company' | 'rating' | 'priorityTag' | 'tags' | 'interestCategory' | 'estimatedValue' | 'assignedTo' | 'followUpDate' | 'notes'
 >>;
 
 export async function updateWorkspaceLead(params: {
@@ -1475,6 +1475,10 @@ export async function updateWorkspaceLead(params: {
   const leadRef = doc(db, 'workspaces', wsId, 'leads', leadId);
   const { rating, priorityTag, tags, interestCategory, estimatedValue, assignedTo, followUpDate, notes } = params.changes;
   const patch: LeadQualificationPatch = {};
+  const { fullName, email, company } = params.changes;
+  if (fullName !== undefined) patch.fullName = clamp(fullName, 100);
+  if (email !== undefined) patch.email = clamp(email.toLowerCase(), 120);
+  if (company !== undefined) patch.company = clamp(company, 120);
   if (rating !== undefined) patch.rating = rating;
   if (priorityTag !== undefined) patch.priorityTag = normalizeLeadPriorityTag(priorityTag);
   if (tags !== undefined) patch.tags = normalizeLeadTags(tags);

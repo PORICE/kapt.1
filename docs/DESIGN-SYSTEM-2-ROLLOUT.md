@@ -23,7 +23,8 @@ These checks describe the local build. The per-decision list below requires ever
 - [x] Saved the Essential package from its card, checked Saved and the detail heart, cleared with Space, then confirmed Saved was empty.
 - [x] Checked initial welcome, exhibitor, organiser, partner and visitor stand layouts at the three widths without submitting details.
 - [x] Repaired local Exhibitor Leads & QR initialization. Checked both panels and search retention at all three widths.
-- [ ] Verify populated records, including lead moves and assignment. Service and rental listing data was absent.
+- [x] Verified populated lead moves and assignment in the local emulator. See evidence 61.
+- [ ] Verify populated service and rental listings.
 - [ ] Finish individual page comparisons, remaining motion examples, theme contrast, keyboard and reduced-motion checks, visitor phone details, performance measurements and safe removal of superseded styles. Browser captures returned blank frames intermittently. Use the live panes for comparison.
 
 [Compare individual pages on localhost](#secondary-page-comparisons)
@@ -245,6 +246,30 @@ Use localhost:3000 with isolated data. Compare 1440×900, 1024×768 and 768×102
 
 ## Evidence log
 
+61 · Verified the populated board at 1440, 1024 and 768 using Chrome and demo-kapt-local. Dragged Ayesha Khan from Cold to Hot, changed Alex Kim to Maya Patel by keyboard, verified both fields in Firestore and on reload, then restored both. Confirmed VIP, search, QR tools, six cards and two per stage in the live comparisons. Desktop pointer at tablet widths, no physical touchscreen test. TypeScript, UI standards, whitespace and build passed with Vite warnings.
+
+60 · Aligned live value validation with the workspace limit, retained drafts when switching back from tools, and made successful saves return to the board hint after three seconds.
+
+59 · Updated tests/rollout-leads.mjs to check populated handle dragging, keyboard team selection, persisted records, reload, restoration, filters and access to the QR panel.
+
+58 · Matched demo lane distribution, relative follow-up dates, decision maker and owner labels to the gallery. The opt-in seed skips records already present.
+
+57 · Exhibitor Leads opens directly on the three reference lanes. The header opens the previous list, QR, meetings, CSV, filters and analytics. Classic and archived workspaces retain their existing view.
+
+56 · Scoped the gallery layout to the existing dashboard canvas. Added a compact tools control for tablets and dark-mode surface overrides.
+
+55 · Connected the reference cards to workspace records, with live totals, real assignees, private demo portraits and initials for other contacts. Drag changes only the rating. Duplicate emails and write failures keep the editor open.
+
+54 · The live editor can update contact name, company and email with the existing audited transaction. It preserves untouched fields and the existing workspace rules.
+
+53 · Shared the gallery board, tilt handles and Manage lead dialog with a controlled workspace mode. Live saves wait for confirmation and retain the draft on failure. Gallery edits stay in memory.
+
+52 · Lead qualification now searches active workspace members and the current actor. Existing owner names are retained until edited. Assignment uses the existing name field and Save qualification action, with no access grant.
+
+51 · Extracted the searchable owner control for use in the gallery and live board. Escape dismisses search and restores focus to the trigger.
+
+50 · Added opt-in demo fixtures with six fictional contacts and three team members. Run node scripts/preview-leads.mjs after local startup. Existing records are skipped.
+
 49 · Repaired only the missing organiserUid on the running demo workspace. Fresh booking profile creation and subsequent loads succeeded. At 1440, 1024 and 768 the Classic and Current panes rendered booking content. Current passed search retention, Enter/Space navigation, column counts and main overflow checks. Reload passed. UI standards, TypeScript, whitespace checks and build passed with existing Vite warnings. No meetings or leads submitted. The screenshots in build/rollout-check use leads-before-, pipeline- and meetings- followed by the width.
 
 48 · Tightened spacing between lead search and the pipeline. Extended keyboard checks to enter a search, switch panels and confirm the query is retained.
@@ -436,7 +461,7 @@ Run `node tests/rollout-pages.mjs` and `node tests/rollout-entry.mjs` with the l
 | Exhibitor | Orders | [1440](http://localhost:3000/rollout.html?width=1440&role=Exhibitor&page=Orders) | [1024](http://localhost:3000/rollout.html?width=1024&role=Exhibitor&page=Orders) | [768](http://localhost:3000/rollout.html?width=768&role=Exhibitor&page=Orders) | Layout checked |
 | Exhibitor | Exclusives | [1440](http://localhost:3000/rollout.html?width=1440&role=Exhibitor&page=Exclusives) | [1024](http://localhost:3000/rollout.html?width=1024&role=Exhibitor&page=Exclusives) | [768](http://localhost:3000/rollout.html?width=768&role=Exhibitor&page=Exclusives) | Layout checked |
 | Exhibitor | Stand builders | [1440](http://localhost:3000/rollout.html?width=1440&role=Exhibitor&page=Stand%20builders) | [1024](http://localhost:3000/rollout.html?width=1024&role=Exhibitor&page=Stand%20builders) | [768](http://localhost:3000/rollout.html?width=768&role=Exhibitor&page=Stand%20builders) | Layout checked |
-| Exhibitor | Leads | [1440](http://localhost:3000/rollout.html?width=1440&role=Exhibitor&page=Leads) | [1024](http://localhost:3000/rollout.html?width=1024&role=Exhibitor&page=Leads) | [768](http://localhost:3000/rollout.html?width=768&role=Exhibitor&page=Leads) | Pipeline and QR verified on local preview |
+| Exhibitor | Leads | [1440](http://localhost:3000/rollout.html?width=1440&role=Exhibitor&page=Leads) | [1024](http://localhost:3000/rollout.html?width=1024&role=Exhibitor&page=Leads) | [768](http://localhost:3000/rollout.html?width=768&role=Exhibitor&page=Leads) | Populated board, moves, assignment, reload and QR verified |
 | Exhibitor | Reports | [1440](http://localhost:3000/rollout.html?width=1440&role=Exhibitor&page=Reports) | [1024](http://localhost:3000/rollout.html?width=1024&role=Exhibitor&page=Reports) | [768](http://localhost:3000/rollout.html?width=768&role=Exhibitor&page=Reports) | Layout checked |
 | Exhibitor | Team | [1440](http://localhost:3000/rollout.html?width=1440&role=Exhibitor&page=Team) | [1024](http://localhost:3000/rollout.html?width=1024&role=Exhibitor&page=Team) | [768](http://localhost:3000/rollout.html?width=768&role=Exhibitor&page=Team) | Layout checked |
 | Exhibitor | Documents | [1440](http://localhost:3000/rollout.html?width=1440&role=Exhibitor&page=Documents) | [1024](http://localhost:3000/rollout.html?width=1024&role=Exhibitor&page=Documents) | [768](http://localhost:3000/rollout.html?width=768&role=Exhibitor&page=Documents) | Layout checked |

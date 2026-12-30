@@ -1098,6 +1098,7 @@ function KaptAppShell() {
             <ChromeGlass />
             {!inRoleDashboard && <UiButton ref={publicSupportTrigger} variant="ghost" size="icon" aria-label="Help & Support"
               aria-haspopup="dialog" aria-expanded={supportOpen} onClick={() => openSupport()}><HelpCircle size={20} /></UiButton>}
+            {dashboardDesign==='current' && currentNavId==='leads' && <div id="lead-tools-slot"/>}
             <ViewExportMenu />
             {workspaceSearch}
             {inRoleDashboard && dashboardDesign==='current' && <SupportMenu admin={activePage==='admin'}

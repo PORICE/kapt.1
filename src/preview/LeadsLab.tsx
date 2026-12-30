@@ -5,7 +5,7 @@ import {ArrowUpRight, CalendarDays, Crown, GripVertical, Plus, Search, Users, Wa
 import {LeadDialog,stages,type SampleLead} from './LeadDialog'
 import './leads-lab.css'
 
-const portraits=Object.values(import.meta.glob<string>('../assets/images/avatar_*.jpg',{eager:true,query:'?url',import:'default'}))
+export const portraits=Object.values(import.meta.glob<string>('../assets/images/avatar_*.jpg',{eager:true,query:'?url',import:'default'}))
 const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:0})
 const empty:SampleLead={id:0,name:'',company:'',email:'',rating:'Warm',priority:'None',owner:'',interest:'',value:0,followUp:'',notes:''}
 function samples():SampleLead[]{
@@ -21,7 +21,7 @@ function samples():SampleLead[]{
  })
 }
 type Rating=SampleLead['rating']
-function TiltTicket({lead,children,over,move}:{lead:SampleLead;children:React.ReactNode;over:(stage:string)=>void;move:(rating:Rating)=>void}){
+function TiltTicket({lead,children,over,move,disabled}:{disabled:boolean;lead:SampleLead;children:React.ReactNode;over:(stage:string)=>void;move:(rating:Rating)=>void}){
  const {angle,tilt,reduced}=useDragTilt()
  const x=useMotionValue(0),y=useMotionValue(0)
  const start=useRef<{id:number;x:number;y:number;time:number}|null>(null)
@@ -38,14 +38,14 @@ function TiltTicket({lead,children,over,move}:{lead:SampleLead;children:React.Re
   listeners.current?.abort()
   setActive(false);over('');angle.set(0)
   if(stage&&stage!==lead.rating)move(stage)
-  else for(const v of [x,y])animate(v,0,reduced?{duration:0}:{type:'spring',stiffness:330,damping:27})
+  for(const v of [x,y])animate(v,0,reduced?{duration:0}:{type:'spring',stiffness:330,damping:27})
  }
  return <motion.article className={'lead-ticket '+(active?'moving':'')} style={{x,y,rotate:reduced?0:angle}}>
   {children}
-  <div className="between lead-foot"><small>{lead.owner||'Unassigned'}</small>
+  <div className="between lead-foot"><small title={lead.owner}>{lead.owner?.split(' ')[0]||'Unassigned'}</small>
    <span title={'Drag '+lead.name+' to another rating'}
     onPointerDown={e=>{
-     if(!e.isPrimary||e.button!==0||start.current)return
+     if(disabled||!e.isPrimary||e.button!==0||start.current)return
      e.preventDefault()
      e.currentTarget.setPointerCapture(e.pointerId)
      x.stop();y.stop()
@@ -72,48 +72,74 @@ function TiltTicket({lead,children,over,move}:{lead:SampleLead;children:React.Re
   </div>
  </motion.article>
 }
-export function LeadsLab(){
- const [leads,set]=useState(samples)
+export type BoardData={
+ leads:SampleLead[]
+ team:string[]
+ commit:(next:SampleLead,previous?:SampleLead)=>Promise<void>
+}
+export function LeadsLab({data}:{data?:BoardData}={}){
+ const [preview,set]=useState(()=>data?[]:samples())
+ const leads=data?.leads??preview
+ const [busy,lock]=useState(false)
+ const [failure,fail]=useState('')
+ const editing=(v?:SampleLead)=>{if(!busy){fail('');edit(v)}}
  const [draft,edit]=useState<SampleLead>()
  const [query,search]=useState('')
  const [vip,filter]=useState(false)
  const [target,over]=useState('')
  const [status,say]=useState('')
+ useEffect(()=>{
+  if(!status||failure)return
+  const timeout=window.setTimeout(()=>say(''),3000)
+  return ()=>window.clearTimeout(timeout)
+ },[status,failure])
  const rows=leads.filter(l=>(!vip||l.priority==='VIP')&&[l.name,l.company,l.email,l.owner,l.interest].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
  const total=rows.reduce((sum,l)=>sum+l.value,0)
- function save(v:SampleLead){
-  set(old=>old.some(l=>l.id===v.id)?old.map(l=>l.id===v.id?v:l):[v,...old])
+ async function persist(v:SampleLead,previous?:SampleLead){
+  if(busy||!data)return false
+  lock(true);fail('')
+  try {await data.commit(v,previous);return true}
+  catch(error){
+   const message=error instanceof Error?error.message:'Could not save. Try again.'
+   fail(message);say(message);return false
+  }finally{lock(false)}
+ }
+ async function save(v:SampleLead){
+  if(data){
+   if(!await persist(v,draft?.name?draft:undefined))return
+  }else set(old=>old.some(l=>l.id===v.id)?old.map(l=>l.id===v.id?v:l):[v,...old])
   edit(undefined);filter(false);search('');say(v.name+' saved in '+v.rating+'.')
  }
  return <div className="lead-lab">
  <div className="between wrap lead-tools">
   <div className="row wrap"><button className={!vip?'dark':''} aria-pressed={!vip} onClick={()=>filter(false)}>All leads</button><button aria-pressed={vip} className={vip?'dark':''} onClick={()=>filter(true)}><Crown size={16}/>VIP</button></div>
   <div className="row wrap"><label className="row"><Search size={16}/><input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Find a lead" aria-label="Find a lead"/></label>
-  <button className="dark" onClick={()=>edit({...empty,id:leads.length+1})}><Plus size={16}/>Add lead</button></div>
+  <button className="dark" onClick={()=>editing({...empty,id:leads.length+1})}><Plus size={16}/>Add lead</button></div>
  </div>
  <div className="between wrap lead-stats"><div className="row wrap"><Users size={18}/>{rows.length} leads <Wallet size={18}/>{money.format(total)} estimated</div>
- <small role="status">{status||'Sample board · Drag a handle or open a card to change rating.'}</small></div>
+ <small role="status">{status||(data?'Drag a handle or open a card to change rating.':'Sample board · Drag a handle or open a card to change rating.')}</small></div>
  {!rows.length&&<div className="between panel">No matching leads<button onClick={()=>{search('');filter(false)}}>Clear filters</button></div>}
  <div className="lead-grid">{stages.map(stage=>{
   const group=rows.filter(l=>l.rating===stage)
   return <section key={stage} aria-label={stage+' leads'} className={'lead-lane '+(target===stage?'landing':'')}
    data-stage={stage}>
    <div className="lead-head between"><h2>{stage}</h2><span>{group.length}</span></div>
-   {group.map(l=><TiltTicket key={l.id} lead={l} over={over} move={rating=>{
+   {group.map(l=><TiltTicket key={l.id} lead={l} over={over} disabled={busy} move={async rating=>{
+    if(data){if(!await persist({...l,rating},l))return}else
     set(old=>old.map(item=>item.id===l.id?{...item,rating}:item))
     say(l.name+' moved to '+rating+'.')
    }}>
-    <button className="open-lead" aria-label={'Manage '+l.name} onClick={()=>edit(l)}>
+    <button className="open-lead" aria-label={'Manage '+l.name} onClick={()=>editing(l)}>
      <span className="between"><span className="row lead-person">{l.image?<img alt="" src={l.image}/>:<span>{l.name[0]}</span>}<span><strong>{l.name}</strong><small>{l.company||'Independent'}</small></span></span><ArrowUpRight size={18}/></span>
      <span className="row wrap">{l.priority!=='None'&&<span className="lead-priority">{l.priority}</span>}{l.interest||'General enquiry'}</span>
      <span className="between wrap"><strong>{money.format(l.value)}</strong><small className="row"><CalendarDays size={15}/>{l.followUp?new Date(l.followUp+'T12:00:00').toLocaleDateString('en-GB',{month:'short',day:'numeric'}):'No date'}</small></span>
     </button>
    </TiltTicket>)}
    {!group.length&&<p>Drop a lead here or add a {stage.toLowerCase()} lead.</p>}
-   <button className="lane-add" aria-label={'Add '+stage+' lead'} onClick={()=>edit({...empty,id:leads.length+1,rating:stage})}><Plus size={16}/>Add lead</button>
+   <button className="lane-add" aria-label={'Add '+stage+' lead'} onClick={()=>editing({...empty,id:leads.length+1,rating:stage})}><Plus size={16}/>Add lead</button>
   </section>
  })}</div>
- <small>Sample changes reset when you leave Leads or refresh.</small>
- {draft&&<LeadDialog lead={draft} save={save} close={()=>edit(undefined)}/>}
+ {!data&&<small>Sample changes reset when you leave Leads or refresh.</small>}
+ {draft&&<LeadDialog live={!!data} busy={busy} message={failure} team={data?.team} lead={draft} save={save} close={()=>edit(undefined)}/>}
  </div>
 }

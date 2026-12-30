@@ -138,6 +138,7 @@ import {
   subscribeLeadsForWorkspace,
   WorkspaceLead,
 } from '../firebase/phase4Service';
+import { WorkspaceLeads } from './WorkspaceLeads';
 import { ExhibitorConnectPanel } from './ExhibitorConnectPanel';
 import { dashboardDesign } from '../design-system/rollout';
 import { ExhibitorLeadsPanel } from './ExhibitorLeadsPanel';
@@ -1186,7 +1187,7 @@ export function ExhibitorPlanWorkspace({
 
   return (
     <div className="space-y-6">
-      {activeTab !== 'exclusives' && <DashboardHeader
+      {activeTab !== 'exclusives' && !(activeTab==='leads' && dashboardDesign==='current' && !lifecycleWindow.isReadOnly) && <DashboardHeader
         title={{overview: 'Overview', tasks: 'Checklist', budget: 'Budget', orders: 'Orders & deliveries', exclusives: 'Exclusives',
           builders: 'Stand builders', leads: 'Leads & QR', reports: 'Reports & ROI',
           team: 'Team', documents: 'Documents', announcements: 'Announcements'}[activeTab]}
@@ -2466,7 +2467,11 @@ export function ExhibitorPlanWorkspace({
           onProjectConfirmed={loadAll}
         />
       ) : activeTab === 'leads' ? (
-        <LeadViews key={workspace.id} count={leads.length} meetings={scheduledMeetingsCount}>
+        <WorkspaceLeads key={workspace.id} workspace={workspace} leads={leads}
+          enabled={dashboardDesign==='current' && !lifecycleWindow.isReadOnly}
+          owners={team.filter(member=>member.status==='active').map(member=>member.name)}
+          refresh={async()=>{setLeads(await listLeadsForWorkspace(workspace.id))}}>
+        <LeadViews count={leads.length} meetings={scheduledMeetingsCount}>
           <ExhibitorConnectPanel
             workspace={workspace}
             exhibition={exhibition}
@@ -2480,6 +2485,7 @@ export function ExhibitorPlanWorkspace({
           />
           <ExhibitorLeadsPanel
             workspace={workspace}
+            owners={team.filter(member=>member.status==='active').map(member=>member.name)}
             leads={leads}
             appointments={appointments}
             showStats={false}
@@ -2493,6 +2499,7 @@ export function ExhibitorPlanWorkspace({
             }}
           />
         </LeadViews>
+        </WorkspaceLeads>
       ) : activeTab === 'reports' ? (
         <ExhibitorReportsPanel
           workspace={workspace}

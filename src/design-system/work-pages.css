@@ -112,6 +112,18 @@ body .kapt-shell[data-design=current] main[data-module=invitations] .kapt-card:h
 }
 
 /* Exhibitor workspace and catalogue */
+.lead-views .sales-picker {
+  position:relative;font-size:var(--ds2-font-body-size);min-width:0;
+  & > button, & .row, & [cmdk-item] {display:flex;align-items:center;gap:8px;padding:8px 16px;min-height:44px;overflow-wrap:anywhere}
+  & > button {width:100%;margin-top:4px;justify-content:space-between;border-radius:var(--ds2-radius-field);background:var(--ds2-color-field)}
+  & .sales-list {position:absolute;bottom:calc(100% + 4px);left:0;z-index:20;min-width:min(240px,100%);width:100%;padding:8px;background:var(--ds-surface);border-radius:var(--ds2-radius-inner);box-shadow:0 8px 32px rgb(0 0 0 / .16)}
+  & .row {padding:0 8px}
+  & .row input {width:100%;min-width:0}
+  & [cmdk-list] {max-height:min(200px,32vh);overflow:auto}
+  & [cmdk-item] {justify-content:space-between;cursor:pointer;border-radius:var(--ds2-radius-inner)}
+  & [cmdk-item][aria-selected=true] {background:var(--ds2-color-sunshine);color:var(--ds2-color-charcoal)}
+  & [cmdk-empty] {padding:12px}
+}
 .lead-view-picker {
   display:flex;flex-wrap:wrap;width:fit-content;gap:4px;padding:4px;
   background:var(--ds2-color-panel-fill);border-radius:var(--ds2-radius-pill);

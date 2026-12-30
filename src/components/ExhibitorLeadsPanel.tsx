@@ -17,6 +17,8 @@ import { useExportSource } from '../utils/viewExport';
 import { LeadSectorAnalyticsWidget } from './LeadSectorAnalyticsWidget';
 import { LeadConversionFunnelWidget } from './LeadConversionFunnelWidget';
 import { ExhibitorLeadsKanban } from './ExhibitorLeadsKanban';
+import { SalesPicker } from './SalesPicker';
+import { dashboardDesign } from '../design-system/rollout';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpDown,
@@ -442,6 +444,7 @@ function offsetIsoDate(days: number): string {
 
 export function ExhibitorLeadsPanel({
   workspace,
+  owners = [],
   leads,
   appointments = [],
   onMutated,
@@ -449,6 +452,7 @@ export function ExhibitorLeadsPanel({
   initialTarget,
 }: {
   workspace: ExhibitorWorkspace;
+  owners?: string[];
   leads: WorkspaceLead[];
   appointments?: Appointment[];
   onMutated: () => Promise<void>;
@@ -3455,6 +3459,10 @@ export function ExhibitorLeadsPanel({
                 </div>
                 <div className="grid gap-4">
                   <div>
+                    {dashboardDesign==='current' ? <SalesPicker
+                      owner={editAssignee} choose={setEditAssignee} disabled={updatingDetail}
+                      team={[...new Set([actor?.actorName || '', ...owners].map(name=>name.trim()).filter(name=>name && name.length<=80))]}
+                    /> : <>
                     <label htmlFor="editAssignee" className="block text-sm font-medium text-foreground mb-1">
                       Assigned owner
                     </label>
@@ -3463,6 +3471,7 @@ export function ExhibitorLeadsPanel({
                       onChange={(e) => setEditAssignee(e.target.value)}
                       className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
                     />
+                    </>}
                   </div>
 
                   <div className="space-y-2">
