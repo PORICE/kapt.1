@@ -1,3 +1,5 @@
+import {dashboardDesign} from '../design-system/rollout';
+import './workspace-shop.css';
 import React, { useMemo, useState } from 'react';
 import { getTenantProfile } from '../tenant/tenantProfile';
 import { CountUp } from '@/components/motion/CountUp';
@@ -32,6 +34,18 @@ function toneFor(value: string): 'success' | 'warning' | 'danger' | 'neutral' | 
   if (['cancelled', 'rejected', 'lost', 'declined'].some((k) => v.includes(k))) return 'danger';
   if (['quoted', 'submitted', 'pending', 'processing', 'reserved', 'dispatched', 'in transit', 'planned', 'in progress'].some((k) => v.includes(k))) return 'warning';
   return 'neutral';
+}
+
+function OrderStart({build=false,open}:{build?:boolean;open:()=>void}) {
+  const Icon=build?Hammer:Package
+  return <article className="activity-link">
+    <img src={build?'/assets/services/expo.jpg':'/assets/packages/pkg-business.jpg'} alt=""/>
+    <div className="activity-copy">
+      <h2><Icon size={20} aria-hidden/>{build?'Stand builds':'Equipment rentals'}</h2>
+      <p>{build?'Send a brief to builders, compare quotes and track installation.':'Rent furniture and equipment, then track delivery to your stand.'}</p>
+      <button type="button" onClick={open}><span>{build?'Request stand quotes':'Browse Exclusives'}<ArrowUpRight size={17} aria-hidden/></span></button>
+    </div>
+  </article>
 }
 
 export function ExhibitorOrdersPanel({
@@ -176,13 +190,15 @@ export function ExhibitorOrdersPanel({
     }
   };
 
+  const current = dashboardDesign === 'current';
+  const hasBuild = Boolean(briefs.length || quotes.length || activeProject);
   const syncedTimeLabel = lastSyncedAt
     ? new Date(lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
     : '';
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+    <div className={current?'shop-activity order-board':'space-y-4'}>
+      {!current && <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
         <div className="flex items-center gap-2">
           <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="font-medium text-foreground">Live orders queue</span>
@@ -194,7 +210,7 @@ export function ExhibitorOrdersPanel({
             Refresh
           </Button>
         )}
-      </div>
+      </div>}
 
       {(pendingActions > 0 || overdueDispatchCount > 0 || quoteSlaCount > 0 || projectSla) && (
         <SurfaceCard padding="p-4" className="border-warning/40 bg-warning/5">
@@ -229,7 +245,7 @@ export function ExhibitorOrdersPanel({
         </SurfaceCard>
       )}
 
-      <div className="kapt-tiles kapt-metrics grid gap-4">
+      {!current && <div className="kapt-tiles kapt-metrics grid gap-4">
         <SurfaceCard className="kapt-featured" padding="p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm text-muted-foreground">Rental orders</span>
@@ -262,13 +278,14 @@ export function ExhibitorOrdersPanel({
           <div className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground"><CountUp>{formatNumber(pendingActions)}</CountUp></div>
           <div className="mt-1 text-sm text-subtle">{pendingActions > 0 ? 'Delivered rentals awaiting receipt confirmation' : 'No pending delivery confirmations'}</div>
         </SurfaceCard>
-      </div>
+      </div>}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div className={current?'order-sections':'grid grid-cols-1 lg:grid-cols-12 gap-4 items-start'}>
+        {current && !activeRentals.length ? <OrderStart open={onOpenExclusives}/> :
         <SurfaceCard className="lg:col-span-7 space-y-4">
           <CardHeader
-            title={`${getTenantProfile().name} Exclusives rental orders`}
-            subtitle={`Rental equipment ordered for ${workspace.companyName} · Stand ${workspace.standNumber || 'TBD'}.`}
+            title={current?'Equipment rentals':`${getTenantProfile().name} Exclusives rental orders`}
+            subtitle={current?undefined:`Rental equipment ordered for ${workspace.companyName} · Stand ${workspace.standNumber || 'TBD'}.`}
             action={<Button variant="secondary" size="sm" onClick={onOpenExclusives}>Open Exclusives <ArrowUpRight size={16} aria-hidden="true" /></Button>}
           />
 
@@ -445,15 +462,16 @@ export function ExhibitorOrdersPanel({
               })}
             </div>
           )}
-        </SurfaceCard>
+        </SurfaceCard>}
 
+        {current && !hasBuild ? <OrderStart build open={onOpenBuilders}/> :
         <SurfaceCard className="lg:col-span-5 space-y-4">
           <CardHeader
-            title="Stand build quotes"
-            subtitle="Quotes and project status for your stand construction briefs."
+            title={current?'Stand builds':'Stand build quotes'}
+            subtitle={current?formatPlural(quotes.length,'quote'):'Quotes and project status for your stand construction briefs.'}
             action={<Button variant="secondary" size="sm" onClick={onOpenBuilders}>Open builders <ArrowUpRight size={16} aria-hidden="true" /></Button>}
           />
-          {quotes.length === 0 && !activeProject ? (
+          {quotes.length === 0 && !activeProject && !(current && briefs.length) ? (
             <EmptyState
               icon={<Hammer className="w-6 h-6" aria-hidden="true" />}
               title="No stand build orders yet"
@@ -466,6 +484,10 @@ export function ExhibitorOrdersPanel({
             />
           ) : (
             <div className="space-y-4">
+              {current && briefs.map((brief,index)=><div key={brief.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span>Stand brief{briefs.length>1?' '+(index+1):''}</span>
+                <SemanticStatus tone={toneFor(brief.status)} label={brief.status}/>
+              </div>)}
               {activeProject && (
                 <div className="rounded-xl border border-border bg-background p-4 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -486,7 +508,7 @@ export function ExhibitorOrdersPanel({
                 {quotes.slice(0, 8).map((q) => {
                   const qSla = getQuoteSla(q);
                   return (
-                    <div key={q.id} className="py-3 flex items-center justify-between gap-4">
+                    <div key={q.id} className="py-3 flex flex-wrap items-center justify-between gap-4">
                       <div className="min-w-0 space-y-2">
                         <div className="font-medium text-foreground truncate">{q.partnerName}</div>
                         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
@@ -504,13 +526,13 @@ export function ExhibitorOrdersPanel({
               </div>
             </div>
           )}
-        </SurfaceCard>
+        </SurfaceCard>}
       </div>
 
-      <SurfaceCard className="space-y-4">
+      {(!current || auditEntries.length>0) && <SurfaceCard className="space-y-4">
         <CardHeader
-          title="Order & quote activity log"
-          subtitle="Recent receipt confirmations, SLA escalations, and builder updates for this workspace."
+          title={current?'Recent activity':'Order & quote activity log'}
+          subtitle={current?undefined:'Recent receipt confirmations, SLA escalations, and builder updates for this workspace.'}
         />
         {auditEntries.length === 0 ? (
           <EmptyState
@@ -533,7 +555,8 @@ export function ExhibitorOrdersPanel({
             ))}
           </div>
         )}
-      </SurfaceCard>
+      </SurfaceCard>}
+      {current && syncedTimeLabel && <small className="text-muted-foreground">Updated {syncedTimeLabel}</small>}
     </div>
   );
 }

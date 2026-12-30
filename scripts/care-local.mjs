@@ -1,3 +1,4 @@
+import {ensurePreviewWorkspace} from './preview-workspace.mjs'
 import {createRequire} from 'node:module'
 import {spawn} from 'node:child_process'
 import {setTimeout as wait} from 'node:timers/promises'
@@ -67,11 +68,7 @@ if(!(await partner.get()).exists)await partner.create({id:partner.id,ownerUid:ui
 await db.doc('admins/'+uid('admin')).set({active:true})
 await db.doc('users/'+uid('customer')).set({uid:uid('customer'),role:'exhibitor',displayName:names.customer,organisationName:'Preview Exhibitor',verificationStatus:'verified'})
 await db.doc('exhibitions/care-preview-event').set({id:'care-preview-event',name:'KAPT Preview Expo',organiserUid:uid('organiser'),organiserName:names.organiser,city:'Nairobi',country:'Kenya',venue:'KICC',expectedExhibitors:80,startDate:'2026-01-01',endDate:'2099-01-01',status:'Live'})
-await db.doc('workspaces/care-preview-workspace').set({
-  id:'care-preview-workspace',ownerUid:uid('customer'),organiserUid:uid('organiser'),
-  exhibitionId:'care-preview-event',exhibitionName:'KAPT Preview Expo',
-  companyName:names.customer,licenceStatus:'active'
-},{merge:true})
+await ensurePreviewWorkspace(db)
 for(const role of ['agent','manager']){
   if((await db.doc('careStaff/'+uid(role)).get()).exists)continue
   await call('admin','invite',{name:names[role],email:email(role),role:role==='agent'?'Agent':'Manager',department:'Technical Support',

@@ -246,6 +246,46 @@ Use localhost:3000 with isolated data. Compare 1440×900, 1024×768 and 768×102
 
 ## Evidence log
 
+120 · Budget save failures keep the draft open and show a short recovery message without account diagnostics. Emulator checks reproduced L1212 on a temporary incomplete copy, verified repair, persisted a valid limit and rejected an excessive limit.
+
+119 · Customer Care startup now checks the preview workspace on both fresh and existing emulators.
+
+118 · Local workspace seed fills missing stand, access source, readiness and timestamps without overwriting existing edits or changing rules.
+
+117 · Verified Performance, ROI and Downloads at 1440, 1024 and 768 on localhost with no document overflow. Gross profit shortcut focused the input. Set chart table toggles to charcoal on mist for readability.
+
+116 · Report checks use the shared 16px content gap.
+
+115 · Removed the redundant Reports introduction from the current workspace header.
+
+114 · Reports groups four performance measures above the charts, moves costs to ROI and keeps full-report actions with downloads. Tablet metrics wrap in pairs.
+
+113 · Exhibitor Reports separates Performance, ROI and Downloads. Report checks keep overdue counts visible and link directly to gross profit. All sections remain mounted for printing.
+
+112 · Budget layout and editors checked at 1440, 1024 and 768 with no saves. Browser-only expense fixtures showed $7,000 committed, $2,000 paid, $5,000 outstanding and $18,000 available. A $27,000 commitment showed $2,000 over the $25,000 limit.
+
+111 · Connected live workspace totals and the existing limit editor. Removed duplicate expense actions, retained read-only restrictions, exports and spending warnings.
+
+110 · Budget tiles now resize from a three-column desktop layout to a full-width balance above the two figures on portrait tablets.
+
+109 · Added budget balance, commitment and payment tiles with an accessible category table. A zero limit displays as unset and overages show the excess.
+
+108 · Orders passed 1440, 1024 and 768 width checks for empty history and browser-only fixtures with a delivered rental, submitted brief and audit entry. Verified the three destination hashes. No receipt, escalation or order was submitted.
+
+107 · Matched Orders to the Requests & orders photo cards. Populated records lead the layout on smaller screens.
+
+106 · Stand briefs now show their status before quotes arrive. Kept receipt confirmation, escalation, delivery filters and recent activity.
+
+105 · Replaced zero totals and empty audit panels with rental and stand-build entry cards. Each switches to live records independently.
+
+104 · Exhibitor Orders places service requests and refresh beside the heading in the current design.
+
+103 · Adjusted photo framing, added the Requests & orders comparison and navigation checks for available browse links.
+
+102 · Added side-by-side photo cards on desktop and tablet. When records exist, the empty category becomes a compact link below them.
+
+101 · Exclusives activity now distinguishes a genuinely empty history from pending, failed or deep-linked records. Requests and rentals link to their own collections.
+
 100 · Local layout pass on 75 secondary pages (225 measurements). Both panes navigated. Current headings, iframe width, header and main width passed at 1440, 1024 and 768. Six public/setup entry views and two owner gates checked separately. Classic is the comparison theme, not an archived commit.
 
 Follow-up · Reduced motion checks passed for comparison paging, opening Add expense, Register, Care Performance and Team, clearing searches in Exhibitions, Knowledge base and My tickets, night Profile and Support menus, Escape focus return, and visitor stand entry at 390 × 844. No form submitted. Later refinements to Care, Sales and portal colours received targeted checks only.

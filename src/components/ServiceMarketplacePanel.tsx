@@ -501,6 +501,7 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest, renta
   }
 
   return <ExclusivesStore key={JSON.stringify([userId,workspace.id])} scope={JSON.stringify([userId,workspace.id])}
+    emptyRequests={requests.state==='ready' && !requests.records.length && !previews.length}
     services={[...samples,...published]} rentals={rentals} busy={busy} notice={notice}
     onLeave={()=>{setSelected(undefined);clearNotice()}}
     serviceStatus={!verified ? <p>Verify your email to browse services and experiences.</p>
@@ -529,7 +530,7 @@ export function ExhibitorServiceDirectory({ workspace, userId, canRequest, renta
         </div>)}
       </SurfaceCard>}
       <SurfaceCard>
-        <CardHeader title="My quote requests" />
+        <CardHeader title={dashboardDesign==='current'?'Quote requests':'My quote requests'} />
         <QuoteRequestList showCurrencyConversion feed={requests} route={exhibitorQuoteRoute} empty="No quote requests for this exhibition yet"
           emptyDescription="Requests appear here after you contact a provider from a service listing."
           emptyAction={<Button variant="secondary" size="sm" onClick={() => {

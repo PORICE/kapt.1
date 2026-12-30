@@ -1,0 +1,48 @@
+body .kapt-shell[data-design=current] main[data-module=budget] {
+  & .budget-layout {display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+  & .budget-totals {
+    display:grid;grid-template-columns:minmax(0,1.65fr) repeat(2,minmax(0,1fr));gap:12px;
+    font-variant-numeric:tabular-nums;
+    & > div {
+      background:var(--ds-surface);border-radius:var(--ds2-radius-card);
+      display:flex;flex-direction:column;justify-content:center;
+      padding:clamp(16px,2vw,28px);min-width:0;overflow-wrap:anywhere;
+    }
+    & h2 {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:17px;font-weight:500}
+    & strong {display:block;margin:24px 0 4px;font-size:clamp(28px,3vw,46px);letter-spacing:-.045em;font-weight:450;line-height:1.15}
+    & p {font-size:15px;line-height:1.4}
+    & .budget-committed {background:var(--ds2-color-sunshine);color:var(--ds2-color-charcoal)}
+    & .budget-balance {
+      background:var(--ds2-color-charcoal);color:white;
+      flex-direction:row;align-items:center;justify-content:space-between;gap:12px;
+      & p {color:#e3e5e7}
+    }
+    & .budget-ring {
+      position:relative;flex:none;width:clamp(108px,10vw,148px);aspect-ratio:1;
+      display:grid;place-items:center;text-align:center;
+      & svg {position:absolute;inset:0;fill:none;stroke-width:7}
+      & span {font-size:clamp(20px,1.9vw,28px);line-height:1.1}
+      & small {display:block;font-size:13px;margin-top:4px}
+    }
+    @media(max-width:960px) {
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      & .budget-balance {grid-column:1/-1}
+      & strong {margin-top:12px}
+    }
+  }
+  & .budget-categories {
+    background:var(--ds2-color-panel-fill);border-radius:var(--ds2-radius-card);padding:0 20px;
+    & summary {min-height:48px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:500;list-style:none}
+    & summary::-webkit-details-marker {display:none}
+    &[open] summary svg {transform:rotate(180deg)}
+    & table {width:100%;margin-bottom:16px}
+    & th {font-weight:500;text-align:left}
+    & :is(td,th:not(:first-child)) {text-align:right}
+    & meter {width:clamp(64px,10vw,160px);margin-right:12px;vertical-align:middle}
+    & meter::-webkit-meter-optimum-value {background:var(--ds-ink)}
+  }
+  & .budget-layout > form {background:var(--ds-surface);border-radius:var(--ds2-radius-card)}
+  & .budget-layout .kapt-table .font-mono {font-family:inherit}
+  & .budget-layout [data-empty-state] {padding-block:8px}
+  & .budget-layout .kapt-card > form {margin-bottom:0}
+}

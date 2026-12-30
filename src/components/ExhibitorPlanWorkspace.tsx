@@ -1,3 +1,4 @@
+import { BudgetSummary } from './BudgetSummary'
 import {WorkspaceOverview} from '../components/WorkspaceOverview'
 import { useNotificationPage } from '../hooks/usePlatformNotifications';
 import { getTenantProfile, tenantSlug } from '../tenant/tenantProfile';
@@ -1185,6 +1186,34 @@ export function ExhibitorPlanWorkspace({
     return mapped;
   }, [team, user]);
 
+  const currentBudget = activeTab === "budget" && dashboardDesign === "current"
+  const budgetEditor = showBudgetLimitEditor && !lifecycleWindow.isReadOnly && (
+    <ValidatedForm data-reveal="" className="grid gap-4 pt-2" onSubmit={async event=>{
+    event.preventDefault()
+    if(lifecycleWindow.isReadOnly) return
+    const next=Number(budgetDraft)
+    try {
+      await updateWorkspacePlanningMeta(workspace.id,{plannedBudget:next})
+      setPlannedBudget(next)
+      setShowBudgetLimitEditor(false)
+      notify.success('Budget limit saved', formatMoney(next))
+    } catch(error) {
+      notify.error(/permission[-_]denied|insufficient permissions/i.test(getErrorMessage(error))
+        ? 'Budget limit not saved. Check your workspace access and try again.'
+        : 'Budget limit not saved. Check your connection and try again.')
+      return
+    }
+    try { await onWorkspaceMutated() }
+    catch { notify.error('Budget saved. Refresh to update totals.') }
+  }}>
+    <FormField label="Planned total budget (USD)" hint="Enter a value from 0 to 10,000,000.">
+      <AmountInput id="budget-limit" required min={0} max={10000000} step="0.01"
+        value={budgetDraft} onChange={event=>setBudgetDraft(event.target.value)} />
+    </FormField>
+    <Button type="submit" variant="primary" size="sm" className="justify-self-end">Save limit</Button>
+  </ValidatedForm>
+  )
+
   return (
     <div className="space-y-6">
       {activeTab !== 'exclusives' && !(activeTab==='leads' && dashboardDesign==='current' && !lifecycleWindow.isReadOnly) && <DashboardHeader
@@ -1192,9 +1221,25 @@ export function ExhibitorPlanWorkspace({
           builders: 'Stand builders', leads: 'Leads & QR', reports: 'Reports & ROI',
           team: 'Team', documents: 'Documents', announcements: 'Announcements'}[activeTab]}
         purpose={pagePurpose.exhibitor[activeTab]}
+        showPurpose={dashboardDesign === 'classic' || (!currentBudget && activeTab !== 'orders' && activeTab !== 'reports')}
         selection={[workspace.exhibitionName, 'Stand ' + (workspace.standNumber || 'TBD')].join(' · ')}
         context={[workspace.companyName, workspace.accessSource === 'organiser_invited' ? 'Organiser invited' : 'Direct access'].join(' · ')}
       >
+        {currentBudget && !lifecycleWindow.isReadOnly && (
+          <Button variant="secondary" size="sm" aria-expanded={showBudgetLimitEditor}
+            disabled={loading || !!loadError}
+            onClick={()=>{setBudgetDraft(String(plannedBudget));setShowBudgetLimitEditor(v=>!v)}}>
+            {showBudgetLimitEditor?'Close editor':'Edit budget limit'}
+          </Button>
+        )}
+        {activeTab==='orders' && dashboardDesign==='current' && <>
+          <Button variant="secondary" size="sm" onClick={()=>{window.location.hash='exhibitor/exclusives/activity'}}>
+            Service requests <ArrowUpRight size={16} aria-hidden/>
+          </Button>
+          <Button variant="secondary" size="sm" disabled={loading||refreshing} loading={refreshing} onClick={()=>void loadAll(true)}>
+            <RefreshCw size={16} aria-hidden/> Refresh
+          </Button>
+        </>}
         {activeTab === 'overview' && !lifecycleWindow.isReadOnly && (
           <Button variant="primary" size="sm" onClick={() => onTabChange('tasks')}>
             Open checklist <ArrowRight />
@@ -2002,7 +2047,7 @@ export function ExhibitorPlanWorkspace({
         );
       })() : activeTab === 'budget' ? (
         <div className="space-y-4">
-          {(isOverBudget || isNearBudgetLimit || unpaidCommittedAmount > 0) && (
+          {(isOverBudget || isNearBudgetLimit || (!currentBudget && unpaidCommittedAmount > 0)) && (
             <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-4 text-sm ${
               isOverBudget
                 ? 'border-danger/30 bg-danger-soft text-danger'
@@ -2025,7 +2070,7 @@ export function ExhibitorPlanWorkspace({
                   )}
                 </div>
               </div>
-              {!lifecycleWindow.isReadOnly && (isOverBudget || isNearBudgetLimit) && !showBudgetLimitEditor && (
+              {!currentBudget && !lifecycleWindow.isReadOnly && (isOverBudget || isNearBudgetLimit) && !showBudgetLimitEditor && (
                 <Button
                   type="button"
                   size="sm"
@@ -2041,8 +2086,12 @@ export function ExhibitorPlanWorkspace({
             </div>
           )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-5">
+        <div className={currentBudget?'budget-layout':'grid grid-cols-1 lg:grid-cols-12 gap-6 items-start'}>
+          {currentBudget ? <>
+            {budgetEditor}
+            <BudgetSummary limit={plannedBudget} estimated={totalEstimated} committed={totalCommitted}
+              paid={totalActual} categories={categoryTotals}/>
+          </> : <div className="lg:col-span-5">
             <PulseBreakdownCard
               title="Committed expenditure"
               heroAmount={formatMoney(totalCommitted)}
@@ -2103,39 +2152,16 @@ export function ExhibitorPlanWorkspace({
                       {formatMoney(totalActual)} (Est. {formatMoney(totalEstimated)})
                     </span>
                   </div>
-                  {showBudgetLimitEditor && (
-                    <ValidatedForm data-reveal="" className="grid gap-4 pt-2" onSubmit={async event=>{
-                      event.preventDefault()
-                      if(lifecycleWindow.isReadOnly) return
-                      const next=Number(budgetDraft)
-                      try {
-                        await updateWorkspacePlanningMeta(workspace.id,{plannedBudget:next})
-                        setPlannedBudget(next)
-                        setShowBudgetLimitEditor(false)
-                        notify.success('Budget limit saved', formatMoney(next))
-                      } catch(error) {
-                        notify.error(getErrorMessage(error))
-                        return
-                      }
-                      try { await onWorkspaceMutated() }
-                      catch { notify.error('Budget saved. Refresh to update totals.') }
-                    }}>
-                      <FormField label="Planned total budget (USD)" hint="Enter a value from 0 to 10,000,000.">
-                        <AmountInput id="budget-limit" required min={0} max={10000000} step="0.01"
-                          value={budgetDraft} onChange={event=>setBudgetDraft(event.target.value)} />
-                      </FormField>
-                      <Button type="submit" variant="primary" size="sm" className="justify-self-end">Save limit</Button>
-                    </ValidatedForm>
-                  )}
+                  {budgetEditor}
                 </div>
               }
             />
-          </div>
+          </div>}
 
-          <SurfaceCard className="lg:col-span-7 space-y-4">
+          <SurfaceCard className={currentBudget?'space-y-4':'lg:col-span-7 space-y-4'}>
             <CardHeader
               title="Expenses"
-              subtitle="Log external space fees, travel, and contractor commitments."
+              subtitle={currentBudget?undefined:'Log external space fees, travel, and contractor commitments.'}
               action={
                 !lifecycleWindow.isReadOnly && (
                   <Button
@@ -2209,7 +2235,17 @@ export function ExhibitorPlanWorkspace({
             </ValidatedForm>
             )}
 
-            <AnimatePresence initial={false}>{expenses.length === 0 ? (
+            <AnimatePresence initial={false}>{expenses.length === 0 ? currentBudget ? (
+              showAddExpenseForm ? null : <EmptyState
+                title="No expenses yet"
+                description={lifecycleWindow.isReadOnly?'No expenses were recorded for this exhibition.':'Start with an estimate, a commitment or a payment.'}
+                icon={<Wallet size={20} aria-hidden/>}
+                action={!lifecycleWindow.isReadOnly && <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" size="sm" onClick={()=>onTabChange('exclusives')}>Browse Exclusives <ArrowUpRight size={16}/></Button>
+                  <Button variant="secondary" size="sm" onClick={()=>onTabChange('builders')}>Stand builders <ArrowUpRight size={16}/></Button>
+                </div>}
+              />
+            ) : (
               <EmptyState
                 icon={<Wallet className="w-6 h-6" aria-hidden="true" />}
                 title="No expenses recorded yet"

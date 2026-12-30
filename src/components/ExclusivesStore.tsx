@@ -33,6 +33,7 @@ export interface Rentals {
   stock:Map<string,number>
   count: number
   cart: ReactNode
+  ordersEmpty: boolean
   orders: ReactNode
   packageEditor: (id:string, favourite?:ReactNode) => ReactNode
   packages: RentalPackageSpec[]
@@ -99,18 +100,32 @@ function StoreDetail({item,rentals,heart,editor,action,openBag,converted}:{
   </div>
 }
 
-export function ExclusivesStore({scope,services,rentals,serviceStatus,editor,history,notice,busy,onLeave}:{
+function ActivityLink({rental=false}:{rental?:boolean}) {
+  const Icon=rental?Package:ClipboardList
+  return <a className="activity-link" href={base+'/category/'+(rental?'rentals':'services')}>
+    <img src={rental?'/assets/packages/pkg-business.jpg':'/assets/services/hosts.jpg'} alt="" />
+    <div className="activity-copy">
+      <h2><Icon size={20} aria-hidden/>{rental?'Rental orders':'Quote requests'}</h2>
+      <p>{rental?'No rentals yet. Track deliveries and confirm receipt here.':'No requests yet. Ask a provider for a quote to see their reply here.'}</p>
+      <span>{rental?'Browse equipment':'Browse services'}<ArrowUpRight size={17} aria-hidden/></span>
+    </div>
+  </a>
+}
+
+export function ExclusivesStore({scope,services,rentals,serviceStatus,editor,history,emptyRequests,notice,busy,onLeave}:{
   scope:string
   services: ServiceListing[]
   rentals?: Rentals
   serviceStatus?: ReactNode
   editor: (listing:ServiceListing,action:string) => ReactNode
+  emptyRequests: boolean
   history: ReactNode
   notice: ReactNode
   busy: boolean
   onLeave: () => void
 }) {
   const [page,setPage] = useState(readPage)
+  const [requestDetail,setRequestDetail]=useState(()=>location.hash.startsWith(base+'/activity/'))
   const current=dashboardDesign==='current'
   const storageKey='kapt.exclusives.saved.'+scope
   const [saved,setSaved]=useState<string[]>(()=>{
@@ -140,7 +155,10 @@ export function ExclusivesStore({scope,services,rentals,serviceStatus,editor,his
   const last = useRef('')
   const [origin,setOrigin] = useState('')
   useEffect(()=>{
-    const sync = () => setPage(readPage())
+    const sync = () => {
+      setPage(readPage())
+      setRequestDetail(location.hash.startsWith(base+'/activity/'))
+    }
     window.addEventListener('hashchange',sync)
     return ()=>window.removeEventListener('hashchange',sync)
   },[])
@@ -256,6 +274,26 @@ export function ExclusivesStore({scope,services,rentals,serviceStatus,editor,his
   }
   const back = item || packageDetail ? origin : ''
   const [section,setSection]=useState('All')
+  if(current && page==='activity'){
+    const noQuotes=emptyRequests && !requestDetail
+    const noOrders=rentals?.ordersEmpty
+    const empty=noQuotes && (!rentals||noOrders)
+    return <div ref={anchor} tabIndex={-1} className="shop-activity outline-none">
+      <header>
+        <button type="button" disabled={busy} onClick={()=>go()}><ArrowLeft size={16}/>Exclusives</button>
+        {rentals&&<button type="button" className="activity-bag" disabled={busy} onClick={()=>go('cart')}><ShoppingBag size={17}/>Bag ({rentals.count})</button>}
+      </header>
+      <h1>Requests &amp; orders</h1>
+      {notice}
+      <div className={empty?'activity-grid':'activity-stack'}>
+        {!noQuotes && history}
+        {!noOrders && rentals?.orders}
+        {noQuotes && <ActivityLink/>}
+        {noOrders && <ActivityLink rental/>}
+      </div>
+      {!empty&&<details className="shop-currency"><summary>Currency converter</summary><CurrencyConverterBar contextLabel="Service & rental pricing"/></details>}
+    </div>
+  }
   if(current){
     const groups=[{slug:'packages',title:'Rental packages'},...collections.slice(3),...collections.slice(0,3)]
     const selected=page==='packages'?'packages':collection?.slug??section
@@ -307,7 +345,7 @@ export function ExclusivesStore({scope,services,rentals,serviceStatus,editor,his
             {(showAll||!['rentals','packages'].includes(selected))&&serviceStatus}
             {!shelves.some(Boolean)&&!loading&&<div className="between panel">{selected==='Saved'&&!saved.length?'Tap a heart to save a listing.':'No matching listings.'}<button onClick={()=>{choose('All');clear()}}>Show everything</button></div>}
             {shelves}
-          </>:page==='cart'||page==='activity'?null:
+          </>:page==='cart'?null:
             packageDetail&&rentals?rentals.packageEditor(packageDetail.id,favourite(packageItem(packageDetail))):
             item?<StoreDetail key={item.key} item={item} rentals={rentals} heart={favourite(item)} action={action(item)}
               converted={amount=>formatConverted(amount,'USD')} openBag={()=>go('cart')}
@@ -315,7 +353,7 @@ export function ExclusivesStore({scope,services,rentals,serviceStatus,editor,his
             <p role="status">{(page.startsWith('service/')?serviceStatus:rentalStatus)??'This listing is no longer available.'}</p>}
         </div>
       </div>
-      {page==='activity'?<>{history}{rentals?.orders}</>:page==='cart'&&rentals?<div className="mx-auto max-w-2xl">{rentals.cart}</div>:null}
+      {page==='cart'&&rentals?<div className="mx-auto max-w-2xl">{rentals.cart}</div>:null}
       <details className="shop-currency"><summary>Currency converter</summary><CurrencyConverterBar contextLabel="Service & rental pricing"/></details>
     </div>
   }

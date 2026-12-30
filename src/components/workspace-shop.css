@@ -26,3 +26,65 @@ html[data-dashboard-night] .workspace-shop.ds2 {
   & :is(.shop-caption .row,.shop-photo>.row,.shop-cover span,button:not(.dark)) {color:#171716}
   & .bundles .shop-caption .row, & button.shop-bag {color:white}
 }
+
+body .kapt-shell[data-design=current] main .shop-activity {
+  & > header, & .activity-link h2, & header button, & .activity-copy span {
+    display:flex;align-items:center;gap:8px;
+  }
+  & > header {justify-content:space-between;margin-bottom:16px}
+  & header button, & .activity-copy span {
+    min-height:44px;padding:8px 16px;border-radius:var(--ds2-radius-pill);
+    font-size:15px;font-weight:500;background:var(--ds2-color-panel-fill);cursor:pointer;
+  }
+  & header .activity-bag, & .activity-copy span {background:var(--ds2-color-charcoal);color:white}
+  & h1 {margin:0 0 24px;line-height:1.12}
+  & .activity-grid, & .activity-stack {display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+  & .activity-grid:has(> :nth-child(2)) {grid-template-columns:repeat(2,minmax(0,1fr))}
+  & .activity-link {
+    display:flex;flex-direction:column;overflow:hidden;min-width:0;
+    border-radius:var(--ds2-radius-card);background:var(--ds-surface);
+    text-decoration:none;color:var(--ds-ink);
+    & img {width:100%;aspect-ratio:2.05;object-fit:cover;object-position:center}
+    & img[src$="/hosts.jpg"] {object-position:center top}
+    & h2 {font-size:clamp(21px,2vw,28px);font-weight:500;letter-spacing:-.035em;line-height:1.2}
+    & p {font-size:16px;color:var(--ds-muted);line-height:1.45;margin:0 0 12px}
+    & .activity-copy {display:flex;flex-direction:column;align-items:start;flex:1;gap:12px;padding:clamp(16px,2vw,24px)}
+    & span {margin-top:auto;transition:background-color .15s,color .15s}
+    &:is(:hover,:focus-visible) span {background:var(--ds2-color-sunshine);color:var(--ds2-color-charcoal)}
+  }
+  & .activity-stack > * {min-width:0;margin:0}
+  & .activity-stack .activity-link {
+    & img {display:none}
+    & .activity-copy {flex-direction:row;align-items:center;flex-wrap:wrap}
+    & h2 {font-size:19px}
+    & p {flex:1 1 260px;margin:0}
+    & span {margin:0}
+  }
+  @media(max-width:700px) {& .activity-grid:has(> :nth-child(2)) {grid-template-columns:1fr}}
+}
+
+body .kapt-shell[data-design=current] main .order-board {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:16px;
+  & .order-sections {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;
+    & > * {grid-column:auto;min-width:0}
+    & .activity-copy button {margin-top:auto;border-radius:var(--ds2-radius-pill)}
+    & .activity-copy button::after {content:'';position:absolute;inset:0}
+    & .activity-link {position:relative}
+    & .activity-link:focus-within {outline:3px solid var(--ds2-focus-color);outline-offset:2px}
+    & .kapt-card {align-self:start;overflow-wrap:anywhere}
+    & .kapt-card .font-mono {font-family:inherit;font-variant-numeric:tabular-nums}
+    & .kapt-card .shrink-0 {max-width:100%}
+    & .kapt-card .items-end > .flex {flex-wrap:wrap}
+    &:has(.kapt-card) {
+      grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);
+      & .activity-link {order:1;align-self:start}
+    }
+    @media(max-width:1120px) {
+      &:has(.kapt-card) {grid-template-columns:minmax(0,1fr)}
+      &:has(.kapt-card) .activity-link img {display:none}
+    }
+    @media(max-width:700px) {grid-template-columns:minmax(0,1fr)}
+  }
+  & > small {justify-self:end}
+}

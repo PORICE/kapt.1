@@ -11,6 +11,17 @@ try {
   const back = () => button('Back to Exclusives').click()
   await page.goto('http://localhost:3000/?careLocal=customer&quickLogin=1#exhibitor/exclusives')
   await offer('package/pkg-essential').waitFor()
+  await button('My requests & orders').click()
+  await expect(page.getByRole('heading',{name:'Requests & orders'})).toBeVisible()
+  for (const link of await page.locator('.activity-link').all()) {
+    const destination=await link.getAttribute('href')
+    await link.click()
+    await expect.poll(()=>new URL(page.url()).hash).toBe(destination)
+    await expect(lab.locator('.shop-card').first()).toBeVisible()
+    await page.goBack()
+    await expect(page.locator('.shop-activity')).toBeVisible()
+  }
+  await page.locator('.shop-activity header button').first().click()
   for (const id of ['', 'package/pkg-essential','rent/prod-illuminated-counter','service/sample-logistics','service/sample-experiences']) {
     if (id) await offer(id).click()
     for (const width of [1440,1024,768]) {

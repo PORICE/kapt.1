@@ -1,0 +1,56 @@
+body .kapt-shell[data-design=current] main[data-module=reports] .report-board {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:16px;
+
+  & .report-toolbar, & .report-toolbar > div, & .report-checks summary {
+    display:flex;align-items:center;flex-wrap:wrap;gap:8px;
+  }
+  & .report-toolbar > div { margin-right:auto }
+  & .report-toolbar button {
+    border-radius:999px;padding:0 18px;min-height:44px;background:var(--ds-surface);
+    color:var(--ds-ink);transition:background-color .15s;
+    &:hover {background:var(--ds2-color-sunshine);color:var(--ds2-color-charcoal)}
+    &[aria-pressed=true] {background:var(--ds2-color-charcoal);color:white}
+  }
+  & .report-checks {
+    background:var(--ds-surface);border-radius:var(--ds2-radius-card);
+    & summary {cursor:pointer;padding:14px 20px;font-weight:500;gap:12px}
+    & summary::after {content:'+';font-size:22px;margin-left:auto;line-height:1}
+    &[open] summary::after {content:'−'}
+    & summary small {font-size:14px;font-weight:400}
+    & > div {padding:0 20px 18px}
+  }
+  & .report-stats {
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
+    & > * {height:100%;padding:18px;overflow-wrap:anywhere}
+    & > :first-child {background:var(--ds2-color-charcoal);color:white}
+    & > :nth-child(2) {background:var(--ds2-color-sunshine);color:var(--ds2-color-charcoal)}
+    & > :is(:first-child,:nth-child(2)) * {color:inherit}
+    & > * > :nth-child(2) {font-size:clamp(26px,2.5vw,38px);line-height:1.15;letter-spacing:-.04em;margin:20px 0 6px;font-weight:450}
+  }
+  & .report-trends button[aria-controls$="-data-table"] {
+    color:var(--ds2-color-charcoal);
+    background:#e3e5e7;
+    &:hover {background:var(--ds2-color-sunshine)}
+  }
+  & .report-bottom {min-width:0}
+  & .report-actions h2 {font-size:20px;font-weight:500}
+  @media (max-width:950px) {
+    & .report-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media screen {
+    &:not([data-view=Downloads]) :is(.report-actions,.report-files),
+    &:not([data-view=ROI]) :is(.report-cost,.report-roi),
+    &:not([data-view=Performance]) :is(.report-trends,.report-stats > :not(.report-cost)),
+    &[data-view=Downloads] .report-stats,
+    &[data-view=Performance] .report-bottom {display:none}
+    &[data-view=ROI] .report-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+    & .report-stats {order:-1}
+    & .report-toolbar {order:-2}
+    & .report-trends {order:1}
+  }
+  @media print {
+    & .report-toolbar, & .report-actions, & .report-files {display:none}
+  }
+}

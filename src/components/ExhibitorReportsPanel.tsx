@@ -4,6 +4,8 @@ import type { ExportFormat } from '../utils/exportNotification';
 import { AmountInput } from '@/components/AmountInput';
 import { CountUp } from '@/components/motion/CountUp';
 import { Button as UiButton } from '@/components/ui/button';
+import { dashboardDesign } from '../design-system/rollout';
+import './exhibitor-reports.css';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -261,22 +263,10 @@ export function ExhibitorReportsPanel({
 
   useExportSource(buildReportExportPayload, 3);
 
-  return (
-    <div className="space-y-6">
-      {/* Post-Exhibition Five-Day Reporting & Archive Banner (§16.5) */}
-      <SurfaceCard padding="p-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-2">
-            {windowInfo.isReadOnly ? (
-              <Lock className="w-5 h-5 text-danger mt-1 shrink-0" />
-            ) : (
-              <Clock className="w-5 h-5 text-brand mt-1 shrink-0" />
-            )}
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-xl font-semibold text-foreground">
-                  Exhibition performance & ROI report
-                </h2>
+  const current = dashboardDesign === 'current';
+  const [view, setView] = useState<'Performance' | 'ROI' | 'Downloads'>('Performance');
+  const reportStatus = (
+    <>
                 <SemanticStatus
                   tone={
                     windowInfo.phase === 'expired'
@@ -295,98 +285,10 @@ export function ExhibitorReportsPanel({
                     label={`Urgent · ${formatPlural(Math.max(0, windowInfo.daysRemainingToExpire), 'day')} to archive lock`}
                   />
                 )}
-                {slaWatch.overdueCount > 0 && (
-                  <SemanticStatus tone="danger" label={`${slaWatch.overdueCount} overdue SLA`} />
-                )}
-                {slaWatch.pendingCount > 0 && (
-                  <SemanticStatus tone="warning" label={`${slaWatch.pendingCount} pending reconciliation`} />
-                )}
-              </div>
-              <p className="text-sm text-muted-foreground">{windowInfo.detail}</p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                const res = exportViewAsCsv(buildReportExportPayload());
-                notifyExport(`Downloaded ${res.filename} (CSV report).`);
-              }}
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              Export CSV
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                const res = exportViewAsPdf(buildReportExportPayload());
-                notifyExport(`Downloaded ${res.filename} (${formatPlural(res.pageCount, 'page')}).`);
-              }}
-            >
-              <FileText className="w-3.5 h-3.5" />
-              Download PDF
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                recordExport('Performance and ROI', 'print');
-                window.print();
-              }}
-            >
-              <Printer className="w-3.5 h-3.5" />
-              Print / PDF
-            </Button>
-          </div>
-        </div>
-
-        {exportNotice && (
-          <div className="mt-4 text-sm font-medium text-success">{exportNotice}</div>
-        )}
-      </SurfaceCard>
-
-      {/* Report Readiness, QR Funnel & Operational SLA Watch */}
-      {(slaWatch.totalItems > 0 || engagementStat) && (
-        <SurfaceCard padding="p-4" className="space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="flex items-start gap-2">
-              {slaWatch.overdueCount > 0 ? (
-                <AlertTriangle className="w-5 h-5 text-danger mt-1 shrink-0" aria-hidden="true" />
-              ) : slaWatch.totalItems > 0 ? (
-                <Clock className="w-5 h-5 text-warning mt-1 shrink-0" aria-hidden="true" />
-              ) : (
-                <CheckCircle2 className="w-5 h-5 text-success mt-1 shrink-0" aria-hidden="true" />
-              )}
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-semibold text-foreground">
-                    Report readiness &amp; live operational SLA watch
-                  </h3>
-                  {slaWatch.overdueCount > 0 ? (
-                    <SemanticStatus tone="danger" label={`${slaWatch.overdueCount} overdue`} />
-                  ) : slaWatch.totalItems > 0 ? (
-                    <SemanticStatus tone="warning" label={`${slaWatch.totalItems} open before export`} />
-                  ) : (
-                    <SemanticStatus tone="success" label="Ready for final export" />
-                  )}
-                  {engagementStat && (
-                    <SemanticStatus
-                      tone="info"
-                      label={`${formatNumber(engagementStat.qrScansCount)} QR scans · ${formatNumber(engagementStat.uniqueVisitorsCount)} visitors`}
-                    />
-                  )}
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {slaWatch.totalItems > 0
-                    ? 'Resolve overdue follow-ups, unclosed stand meetings, or pending invoice actuals so your final ROI figures stay accurate.'
-                    : 'All follow-ups, stand meetings, and expenditure actuals are reconciled for final reporting.'}
-                </p>
-              </div>
-            </div>
-
+    </>
+  );
+  const checks = (
+    <>
             {engagementStat && engagementStat.qrScansCount > 0 && (
               <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm shrink-0">
                 <QrCode className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
@@ -396,8 +298,6 @@ export function ExhibitorReportsPanel({
                 </span>
               </div>
             )}
-          </div>
-
           {slaWatch.totalItems > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               {slaWatch.overdueFollowUps > 0 && (
@@ -455,18 +355,165 @@ export function ExhibitorReportsPanel({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  onClick={() => document.getElementById('rep-gross-profit')?.focus()}
+                  onClick={() => {
+                    if (current) setView('ROI');
+                    requestAnimationFrame(() => document.getElementById('rep-gross-profit')?.focus());
+                  }}
                 >
                   Enter attributed gross profit
                 </Button>
               )}
             </div>
           )}
+    </>
+  );
+  return (
+    <div className={current ? 'report-board' : 'space-y-6'} data-view={view}>
+      {current && (
+        <>
+          <div className="report-toolbar">
+            <div role="group" aria-label="Report view">
+              {(['Performance', 'ROI', 'Downloads'] as const).map(name => (
+                <button key={name} type="button" aria-pressed={view === name} onClick={() => setView(name)}>
+                  {name}
+                </button>
+              ))}
+            </div>
+            {reportStatus}
+          </div>
+          {(windowInfo.isReadOnly || windowInfo.phase === 'reporting') && <p>{windowInfo.detail}</p>}
+        </>
+      )}
+      <SurfaceCard padding="p-4" className="report-actions">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          {current ? <h2>Exhibition report</h2> : (
+          <div className="flex items-start gap-2">
+            {windowInfo.isReadOnly ? (
+              <Lock className="w-5 h-5 text-danger mt-1 shrink-0" />
+            ) : (
+              <Clock className="w-5 h-5 text-brand mt-1 shrink-0" />
+            )}
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-xl font-semibold text-foreground">
+                  Exhibition performance & ROI report
+                </h2>
+                {reportStatus}
+                {slaWatch.overdueCount > 0 && (
+                  <SemanticStatus tone="danger" label={`${slaWatch.overdueCount} overdue SLA`} />
+                )}
+                {slaWatch.pendingCount > 0 && (
+                  <SemanticStatus tone="warning" label={`${slaWatch.pendingCount} pending reconciliation`} />
+                )}
+              </div>
+              <p className="text-sm text-muted-foreground">{windowInfo.detail}</p>
+            </div>
+          </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                const res = exportViewAsCsv(buildReportExportPayload());
+                notifyExport(`Downloaded ${res.filename} (CSV report).`);
+              }}
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              Export CSV
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                const res = exportViewAsPdf(buildReportExportPayload());
+                notifyExport(`Downloaded ${res.filename} (${formatPlural(res.pageCount, 'page')}).`);
+              }}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              Download PDF
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                recordExport('Performance and ROI', 'print');
+                window.print();
+              }}
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Print / PDF
+            </Button>
+          </div>
+        </div>
+
+        {exportNotice && (
+          <div className="mt-4 text-sm font-medium text-success">{exportNotice}</div>
+        )}
+      </SurfaceCard>
+
+      {/* Report Readiness, QR Funnel & Operational SLA Watch */}
+      {current ? (
+        <details className="report-checks">
+          <summary>
+            Report checks
+            <span>{slaWatch.totalItems ? `${slaWatch.totalItems} open` : 'Ready'}</span>
+            {slaWatch.overdueCount > 0 && <SemanticStatus tone="danger" label={`${slaWatch.overdueCount} overdue`} />}
+            {engagementStat && <small>{formatNumber(engagementStat.qrScansCount)} QR scans · {formatNumber(engagementStat.uniqueVisitorsCount)} visitors</small>}
+          </summary>
+          <div className="space-y-4">
+            <p>{windowInfo.detail}</p>
+            {checks}
+          </div>
+        </details>
+      ) : (
+        <>
+      {(slaWatch.totalItems > 0 || engagementStat) && (
+        <SurfaceCard padding="p-4" className="space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-start gap-2">
+              {slaWatch.overdueCount > 0 ? (
+                <AlertTriangle className="w-5 h-5 text-danger mt-1 shrink-0" aria-hidden="true" />
+              ) : slaWatch.totalItems > 0 ? (
+                <Clock className="w-5 h-5 text-warning mt-1 shrink-0" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="w-5 h-5 text-success mt-1 shrink-0" aria-hidden="true" />
+              )}
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Report readiness &amp; live operational SLA watch
+                  </h3>
+                  {slaWatch.overdueCount > 0 ? (
+                    <SemanticStatus tone="danger" label={`${slaWatch.overdueCount} overdue`} />
+                  ) : slaWatch.totalItems > 0 ? (
+                    <SemanticStatus tone="warning" label={`${slaWatch.totalItems} open before export`} />
+                  ) : (
+                    <SemanticStatus tone="success" label="Ready for final export" />
+                  )}
+                  {engagementStat && (
+                    <SemanticStatus
+                      tone="info"
+                      label={`${formatNumber(engagementStat.qrScansCount)} QR scans · ${formatNumber(engagementStat.uniqueVisitorsCount)} visitors`}
+                    />
+                  )}
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  {slaWatch.totalItems > 0
+                    ? 'Resolve overdue follow-ups, unclosed stand meetings, or pending invoice actuals so your final ROI figures stay accurate.'
+                    : 'All follow-ups, stand meetings, and expenditure actuals are reconciled for final reporting.'}
+                </p>
+              </div>
+            </div>
+
+          </div>
+          {checks}
         </SurfaceCard>
       )}
+        </>
+      )}
 
-      {/* Primary Performance KPI Strip (§16.2) */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+      <div className={current ? 'report-stats' : 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4'}>
         <SurfaceCard padding="p-4">
           <div className="text-sm text-muted-foreground">Total leads</div>
           <div className="font-display text-xl font-semibold tabular-nums text-foreground mt-2 break-words">
@@ -497,7 +544,7 @@ export function ExhibitorReportsPanel({
           </div>
         </SurfaceCard>
 
-        <SurfaceCard padding="p-4">
+        <SurfaceCard className="report-cost" padding="p-4">
           <div className="text-sm text-muted-foreground">Expenditure</div>
           <div className="font-display text-xl font-semibold tabular-nums text-foreground mt-2 break-words">
             <CountUp>{formatMoney(metrics.exhibitionExpenditure)}</CountUp>
@@ -517,7 +564,7 @@ export function ExhibitorReportsPanel({
           </div>
         </SurfaceCard>
 
-        <SurfaceCard padding="p-4">
+        <SurfaceCard className="report-cost" padding="p-4">
           <div className="text-sm text-muted-foreground">Cost per lead</div>
           <div className="font-display text-xl font-semibold tabular-nums text-foreground mt-2 break-words">
             <CountUp>{formatMoney(metrics.costPerLead)}</CountUp>
@@ -527,7 +574,7 @@ export function ExhibitorReportsPanel({
           </div>
         </SurfaceCard>
       </div>
-
+      <div className={current ? 'report-trends' : 'contents'}>
       {/* Charts Row: Daily Lead Generation & Lead Qualification (§16.2) */}
       {metrics.totalLeads === 0 ? (
         <SurfaceCard padding="p-6">
@@ -605,10 +652,9 @@ export function ExhibitorReportsPanel({
           </div>
         </div>
       )}
-
-      {/* Standard ROI Calculations & Individual CSV Downloads (§16.3 & §16.4) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <SurfaceCard className="lg:col-span-7 space-y-4">
+      </div>
+      <div className={current ? 'report-bottom' : 'grid grid-cols-1 lg:grid-cols-12 gap-6'}>
+        <SurfaceCard className="report-roi lg:col-span-7 space-y-4">
           <CardHeader
             title="Standard exhibition ROI metrics"
             subtitle="Calculated from recorded expenditure, lead ratings, and checked-in/completed stand meetings."
@@ -742,7 +788,7 @@ export function ExhibitorReportsPanel({
           </div>
         </SurfaceCard>
 
-        <SurfaceCard className="lg:col-span-5 space-y-4">
+        <SurfaceCard className="report-files lg:col-span-5 space-y-4">
           <CardHeader
             title="Exports & downloads"
             subtitle="Download the branded HTML report, individual CSV tables, or the consolidated ZIP archive."

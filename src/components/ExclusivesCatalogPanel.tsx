@@ -1,3 +1,4 @@
+import {dashboardDesign} from '../design-system/rollout'
 import { ListSkeleton } from './Skeletons';
 import { getTenantProfile } from '../tenant/tenantProfile';
 import {PackagePhoto, RentalPackageEditor} from './RentalPackageEditor'
@@ -626,12 +627,13 @@ export function ExclusivesCatalogPanel({
           )}</AnimatePresence>
         </SurfaceCard>
       </>,
+      ordersEmpty: !loading && !loadError && !myOrders.length,
       orders: <>
       {/* Exhibitor Active Orders & Receipt Confirmation */}
       <SurfaceCard className="space-y-4">
         <CardHeader
-          title={`My ${getTenantProfile().name} Exclusives rental orders`}
-          subtitle="Track live logistics dispatch, inspect itemized breakdowns, and confirm equipment arrival in bulk or individually."
+          title={dashboardDesign==='current'?'Rental orders':`My ${getTenantProfile().name} Exclusives rental orders`}
+          subtitle={dashboardDesign==='current'?undefined:"Track live logistics dispatch, inspect itemized breakdowns, and confirm equipment arrival in bulk or individually."}
           action={deliveredOrders.length > 0 ? (
             <SemanticStatus
               tone="warning"
