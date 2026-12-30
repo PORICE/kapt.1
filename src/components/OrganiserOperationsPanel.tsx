@@ -1,4 +1,5 @@
 import {WorkspaceOverview} from '../components/WorkspaceOverview'
+import {dashboardDesign} from '../design-system/rollout'
 import { useNotificationPage } from '../hooks/usePlatformNotifications';
 import {useDashboardReady} from '../pages/onboarding/workspaceEntry'
 import {InviteLink,SavedPlan} from '../pages/onboarding/SavedPlan'
@@ -32,7 +33,7 @@ import {
 } from '../utils/format';
 import {useExportSource} from '../utils/viewExport';
 import {getTenantProfile, senderEmail, tenantSlug} from '../tenant/tenantProfile';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Mail,
   Upload,
@@ -59,6 +60,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Clock,
   Send,
 } from 'lucide-react';
@@ -124,6 +126,30 @@ import {
 
 const INVITATION_SLA_DAYS = 5;
 const INVOICE_DUE_SOON_DAYS = 7;
+
+type InvitationType = 'Exhibitor' | 'Co-exhibitor';
+type InviteDraft = {
+  companyName: string;
+  contactName: string;
+  contactEmail: string;
+  standNumber: string;
+  hall: string;
+  eventDate: string;
+  standFee: string;
+  invitationType: InvitationType;
+  reminder: boolean;
+  notes: string;
+};
+const INVITE_HALLS = ['Hall A', 'Hall B', 'Hall C', 'Hall D'] as const;
+const INVITE_MAX_PDF_BYTES = 5_000_000;
+const INVITE_PDF_MESSAGE = 'Choose a PDF up to 5 MB.';
+const INVITE_FIELD_CLASS = 'w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+function inviteFeeAmount(raw: string): number | null {
+  const value = raw.trim();
+  if (!/^\d{1,9}(\.\d{1,2})?$/.test(value)) return null;
+  return Number(value);
+}
 
 function daysBetweenIso(fromIso: string, toIso: string): number {
   const a = Date.parse(`${fromIso}T00:00:00Z`);
@@ -330,11 +356,81 @@ export function OrganiserOperationsPanel({
   }, [exhibitions, exhibitionStatusFilter, exhibitionLocationFilter, exhibitionSlaOnly, all_batches, all_invitations]);
 
   // Single invite state
-  const inviteDraft = useDraft('invite.'+user?.uid+'.'+selectedExId, {companyName:'',contactName:'',contactEmail:'',standNumber:''})
+  const inviteDraft = useDraft<InviteDraft>(
+    'invite.' + user?.uid + '.' + selectedExId,
+    {
+      companyName: '',
+      contactName: '',
+      contactEmail: '',
+      standNumber: '',
+      hall: '',
+      eventDate: '',
+      standFee: '',
+      invitationType: 'Exhibitor',
+      reminder: false,
+      notes: '',
+    }
+  );
   const [companyName, setCompanyName] = inviteDraft.field('companyName');
   const [contactName, setContactName] = inviteDraft.field('contactName');
   const [contactEmail, setContactEmail] = inviteDraft.field('contactEmail');
   const [standNumber, setStandNumber] = inviteDraft.field('standNumber');
+  const [hall, setHall] = inviteDraft.field('hall');
+  const [eventDate, setEventDate] = inviteDraft.field('eventDate');
+  const [standFee, setStandFee] = inviteDraft.field('standFee');
+  const [invitationType, setInvitationType] = inviteDraft.field('invitationType');
+  const [reminder, setReminder] = inviteDraft.field('reminder');
+  const [notes, setNotes] = inviteDraft.field('notes');
+  const [inviteAttachment, setInviteAttachment] = useState('');
+  const [inviteAttachmentProblem, setInviteAttachmentProblem] = useState('');
+  const [inviteExtrasOpen, setInviteExtrasOpen] = useState(false);
+  const inviteAttachmentRef = useRef<HTMLInputElement>(null);
+  const standFeeAmount = inviteFeeAmount(standFee);
+  const companyLookup = useMemo(() => {
+    const names = new Set<string>();
+    for (const workspace of portfolio) {
+      const name = workspace.companyName?.trim();
+      if (name) names.add(name);
+    }
+    for (const invitation of all_invitations) {
+      const name = invitation.companyName?.trim();
+      if (name) names.add(name);
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [portfolio, all_invitations]);
+  const resetInviteExtras = () => {
+    setInviteAttachment('');
+    setInviteAttachmentProblem('');
+    setInviteExtrasOpen(false);
+    const input = inviteAttachmentRef.current;
+    if (input) {
+      input.value = '';
+      input.setCustomValidity('');
+    }
+  };
+  const handleInviteAttachment = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) {
+      input.setCustomValidity('');
+      setInviteAttachment('');
+      setInviteAttachmentProblem('');
+      return;
+    }
+    const invalid = !/\.pdf$/i.test(file.name) || file.size > INVITE_MAX_PDF_BYTES;
+    input.setCustomValidity(invalid ? INVITE_PDF_MESSAGE : '');
+    setInviteAttachment(invalid ? '' : file.name);
+    setInviteAttachmentProblem(invalid ? INVITE_PDF_MESSAGE : '');
+  };
+  const removeInviteAttachment = () => {
+    const input = inviteAttachmentRef.current;
+    setInviteAttachment('');
+    setInviteAttachmentProblem('');
+    if (!input) return;
+    input.value = '';
+    input.setCustomValidity('');
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  };
 
   // CSV bulk import state
   const [csvText, setCsvText] = useState('');
@@ -765,9 +861,17 @@ export function OrganiserOperationsPanel({
       contactName: contactName.trim(),
       contactEmail: contactEmail.trim(),
       standNumber: standNumber.trim(),
+      hall: hall.trim(),
+      eventDate: eventDate || undefined,
+      standFeeUsd: standFeeAmount ?? undefined,
+      invitationType,
+      reminder,
+      notes: notes.trim() || undefined,
+      attachmentName: inviteAttachment || undefined,
       batches,
     }) } catch (err) { notify.error(getErrorMessage(err)); return } finally {setSending(false)}
     inviteDraft.clear()
+    resetInviteExtras()
     setInvitePanelOverride(false)
     recordOrganiserEvent({
       action: 'Invitation recorded',
@@ -2498,28 +2602,41 @@ export function OrganiserOperationsPanel({
                     )}
                   </div>
                 ) : (
-                  <ValidatedForm data-reveal="" onSubmit={handleSendSingleInvite} className="max-w-2xl space-y-4">
-                    {inviteDraft.notice()}
-                    <div className="grid grid-cols-1 gap-4">
+                  <ValidatedForm
+                    data-reveal=""
+                    onSubmit={handleSendSingleInvite}
+                    onSubmitCapture={() => {
+                      if (inviteAttachmentRef.current?.validity.customError) setInviteExtrasOpen(true);
+                    }}
+                    className="invitation-sheet max-w-2xl space-y-4"
+                  >
+                    {inviteDraft.notice(undefined, resetInviteExtras)}
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <FormField label="Exhibiting company">
                         <Input
                           id="inv-comp" data-create=""
                           required
                           minLength={2}
+                          list="inv-company-options"
+                          autoComplete="organization"
                           value={companyName}
                           onChange={(e) => setCompanyName(e.target.value)}
-                          placeholder="Global Aviation Ltd"
-                          className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          placeholder="Search or enter a company"
+                          className={INVITE_FIELD_CLASS}
                         />
                       </FormField>
-                      <FormField label="Contact person">
+                      <datalist id="inv-company-options">
+                        {companyLookup.map((name) => <option key={name} value={name} />)}
+                      </datalist>
+                      <FormField label="Contact name">
                         <Input
                           id="inv-cname"
                           required
+                          autoComplete="name"
                           value={contactName}
                           onChange={(e) => setContactName(e.target.value)}
-                          placeholder="James Morgan"
-                          className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          placeholder="Amina K."
+                          className={INVITE_FIELD_CLASS}
                         />
                       </FormField>
                       <FormField label="Business email" hint="Use the address the exhibitor signs in with.">
@@ -2527,10 +2644,11 @@ export function OrganiserOperationsPanel({
                           id="inv-email"
                           type="email"
                           required
+                          autoComplete="email"
                           value={contactEmail}
                           onChange={(e) => setContactEmail(e.target.value)}
-                          placeholder="exhibitor@company.com"
-                          className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          placeholder="amina@example.com"
+                          className={INVITE_FIELD_CLASS}
                         />
                       </FormField>
                       <FormField label="Stand number" hint="Optional. Leave blank if the stand has not been assigned.">
@@ -2539,11 +2657,154 @@ export function OrganiserOperationsPanel({
                           value={standNumber}
                           onChange={(e) => setStandNumber(e.target.value)}
                           placeholder="Stand B12"
-                          className="w-full min-h-11 px-4 rounded-lg border border-border bg-background text-sm focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className={INVITE_FIELD_CLASS}
                         />
                       </FormField>
+                      <FormField label="Hall">
+                        <select
+                          id="inv-hall"
+                          required
+                          value={hall}
+                          onChange={(e) => setHall(e.target.value)}
+                          className={`${INVITE_FIELD_CLASS} cursor-pointer`}
+                        >
+                          <option value="">Select a hall</option>
+                          {INVITE_HALLS.map((name) => <option key={name} value={name}>{name}</option>)}
+                        </select>
+                      </FormField>
+                      <FormField label="Event date">
+                        <Input
+                          id="inv-date"
+                          type="date"
+                          required
+                          value={eventDate}
+                          onChange={(e) => setEventDate(e.target.value)}
+                          className={INVITE_FIELD_CLASS}
+                        />
+                      </FormField>
+                      <FormField label="Stand fee (USD)" hint="Enter the fee in USD. The review total shows in the summary.">
+                        <Input
+                          id="inv-fee"
+                          required
+                          inputMode="decimal"
+                          autoComplete="off"
+                          pattern="\d{1,9}(\.\d{1,2})?"
+                          title="Enter a positive amount or zero with up to two decimals."
+                          value={standFee}
+                          onChange={(e) => setStandFee(e.target.value)}
+                          placeholder="0.00"
+                          className={INVITE_FIELD_CLASS}
+                        />
+                      </FormField>
+                      <fieldset className="invite-type col-span-full min-w-0">
+                        <legend className="mb-2 text-sm font-medium text-foreground">Invitation type</legend>
+                        <div className="flex flex-wrap gap-2">
+                          {(['Exhibitor', 'Co-exhibitor'] as const).map((kind) => (
+                            <label
+                              key={kind}
+                              className="invite-choice inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground"
+                            >
+                              <input
+                                type="radio"
+                                name="invite-type"
+                                value={kind}
+                                checked={invitationType === kind}
+                                onChange={() => setInvitationType(kind)}
+                                className="size-4"
+                              />
+                              {kind}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                      <label
+                        htmlFor="inv-reminder"
+                        className="col-span-full inline-flex w-fit min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-foreground"
+                      >
+                        <input
+                          id="inv-reminder"
+                          name="invite-reminder"
+                          type="checkbox"
+                          checked={reminder}
+                          onChange={(e) => setReminder(e.target.checked)}
+                          className="size-4 rounded border-border"
+                        />
+                        Include a reminder
+                      </label>
+                      <details
+                        id="inv-extra"
+                        className="invite-extra col-span-full"
+                        open={inviteExtrasOpen}
+                        onToggle={(e) => setInviteExtrasOpen(e.currentTarget.open)}
+                      >
+                        <summary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-medium text-foreground">
+                          <span>Message &amp; attachment <span className="font-normal text-muted-foreground">(optional)</span></span>
+                          <ChevronDown className="invite-chevron size-4 shrink-0" aria-hidden="true" />
+                        </summary>
+                        <div className="mt-4 grid grid-cols-1 gap-4">
+                          <FormField label={`Message (optional) — ${notes.length}/240`}>
+                            <Textarea
+                              id="inv-notes"
+                              rows={2}
+                              maxLength={240}
+                              value={notes}
+                              onChange={(e) => setNotes(e.target.value)}
+                              placeholder="Arrival instructions or a note for the exhibitor."
+                              className={INVITE_FIELD_CLASS}
+                            />
+                          </FormField>
+                          <div className="space-y-2">
+                            <label htmlFor="inv-attachment" className="block text-sm font-medium text-foreground">
+                              Attachment (optional PDF up to 5 MB)
+                            </label>
+                            <input
+                              ref={inviteAttachmentRef}
+                              id="inv-attachment"
+                              type="file"
+                              accept=".pdf,application/pdf"
+                              aria-invalid={inviteAttachmentProblem ? true : undefined}
+                              aria-describedby={inviteAttachmentProblem ? 'inv-attachment-problem' : 'inv-attachment-hint'}
+                              onChange={handleInviteAttachment}
+                              className="block w-full min-h-11 cursor-pointer rounded-lg border border-border bg-background px-4 py-2 text-sm text-muted-foreground file:mr-4 file:rounded-full file:border-0 file:bg-secondary file:px-4 file:py-2 file:text-sm file:font-medium file:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            />
+                            {inviteAttachmentProblem ? (
+                              <p id="inv-attachment-problem" role="alert" className="text-sm text-danger">{inviteAttachmentProblem}</p>
+                            ) : (
+                              <p id="inv-attachment-hint" className="text-sm text-muted-foreground">The file stays on this device; only its name is recorded with the invitation.</p>
+                            )}
+                          </div>
+                          {inviteAttachment && (
+                            <div className="flex flex-wrap items-center justify-end gap-2">
+                              {dashboardDesign !== 'current' && (
+                                <span className="inline-flex min-w-0 items-center gap-2 text-sm text-foreground">
+                                  <FileText className="size-4 shrink-0" aria-hidden="true" />
+                                  <span className="truncate">{inviteAttachment}</span>
+                                </span>
+                              )}
+                              <Button type="button" variant="ghost" size="sm" onClick={removeInviteAttachment}>
+                                Remove attachment
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      </details>
                     </div>
-                    <div className="flex justify-end">
+                    <div className="invite-summary flex justify-end">
+                      {dashboardDesign==='current' && <>
+                        <span className="invite-kind">{invitationType}</span>
+                        <strong>Invitation summary</strong>
+                        <p>{selectedEx?.name}</p>
+                        <strong>{companyName.trim() || 'Company pending'}</strong>
+                        <p>{[contactName.trim(),contactEmail.trim()].filter(Boolean).join(' · ') || 'Contact details pending'}</p>
+                        <p>{[hall || 'Hall pending', eventDate ? formatDate(eventDate) : 'Date pending', standNumber.trim() ? 'Stand '+standNumber.trim() : 'Stand TBD'].join(' · ')}</p>
+                        <div className="invite-total">
+                          <span>USD review total</span>
+                          <strong>{standFeeAmount === null ? '-' : formatMoney(standFeeAmount, 'USD', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</strong>
+                        </div>
+                        <p>{reminder ? 'Reminder on' : 'No reminder'}</p>
+                        {notes.trim() && <p className="invite-notes">{notes.trim()}</p>}
+                        {inviteAttachment && <span className="invite-file"><FileText className="size-4 shrink-0" aria-hidden="true" />{inviteAttachment}</span>}
+                      </>}
                       <Button type="submit" disabled={loading} loading={sending} variant="primary" size="sm">
                         <Mail className="w-3.5 h-3.5" />
                         Record invitation

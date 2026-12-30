@@ -474,7 +474,7 @@ function Field({ title, ...props }: { title: string } & React.InputHTMLAttribute
 }
 function Metrics({ items }: { items: Record<string, string | number> }) {
   return (
-    <div
+    <div data-sales-metrics=""
       className={
         Object.keys(items).length === 4
           ? 'grid grid-cols-2 gap-3 md:grid-cols-4'
@@ -833,7 +833,11 @@ function Registration({
           (online ? syncNote || 'Draft saved on this device' : 'Offline · Draft saved locally')
         }
       />
-      <Progress aria-label="Registration progress" className="h-2 [&>div]:bg-[var(--ds-accent)]" value={100*step/3} />
+      {dashboardDesign==='current' ? <ol className="registration-steps" aria-label="Registration progress">
+        {['Company','Exhibition','Review'].map((name,i)=><li key={name} aria-current={step===i+1?'step':undefined}>
+          {name}<span>0{i+1}</span>
+        </li>)}
+      </ol> : <Progress aria-label="Registration progress" className="h-2 [&>div]:bg-[var(--ds-accent)]" value={100*step/3} />}
       <form
         className="space-y-4"
         onSubmit={async (e) => {
@@ -2258,7 +2262,7 @@ function Admin({
         </select>
         {!settings && (
           <>
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div data-sales-filters="" className="grid gap-2 sm:grid-cols-3">
               {(['seller', 'country', 'method', 'currency'] as const).map((k) => (
                 <select
                   key={k}
@@ -3059,7 +3063,7 @@ function Board() {
   }
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div data-sales-page={current?'Client details':page} className="flex flex-wrap items-center justify-between gap-3">
         <StaffNavigation
           pages={pages}
           current={page}
@@ -3088,7 +3092,7 @@ function Board() {
                     : 'Good evening, ') + me.name.split(' ')[0]
               : page}
         </h1>
-        {admin && (
+        {admin && dashboardDesign==='classic' && (
           <select
             className={options + ' sm:max-w-64'}
             aria-label="Sales Management"

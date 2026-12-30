@@ -99,7 +99,7 @@ export function AvatarPresenceGroup({
     : { type: "spring" as const, stiffness: 480, damping: 30 };
 
   return (
-    <div className={cn("flex flex-col items-center gap-3", className)}>
+    <div className={cn("record-people flex flex-col items-center gap-3", className)}>
       <div
         role="group"
         aria-label={`${people.length} ${people.length === 1 ? "teammate" : "teammates"}, ${online} online`}

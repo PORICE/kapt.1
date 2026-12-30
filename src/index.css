@@ -38,7 +38,7 @@
 }
 :root {color-scheme:only light}
 
-/* Design System 2 tokens. Additive only: KAPT --ds-* tokens remain the active fallback. */
+/* Design System 2 tokens. Additive only: KAPT --ds-* tokens remain defined. */
 :root {
   --ds2-color-sunshine: #FFDB61;
   --ds2-color-charcoal: #2F2F2F;
@@ -112,8 +112,8 @@
 @layer base {
   body {
     font-family: var(--font-body);
-    background-color: var(--ds2-color-canvas-base, var(--ds-page));
-    color: var(--ds2-color-primary-text, var(--ds-ink));
+    background-color: var(--ds2-color-canvas-base);
+    color: var(--ds2-color-primary-text);
   }
 
   h1, h2, h3, h4, .font-display {
@@ -129,8 +129,8 @@
    focus ring utility. Controls with their own focus classes are unaffected
    because Tailwind utilities win on specificity. */
 :where(input, select, textarea):focus-visible {
-  outline: var(--ds2-focus-width, 2px) solid var(--ds2-focus-color, var(--ds-ink));
-  outline-offset: var(--ds2-focus-offset, 1px);
+  outline: var(--ds2-focus-width) solid var(--ds2-focus-color);
+  outline-offset: var(--ds2-focus-offset);
 }
 
 .tabular-nums {
@@ -140,7 +140,7 @@
 /* Chart series share the approved palette. */
 .kapt-insight-surface {background:var(--ds-graphite);color:var(--ds-white)}
 .kapt-skeleton {
-  background-color: var(--ds2-color-cool-mist, var(--ds-line));
+  background-color: var(--ds2-color-cool-mist);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -155,7 +155,7 @@
 :where(input, select, textarea):not(:disabled):not([aria-invalid="true"]) {
   border-color: var(--ds-line);
 }
-input::placeholder, textarea::placeholder { color: var(--ds2-color-secondary-text, var(--ds-subtle)); opacity: 1; }
+input::placeholder, textarea::placeholder { color: var(--ds2-color-secondary-text); opacity: 1; }
 ::selection { background: var(--ds-primary); color: white; }
 
 main[data-dashboard] :has(> div > h1):where(.flex) { flex-wrap: wrap; }
@@ -169,20 +169,20 @@ body { font-size: 1rem; line-height: 1.5; }
 
 /* Exclude compact switches and choice controls from text field geometry. */
 :where(main,dialog,[role=dialog]) :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=range],[type=color],[type=file],[type=submit],[type=button]), select, textarea, [data-slot=select-trigger]) {
-  min-height: 44px; max-width: 100%; min-width: 0; border-radius: var(--ds2-radius-field, var(--ds-rinput));
-  font: var(--ds2-font-body-weight, 400) var(--ds2-font-body-size, 16px)/var(--ds2-font-body-line-height, 1.5) var(--ds2-font-family, var(--font-body));
+  min-height: 44px; max-width: 100%; min-width: 0; border-radius: var(--ds2-radius-field);
+  font: var(--ds2-font-body-weight) var(--ds2-font-body-size)/var(--ds2-font-body-line-height) var(--ds2-font-family);
   &:where(.border,[data-slot=select-trigger]):not(.border-0) {
     padding-block:var(--ds-s8);
     &:not([class*="pl-"]) {padding-inline-start:var(--ds-s12)}
     &:not([class*="pr-"]) {padding-inline-end:var(--ds-s12)}
-    background-color:var(--ds2-color-field, var(--card));
+    background-color:var(--ds2-color-field);
     &:enabled:hover:not(:user-invalid,[aria-invalid=true]) {border-color:color-mix(in srgb,var(--ds-muted) 45%,var(--ds-line))}
     &:disabled {background-color:var(--ds-panel);opacity:.65;cursor:not-allowed}
   }
 }
 :where(main,dialog,[role=dialog]) textarea:is(.border,[data-slot=textarea]) {min-height:112px;resize:vertical}
 .kapt-search {
-  border-radius:var(--ds2-radius-field, var(--ds-rinput));
+  border-radius:var(--ds2-radius-field);
   padding-inline:var(--ds-s12);
   background:var(--card);
 }
@@ -201,23 +201,23 @@ body { font-size: 1rem; line-height: 1.5; }
   font-variant-numeric:tabular-nums;
 }
 .kapt-shell main table :is(th,td) {
-  padding-inline:var(--ds2-space-2, var(--ds-s8));
+  padding-inline:var(--ds2-space-2);
   vertical-align:middle;
 }
 .kapt-shell main table :is(th,td):first-child {
   padding-inline-start:var(--ds-s12);
-  border-start-start-radius:var(--ds2-radius-inner, var(--ds-rinput));
-  border-end-start-radius:var(--ds2-radius-inner, var(--ds-rinput));
+  border-start-start-radius:var(--ds2-radius-inner);
+  border-end-start-radius:var(--ds2-radius-inner);
 }
 .kapt-shell main table :is(th,td):last-child {
   padding-inline-end:var(--ds-s12);
-  border-start-end-radius:var(--ds2-radius-inner, var(--ds-rinput));
-  border-end-end-radius:var(--ds2-radius-inner, var(--ds-rinput));
+  border-start-end-radius:var(--ds2-radius-inner);
+  border-end-end-radius:var(--ds2-radius-inner);
 }
 .kapt-shell main thead th {
-  background:var(--ds2-color-panel-fill, var(--ds-panel));
-  color:var(--ds2-color-secondary-text, var(--ds-muted));
-  font: var(--ds2-font-caption-weight, 500) var(--ds2-font-caption-size, 13px)/1.4 var(--ds2-font-family, var(--font-body));
+  background:var(--ds2-color-panel-fill);
+  color:var(--ds2-color-secondary-text);
+  font: var(--ds2-font-caption-weight) var(--ds2-font-caption-size)/1.4 var(--ds2-font-family);
   height:46px;
   padding-block:var(--ds-s8);
 }
@@ -227,11 +227,11 @@ body { font-size: 1rem; line-height: 1.5; }
   height:54px;
   padding-block:var(--ds-s8);
   font-size:var(--ds-sizeLabel);
-  border-bottom:1px solid var(--ds2-color-cool-mist, var(--ds-line));
+  border-bottom:1px solid var(--ds2-color-cool-mist);
 }
 .kapt-shell main tbody tr:last-child td {border-bottom:0}
 .kapt-shell main tbody tr:is(:hover,:focus-within,[data-state=selected],[aria-selected=true]) td {
-  background-color:var(--ds2-color-panel-fill, var(--ds-panel));
+  background-color:var(--ds2-color-panel-fill);
 }
 .kapt-table thead {position:sticky;top:0;z-index:1}
 .kapt-table .text-right { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -335,25 +335,25 @@ main[data-dashboard] .grid > * { min-width: 0; }
 
 :root {
   --radius:var(--ds-rinput);
-  --background:var(--ds2-color-canvas-base, var(--ds-page));
-  --foreground:var(--ds2-color-primary-text, var(--ds-ink));
-  --card:var(--ds2-color-white, var(--ds-surface));
+  --background:var(--ds2-color-canvas-base);
+  --foreground:var(--ds2-color-primary-text);
+  --card:var(--ds2-color-white);
   --card-foreground:var(--foreground);
   --popover:var(--card);
   --popover-foreground:var(--foreground);
-  --primary:var(--ds2-button-primary, var(--ds-primary));
-  --primary-foreground:var(--ds2-color-white, var(--ds-inverse));
-  --secondary:var(--ds2-color-panel-fill, var(--ds-panel));
+  --primary:var(--ds2-button-primary);
+  --primary-foreground:var(--ds2-color-white);
+  --secondary:var(--ds2-color-panel-fill);
   --secondary-foreground:var(--foreground);
   --muted:var(--secondary);
-  --muted-foreground:var(--ds2-color-secondary-text, var(--ds-muted));
+  --muted-foreground:var(--ds2-color-secondary-text);
   --accent:var(--ds-hover);
   --accent-foreground:var(--foreground);
-  --destructive:var(--ds2-color-overdue-text, var(--ds-danger));
+  --destructive:var(--ds2-color-overdue-text);
   --destructive-foreground:var(--ds-contrast);
-  --input:var(--ds2-color-field, var(--ds-line));
-  --border:var(--ds2-color-cool-mist, var(--ds-line));
-  --ring:var(--ds2-focus-color, var(--ds-accent));
+  --input:var(--ds2-color-field);
+  --border:var(--ds2-color-cool-mist);
+  --ring:var(--ds2-focus-color);
   --chart-1:var(--ds-fill);
   --chart-2:#b4b4af;
   --chart-3:var(--ds-ink);
@@ -424,9 +424,9 @@ svg.lucide { stroke-width: 1.75; }
 [data-slot="button"] > svg.lucide { width: 16px; height: 16px; }
 nav button > svg.lucide, button[aria-label]:has(> svg:only-child) > svg.lucide { width: 20px; height: 20px; }
 
-[data-slot="input"], [data-slot="textarea"] { border-radius: var(--ds2-radius-field, var(--ds-rinput)); min-height:44px; }
+[data-slot="input"], [data-slot="textarea"] { border-radius: var(--ds2-radius-field); min-height:44px; }
 [data-slot="textarea"] { min-height:112px; }
-:is([data-slot="input"],[data-slot="textarea"]):focus-visible { outline:var(--ds2-focus-width, 2px) solid var(--ds2-focus-color, var(--ring)); outline-offset:var(--ds2-focus-offset, 2px); box-shadow:none; }
+:is([data-slot="input"],[data-slot="textarea"]):focus-visible { outline:var(--ds2-focus-width) solid var(--ds2-focus-color); outline-offset:var(--ds2-focus-offset); box-shadow:none; }
 
 .kapt-table > [data-slot="table-container"] { overflow:visible; }
 .kapt-table :is(th,td) { white-space: normal; }
@@ -563,12 +563,12 @@ button[data-compact-label]:focus-visible::after { clip-path: inset(0) }
   }
 }
 
-.kapt-topbar {background:var(--ds2-color-canvas-base, var(--ds-page))}
-.kapt-topbar > div > :is(nav,div) {background:var(--ds2-color-panel-fill, var(--ds-surface));border-radius:var(--ds2-nav-capsule-radius, var(--ds-rpill));padding:var(--ds2-space-1, var(--ds-s4))}
+.kapt-topbar {background:var(--ds2-color-canvas-base)}
+.kapt-topbar > div > :is(nav,div) {background:var(--ds2-color-panel-fill);border-radius:var(--ds2-nav-capsule-radius);padding:var(--ds2-space-1)}
 .kapt-topbar button,.kapt-dock button {border-radius:var(--ds-rpill)}
 .kapt-dock button {transition:color var(--ui-switch),background-color var(--ui-switch)}
 .kapt-dock nav {scrollbar-color:var(--ds-subtle) transparent}
-.kapt-dock [aria-current=page] {color:var(--ds2-nav-current, var(--ds-contrast))}
+.kapt-dock [aria-current=page] {color:var(--ds2-nav-current)}
 @media (max-height: 360px) {
   .kapt-shell > .kapt-dock { overflow-y: auto; }
   .kapt-dock nav { flex: none; }
@@ -674,13 +674,13 @@ body,.kapt-shell,.kapt-topbar,.kapt-dock,.kapt-topbar > div > :is(nav,div),.kapt
 .kapt-shell {transition-property:color,background-color,padding-left;transition-duration:140ms}
 .kapt-shell > aside {transition-property:color,background-color,width;transition-duration:140ms}
 .kapt-card, .kapt-tiles {
-  border-radius: var(--ds2-radius-card, var(--ds-rcard));
-  background: var(--ds2-color-white, var(--card));
+  border-radius: var(--ds2-radius-card);
+  background: var(--ds2-color-white);
   box-shadow: 0 2px 12px rgb(0 0 0 / .035);
 }
 .kapt-panel {
-  border-radius:var(--ds2-radius-inner, var(--ds-rpanel));
-  background-color:var(--ds2-color-panel-fill, var(--ds-panel));
+  border-radius:var(--ds2-radius-inner);
+  background-color:var(--ds2-color-panel-fill);
 }
 button.kapt-card:enabled:hover {box-shadow:0 4px 16px rgb(0 0 0 / .08)}
 .kapt-pad {padding:var(--ds-s16)}
@@ -701,7 +701,7 @@ td .kapt-status {font-size:var(--ds-sizeHeader)}
 .pulse-point:last-of-type:not(:first-of-type) {translate:-100% 0;--dot-x:100%}
 .pulse-point::after {content:'';position:absolute;left:var(--dot-x,50%);top:var(--point-y);translate:-50% -50%;width:7px;height:7px;border-radius:50%;background:currentColor;border:1px solid var(--ds-surface)}
 .pulse-point[data-active]::after,.pulse-point:focus-visible::after {width:11px;height:11px;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 15%,transparent)}
-.pulse-readout {margin-top:12px;color:var(--ds2-color-secondary-text, var(--ds-muted));font-size:14px;font-variant-numeric:tabular-nums}
+.pulse-readout {margin-top:12px;color:var(--ds2-color-secondary-text);font-size:14px;font-variant-numeric:tabular-nums}
 .pulse-axis span {position:absolute;translate:-50% 0;white-space:nowrap}
 .pulse-axis .endpoint:first-child:not(:last-child) {translate:0}
 .pulse-axis .endpoint:last-child:not(:first-child) {translate:-100% 0}
@@ -715,8 +715,8 @@ td .kapt-status {font-size:var(--ds-sizeHeader)}
   .pulse-axis span:not(.endpoint) {display:none}
 }
 .kapt-shell main h1 {
-  font: var(--ds2-font-page-heading-weight, 600) var(--ds2-font-page-heading-size, 36px)/1.2 var(--ds2-font-family, var(--font-body));
-  font-size:clamp(26px, 3vw, var(--ds2-font-page-heading-size, 36px));
+  font: var(--ds2-font-page-heading-weight) var(--ds2-font-page-heading-size)/1.2 var(--ds2-font-family);
+  font-size:clamp(26px, 3vw, var(--ds2-font-page-heading-size));
   letter-spacing:-.045em;
   text-wrap:balance;
   overflow-wrap:anywhere;
@@ -753,7 +753,7 @@ td .kapt-status {font-size:var(--ds-sizeHeader)}
   .kapt-shell .kapt-tiles {padding:8px}
 }
 :is(button,a,input,textarea,select,summary,[tabindex]):focus-visible:not([tabindex="-1"]) {
-  outline:var(--ds2-focus-width, 2px) solid var(--ds2-focus-color, var(--ring));outline-offset:var(--ds2-focus-offset, 2px);box-shadow:none;
+  outline:var(--ds2-focus-width) solid var(--ds2-focus-color);outline-offset:var(--ds2-focus-offset);box-shadow:none;
 }
 [data-slot=button]:disabled:not([aria-busy=true]) {opacity:.4;pointer-events:none}
 [data-slot=button]:not([data-variant=plain]) {border-radius:var(--ds-rpill)}
@@ -770,17 +770,17 @@ td .kapt-status {font-size:var(--ds-sizeHeader)}
 }
 
 .kapt-featured {
-  background:var(--ds2-button-primary, var(--ds-featured));
-  color:var(--ds2-color-white, var(--ds-white));
+  background:var(--ds2-button-primary);
+  color:var(--ds2-color-white);
 }
 .kapt-featured :is(.text-foreground,.text-subtle,.text-muted-foreground){color:inherit}
 
-.kapt-featured button:hover {color:var(--ds2-color-white, var(--ds-ink))}
+.kapt-featured button:hover {color:var(--ds2-color-white)}
 .kapt-shell main .grid:has(> .kapt-card) {gap:var(--ds-s16)}
 .kapt-topbar nav button {border-radius:var(--ds-rpill)}
 
 .kapt-mark {background:var(--ds-featured)}
-.kapt-topbar > div > :is(a,span.inline-flex) {background:transparent;border:var(--ds2-brand-border, 0);padding:var(--ds2-brand-padding, 4px 16px 4px 8px);border-radius:var(--ds2-brand-radius, var(--ds-rpill))}
+.kapt-topbar > div > :is(a,span.inline-flex) {background:transparent;border:var(--ds2-brand-border);padding:var(--ds2-brand-padding);border-radius:var(--ds2-brand-radius)}
 .kapt-shell .lucide {stroke-width:1.5}
 aside.kapt-dock {background:transparent;justify-content:space-between;gap:8px;padding:0}
 aside.kapt-dock > * {background:var(--card);border-radius:var(--ds-rcard)}

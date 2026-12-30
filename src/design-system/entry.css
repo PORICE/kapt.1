@@ -42,3 +42,13 @@ html[data-presentation=current] [aria-label="Legal document"] [aria-pressed=true
 html[data-presentation=current] .kapt-shell[data-page=discovery] {
   background:var(--ds2-wash);--ds-surface:var(--ds2-color-white);--glass-depth:none;--ds-rcard:var(--ds2-radius-card)
 }
+html[data-presentation=current] [data-calendar] {
+  font-family:var(--ds2-font-family);overflow-wrap:anywhere;
+  & h1 {font:var(--ds2-font-page-heading-weight) clamp(32px,3.5vw,48px)/1.12 var(--ds2-font-family);letter-spacing:-.04em}
+  & > .grid {gap:var(--ds2-space-2)}
+  & > .grid > * {min-width:0}
+  & .kapt-card {background:var(--ds-surface);border:0;box-shadow:none;border-radius:var(--ds2-radius-card)}
+  & [data-event-date] {background:var(--ds2-color-sunshine);border:0;border-radius:var(--ds2-radius-inner)}
+  & [data-event-date] div {color:var(--ds2-color-charcoal)}
+  & :is(input[type=search],select) {min-height:44px;border-radius:var(--ds2-radius-field);background:var(--ds2-color-field)}
+}

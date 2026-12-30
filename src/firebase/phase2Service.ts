@@ -49,6 +49,13 @@ export interface Invitation {
   contactName: string;
   contactEmail: string;
   standNumber: string;
+  hall?: string;
+  eventDate?: string;
+  standFeeUsd?: number;
+  invitationType?: 'Exhibitor' | 'Co-exhibitor';
+  reminder?: boolean;
+  notes?: string;
+  attachmentName?: string;
   status: 'sent' | 'accepted' | 'revoked';
   sentCount: number;
   workspaceId?: string;
@@ -918,10 +925,30 @@ export async function sendExhibitorInvitation(params: {
   contactName: string;
   contactEmail: string;
   standNumber: string;
+  hall?: string;
+  eventDate?: string;
+  standFeeUsd?: number;
+  invitationType?: 'Exhibitor' | 'Co-exhibitor';
+  reminder?: boolean;
+  notes?: string;
+  attachmentName?: string;
   batches?: LicenceBatch[];
 }): Promise<string> {
   const id = sanitizeId(`inv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
   const emailNorm = clamp(params.contactEmail.toLowerCase(), 120);
+  const optional = {
+    ...(params.hall?.trim() ? { hall: clamp(params.hall, 60) } : {}),
+    ...(/^\d{4}-\d{2}-\d{2}$/.test(params.eventDate ?? '') ? { eventDate: params.eventDate } : {}),
+    ...(typeof params.standFeeUsd === 'number' && Number.isFinite(params.standFeeUsd) && params.standFeeUsd >= 0 && params.standFeeUsd <= 999999999.99
+      ? { standFeeUsd: Math.round(params.standFeeUsd * 100) / 100 }
+      : {}),
+    ...(params.invitationType === 'Exhibitor' || params.invitationType === 'Co-exhibitor'
+      ? { invitationType: params.invitationType }
+      : {}),
+    ...(params.reminder === true ? { reminder: true } : {}),
+    ...(params.notes?.trim() ? { notes: clamp(params.notes, 240) } : {}),
+    ...(params.attachmentName?.trim() ? { attachmentName: clamp(params.attachmentName, 120) } : {}),
+  };
 
   try {
     await commitInvitations(params, [{
@@ -934,6 +961,7 @@ export async function sendExhibitorInvitation(params: {
       contactName: clamp(params.contactName || 'Exhibitor Team', 80),
       contactEmail: emailNorm,
       standNumber: clamp(params.standNumber, 32),
+      ...optional,
       status: 'sent',
       sentCount: 1,
       createdAt: serverTimestamp(),

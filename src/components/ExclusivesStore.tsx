@@ -215,13 +215,14 @@ export function ExclusivesStore({scope,services,rentals,serviceStatus,editor,his
   }
   const back = item ? origin : ''
   return <div ref={anchor} tabIndex={-1} className="space-y-6 outline-none">
+    {current && page && <h1 className="sr-only">Exclusives · {item?.title ?? (page==='cart'?'Cart':page==='activity'?'My requests & orders':page.startsWith('package')?'Rental packages':collection?.title ?? 'Catalogue')}</h1>}
     {temporary && <p role="status">Favourites are temporary because browser storage is unavailable.</p>}
     {!page ? (
-      <SurfaceCard className="space-y-4">
+      <SurfaceCard className="store-intro space-y-4">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Exhibitor marketplace</p>
-            <h2 className="font-display text-2xl font-semibold text-foreground">Exclusives</h2>
+            {current?<h1>Exclusives</h1>:<h2 className="font-display text-2xl font-semibold text-foreground">Exclusives</h2>}
             <p className="max-w-2xl text-sm text-muted-foreground">Find services, experiences, and rental equipment for your stand in one place.</p>
           </div>
           <div className="flex flex-wrap gap-2">

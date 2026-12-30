@@ -281,7 +281,9 @@ service cloud.firestore {
       ]) &&
       data.keys().hasOnly([
         'id', 'exhibitionId', 'exhibitionName', 'organiserUid', 'organiserName',
-        'companyName', 'contactName', 'contactEmail', 'standNumber', 'status', 'sentCount', 'workspaceId', 'createdAt', 'updatedAt'
+        'companyName', 'contactName', 'contactEmail', 'standNumber', 'hall', 'eventDate',
+        'standFeeUsd', 'invitationType', 'reminder', 'notes', 'attachmentName',
+        'status', 'sentCount', 'workspaceId', 'createdAt', 'updatedAt'
       ]) &&
       data.id is string && data.id == invitationId && isValidId(data.id) &&
       data.exhibitionId is string && isValidId(data.exhibitionId) &&
@@ -292,6 +294,13 @@ service cloud.firestore {
       data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 80 &&
       data.contactEmail is string && data.contactEmail.size() >= 3 && data.contactEmail.size() <= 120 &&
       data.standNumber is string && data.standNumber.size() <= 32 &&
+      (!('hall' in data) || (data.hall is string && data.hall.size() <= 60)) &&
+      (!('eventDate' in data) || (data.eventDate is string && data.eventDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))) &&
+      (!('standFeeUsd' in data) || (data.standFeeUsd is number && data.standFeeUsd >= 0 && data.standFeeUsd <= 999999999.99)) &&
+      (!('invitationType' in data) || data.invitationType in ['Exhibitor', 'Co-exhibitor']) &&
+      (!('reminder' in data) || data.reminder is bool) &&
+      (!('notes' in data) || (data.notes is string && data.notes.size() <= 240)) &&
+      (!('attachmentName' in data) || (data.attachmentName is string && data.attachmentName.size() <= 120)) &&
       data.status in ['sent', 'accepted', 'revoked'] &&
       data.sentCount is number && data.sentCount >= 1 && data.sentCount <= 100 &&
       (!('workspaceId' in data) || (data.workspaceId is string && data.workspaceId.size() <= 128)) &&

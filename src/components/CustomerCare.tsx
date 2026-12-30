@@ -11,6 +11,7 @@ import {getTenantProfile} from '../tenant/tenantProfile'
 import {Textarea} from './ui/textarea'
 import type {CareAlert} from './StaffInbox'
 import {StaffShell,StaffNavigation} from './StaffShell'
+import {ComparisonPages} from './ComparisonPages'
 import {useMotionPreference} from './motion/useMotionPreference'
 import {Bell, Inbox, ArrowLeft, Headphones, Plus, Send, Search, Clock, CheckCircle, Users, BookOpen, Calendar, Settings, ChartColumn, ShieldAlert, Menu, Lock, LayoutDashboard, MessagesSquare, TicketCheck, Timer, CircleAlert, MessageSquareText, ListChecks, Star, Workflow, Building2, ScrollText} from 'lucide-react'
 
@@ -304,7 +305,7 @@ function Desk({context}:{context?:Context}){
  const kind=view==='Knowledge base'?'Article':view==='Saved replies'?'Reply':view==='Incidents'?'Incident':''
  const resources=feed.resources.filter(r=>r.kind===kind&&(r.title+' '+r.body).toLowerCase().includes(query.toLowerCase()))
  const manage=me?.admin||(kind==='Incident'?manager:me?.knowledge)
- const search=<div className="flex items-center gap-2"><Search size={18}/><Input type="search" value={query} onChange={e=>setQuery(e.target.value)} aria-label="Search" placeholder="Search"/></div>
+ const search=<div data-care-search="" className="flex items-center gap-2"><Search size={18}/><Input type="search" value={query} onChange={e=>setQuery(e.target.value)} aria-label="Search" placeholder="Search"/></div>
  const nav=<nav aria-label="Customer Care" className={customer?'kapt-filter-rail':'space-y-1'}>
    {pages.map(page=>{
      const Icon=icons[page]||Inbox
@@ -322,7 +323,7 @@ function Desk({context}:{context?:Context}){
  const queue=<>
     {search}
     {!visible.length&&<EmptyState title={customer&&!feed.tickets.length?'You haven’t created any support requests yet.':'No tickets in this view'} description={customer?'Create a request whenever you need assistance.':'New requests will appear here automatically.'}/>}
-    {visible.sort((a,b)=>Number(b.open)-Number(a.open)||(a.open?(a.responded?a.resolveDue:a.replyDue)-(b.responded?b.resolveDue:b.replyDue):b.updated-a.updated)).map(t=><button key={t.id} type="button" onClick={()=>open(t.id)} className="flex w-full flex-wrap items-center gap-4 border-t border-border py-4 text-left hover:bg-secondary">
+    {visible.sort((a,b)=>Number(b.open)-Number(a.open)||(a.open?(a.responded?a.resolveDue:a.replyDue)-(b.responded?b.resolveDue:b.replyDue):b.updated-a.updated)).map(t=><button data-ticket-row="" key={t.id} type="button" onClick={()=>open(t.id)} className="flex w-full flex-wrap items-center gap-4 border-t border-border py-4 text-left hover:bg-secondary">
       <span className="min-w-0 flex-[1_1_15rem] break-words"><strong>{t.subject}</strong><span className="block text-sm text-muted-foreground">{[t.id,t.eventName,me?t.customer:t.assignee].filter(Boolean).join(' · ')}</span></span>
       <span className="text-sm">{t.priority} · {t.status}{t.escalated&&t.open?' · Escalated':''}</span>
       {t.open&&<span className={t.threshold>=90?'text-danger':'text-muted-foreground'}>{t.responded?'Resolve':'Reply'} · {minutes((t.responded?t.resolveDue:t.replyDue)-now)}</span>}
@@ -330,7 +331,9 @@ function Desk({context}:{context?:Context}){
  </>
 
  return <div className='space-y-4'>
-   {customer?nav:<>
+   {customer?<>{localRole==='customer' && location.hash.startsWith('#care/') &&
+      <ComparisonPages items={pages.map(label=>({label,active:view===label,onClick:()=>go(label)}))}/>}
+      {nav}</>:<>
      <StaffNavigation pages={pages} current={view} go={go} icon={page=>icons[page]||Inbox}
        inbox={{alerts:feed.alerts, historyHost, detail:!!current, eventId:event,
          openRecord:(id,page)=>{
@@ -346,7 +349,7 @@ function Desk({context}:{context?:Context}){
        {nav}
      </aside>
    </>}
-   <div className="min-w-0 space-y-4">
+   <div data-care-page={selected?'Conversation':view} data-customer-desk={customer||undefined} className="min-w-0 space-y-4">
      <div className="flex flex-wrap items-center justify-between gap-2">
        {customer?<h2 className="font-display text-2xl font-semibold">{selected?'Conversation':view}</h2>:<h1 className="text-2xl font-semibold">{selected?'Conversation':view==='Overview'&&me&&!me.admin?'Welcome, '+me.name.split(' ')[0]:view}</h1>}
        {customer?view!=='New request'&&!selected&&<Button onClick={()=>go('New request')}><Plus/>New request</Button>:
@@ -358,7 +361,7 @@ function Desk({context}:{context?:Context}){
      </div>
      {polling&&me?.admin&&<p role="status" className="text-sm text-muted-foreground">Live ticket updates unavailable. Refreshing every minute.</p>}
      {notice&&<p role="alert">{notice}</p>}
-     {!customer&&!selected&&(['Overview','Performance','All tickets','Exhibitions','Satisfaction','Live inbox'].includes(view)||!!event||!!since||!!until)&&<div className="flex flex-wrap items-center gap-2">
+     {!customer&&!selected&&(['Overview','Performance','All tickets','Exhibitions','Satisfaction','Live inbox'].includes(view)||!!event||!!since||!!until)&&<div data-care-filters="" className="flex flex-wrap items-center gap-2">
        <select className="min-h-11 rounded-xl px-3 max-w-full" aria-label="Exhibition" value={event} onChange={e=>setEvent(e.target.value)}><option value="">All exhibitions</option>{events.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>
        <Input className="w-auto" type="date" aria-label="From date UTC" value={since} onChange={e=>setSince(e.target.value)}/>
        <Input className="w-auto" type="date" aria-label="Through date UTC" value={until} onChange={e=>setUntil(e.target.value)}/>

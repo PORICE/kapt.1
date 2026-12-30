@@ -27,12 +27,17 @@ iframe{border:0;display:block;transform-origin:0 0}
 <option value="salesLocal=lead#sales/team">Sales lead</option>
 <option value="careLocal=agent#care/overview">Care agent</option>
 <option value="careLocal=manager#care/overview">Care manager</option>
+<option value="careLocal=customer#care/my-tickets">Customer support</option>
+<option value="salesLocal=admin#sales/sales-overview">Sales administration</option>
+<option value="careLocal=admin#care/overview">Care administration</option>
 <option value="salesLocal=visitor&exhibition=sales-preview-expo&ws=visitor-preview&stand=A14&mode=qr">Visitor stand</option>
 <option value="salesLocal=visitor">Onboarding</option>
+<option value="salesLocal=visitor&calendar=1">Public calendar</option>
 <option value="salesLocal=visitor&setup=exhibitor">Exhibitor setup</option>
 <option value="salesLocal=visitor&setup=organiser">Organiser setup</option>
 <option value="salesLocal=visitor&setup=partner">Partner setup</option>
 </select>
+<select aria-label="Page" id="page" disabled><option>Loading pages…</option></select>
 <select aria-label="Screen" id="screenSize">
 <option value="1440">Desktop · 1440 × 900</option>
 <option value="1024">Tablet · 1024 × 768</option>
@@ -49,7 +54,42 @@ iframe{border:0;display:block;transform-origin:0 0}
 if(!import.meta.env.DEV || location.hostname!=='localhost') throw Error('Local development only')
 const role=document.querySelector('#role'),size=document.querySelector('#screenSize'),zoom=document.querySelector('#zoom')
 const frames=document.querySelectorAll('iframe')
+const page=document.querySelector('#page')
+function menus(){
+ return Array.from(frames,frame=>frame.contentDocument?.querySelector('[data-compare-pages]'))
+}
+function updatePages(){
+ const [before,after]=menus()
+ if(!before||!after)return
+ const common=Array.from(after.options).filter(o=>o.value && Array.from(before.options).some(b=>b.value===o.value))
+ page.replaceChildren(new Option('Select page',''),...common.map(o=>new Option(o.text,o.value)))
+ page.value=before.value===after.value?after.value:''
+ page.disabled=!common.length
+ if(initialPage && common.some(o=>o.value===initialPage)){
+  page.value=initialPage
+  initialPage=''
+  page.onchange()
+ }
+}
+page.onchange=()=>{
+ if(!page.value)return
+ rememberView()
+ for(const menu of menus()){
+  if(!menu || !Array.from(menu.options).some(o=>o.value===page.value))continue
+  menu.value=page.value
+  menu.dispatchEvent(new Event('change',{bubbles:true}))
+ }
+}
+page.addEventListener('focus',updatePages)
 const params=new URLSearchParams(location.search)
+const chosen=Array.from(role.options).find(o=>o.text===params.get('role'))
+if(chosen)role.value=chosen.value
+let initialPage=params.get('page')
+function rememberView(){
+ const query=new URLSearchParams({width:size.value,role:role.selectedOptions[0].text})
+ if(!page.disabled && page.value)query.set('page',page.value)
+ history.replaceState(null,'',location.pathname+'?'+query)
+}
 if(['768','1024','1440'].includes(params.get('width'))) size.value=params.get('width')
 function fit(){
  const width=Number(size.value),height=({768:1024,1024:768,1440:900})[width]
@@ -64,13 +104,16 @@ function fit(){
 let monitor
 function load(){
  clearInterval(monitor)
- const entry=role.value.startsWith('salesLocal=visitor')&&!role.value.includes('ws=')
+ page.hidden=!role.value.includes('#')
+ page.disabled=true
+ page.replaceChildren(new Option('Loading pages…',''))
+ const entry=role.value.startsWith('salesLocal=visitor')&&!role.value.includes('ws=')&&!role.value.includes('calendar=')
  const path=entry?'/onboarding?':'/?'
  const started=performance.now()
  const pending=new Map()
  // Staff sessions are tied to one sign-in time. Start the second pane only
  // once the first has saved its per-tab emulator session.
- const staff=/^(careLocal=(admin|agent|manager)|salesLocal=(seller|lead))#/.test(role.value)
+ const staff=/^(careLocal=(admin|agent|manager)|salesLocal=(admin|seller|lead))#/.test(role.value)
  let deferred
  frames.forEach((frame,i)=>{
   const section=frame.closest('section')
@@ -108,7 +151,18 @@ function load(){
     frame.parentElement.dataset.message=root?.innerText.trim().startsWith('Checking sign-in')?'Checking local sign-in…':'Loading '+role.selectedOptions[0].text+'…'
    }
   }
-  if(!pending.size)clearInterval(monitor)
+  if(page.disabled&&!page.hidden&&pending.size===0){
+   const locked=Array.from(frames).some(frame=>frame.contentDocument?.querySelector('.staff-access input[type=password]'))
+   if(locked){
+    if(page.options[0]?.text!=='Staff sign-in required')page.replaceChildren(new Option('Staff sign-in required',''))
+    return
+   }
+   updatePages()
+  }
+  if(!pending.size&&(!page.disabled||page.hidden||elapsed>=30)){
+   clearInterval(monitor)
+   if(page.disabled)page.replaceChildren(new Option('No shared pages',''))
+  }
  },350)
 }
 zoom.onclick=()=>{
@@ -118,9 +172,9 @@ zoom.onclick=()=>{
  zoom.textContent=stack?'Side by side':'Stack views'
  fit()
 }
-role.onchange=load
-document.querySelector('#restart').onclick=load
-size.onchange=fit
+role.onchange=()=>{initialPage='';load();rememberView()}
+document.querySelector('#restart').onclick=()=>{initialPage=page.value;load()}
+size.onchange=()=>{fit();rememberView()}
 const observer=new ResizeObserver(fit)
 frames.forEach(frame=>observer.observe(frame.closest('section')))
 window.addEventListener('pageshow',fit)

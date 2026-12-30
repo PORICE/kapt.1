@@ -25,6 +25,7 @@ import { BellBadge, type BellNotification } from '@/components/ui/bell-badge'
 import { NotificationCenter, NotificationHistoryList, legacyToCenterItem, platformToCenterItem, type CenterItem } from './components/NotificationCenter'
 import { NotificationPreferencesPanel } from './components/NotificationPreferencesPanel'
 import { SidebarBadge } from './components/ui/SidebarBadge'
+import {ComparisonPages} from './components/ComparisonPages'
 import { shouldDeliverInApp, isQuietHours } from './firebase/notificationService';
 import { NotificationPage, notificationNavIds, usePlatformNotifications } from './hooks/usePlatformNotifications'
 
@@ -1045,7 +1046,7 @@ function KaptAppShell() {
           <div className="flex h-full flex-col">{sidebarContents(false, true)}</div>
         </dialog>
       )}
-      {/* The dashboard rail owns module navigation on desktop. */}
+      {inRoleDashboard && <ComparisonPages items={roleNavItems}/>}
       {((!inRoleDashboard && activePage !== 'discovery') || dashboardDesign === 'classic') && <DotSpotlightBackground fixed />}
       <header className="kapt-topbar w-full z-30">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-8 min-h-16 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 sm:gap-4">
@@ -1174,6 +1175,7 @@ function KaptAppShell() {
       <NotificationPage.Provider value={reportPage}>
       <main
         data-dashboard={inRoleDashboard || undefined}
+        data-module={inRoleDashboard ? currentNavId : undefined}
         id="kapt-main"
         ref={mainRef}
         tabIndex={-1}

@@ -521,7 +521,7 @@ export function PublicCalendarPage({
     const startFmt = formatMonthBadge(selectedExhibition.startDate);
     const endFmt = formatMonthBadge(selectedExhibition.endDate);
     return (
-      <div className="space-y-6">
+      <div data-calendar="detail" className="space-y-6">
         <div className="flex items-center justify-between gap-4">
           <UiButton variant="plain" size="custom"
             type="button"
@@ -1091,7 +1091,7 @@ export function PublicCalendarPage({
   }
 
   return (
-    <div className="space-y-6">
+    <div data-calendar="directory" className="space-y-6">
       {/* Hero Discovery Header */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end kapt-card bg-card p-4 sm:p-6">
         <div className="lg:col-span-8">
@@ -1219,7 +1219,7 @@ export function PublicCalendarPage({
                     className="cursor-pointer"
                   >
                     <div className="flex items-start justify-between gap-4 mb-4">
-                      <div className="px-4 py-2 rounded-lg bg-background border border-border/80 text-center min-w-[56px]">
+                      <div data-event-date="" className="px-4 py-2 rounded-lg bg-background border border-border/80 text-center min-w-[56px]">
                         <div className="text-sm font-semibold text-muted-foreground tracking-wide">
                           {fmt.month}
                         </div>

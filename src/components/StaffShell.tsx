@@ -12,6 +12,7 @@ import { ChromeGlass } from '../design-system/Glass'
 import { Button } from './ui/button'
 import {StaffProfile, SupportMenu} from './DashboardUtilities'
 import {WorkspacePills} from './WorkspacePills'
+import {ComparisonPages} from './ComparisonPages'
 import {dashboardDesign} from '../design-system/rollout'
 import DotSpotlightBackground from './ui/dot-spotlight-background'
 import { RolePicker, switchWorkspace } from './RolePicker'
@@ -45,6 +46,7 @@ export function StaffNavigation({
   const {counts, urgent, controls} = useStaffInbox({uid:user?.uid || '',role,pages,current,go,...inbox})
   return (
     <>
+      <ComparisonPages items={pages.map(label=>({label,active:current===label,onClick:()=>go(label)}))}/>
       {bar && createPortal(controls, bar)}
       {rail &&
         createPortal(
@@ -146,13 +148,13 @@ export function StaffShell({
     <div
       data-session={authReady ? 'ready' : 'pending'}
       data-page={role}
-      data-design={standalone ? undefined : dashboardDesign}
+      data-design={dashboardDesign}
       className={
         'kapt-shell min-h-screen bg-background text-foreground flex flex-col ' +
         (standalone || dashboardDesign==='current' ? '' : compact ? 'dock-compact' : 'dock-expanded')
       }
     >
-      {(standalone || dashboardDesign === 'classic') && <DotSpotlightBackground fixed />}
+      {dashboardDesign === 'classic' && <DotSpotlightBackground fixed />}
       {!standalone && dashboardDesign==='classic' && (
         <aside
           ref={setRail}
