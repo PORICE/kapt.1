@@ -186,7 +186,7 @@ function Team({feed,run,now}:{feed:Feed;run:Run;now:number}){
    {admin&&<Button onClick={()=>setEdit({})}><Plus/>Add Customer Care Agent</Button>}
    {notice&&<p role="status">{notice}</p>}
    {!feed.team.length&&!feed.invites.length&&<EmptyState title="No employees yet" description="Invite your first agent to start routing tickets."/>}
-   {[...feed.team,...feed.invites].map(a=><div key={a.uid||a.employeeId} className="flex flex-wrap items-center gap-4 border-t border-border py-4">
+   {[...feed.team,...feed.invites].map(a=><div data-team-member="" key={a.uid||a.employeeId} className="flex flex-wrap items-center gap-4 border-t border-border py-4">
      <div className="min-w-0 flex-1"><strong>{a.name}</strong> · {a.role}
        <p>{a.department} · {a.state==='Active'?(now-a.seen<120000?a.presence:'Offline'):a.state}</p>
        {admin&&<p className="text-sm break-words">{a.employeeId} · {a.email} · {a.zone} · {a.start}–{a.end} · {a.capacity} units</p>}
@@ -206,10 +206,10 @@ function Reporting({rows,team}:{rows:Ticket[];team:Agent[]}){
   ['Response SLA (%)',avg(a.filter(t=>t.responded).map(t=>t.responded!<=t.replyDue?100:0))]
  ]
  return <div className="space-y-4">
-  <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{metrics(rows).map(([label,v])=><div className="kapt-panel p-4" key={label}>{label}<p className="text-2xl font-semibold">{v}</p></div>)}</div>
+  <div data-care-stats="" className="grid grid-cols-2 gap-4 lg:grid-cols-4">{metrics(rows).map(([label,v])=><div className="kapt-panel p-4" key={label}>{label}<p className="text-2xl font-semibold">{v}</p></div>)}</div>
   {team.map(a=>{
     const assigned=rows.filter(t=>t.agent===a.uid)
-    return <div key={a.uid} className="border-t border-border py-2"><strong>{a.name}</strong> · {assigned.filter(t=>t.open).length} active · {assigned.filter(t=>!t.open).length} resolved
+    return <div data-team-member="" key={a.uid} className="border-t border-border py-2"><strong>{a.name}</strong> · {assigned.filter(t=>t.open).length} active · {assigned.filter(t=>!t.open).length} resolved
       <p className="text-sm">{metrics(assigned).map(([label,v])=>label+' '+v).join(' · ')}</p></div>
   })}
  </div>
@@ -320,9 +320,11 @@ function Desk({context}:{context?:Context}){
    })}
  </nav>
  const sharedSettings=me?.admin&&['Automation','Settings','Departments'].includes(view)
+ const matchingEvents=feed.exhibitions.filter(e=>(!event||e.id===event)&&[e.name,e.city,e.organiserName].join(' ').toLowerCase().includes(query.toLowerCase()))
+ const noMatches=dashboardDesign==='current' && query.trim() ? <EmptyState title="No matches" description="Try a different search or clear it to see all results in this view." action={<Button variant="secondary" onClick={()=>setQuery('')}>Clear search</Button>}/> : null
  const queue=<>
     {search}
-    {!visible.length&&<EmptyState title={customer&&!feed.tickets.length?'You haven’t created any support requests yet.':'No tickets in this view'} description={customer?'Create a request whenever you need assistance.':'New requests will appear here automatically.'}/>}
+    {!visible.length&&(noMatches||<EmptyState title={customer&&!feed.tickets.length?'You haven’t created any support requests yet.':'No tickets in this view'} description={customer?'Create a request whenever you need assistance.':'New requests will appear here automatically.'}/>)}
     {visible.sort((a,b)=>Number(b.open)-Number(a.open)||(a.open?(a.responded?a.resolveDue:a.replyDue)-(b.responded?b.resolveDue:b.replyDue):b.updated-a.updated)).map(t=><button data-ticket-row="" key={t.id} type="button" onClick={()=>open(t.id)} className="flex w-full flex-wrap items-center gap-4 border-t border-border py-4 text-left hover:bg-secondary">
       <span className="min-w-0 flex-[1_1_15rem] break-words"><strong>{t.subject}</strong><span className="block text-sm text-muted-foreground">{[t.id,t.eventName,me?t.customer:t.assignee].filter(Boolean).join(' · ')}</span></span>
       <span className="text-sm">{t.priority} · {t.status}{t.escalated&&t.open?' · Escalated':''}</span>
@@ -383,11 +385,11 @@ function Desk({context}:{context?:Context}){
        {selected?current?<Thread key={current.id} ticket={current} revision={refresh} run={run} feed={feed} back={()=>go(customer?'My tickets':'Live inbox')}/>:pending?<Skeleton className="h-20"/>:<EmptyState title="Ticket unavailable" action={<Button onClick={()=>go('My tickets')}>Back to tickets</Button>}/>:
         view==='Exhibitions'?<>
           {search}
-          {feed.exhibitions.filter(e=>(!event||e.id===event)&&[e.name,e.city,e.organiserName].join(' ').toLowerCase().includes(query.toLowerCase())).map(e=>{
+          {matchingEvents.map(e=>{
             const tickets=records.filter(t=>t.eventId===e.id&&t.open)
             let local
             try{local=new Intl.DateTimeFormat('en-CA',{timeZone:e.timeZone||'UTC',dateStyle:'short',timeStyle:'short'}).format(now)}catch{local=date(now)}
-            return <div key={e.id} className="space-y-2 border-b border-border py-4">
+            return <div data-care-event="" key={e.id} className="space-y-2 border-b border-border py-4">
               <CardHeader title={e.name} subtitle={[e.organiserName,e.venue,e.city,e.country].filter(Boolean).join(' · ')}/>
               <p>{e.startDate} – {e.endDate} · {local} {e.timeZone||'UTC'}</p>
               <p>{e.expectedExhibitors||0} expected exhibitors · {e.staff.join(', ')||'No staff assigned'}</p>
@@ -395,7 +397,7 @@ function Desk({context}:{context?:Context}){
               <Button variant="secondary" onClick={()=>{setEvent(e.id);go('Live inbox')}}>Open inbox</Button>
             </div>
           })}
-          {!feed.exhibitions.length&&<EmptyState title="No assigned exhibitions"/>}
+          {!matchingEvents.length&&(noMatches||<EmptyState title={event?'No exhibitions match this filter':'No assigned exhibitions'}/>)}
         </>:
         view==='Ticket queue'?feed.queue.length?feed.queue.map(t=><p className="border-b border-border py-3" key={t.id}>{t.id} · {brandLabel(t.category)} · {t.eventName} · {t.priority} · Reply by {date(t.replyDue)}</p>):<EmptyState title="No eligible requests waiting"/>:
         view==='New request'&&context?<Request categories={feed.categories} run={run} context={context} open={id=>{setView('My tickets');open(id)}}/>:
@@ -433,7 +435,7 @@ function Desk({context}:{context?:Context}){
              {editing&&kind==='Incident'&&<label className="block">Optional public update for all linked open requests<Textarea name="update" maxLength={2000}/></label>}
              {kind==='Article'&&<label className="block"><input type="checkbox" name="published" defaultChecked={editing?.published}/> Publish to customers</label>}
            </Form>}
-           {!resources.length&&<EmptyState title="No entries in this view"/>}
+           {!resources.length&&(noMatches||<EmptyState title="No entries in this view"/>)}
            {resources.map(r=><details key={r.id}><summary className="cursor-pointer font-semibold">{r.title}</summary><p className="whitespace-pre-wrap">{r.body}</p>
              {r.kind==='Incident'&&<p>{records.filter(t=>t.incident===r.id).length} linked tickets</p>}
              {manage&&<Button variant="secondary" onClick={()=>setEditing(r)}>Edit</Button>}</details>)}

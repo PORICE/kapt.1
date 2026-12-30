@@ -3,6 +3,7 @@ import './dashboard.css'
 import './night.css'
 import './overview.css'
 import './work-pages.css'
+import './secondary.css'
 
 // Presentation only. Reverting must never change the session, permissions or data.
 export const dashboardDesign = new URLSearchParams(location.search).get('design') === 'classic'

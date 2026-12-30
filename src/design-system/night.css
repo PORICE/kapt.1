@@ -2,7 +2,7 @@
   html[data-dashboard-night] body:has(.kapt-shell[data-design=current]) {
     background:#101113;
   }
-  html[data-dashboard-night] body .kapt-shell[data-design=current] {
+  html[data-dashboard-night] body :is(.kapt-shell[data-design=current],.ds2-destinations,[data-slot$=dialog-content],[data-slot=sheet-content],[data-slot=dropdown-menu-content],[data-slot=dropdown-menu-sub-content],[data-slot=select-content],[data-slot=popover-content]) {
     color-scheme:dark;
     --ds2-color-primary-text:#f6f6f4;
     --ds2-color-secondary-text:#cececb;
@@ -22,6 +22,9 @@
     --ds2-focus-color:var(--ds2-color-sunshine);
     --ds2-brand-border:1px solid #fffa;
     --ds2-nav-current:#111;
+  }
+  html[data-dashboard-night] .ds2-destinations {
+    background:var(--ds-surface);color:var(--ds2-color-primary-text);
   }
   html[data-dashboard-night] body .kapt-shell[data-design=current] .kapt-dock {
     background:#111;

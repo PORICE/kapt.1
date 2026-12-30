@@ -1801,7 +1801,7 @@ function Directory({
         <button
           key={t.id}
           onClick={() => open(t.id)}
-          className="flex w-full items-center justify-between gap-2 border-t border-border py-3 text-left"
+          className="sales-client-row flex w-full items-center justify-between gap-2 border-t border-border py-3 text-left"
         >
           <span className="min-w-0 space-y-2 break-words">
             <span className="flex flex-wrap items-center gap-2">
@@ -2246,7 +2246,7 @@ function Admin({
   }
   return (
     <>
-      <SurfaceCard className="space-y-3">
+      <SurfaceCard className="space-y-3 sales-scope">
         <select
           className={options}
           aria-label="Exhibition"

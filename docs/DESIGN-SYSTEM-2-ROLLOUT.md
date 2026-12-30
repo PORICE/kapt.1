@@ -246,6 +246,62 @@ Use localhost:3000 with isolated data. Compare 1440×900, 1024×768 and 768×102
 
 ## Evidence log
 
+100 · Local layout pass on 75 secondary pages (225 measurements). Both panes navigated. Current headings, iframe width, header and main width passed at 1440, 1024 and 768. Six public/setup entry views and two owner gates checked separately. Classic is the comparison theme, not an archived commit.
+
+Follow-up · Reduced motion checks passed for comparison paging, opening Add expense, Register, Care Performance and Team, clearing searches in Exhibitions, Knowledge base and My tickets, night Profile and Support menus, Escape focus return, and visitor stand entry at 390 × 844. No form submitted. Later refinements to Care, Sales and portal colours received targeted checks only.
+
+Run `node tests/rollout-secondary.mjs` after the build. Evidence is local in `build/rollout-check/checks.json` and representative paired PNGs alongside it. Changes remain uncommitted. Per-decision boxes stay open until all applicable states are covered.
+
+99 · Added staff night menu, Escape focus return and visitor phone entry coverage.
+
+98 · Shared the night palette between workspace and portal surfaces. More, Support and staff Profile dropdowns inherit the same theme.
+
+97 · Added a browser check for comparison paging, expense form fit, registration, Care records and filtered empty states under reduced motion.
+
+96 · Added previous/next controls and a position counter to the local comparison. Open links follow the active dashboard destination.
+
+95 · Sales client rows and administration filter groups now have visible press and focus states, responsive filters and readable labels.
+
+94 · Identified client records and the administration exhibition selector for shared Sales styles.
+
+93 · Applied the DS2 directory and metric tile treatment to Care staff, shifts, performance and exhibition records.
+
+92 · Added explicit styling hooks to staff, reporting and event rows while retaining scoped data.
+
+91 · Care now distinguishes no search results from an empty inbox, exhibition list or resource library. Clear search keeps the current view and filters.
+
+90 · Reduced-motion mode removes transition delays in workspace controls, entry screens and transient overlays.
+
+89 · Aligned staff login, access requests and legal consent controls. Owner verification and acceptance checks are unchanged.
+
+88 · Public calendar and visitor stand details now use date chips, soft cards and clearly selected time slots. Preserved exhibition branding and visitor phone layouts.
+
+87 · Onboarding for exhibitors, organisers and partners now uses DS2 role cards, keyboard selection and progress tracks.
+
+86 · Customer support and Care administration forms use consistently spaced labels, wider details inputs, and clear inline feedback.
+
+85 · Care queue and conversation rows now use adaptive subject, status and SLA columns with a compact stacked tablet layout for narrow panes. Search and filter labels retain keyboard focus.
+
+84 · Sales agent registration and lead performance now share progress pills, proportional metrics and expanded team rows. Included shared sales administration forms.
+
+83 · Partner briefs, quotes, projects and profile use responsive field groups, numeric totals and readable upload and description rows.
+
+82 · Exhibitor task, budget, team and document editors now adapt to card width. The expense status hint stays with its field.
+
+81 · Scoped work-page styling by the authenticated role. Organiser, Exhibitor and Partner share the workspace route.
+
+80 · Organiser event, branding and announcement editors use soft upload areas and bounded fields. Matched invitation summary contrast and keyboard states.
+
+79 · Super Admin account, audit and operational pages now use compact disclosure rows, readable record details and a responsive action area.
+
+78 · Updated filter trays, active counts, sort headers and selected records. Kept horizontal scrolling inside wide tables.
+
+77 · Aligned secondary-page headings, context chips, pill actions and multiline fields across the four workspace roles and staff pages.
+
+76 · Connected the secondary stylesheet through the shared presentation entry. Classic and the gallery remain independent.
+
+75 · Defined opaque DS2 menus, dialog and sheet surfaces, form fields and focus styles for workspace portals including night mode.
+
 74 · Chrome localhost checks passed at 1440, 1024 and 768 px for populated catalogue, package, rental, service and experience pages without horizontal page overflow. Checked photo switches, package $874 → $1,530 with lounge extra, quantity, View all return, saved, search, two-item bag, quote review and gallery bag. Checked Classic/current comparison links at 1024. TypeScript, build, UI standards and diff check passed. Existing checkout and request history retained. No submission or payment tested.
 
 73 · Extended checks to experience galleries, package pricing before and after extras, and return from View all.
@@ -415,6 +471,8 @@ Use localhost:3000 with isolated data. Compare 1440×900, 1024×768 and 768×102
 
 ## Secondary page comparisons
 
+Use the arrows to step through shared destinations. Protected links below require owner sign-in. A checked layout does not verify backend behaviour, contrast, all data variants, consent, private onboarding or post-login steps.
+
 Use one localhost tab. Select Role, Page and Screen to compare Classic and Current. The comparison uses the same local application code and data in both panes. It is not an archive of an earlier commit.
 
 Run `node tests/rollout-pages.mjs` and `node tests/rollout-entry.mjs` with the local emulators running. The first test measures Current after each page selection. The second checks the entry views. These are layout checks only. Populated variants, writes, detailed workflows, Sales activation links and private post-login steps still need review. Sales and Care administration stopped at owner verification. No code was submitted.
@@ -504,3 +562,34 @@ Run `node tests/rollout-pages.mjs` and `node tests/rollout-entry.mjs` with the l
 | Partner setup | Entry | [1440](http://localhost:3000/rollout.html?width=1440&role=Partner%20setup) | [1024](http://localhost:3000/rollout.html?width=1024&role=Partner%20setup) | [768](http://localhost:3000/rollout.html?width=768&role=Partner%20setup) | Sign-in only |
 | Sales administration | Entry | [1440](http://localhost:3000/rollout.html?width=1440&role=Sales%20administration) | [1024](http://localhost:3000/rollout.html?width=1024&role=Sales%20administration) | [768](http://localhost:3000/rollout.html?width=768&role=Sales%20administration) | Owner code required |
 | Care administration | Entry | [1440](http://localhost:3000/rollout.html?width=1440&role=Care%20administration) | [1024](http://localhost:3000/rollout.html?width=1024&role=Care%20administration) | [768](http://localhost:3000/rollout.html?width=768&role=Care%20administration) | Owner code required |
+| Sales administration | Sales overview | [1440](http://localhost:3000/rollout.html?width=1440&role=Sales%20administration&page=Sales%20overview) | [1024](http://localhost:3000/rollout.html?width=1024&role=Sales%20administration&page=Sales%20overview) | [768](http://localhost:3000/rollout.html?width=768&role=Sales%20administration&page=Sales%20overview) | Owner verification required |
+| Sales administration | Sales agents | [1440](http://localhost:3000/rollout.html?width=1440&role=Sales%20administration&page=Sales%20agents) | [1024](http://localhost:3000/rollout.html?width=1024&role=Sales%20administration&page=Sales%20agents) | [768](http://localhost:3000/rollout.html?width=768&role=Sales%20administration&page=Sales%20agents) | Owner verification required |
+| Sales administration | Exhibitions & maps | [1440](http://localhost:3000/rollout.html?width=1440&role=Sales%20administration&page=Exhibitions%20%26%20maps) | [1024](http://localhost:3000/rollout.html?width=1024&role=Sales%20administration&page=Exhibitions%20%26%20maps) | [768](http://localhost:3000/rollout.html?width=768&role=Sales%20administration&page=Exhibitions%20%26%20maps) | Owner verification required |
+| Sales administration | Sales teams | [1440](http://localhost:3000/rollout.html?width=1440&role=Sales%20administration&page=Sales%20teams) | [1024](http://localhost:3000/rollout.html?width=1024&role=Sales%20administration&page=Sales%20teams) | [768](http://localhost:3000/rollout.html?width=768&role=Sales%20administration&page=Sales%20teams) | Owner verification required |
+| Sales administration | Direct exhibitors | [1440](http://localhost:3000/rollout.html?width=1440&role=Sales%20administration&page=Direct%20exhibitors) | [1024](http://localhost:3000/rollout.html?width=1024&role=Sales%20administration&page=Direct%20exhibitors) | [768](http://localhost:3000/rollout.html?width=768&role=Sales%20administration&page=Direct%20exhibitors) | Owner verification required |
+| Sales administration | Exhibition assignments | [1440](http://localhost:3000/rollout.html?width=1440&role=Sales%20administration&page=Exhibition%20assignments) | [1024](http://localhost:3000/rollout.html?width=1024&role=Sales%20administration&page=Exhibition%20assignments) | [768](http://localhost:3000/rollout.html?width=768&role=Sales%20administration&page=Exhibition%20assignments) | Owner verification required |
+| Sales administration | Transactions | [1440](http://localhost:3000/rollout.html?width=1440&role=Sales%20administration&page=Transactions) | [1024](http://localhost:3000/rollout.html?width=1024&role=Sales%20administration&page=Transactions) | [768](http://localhost:3000/rollout.html?width=768&role=Sales%20administration&page=Transactions) | Owner verification required |
+| Sales administration | Cash reconciliation | [1440](http://localhost:3000/rollout.html?width=1440&role=Sales%20administration&page=Cash%20reconciliation) | [1024](http://localhost:3000/rollout.html?width=1024&role=Sales%20administration&page=Cash%20reconciliation) | [768](http://localhost:3000/rollout.html?width=768&role=Sales%20administration&page=Cash%20reconciliation) | Owner verification required |
+| Sales administration | Commissions | [1440](http://localhost:3000/rollout.html?width=1440&role=Sales%20administration&page=Commissions) | [1024](http://localhost:3000/rollout.html?width=1024&role=Sales%20administration&page=Commissions) | [768](http://localhost:3000/rollout.html?width=768&role=Sales%20administration&page=Commissions) | Owner verification required |
+| Sales administration | Payout requests | [1440](http://localhost:3000/rollout.html?width=1440&role=Sales%20administration&page=Payout%20requests) | [1024](http://localhost:3000/rollout.html?width=1024&role=Sales%20administration&page=Payout%20requests) | [768](http://localhost:3000/rollout.html?width=768&role=Sales%20administration&page=Payout%20requests) | Owner verification required |
+| Sales administration | Sales targets | [1440](http://localhost:3000/rollout.html?width=1440&role=Sales%20administration&page=Sales%20targets) | [1024](http://localhost:3000/rollout.html?width=1024&role=Sales%20administration&page=Sales%20targets) | [768](http://localhost:3000/rollout.html?width=768&role=Sales%20administration&page=Sales%20targets) | Owner verification required |
+| Sales administration | Sales leaderboard | [1440](http://localhost:3000/rollout.html?width=1440&role=Sales%20administration&page=Sales%20leaderboard) | [1024](http://localhost:3000/rollout.html?width=1024&role=Sales%20administration&page=Sales%20leaderboard) | [768](http://localhost:3000/rollout.html?width=768&role=Sales%20administration&page=Sales%20leaderboard) | Owner verification required |
+| Sales administration | Discounts & promotions | [1440](http://localhost:3000/rollout.html?width=1440&role=Sales%20administration&page=Discounts%20%26%20promotions) | [1024](http://localhost:3000/rollout.html?width=1024&role=Sales%20administration&page=Discounts%20%26%20promotions) | [768](http://localhost:3000/rollout.html?width=768&role=Sales%20administration&page=Discounts%20%26%20promotions) | Owner verification required |
+| Sales administration | Sales reports | [1440](http://localhost:3000/rollout.html?width=1440&role=Sales%20administration&page=Sales%20reports) | [1024](http://localhost:3000/rollout.html?width=1024&role=Sales%20administration&page=Sales%20reports) | [768](http://localhost:3000/rollout.html?width=768&role=Sales%20administration&page=Sales%20reports) | Owner verification required |
+| Sales administration | Sales settings | [1440](http://localhost:3000/rollout.html?width=1440&role=Sales%20administration&page=Sales%20settings) | [1024](http://localhost:3000/rollout.html?width=1024&role=Sales%20administration&page=Sales%20settings) | [768](http://localhost:3000/rollout.html?width=768&role=Sales%20administration&page=Sales%20settings) | Owner verification required |
+| Care administration | Overview | [1440](http://localhost:3000/rollout.html?width=1440&role=Care%20administration&page=Overview) | [1024](http://localhost:3000/rollout.html?width=1024&role=Care%20administration&page=Overview) | [768](http://localhost:3000/rollout.html?width=768&role=Care%20administration&page=Overview) | Owner verification required |
+| Care administration | Team | [1440](http://localhost:3000/rollout.html?width=1440&role=Care%20administration&page=Team) | [1024](http://localhost:3000/rollout.html?width=1024&role=Care%20administration&page=Team) | [768](http://localhost:3000/rollout.html?width=768&role=Care%20administration&page=Team) | Owner verification required |
+| Care administration | All tickets | [1440](http://localhost:3000/rollout.html?width=1440&role=Care%20administration&page=All%20tickets) | [1024](http://localhost:3000/rollout.html?width=1024&role=Care%20administration&page=All%20tickets) | [768](http://localhost:3000/rollout.html?width=768&role=Care%20administration&page=All%20tickets) | Owner verification required |
+| Care administration | Live queue | [1440](http://localhost:3000/rollout.html?width=1440&role=Care%20administration&page=Live%20queue) | [1024](http://localhost:3000/rollout.html?width=1024&role=Care%20administration&page=Live%20queue) | [768](http://localhost:3000/rollout.html?width=768&role=Care%20administration&page=Live%20queue) | Owner verification required |
+| Care administration | Departments | [1440](http://localhost:3000/rollout.html?width=1440&role=Care%20administration&page=Departments) | [1024](http://localhost:3000/rollout.html?width=1024&role=Care%20administration&page=Departments) | [768](http://localhost:3000/rollout.html?width=768&role=Care%20administration&page=Departments) | Owner verification required |
+| Care administration | Escalations | [1440](http://localhost:3000/rollout.html?width=1440&role=Care%20administration&page=Escalations) | [1024](http://localhost:3000/rollout.html?width=1024&role=Care%20administration&page=Escalations) | [768](http://localhost:3000/rollout.html?width=768&role=Care%20administration&page=Escalations) | Owner verification required |
+| Care administration | Shifts | [1440](http://localhost:3000/rollout.html?width=1440&role=Care%20administration&page=Shifts) | [1024](http://localhost:3000/rollout.html?width=1024&role=Care%20administration&page=Shifts) | [768](http://localhost:3000/rollout.html?width=768&role=Care%20administration&page=Shifts) | Owner verification required |
+| Care administration | Performance | [1440](http://localhost:3000/rollout.html?width=1440&role=Care%20administration&page=Performance) | [1024](http://localhost:3000/rollout.html?width=1024&role=Care%20administration&page=Performance) | [768](http://localhost:3000/rollout.html?width=768&role=Care%20administration&page=Performance) | Owner verification required |
+| Care administration | Satisfaction | [1440](http://localhost:3000/rollout.html?width=1440&role=Care%20administration&page=Satisfaction) | [1024](http://localhost:3000/rollout.html?width=1024&role=Care%20administration&page=Satisfaction) | [768](http://localhost:3000/rollout.html?width=768&role=Care%20administration&page=Satisfaction) | Owner verification required |
+| Care administration | Knowledge base | [1440](http://localhost:3000/rollout.html?width=1440&role=Care%20administration&page=Knowledge%20base) | [1024](http://localhost:3000/rollout.html?width=1024&role=Care%20administration&page=Knowledge%20base) | [768](http://localhost:3000/rollout.html?width=768&role=Care%20administration&page=Knowledge%20base) | Owner verification required |
+| Care administration | Saved replies | [1440](http://localhost:3000/rollout.html?width=1440&role=Care%20administration&page=Saved%20replies) | [1024](http://localhost:3000/rollout.html?width=1024&role=Care%20administration&page=Saved%20replies) | [768](http://localhost:3000/rollout.html?width=768&role=Care%20administration&page=Saved%20replies) | Owner verification required |
+| Care administration | Incidents | [1440](http://localhost:3000/rollout.html?width=1440&role=Care%20administration&page=Incidents) | [1024](http://localhost:3000/rollout.html?width=1024&role=Care%20administration&page=Incidents) | [768](http://localhost:3000/rollout.html?width=768&role=Care%20administration&page=Incidents) | Owner verification required |
+| Care administration | Automation | [1440](http://localhost:3000/rollout.html?width=1440&role=Care%20administration&page=Automation) | [1024](http://localhost:3000/rollout.html?width=1024&role=Care%20administration&page=Automation) | [768](http://localhost:3000/rollout.html?width=768&role=Care%20administration&page=Automation) | Owner verification required |
+| Care administration | Settings | [1440](http://localhost:3000/rollout.html?width=1440&role=Care%20administration&page=Settings) | [1024](http://localhost:3000/rollout.html?width=1024&role=Care%20administration&page=Settings) | [768](http://localhost:3000/rollout.html?width=768&role=Care%20administration&page=Settings) | Owner verification required |
+| Care administration | Activity logs | [1440](http://localhost:3000/rollout.html?width=1440&role=Care%20administration&page=Activity%20logs) | [1024](http://localhost:3000/rollout.html?width=1024&role=Care%20administration&page=Activity%20logs) | [768](http://localhost:3000/rollout.html?width=768&role=Care%20administration&page=Activity%20logs) | Owner verification required |
+| Care administration | Notifications | [1440](http://localhost:3000/rollout.html?width=1440&role=Care%20administration&page=Notifications) | [1024](http://localhost:3000/rollout.html?width=1024&role=Care%20administration&page=Notifications) | [768](http://localhost:3000/rollout.html?width=768&role=Care%20administration&page=Notifications) | Owner verification required |

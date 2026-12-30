@@ -52,3 +52,71 @@ html[data-presentation=current] [data-calendar] {
   & [data-event-date] div {color:var(--ds2-color-charcoal)}
   & :is(input[type=search],select) {min-height:44px;border-radius:var(--ds2-radius-field);background:var(--ds2-color-field)}
 }
+
+html[data-presentation=current] .ob {
+  & .ob-choices {gap:8px}
+  & .ob-choice {
+    background:var(--soft);border-radius:var(--ds2-radius-card);border-color:transparent;
+    & > svg:first-of-type {background:white;color:var(--ink);border-radius:50%}
+    & i {border-color:var(--muted)}
+    &:hover {background:var(--ds2-color-cool-mist)}
+    &:has(:checked) {
+      background:var(--ds2-color-sunshine);color:var(--ds2-color-charcoal);
+      box-shadow:none;border-color:transparent;
+      & small {color:inherit}
+      & i {background:var(--ink);color:white;border-color:transparent}
+    }
+    &:has(:focus-visible) {outline:3px solid var(--ds2-focus-color);outline-offset:2px}
+  }
+  & progress {height:8px}
+  & progress::-webkit-progress-value {background:var(--ds2-color-charcoal)}
+  & progress::-moz-progress-bar {background:var(--ds2-color-charcoal)}
+  & .ob-secondary:hover {background:var(--ds2-color-cool-mist)}
+  & textarea {border-radius:var(--ds2-radius-inner)}
+}
+
+html[data-presentation=current] [data-calendar] {
+  & [data-event-date] {font-variant-numeric:tabular-nums;flex:none}
+  & .kapt-card h2 {font-weight:500;letter-spacing:-.025em;overflow-wrap:anywhere}
+  & .kapt-card a {border-radius:var(--ds2-radius-pill);padding-inline:12px;background:var(--ds2-color-field)}
+  & .kapt-card:focus-within {outline:2px solid var(--ds2-focus-color);outline-offset:2px}
+}
+html[data-presentation=current] .visit {
+  & .v-layout {gap:12px}
+  & .v-banner {background-color:var(--ds2-color-sunshine);background:var(--ds2-wash);border-radius:var(--ds2-radius-card) var(--ds2-radius-card) 0 0}
+  & .v-mark {background:var(--ds2-color-charcoal);color:white;border-radius:50%;box-shadow:none}
+  & fieldset button {min-height:44px;border-radius:var(--ds2-radius-pill)}
+  & fieldset button[aria-pressed=true] {background:var(--ds2-color-charcoal);color:white;border-color:transparent}
+  & :is(.v-summary,.v-alt) {background:var(--soft);color:var(--ink);border-color:transparent}
+  & textarea {border-radius:var(--ds2-radius-inner)}
+}
+
+html[data-presentation=current] {
+  & .staff-access section {width:min(100%,480px);padding:clamp(24px,4vw,32px)}
+  & .staff-access :is(a,button) {border-radius:var(--ds2-radius-pill);color:var(--ink);background:var(--soft)}
+  & .staff-access .staff-primary {color:white;background:var(--blue)}
+  & .staff-access input[type=password] {font-variant-numeric:tabular-nums;text-align:center;letter-spacing:.35em}
+  & .staff-access p {overflow-wrap:anywhere}
+  & .staff-queue {background:var(--ds-surface);border:none;border-radius:var(--ds2-radius-card);padding:16px}
+  & [data-slot=sheet-content]:has([aria-label="Legal document"]) {
+    font-family:var(--ds2-font-family);
+    & [aria-label="Legal document"] {gap:8px}
+    & label:has(input[type=checkbox]) {line-height:1.5;cursor:pointer}
+    & input[type=checkbox] {flex:none;width:20px;height:20px;accent-color:var(--ds2-color-charcoal)}
+    & :is(button,input,a):focus-visible {outline:2px solid var(--ds2-focus-color);outline-offset:2px}
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  html[data-presentation=current] :is(.kapt-shell[data-design=current],.visit,.ob,.staff-access,[data-slot$=dialog-content],[data-slot=sheet-content]) {
+    scroll-behavior:auto;
+    &, & *, & *::before, & *::after {
+      transition-duration:0s!important;
+      transition-delay:0s!important;
+      animation-duration:.01ms!important;
+      animation-iteration-count:1!important;
+      animation-delay:0s!important;
+      scroll-behavior:auto!important;
+    }
+  }
+}

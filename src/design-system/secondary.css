@@ -1,0 +1,245 @@
+/* Portals mount next to the workspace and do not inherit its theme. */
+body:has(.kapt-shell[data-design=current]) :is(
+  [data-slot=dialog-content],[data-slot=alert-dialog-content],[data-slot=sheet-content],
+  [data-slot=dropdown-menu-content],[data-slot=dropdown-menu-sub-content],
+  [data-slot=select-content],[data-slot=popover-content]
+) {
+  --foreground:var(--ds2-color-primary-text);
+  --muted-foreground:var(--ds2-color-secondary-text);
+  --popover:var(--ds2-color-white);
+  --popover-foreground:var(--foreground);
+  --card:var(--popover);
+  --background:var(--popover);
+  --secondary:var(--ds2-color-field);
+  --secondary-foreground:var(--foreground);
+  --accent:var(--ds2-color-sunshine);
+  --accent-foreground:var(--ds2-color-charcoal);
+  --ds-ink:var(--foreground);
+  --ds-muted:var(--muted-foreground);
+  --ds-surface:var(--popover);
+  --ds-panel:var(--ds2-color-field);
+  html[data-dashboard-night] & {--popover:#292a2d}
+  font-family:var(--ds2-font-family);
+  background:var(--popover);
+  color:var(--foreground);
+  border:0;
+  box-shadow:0 12px 36px #302c1826;
+  overscroll-behavior:contain;
+  &:is([data-slot$=dialog-content]) {
+    max-height:calc(100dvh - 32px);
+    overflow:auto;
+    border-radius:var(--ds2-radius-card);
+    padding:24px;
+    gap:16px;
+  }
+  &[data-slot=sheet-content][data-side=right] {border-radius:var(--ds2-radius-card) 0 0 var(--ds2-radius-card)}
+  &:is([data-slot*=menu],[data-slot=popover-content],[data-slot=select-content]) {border-radius:var(--ds2-radius-inner)}
+  & :is([data-slot$=menu-item],[data-slot=select-item]) {
+    min-height:40px;
+    border-radius:var(--ds2-radius-inner);
+    padding-block:8px;
+    overflow-wrap:anywhere;
+  }
+  & :is([data-slot$=menu-item],[data-slot=select-item])[data-highlighted]:not([data-variant=destructive]) {
+    color:var(--accent-foreground);
+    background:var(--accent);
+  }
+  & :is([data-slot$=dialog-title],[data-slot=sheet-title]) {font-size:20px;font-weight:500;letter-spacing:-.025em}
+  & [data-slot=button]:not([data-variant=plain]) {border-radius:var(--ds2-radius-pill);box-shadow:none}
+  & [data-slot=button][data-variant=default] {background:var(--ds2-blue,#1756cb);color:white}
+  & :is([data-slot=input],textarea,select):not([type=checkbox],[type=radio],[type=file],[type=color],[type=range]) {
+    min-width:0;max-width:100%;min-height:44px;
+    border-radius:var(--ds2-radius-field);
+    background:var(--ds2-color-field);
+    &:not([aria-invalid=true]) {border-color:transparent;box-shadow:none}
+  }
+  & textarea {border-radius:var(--ds2-radius-inner)}
+  & :is(button,input,select,textarea,a):focus-visible {outline:var(--ds2-focus-width) solid var(--ds2-focus-color);outline-offset:2px}
+}
+
+body .kapt-shell[data-design=current] main:is(
+  [data-module]:not([data-module=overview],[data-module=leads],[data-module=exclusives]),
+  :has([data-sales-page]:not([data-sales-page=Home],[data-sales-page="Sales overview"]),[data-care-page]:not([data-care-page=Overview]))
+) {
+  & [data-dashboard-header] {align-items:flex-end;gap:16px}
+  & [data-header-actions] {align-items:center;gap:8px}
+  & [data-selection] {font-weight:500;color:var(--ds-ink);background:var(--ds-surface)}
+  & [data-dashboard-header] [data-purpose] {line-height:1.45;max-width:64ch}
+  & [data-slot=button]:is([data-variant=outline],[data-variant=secondary]):not([aria-pressed=true],[aria-expanded=true],[aria-current]) {
+    background:var(--sheet-shade);border:0;box-shadow:none;
+    &:enabled:hover {background:color-mix(in srgb,var(--ds-ink) 14%,var(--ds-surface))}
+  }
+  & :is([data-header-actions],.kapt-filters,form) [data-slot=button]:not([data-variant=plain],[data-variant=link]) {
+    border-radius:var(--ds2-radius-pill);min-height:40px
+  }
+  & textarea:not([data-glass-host] *) {border-radius:var(--ds2-radius-inner);padding:12px 16px;line-height:1.5}
+  & :is(input,textarea,select)[aria-invalid=true] {box-shadow:inset 0 0 0 2px var(--ds-danger)}
+  & [data-empty-state] {align-items:center;max-width:100%;overflow-wrap:anywhere}
+  & :is(.kapt-card,.kapt-heading,.kapt-filters) {min-width:0}
+}
+
+body .kapt-shell[data-design=current] main {
+  & .kapt-filters .kapt-filter-trigger[aria-expanded=true],
+  & .kapt-filters .kapt-filter-options button[aria-pressed=true] {
+    background:var(--ds2-color-charcoal);color:white
+  }
+  & .kapt-filter-trigger .tabular-nums {
+    display:inline-grid;place-items:center;min-width:24px;height:24px;
+    padding-inline:4px;border-radius:var(--ds2-radius-pill);
+    background:var(--ds2-color-sunshine);color:var(--ds2-color-charcoal)
+  }
+  & .kapt-table[role=region] {scrollbar-width:thin;overscroll-behavior-inline:contain}
+  & .kapt-table table {width:100%;border-spacing:0}
+  & .kapt-table thead th {white-space:nowrap;font-weight:500}
+  & .kapt-table thead th[aria-sort]:not([aria-sort=none]) {box-shadow:inset 0 -3px var(--ds2-color-sunshine)}
+  & .kapt-table tbody td {border-bottom:1px dashed var(--sheet-line)}
+  & .kapt-table tbody tr:last-child td {border-bottom:none}
+  & .kapt-table tbody tr:is([aria-selected=true],[data-state=selected],:has(input:checked,[role=checkbox][aria-checked=true])) td {
+    background:var(--ds2-color-sunshine);--foreground:var(--ds2-color-charcoal);
+    --muted-foreground:var(--foreground);color:var(--foreground)
+  }
+  & .kapt-table :is(th,td) button:focus-visible {outline-offset:-3px}
+  @media(max-width:960px) {& .kapt-table :is(th,td) {padding-inline:8px}}
+}
+
+body .kapt-shell[data-design=current][data-page=admin] main[data-module]:not([data-module=overview]) {
+  & .record-people {justify-content:flex-start;gap:12px}
+  & .record-people > p {color:var(--ds-muted);font-variant-numeric:tabular-nums}
+  & dl.grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,212px),1fr))}
+  & dl.grid dt {color:var(--ds-muted);font-size:var(--ds2-font-caption-size)}
+  & .kapt-card > details > summary {min-height:44px;align-content:center;overflow-wrap:anywhere}
+  & .kapt-card > details[open] > summary {font-weight:600;margin-bottom:8px}
+  & .kapt-card > details + details {margin-top:0}
+  & pre {max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+  & .kapt-table td:last-child button {min-height:40px}
+}
+
+body .kapt-shell[data-design=current] main[data-workspace-role=organiser] {
+  & :is([data-reveal],form) input[type=file] {
+    width:100%;max-width:100%;padding:8px;border-radius:var(--ds2-radius-inner);
+    background:var(--ds-surface);color:var(--ds-muted)
+  }
+  & .invite-summary [data-slot=button]:focus-visible {outline-color:var(--ds2-color-sunshine)}
+  & .invite-choice:focus-within {outline:2px solid var(--ds2-focus-color);outline-offset:2px}
+  & .invite-choice input {accent-color:var(--ds2-color-charcoal)}
+  & form[data-reveal]:not(.invitation-sheet) textarea {width:100%;min-height:120px}
+  & form input[type=color] {height:44px;width:64px;border-radius:var(--ds2-radius-inner);cursor:pointer}
+  & .kapt-card form > .grid > * {min-width:0}
+}
+
+body .kapt-shell[data-design=current] main[data-workspace-role=exhibitor] {
+  & form[data-reveal]:has(:is(#expense-title,#tm-name,#doc-title,#task-name)) {
+    container:editor / inline-size;
+    display:grid;max-width:none;gap:16px;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    align-items:start;
+    & > * {min-width:0;margin:0}
+    & > :is(button,.flex,[role=alert],:has(textarea),:has(#doc-url),:has(#tm-role)) {grid-column:1/-1}
+    & > button[type=submit] {justify-self:end}
+    & :is(input:not([type=checkbox],[type=radio]),select) {width:100%}
+    & :is(#expense-amount,#expense-stage) {font-variant-numeric:tabular-nums}
+    @container editor (width < 580px) {& > * {grid-column:1/-1}}
+  }
+  & form:has(#task-name) > * {grid-column:1/-1}
+}
+
+body .kapt-shell[data-design=current] main[data-workspace-role=partner]:not([data-module=overview]) {
+  & form[data-reveal] {container:partner-editor / inline-size}
+  & form[data-reveal] > * {min-width:0}
+  & form[data-reveal] :is(select,textarea,input:not([type=checkbox],[type=radio])) {width:100%}
+  & form:has(#p-comp) > :is(button,[role=alert],:has(input[type=file])) {grid-column:1/-1}
+  @container partner-editor (width < 540px) {
+    & form[data-reveal] > .grid {grid-template-columns:minmax(0,1fr)}
+    & form:has(#p-comp) > * {grid-column:1/-1}
+  }
+  & .kapt-card dl dd, & input[type=number] {font-variant-numeric:tabular-nums}
+  & .kapt-card dl dt {color:var(--ds-muted);font-size:var(--ds2-font-caption-size)}
+  & .kapt-card summary {min-height:44px;align-content:center;cursor:pointer}
+}
+
+body .kapt-shell[data-design=current][data-page=sales] main {
+  & [data-sales-metrics] {grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));align-items:stretch}
+  & [data-sales-metrics] > .kapt-card {display:flex;flex-direction:column;gap:16px}
+  & [data-sales-metrics] strong {margin-top:auto;letter-spacing:-.035em;overflow-wrap:anywhere}
+  & .registration-steps {max-width:none;gap:8px;margin-bottom:24px}
+  & .registration-steps li:not([aria-current]) span {background:var(--ds2-color-sunshine);color:var(--ds2-color-charcoal)}
+  & .registration-steps span {line-height:20px;font-variant-numeric:tabular-nums}
+  & .registration-steps + form, & [data-sales-filters] {container:sales / inline-size}
+  @container sales (width < 520px) {
+    & .registration-steps + form > .grid > *, & [data-sales-filters] > * {grid-column:1/-1}
+  }
+  & form :is(input,select,textarea) {max-width:100%;min-width:0}
+  & form input[type=number] {font-variant-numeric:tabular-nums}
+  & #team-performance button[aria-expanded] {width:100%;min-height:44px;text-align:left;justify-content:space-between}
+  & #team-performance button[aria-expanded=true] {--foreground:var(--ds2-color-charcoal);--muted-foreground:var(--foreground)}
+  @media(max-width:960px) {& [data-sales-metrics] {grid-template-columns:repeat(2,minmax(0,1fr))}}
+}
+
+body .kapt-shell[data-design=current] [data-care-page] {
+  & .kapt-card:has(>[data-ticket-row]) {container:tickets / inline-size}
+  & [data-ticket-row] {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,auto) minmax(136px,auto);
+    align-items:center;gap:12px;
+    & strong {font-weight:550;font-size:17px}
+    & > span:first-child > span {margin-top:4px}
+    & > span:nth-child(2) {justify-self:start}
+    & > span:nth-child(3) {text-align:end;font-variant-numeric:tabular-nums}
+  }
+  @container tickets (width < 680px) {
+    & [data-ticket-row] {grid-template-columns:1fr auto;gap:8px}
+    & [data-ticket-row] > span:first-child {grid-column:1/-1}
+  }
+  & [data-care-search] {width:100%;min-height:44px}
+  & [data-care-search] input[type=search] {background:none;padding-inline:0;outline:none}
+  & [data-care-filters] {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,168px),1fr));gap:8px}
+  & [data-care-filters] :is(input,select) {width:100%;min-width:0}
+  & [role=log] > div {padding:12px 16px;line-height:1.5}
+  & .kapt-card details[open] > summary {font-weight:550}
+}
+
+body .kapt-shell[data-design=current] [data-care-page] form {
+  & label:not(:has([type=checkbox],[type=radio])):has(>input,>textarea,>select) {display:grid;gap:8px;min-width:0}
+  & :is(textarea,select,input:not([type=checkbox],[type=radio])) {max-width:100%;min-width:0}
+  & textarea[name=body] {min-height:128px}
+  & [role=alert] {border-radius:var(--ds2-radius-inner);padding:12px 16px;background:var(--ds-dangerSoft);color:var(--ds-danger)}
+}
+body .kapt-shell[data-design=current] [data-customer-desk] form:has(input[name=subject]) {
+  max-width:880px;display:grid;gap:16px;
+  & > * {margin:0;min-width:0}
+  & > button[type=submit] {justify-self:end}
+}
+
+body .kapt-shell[data-design=current] [data-care-page] {
+  & [data-care-stats] {
+    gap:8px;
+    & > div {border:0;border-radius:var(--ds2-radius-inner);background:var(--ds2-color-field);font-size:14px}
+    & > div:first-child {background:var(--ds2-color-sunshine);color:var(--ds2-color-charcoal)}
+    & p {margin-top:16px;font-weight:400;font-size:clamp(24px,2.5vw,36px);font-variant-numeric:tabular-nums}
+  }
+  & :is([data-team-member],[data-care-event]) {
+    background:var(--ds2-color-field);border:none;padding:16px;border-radius:var(--ds2-radius-inner);
+    overflow-wrap:anywhere;margin-block:8px;
+    & strong {font-size:18px;font-weight:500}
+    & p {font-size:14px;color:var(--ds-muted);margin-top:4px}
+    & .min-w-0 {flex-basis:240px}
+  }
+  & [data-care-event] {display:grid;gap:4px}
+  & [data-care-event] button {justify-self:start;margin-top:8px}
+  & .kapt-card details > p {margin-block:8px;max-width:80ch;line-height:1.5}
+  & [data-care-search] + form {background:var(--ds2-color-field);padding:16px;border-radius:var(--ds2-radius-inner)}
+  &:is([data-care-page=Departments],[data-care-page=Automation],[data-care-page=Settings]) form {max-width:860px}
+  &[data-care-page="Activity logs"] .kapt-card > p {padding-block:12px;border-bottom:1px dashed var(--sheet-line);overflow-wrap:anywhere}
+}
+
+body .kapt-shell[data-design=current][data-page=sales] main {
+  & .sales-client-row {
+    border:0;border-radius:var(--ds2-radius-inner);background:var(--ds2-color-field);padding:16px;
+    &:hover,&:focus-visible {background:var(--ds2-color-sunshine);color:var(--ds2-color-charcoal);--muted-foreground:var(--ds2-color-charcoal)}
+    & strong {font-size:18px;font-weight:500}
+  }
+  & .sales-scope > select {width:min(100%,420px)}
+  & .sales-scope [data-sales-filters] {background:transparent;padding:0;gap:8px}
+  & .sales-scope [data-sales-filters] :is(select,input) {width:100%;text-overflow:ellipsis}
+  & .kapt-card > h3 {font-size:19px;letter-spacing:-.02em;font-weight:500}
+  & form [role=alertdialog] {padding:16px;border-radius:var(--ds2-radius-inner);background:var(--ds2-color-field)}
+}

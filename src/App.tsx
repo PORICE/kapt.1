@@ -1176,6 +1176,7 @@ function KaptAppShell() {
       <NotificationPage.Provider value={reportPage}>
       <main
         data-dashboard={inRoleDashboard || undefined}
+        data-workspace-role={inRoleDashboard ? effectiveRole : undefined}
         data-module={inRoleDashboard ? currentNavId : undefined}
         id="kapt-main"
         ref={mainRef}

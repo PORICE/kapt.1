@@ -7,6 +7,9 @@
 body{margin:16px;min-width:320px;background:#e3e5e7;color:#171716;font:15px system-ui}
 header,main{display:flex;gap:16px;align-items:center}
 header{flex-wrap:wrap}
+header :is(select,button){min-height:44px;cursor:pointer}
+header button:disabled{opacity:.45;cursor:default}
+#position{font-variant-numeric:tabular-nums;padding:0 4px}
 select,button{font:inherit;padding:8px 14px;border:none;background:white;border-radius:30px}
 section{min-width:0;flex:1}
 h2{font-size:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -44,6 +47,11 @@ iframe{border:0;display:block;transform-origin:0 0}
 <option value="salesLocal=visitor&setup=partner">Partner setup</option>
 </select>
 <select aria-label="Page" id="page" disabled><option>Loading pages…</option></select>
+<div id="pager" hidden>
+<button id="previous" aria-label="Previous page">←</button>
+<span id="position" role="status"></span>
+<button id="next" aria-label="Next page">→</button>
+</div>
 <select aria-label="Screen" id="screenSize">
 <option value="1440">Desktop · 1440 × 900</option>
 <option value="1024">Tablet · 1024 × 768</option>
@@ -61,6 +69,22 @@ if(!import.meta.env.DEV || location.hostname!=='localhost') throw Error('Local d
 const role=document.querySelector('#role'),size=document.querySelector('#screenSize'),zoom=document.querySelector('#zoom')
 const frames=document.querySelectorAll('iframe')
 const page=document.querySelector('#page')
+const pager=document.querySelector('#pager')
+const previousPage=document.querySelector('#previous'),nextPage=document.querySelector('#next')
+function updatePager(){
+ const count=page.options.length-1
+ pager.hidden=page.disabled||page.hidden||count<2
+ const index=page.selectedIndex
+ previousPage.disabled=index<=1
+ nextPage.disabled=index>=count
+ document.querySelector('#position').textContent=index+' / '+count
+}
+for(const [button,delta] of [[previousPage,-1],[nextPage,1]]){
+ button.onclick=()=>{
+  page.selectedIndex+=delta
+  page.onchange()
+ }
+}
 function menus(){
  return Array.from(frames,frame=>frame.contentDocument?.querySelector('[data-compare-pages]'))
 }
@@ -71,6 +95,7 @@ function updatePages(){
  page.replaceChildren(new Option('Select page',''),...common.map(o=>new Option(o.text,o.value)))
  page.value=before.value===after.value?after.value:''
  page.disabled=!common.length
+ updatePager()
  if(initialPage && common.some(o=>o.value===initialPage)){
   page.value=initialPage
   initialPage=''
@@ -79,6 +104,7 @@ function updatePages(){
 }
 page.onchange=()=>{
  if(!page.value)return
+ updatePager()
  rememberView()
  for(const menu of menus()){
   if(!menu || !Array.from(menu.options).some(o=>o.value===page.value))continue
@@ -110,6 +136,7 @@ function fit(){
 let monitor
 function load(){
  clearInterval(monitor)
+ pager.hidden=true
  page.hidden=!role.value.includes('#')
  page.disabled=true
  page.replaceChildren(new Option('Loading pages…',''))
@@ -124,7 +151,15 @@ function load(){
  frames.forEach((frame,i)=>{
   const section=frame.closest('section')
   const url=path+'quickLogin=1&design='+(i?'current':'classic')+'&'+role.value
-  section.querySelector('a').href=url
+  const link=section.querySelector('a')
+  link.href=url
+  // Only carry across the in-app destination, never session parameters.
+  link.onfocus=link.onpointerdown=link.onclick=()=>{
+   const target=new URL(url,location.href)
+   const hash=frame.contentWindow.location.hash
+   if(hash && target.hash.split('/')[0]===hash.split('/')[0])target.hash=hash
+   link.href=target.href
+  }
   section.setAttribute('aria-busy','true')
   section.querySelector('output').textContent='Loading…'
   frame.parentElement.dataset.message='Opening '+role.selectedOptions[0].text+'…'
