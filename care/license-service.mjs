@@ -111,6 +111,42 @@ export async function validateLicense(db, auth, {key} = {}) {
 }
 
 const entitlementDoc = (db,uid,exhibitionId) => db.collection('accountEntitlements').doc(uid+'__'+exhibitionId)
+
+const emailPattern = /^[^\s/@]+@[^\s/@]+\.[^\s/@]+$/
+
+// Assign one generated key to an exhibitor. Only the organiser who owns the
+// allocation may assign, and one exhibitor email can hold one license per exhibition.
+export async function assignLicense(db, auth, {allocationId,licenseId,exhibitorName,contactEmail,standNumber} = {}) {
+  check(id(auth?.uid) && auth.token?.email_verified === true, 'Authentication required')
+  check(id(allocationId) && id(licenseId), 'Invalid reference')
+  check(typeof exhibitorName === 'string' && exhibitorName.trim().length >= 2 && exhibitorName.trim().length <= 120, 'Invalid exhibitor name')
+  const email = typeof contactEmail === 'string' ? contactEmail.trim().toLowerCase() : ''
+  check(email.length <= 254 && emailPattern.test(email), 'Invalid contact email')
+  const stand = standNumber === undefined || standNumber === null ? '' : typeof standNumber === 'string' ? standNumber.trim() : null
+  check(stand !== null && stand.length <= 32, 'Invalid stand number')
+  return db.runTransaction(async tx=>{
+    const allocation = db.collection('moduleAllocations').doc(allocationId)
+    const record = (await tx.get(allocation)).data()
+    check(record?.organiserUid === auth.uid && record.status === 'approved','Allocation unavailable')
+    const licenseRef = db.collection('moduleLicenses').doc(licenseId)
+    const license = (await tx.get(licenseRef)).data()
+    check(license && license.allocationId === allocationId,'License unavailable')
+    check(license.status === 'generated','License not available')
+    const holder = db.collection('moduleAssignments').doc(license.exhibitionId+'__'+email)
+    const existing = (await tx.get(holder)).data()
+    check(!existing || existing.licenseFingerprint === licenseId,'Exhibitor already assigned')
+    const now = FieldValue.serverTimestamp()
+    const name = exhibitorName.trim()
+    if (!existing) tx.create(holder, {exhibitionId: license.exhibitionId, allocationId,
+      licenseFingerprint: licenseId, exhibitorName: name, contactEmail: email, standNumber: stand,
+      status: 'assigned', createdAt: now})
+    else tx.update(holder, {exhibitorName: name, standNumber: stand, allocationId, updatedAt: now})
+    tx.update(licenseRef, {status: 'assigned', assignedName: name, assignedEmail: email,
+      standNumber: stand, assignedAt: now})
+    return {licenseFingerprint: licenseId, masked: license.masked, exhibitionId: license.exhibitionId,
+      modules: license.modules, exhibitorName: name, contactEmail: email, standNumber: stand, status: 'assigned'}
+  })
+}
 const ordered = list => modules.filter(m=>list.includes(m))
 
 // Redeem a code once. The transaction re-checks the key, then activates the
