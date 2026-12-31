@@ -114,6 +114,50 @@ const entitlementDoc = (db,uid,exhibitionId) => db.collection('accountEntitlemen
 
 const emailPattern = /^[^\s/@]+@[^\s/@]+\.[^\s/@]+$/
 
+const retailPrices = Object.freeze({singleCents: 4000, completeCents: 10000, commissionPercent: 10, version: 'retail-2026-1'})
+
+function quotePackage(selection, prices) {
+  check(Array.isArray(selection) && selection.length > 0 && selection.length === new Set(selection).size &&
+    selection.every(m=>modules.includes(m)), 'Invalid or duplicate module')
+  const chosen = modules.filter(m=>selection.includes(m))
+  const totalCents = chosen.length === 3 ? prices.completeCents : chosen.length * prices.singleCents
+  return {modules: chosen, totalCents, commissionCents: Math.round(totalCents * prices.commissionPercent / 100),
+    savingCents: chosen.length * prices.singleCents - totalCents, currency: 'USD',
+    price: {singleCents: prices.singleCents, completeCents: prices.completeCents,
+      commissionPercent: prices.commissionPercent, version: prices.version}}
+}
+
+// Freeze the price of one package selection under a request id. A retry returns
+// the stored snapshot, so later price changes cannot alter a quoted purchase.
+export async function createPriceSnapshot(db, auth, {exhibitionId, modules: selection, requestId, prices = retailPrices} = {}) {
+  check(id(auth?.uid) && auth.token?.email_verified === true, 'Authentication required')
+  check(id(exhibitionId) && id(requestId), 'Invalid reference')
+  check(prices && [prices.singleCents,prices.completeCents].every(v=>Number.isSafeInteger(v) && v > 0) &&
+    Number.isSafeInteger(prices.commissionPercent) && prices.commissionPercent >= 0 && prices.commissionPercent <= 100 &&
+    typeof prices.version === 'string' && prices.version.length > 0, 'Invalid prices')
+  const quoted = quotePackage(selection, prices)
+  return db.runTransaction(async tx=>{
+    const exhibition = (await tx.get(db.collection('exhibitions').doc(exhibitionId))).data()
+    check(exhibition && exhibition.status !== 'Archived', 'Exhibition unavailable')
+    const ref = db.collection('priceSnapshots').doc(requestId)
+    const existing = (await tx.get(ref)).data()
+    if (existing) {
+      const same = existing.accountUid === auth.uid && existing.exhibitionId === exhibitionId &&
+        JSON.stringify(existing.modules) === JSON.stringify(quoted.modules)
+      check(same, 'Request already used')
+      return {snapshotId: ref.id, exhibitionId: existing.exhibitionId, modules: existing.modules,
+        currency: existing.currency, price: existing.price, status: existing.status}
+    }
+    const now = FieldValue.serverTimestamp()
+    const record = {accountUid: auth.uid, exhibitionId, modules: quoted.modules, currency: quoted.currency,
+      price: {...quoted.price, totalCents: quoted.totalCents, commissionCents: quoted.commissionCents,
+        savingCents: quoted.savingCents}, status: 'quoted', createdAt: now}
+    tx.create(ref, record)
+    return {snapshotId: ref.id, exhibitionId, modules: quoted.modules, currency: record.currency,
+      price: record.price, status: 'quoted'}
+  })
+}
+
 // Assign one generated key to an exhibitor. Only the organiser who owns the
 // allocation may assign, and one exhibitor email can hold one license per exhibition.
 export async function assignLicense(db, auth, {allocationId,licenseId,exhibitorName,contactEmail,standNumber} = {}) {

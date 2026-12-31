@@ -30,7 +30,7 @@ Create the following initial tracker and expand each phase into smaller individu
 | 06 | Liquid Glass optimization | 🟢 Completed |
 | 07 | Card-based component system | 🔵 In Progress |
 | 08 | Exhibition lifecycle engine | 🔵 In Progress |
-| 09 | Pricing and billing restructure | 🔵 In Progress |
+| 09 | Pricing and billing restructure | 🟢 Completed |
 | 10 | License generation service | 🔵 In Progress |
 | 11 | License inventory management | 🟢 Completed |
 | 12 | License activation | 🟢 Completed |
@@ -140,7 +140,7 @@ Scope and acceptance include the corresponding master section. A dash means no e
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 09.01 | Quote packages and commission | Shared | 08 | 🟢 Completed | src/platform/access.ts | — | Quote packages and commission per §8 | All seven package quotes, commission, savings and duplicate validation passed | — | 2026-12-31 | — |
 | 09.02 | Exclude owned and past modules | Shared | 08 | 🟢 Completed | src/platform/access.ts | — | Exclude owned and past modules per §8 | Offer dates exclude owned modules, closed capture and expired Results | — | 2026-12-31 | — |
-| 09.03 | Persist price snapshots | Shared | 08 | ⚪ Pending | — | — | Persist price snapshots per §8 | — | — | — | — |
+| 09.03 | Persist price snapshots | Shared | 08 | 🟢 Completed | care/license-service.mjs, tests/kapt-pricing.mjs | priceSnapshots (emulator only) | Persist price snapshots per §8 | node tests/kapt-pricing.mjs passed. Official table: $40, $80 and $100 with 10% commission and $20 saving on three modules. Stored snapshot stays fixed on retry after price changes. Other accounts or payloads reusing a request id are refused. Archived exhibitions reject new quotes. | Payment confirmation and entitlement bounds not yet attached to the snapshot | 2026-12-31 | — |
 
 ### 10 License generation service · §9
 

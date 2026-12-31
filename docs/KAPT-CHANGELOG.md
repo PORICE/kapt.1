@@ -102,3 +102,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2026-12-31 · 20.02 · Added bulk exhibitor import for license assignment. A CSV parser maps common header names and reports wrong field counts by line. Assignment processes every valid row, picks generated keys in order and returns per-row errors for duplicates, invalid fields and exhausted inventory.
 
 2026-12-31 · 20.03 · Added authorised organiser invitations for assigned licenses. The allocation owner queues an invitation with exhibition, stand and included modules, counted re-invites, and the license moves to invited. Invitations and queued mail hold no raw activation code and send nothing externally.
+
+2026-12-31 · 09.03 · Added persisted price snapshots for package selections. The official table yields $40, $80 and $100 with 10% commission and the $20 complete saving. A retry with the same request id returns the stored snapshot, so later price changes do not alter it.
