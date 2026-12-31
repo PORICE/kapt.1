@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {createRequire} from 'node:module'
 import assert from 'node:assert/strict'
-import {issueLicenses,validateLicense} from '../care/license-service.mjs'
+import {issueLicenses,validateLicense,redeemLicense} from '../care/license-service.mjs'
 import {fingerprint,generateKey} from '../care/license-keys.mjs'
 
 process.env.FIRESTORE_EMULATOR_HOST='127.0.0.1:8188'
@@ -74,8 +74,42 @@ try{
   assert.equal(after.masked,data.masked)
   assert.equal(after.createdAt.toMillis(),data.createdAt.toMillis())
   console.log('PASS 12.01 paste normalization, invalid and closed codes, account match, allocation and exhibition checks')
+
+  // 12.02 · two accounts race for the same code. Only one activation and one entitlement may exist.
+  const first=makeAuth(), second=makeAuth()
+  const race=await Promise.allSettled([redeemLicense(db,first,{key}),redeemLicense(db,second,{key})])
+  const wins=race.filter(r=>r.status==='fulfilled')
+  assert.equal(wins.length,1)
+  const winner=wins[0].value
+  const owner=race[0].status==='fulfilled'?first:second
+  const loser=owner===first?second:first
+  assert.equal(winner.status,'active')
+  assert.deepEqual(winner.modules,['Prepare','Live'])
+  const activated=(await licenseDoc(key).get()).data()
+  assert.equal(activated.status,'activated')
+  assert.equal(activated.accountUid,owner.uid)
+  assert.equal(activated.entitlementId,winner.entitlementId)
+  assert.ok(!JSON.stringify(activated).includes(key.slice(5)))
+  const rights=await db.collection('accountEntitlements').where('exhibitionId','==',organiser).get()
+  assert.equal(rights.size,1)
+  assert.equal(rights.docs[0].id,owner.uid+'__'+organiser)
+  assert.equal(rights.docs[0].get('accountUid'),owner.uid)
+  assert.deepEqual(rights.docs[0].get('licenseFingerprints'),[fingerprint(key)])
+  assert.ok(!JSON.stringify(rights.docs[0].data()).includes(key.slice(5)))
+  await assert.rejects(redeemLicense(db,owner,{key}),/Already activated/)
+  await assert.rejects(redeemLicense(db,loser,{key}),/Already activated/)
+  await assert.rejects(validateLicense(db,owner,{key}),/Already activated/)
+
+  // One account racing two copies of the same code grants only one entitlement.
+  const [sameKey]=await issueLicenses(db,organiserAuth,{allocationId:organiser,requestId:randomUUID(),quantity:1})
+  const third=makeAuth()
+  const same=await Promise.allSettled([redeemLicense(db,third,{key:sameKey}),redeemLicense(db,third,{key:sameKey})])
+  assert.equal(same.filter(r=>r.status==='fulfilled').length,1)
+  assert.equal((await db.collection('accountEntitlements').where('exhibitionId','==',organiser).get()).size,2)
+  console.log('PASS 12.02 one redemption under concurrent accounts, replay rejected, license and account entitlement linked')
 }finally{
   const batch=db.batch()
+  for(const doc of (await db.collection('accountEntitlements').where('exhibitionId','==',organiser).get()).docs)batch.delete(doc.ref)
   for(const doc of (await licenses.where('allocationId','==',organiser).get()).docs)batch.delete(doc.ref)
   const issuances=await allocation.collection('issuances').get()
   for(const doc of issuances.docs)batch.delete(doc.ref)

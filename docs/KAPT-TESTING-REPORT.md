@@ -86,3 +86,5 @@ Local Chrome on localhost:3000 · 2026-12-31 · tests/kapt-workspace.mjs passed 
 2026-12-31 · DS2 exhibitor Overview More · localhost Chrome, 40 requestAnimationFrame intervals per width/mode, one sample per condition. Normal/reduced at 1440: 53/80 ms before, 54/68 ms after. 820: 44/60 ms before, 48/60 ms after. Two visible blur layers before, zero after. No general speedup inferred. One frame above 34 ms on reduced desktop both runs. Reports in build/kapt-profile-before.json and build/kapt-profile-after.json.
 
 2026-12-31 · 12.01 · node tests/kapt-activation.mjs against local Firestore emulator passed paste normalization, invalid and reserved codes, account matching, closed statuses, suspended allocation and archived exhibition. Read-only validation left the license record unchanged. node tests/kapt-inventory.mjs and node tests/kapt-keys.mjs still pass.
+
+2026-12-31 · 12.02 · node tests/kapt-activation.mjs passed a two-account race for one code: one activation, one account entitlement and replay rejection. A same-account race also granted one entitlement. No raw key appeared in the stored license or entitlement. Cleanup removed all temporary emulator records.

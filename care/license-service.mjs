@@ -110,3 +110,26 @@ export async function validateLicense(db, auth, {key} = {}) {
   return {...info, canActivate: true}
 }
 
+const entitlementDoc = (db,uid,exhibitionId) => db.collection('accountEntitlements').doc(uid+'__'+exhibitionId)
+const ordered = list => modules.filter(m=>list.includes(m))
+
+// Redeem a code once. The transaction re-checks the key, then activates the
+// record and creates one account entitlement. A second or concurrent attempt fails.
+export async function redeemLicense(db, auth, {key} = {}) {
+  check(id(auth?.uid) && auth.token?.email_verified === true, 'Authentication required')
+  const pasted = normalizeKey(key)
+  return db.runTransaction(async tx=>{
+    const info = await checkLicense(ref=>tx.get(ref), db, auth, pasted)
+    const ref = entitlementDoc(db, auth.uid, info.exhibitionId)
+    if ((await tx.get(ref)).exists) throw Error('Workspace already activated')
+    const now = FieldValue.serverTimestamp()
+    tx.create(ref, {accountUid: auth.uid, exhibitionId: info.exhibitionId,
+      modules: ordered(info.modules), licenseFingerprints: [info.fingerprint],
+      allocationIds: [info.allocationId], status: 'active', createdAt: now, updatedAt: now})
+    tx.update(db.collection('moduleLicenses').doc(info.fingerprint), {
+      status: 'activated', accountUid: auth.uid, entitlementId: ref.id, activatedAt: now})
+    return {entitlementId: ref.id, exhibitionId: info.exhibitionId,
+      exhibitionName: info.exhibitionName, modules: ordered(info.modules), status: 'active'}
+  })
+}
+
