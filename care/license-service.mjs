@@ -230,6 +230,49 @@ export async function assignLicenseBulk(db, auth, {allocationId, rows} = {}) {
   }
   return {assigned, errors, summary: {total: rows.length, assigned: assigned.length, failed: errors.length}}
 }
+
+// Queue the organiser invitation for an assigned license. No external message
+// is sent here and the raw code never enters the invitation or the queue.
+export async function inviteLicenseHolder(db, auth, {allocationId, licenseId, origin} = {}) {
+  check(id(auth?.uid) && auth.token?.email_verified === true, 'Authentication required')
+  check(id(allocationId) && id(licenseId), 'Invalid reference')
+  const site = typeof origin === 'string' && /^https?:\/\/[^\s]+$/.test(origin) ? origin.replace(/\/$/, '') : ''
+  return db.runTransaction(async tx=>{
+    const allocation = (await tx.get(db.collection('moduleAllocations').doc(allocationId))).data()
+    check(allocation?.organiserUid === auth.uid && allocation.status === 'approved', 'Allocation unavailable')
+    const licenseRef = db.collection('moduleLicenses').doc(licenseId)
+    const license = (await tx.get(licenseRef)).data()
+    check(license && license.allocationId === allocationId, 'License unavailable')
+    check(['assigned','invited'].includes(license.status), 'License not assigned')
+    check(typeof license.assignedName === 'string' && typeof license.assignedEmail === 'string', 'License not assigned')
+    check(id(license.exhibitionId), 'License unavailable')
+    const exhibition = (await tx.get(db.collection('exhibitions').doc(license.exhibitionId))).data()
+    check(exhibition && exhibition.status !== 'Archived', 'Exhibition unavailable')
+    const invitationRef = db.collection('licenseInvitations').doc(licenseId)
+    const previous = (await tx.get(invitationRef)).data()
+    const now = FieldValue.serverTimestamp()
+    const exhibitionName = exhibition.name || exhibition.title || 'Your exhibition'
+    const stand = license.standNumber ? ' \u00b7 Stand '+license.standNumber : ''
+    const subject = 'Welcome to KAPT, '+license.assignedName.split(' ')[0]+' \u2014 '+exhibitionName
+    const text = 'Welcome to KAPT, '+license.assignedName+'! Your exhibition workspace is ready. '
+      + exhibitionName + stand + '. Your license includes ' + ordered(license.modules).join(' and ') + '. '
+      + 'Activate your workspace with the activation code from your organiser.'
+      + (site ? ' Open '+site : '')
+    const inviteCount = (previous?.inviteCount ?? 0) + 1
+    if (previous) tx.update(invitationRef, {exhibitorName: license.assignedName, contactEmail: license.assignedEmail,
+      standNumber: license.standNumber || '', modules: license.modules, masked: license.masked,
+      subject, text, inviteCount, updatedAt: now})
+    else tx.create(invitationRef, {licenseFingerprint: licenseId, exhibitionId: license.exhibitionId, allocationId,
+      exhibitorName: license.assignedName, contactEmail: license.assignedEmail, standNumber: license.standNumber || '',
+      modules: license.modules, masked: license.masked, status: 'queued', subject, text,
+      inviteCount, invitedBy: auth.uid, createdAt: now, updatedAt: now})
+    tx.create(db.collection('licenseMail').doc(), {invitationId: invitationRef.id, exhibitionId: license.exhibitionId,
+      to: [license.assignedEmail], message: {subject, text}, status: 'queued', createdAt: now})
+    tx.update(licenseRef, {status: 'invited', invitedAt: now})
+    return {invitationId: invitationRef.id, contactEmail: license.assignedEmail, masked: license.masked,
+      modules: ordered(license.modules), subject, status: 'queued', inviteCount}
+  })
+}
 const ordered = list => modules.filter(m=>list.includes(m))
 
 // Redeem a code once. The transaction re-checks the key, then activates the

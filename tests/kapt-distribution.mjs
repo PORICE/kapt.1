@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {createRequire} from 'node:module'
 import assert from 'node:assert/strict'
-import {issueLicenses,assignLicense,inventory,parseExhibitorRows,assignLicenseBulk} from '../care/license-service.mjs'
+import {issueLicenses,assignLicense,inventory,parseExhibitorRows,assignLicenseBulk,inviteLicenseHolder} from '../care/license-service.mjs'
 import {fingerprint} from '../care/license-keys.mjs'
 
 process.env.FIRESTORE_EMULATOR_HOST='127.0.0.1:8188'
@@ -93,13 +93,57 @@ try{
   assert.throws(()=>parseExhibitorRows(''),/Invalid template/)
   await assert.rejects(assignLicenseBulk(db,{...auth,uid:'someone-else'},{allocationId:bulkAllocation.id,rows:[{exhibitorName:'X',contactEmail:'x@y.test'}]}),/Allocation unavailable/)
   console.log('PASS 20.02 CSV header mapping, mixed valid and invalid rows, duplicate rows, inventory exhaustion and error report')
+
+  // 20.03 · organiser invitations queue for assigned licenses only and carry no raw key.
+  const inviteAllocation=db.collection('moduleAllocations').doc(organiser+'-invite')
+  await inviteAllocation.create({organiserUid:organiser,exhibitionId:organiser,purchased:2,generated:0,status:'approved',
+    modules:['Prepare','Results'],transactionId:organiser+'-invite'})
+  const inviteIds=(await issueLicenses(db,auth,{allocationId:inviteAllocation.id,requestId:randomUUID(),quantity:2})).map(fingerprint)
+  await assert.rejects(inviteLicenseHolder(db,auth,{allocationId:inviteAllocation.id,licenseId:inviteIds[0],origin:'http://localhost:3000'}),/License not assigned/)
+  await assignLicense(db,auth,{allocationId:inviteAllocation.id,licenseId:inviteIds[0],exhibitorName:'Bennie Booth',contactEmail:'bennie@expo.test',standNumber:'B24'})
+  const invite=await inviteLicenseHolder(db,auth,{allocationId:inviteAllocation.id,licenseId:inviteIds[0],origin:'http://localhost:3000/'})
+  assert.equal(invite.status,'queued')
+  assert.equal(invite.inviteCount,1)
+  assert.equal(invite.contactEmail,'bennie@expo.test')
+  assert.match(invite.subject,/^Welcome to KAPT, Bennie/)
+  const invitation=(await db.collection('licenseInvitations').doc(inviteIds[0]).get()).data()
+  assert.equal(invitation.exhibitionId,organiser)
+  assert.equal(invitation.standNumber,'B24')
+  assert.deepEqual(invitation.modules,['Prepare','Results'])
+  assert.ok(invitation.text.includes('QA Distribution Expo \u00b7 Stand B24'))
+  assert.ok(invitation.text.includes('Prepare and Results'))
+  assert.ok(invitation.text.includes('http://localhost:3000'))
+  assert.ok(invitation.masked.startsWith('KAPT-\u2026-'))
+  assert.ok(!invitation.text.includes('KAPT-'))
+  assert.equal((await licenses.doc(inviteIds[0]).get()).get('status'),'invited')
+  const mails=(await db.collection('licenseMail').where('exhibitionId','==',organiser).get()).docs
+  assert.equal(mails.length,1)
+  assert.deepEqual(mails[0].get('to'),['bennie@expo.test'])
+  assert.equal(mails[0].get('status'),'queued')
+  assert.equal(mails[0].get('message').subject,invite.subject)
+  assert.ok(!JSON.stringify(mails[0].data()).includes('KAPT-'))
+
+  // A second invitation re-queues and keeps the count; foreign or closed states are refused.
+  const again=await inviteLicenseHolder(db,auth,{allocationId:inviteAllocation.id,licenseId:inviteIds[0]})
+  assert.equal(again.inviteCount,2)
+  assert.equal((await db.collection('licenseMail').where('exhibitionId','==',organiser).get()).size,2)
+  await assert.rejects(inviteLicenseHolder(db,{...auth,uid:'someone-else'},{allocationId:inviteAllocation.id,licenseId:inviteIds[0]}),/Allocation unavailable/)
+  await assert.rejects(inviteLicenseHolder(db,{...auth,token:{email_verified:false}},{allocationId:inviteAllocation.id,licenseId:inviteIds[0]}),/Authentication required/)
+  await licenses.doc(inviteIds[1]).update({status:'revoked'})
+  await assignLicense(db,auth,{allocationId:inviteAllocation.id,licenseId:inviteIds[1],exhibitorName:'No One',contactEmail:'no@expo.test'}).catch(()=>{})
+  await assert.rejects(inviteLicenseHolder(db,auth,{allocationId:inviteAllocation.id,licenseId:inviteIds[1]}),/License not assigned/)
+  console.log('PASS 20.03 invitation queued for owner, re-invite counted, no mail sent and no raw key stored')
 }finally{
   const batch=db.batch()
   for(const doc of (await db.collection('moduleAssignments').where('exhibitionId','==',organiser).get()).docs)batch.delete(doc.ref)
-  for(const collection of [organiser,organiser+'-bulk']){
+  for(const doc of (await db.collection('licenseInvitations').where('exhibitionId','==',organiser).get()).docs)batch.delete(doc.ref)
+  for(const doc of (await db.collection('licenseMail').where('exhibitionId','==',organiser).get()).docs)batch.delete(doc.ref)
+  for(const collection of [organiser,organiser+'-bulk',organiser+'-invite']){
     for(const doc of (await licenses.where('allocationId','==',collection).get()).docs)batch.delete(doc.ref)
     for(const doc of (await db.collection('moduleAllocations').doc(collection).collection('issuances').get()).docs)batch.delete(doc.ref)
   }
-  await batch.delete(event).delete(allocation).delete(db.collection('moduleAllocations').doc(organiser+'-bulk')).commit()
+  await batch.delete(event).delete(allocation)
+    .delete(db.collection('moduleAllocations').doc(organiser+'-bulk'))
+    .delete(db.collection('moduleAllocations').doc(organiser+'-invite')).commit()
   await deleteApp(app)
 }

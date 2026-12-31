@@ -100,3 +100,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2026-12-31 · 20.01 · Added individual license assignment for organisers. The allocation owner assigns one generated key with exhibitor name, contact email and optional stand number. One email holds one license per exhibition.
 
 2026-12-31 · 20.02 · Added bulk exhibitor import for license assignment. A CSV parser maps common header names and reports wrong field counts by line. Assignment processes every valid row, picks generated keys in order and returns per-row errors for duplicates, invalid fields and exhausted inventory.
+
+2026-12-31 · 20.03 · Added authorised organiser invitations for assigned licenses. The allocation owner queues an invitation with exhibition, stand and included modules, counted re-invites, and the license moves to invited. Invitations and queued mail hold no raw activation code and send nothing externally.
