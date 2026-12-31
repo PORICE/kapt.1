@@ -80,9 +80,13 @@ function Hold(){
  </button>
 }
 
-function Glide(){
+export function Glide({items=['Day','Week','Month','Year'], value, onChange, label='Date range'}:{
+ items?: readonly string[]; value?:number; onChange?:(index:number)=>void; label?:string
+}){
+
  const bar=useRef<HTMLDivElement>(null)
- const [index,select]=useState(1)
+ const [localIndex,select]=useState(1)
+ const index=value??localIndex
  const previous=useRef(index)
  const left=useMotionValue(0),right=useMotionValue(0)
  const width=useTransform(()=>Math.max(0,right.get()-left.get()))
@@ -112,9 +116,9 @@ function Glide(){
   el.querySelectorAll('button').forEach(b=>obs.observe(b))
   return ()=>obs.disconnect()
  },[left,right])
- return <div ref={bar} className="glide" role="group" aria-label="Date range">
+ return <div ref={bar} className="glide" role="group" aria-label={label}>
   <motion.i style={{x:left,width}}/>
-  {['Day','Week','Month','Year'].map((v,i)=><button key={v} aria-pressed={index===i} onClick={()=>select(i)}>{v}</button>)}
+  {items.map((v,i)=><button key={v} aria-pressed={index===i} onClick={()=>onChange?onChange(i):select(i)}>{v}</button>)}
  </div>
 }
 

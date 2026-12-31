@@ -1,0 +1,86 @@
+# KAPT TESTING-REPORT
+
+Acceptance targets only. No passes implied.
+
+MANDATORY TESTING
+
+Before considering implementation complete, verify the following scenarios.
+
+| Test | Expected result |
+|---|---|
+| Open developer mode | One-click access |
+| Switch developer role | Correct dashboard appears |
+| Switch Prepare to Live | Navigation and cards update |
+| Switch Live to Results | Reporting experience appears |
+| Preview Companion | Single-screen mobile experience |
+| Exit developer mode | Original session restored |
+| Simulate payment | No genuine transaction |
+| Purchase one module | $40 |
+| Purchase two modules | $80 |
+| Purchase three together | $100 |
+| Purchase during exhibition | Prepare unavailable |
+| Generate 300 authorized keys | 300 unique keys |
+| Exceed license inventory | Generation rejected |
+| Redeem license | Correct workspace activated |
+| Redeem key twice | Unauthorized reuse prevented |
+| Activate on mobile | Companion opens |
+| Connect companion | Device synchronizes |
+| Disconnect companion | Access revoked |
+| Visitor opens phone | Complete visitor experience |
+| Salesperson opens phone | Mobile sales interface |
+| Sale worth $100 | $10 commission |
+| Sale worth $40 | $4 commission |
+| Exhibition opens | Appropriate Live transition |
+| Exhibition ends | Appropriate Results transition |
+| Live-only customer | Basic lead retrieval available |
+| Download everything | Complete authorized archive |
+| Finish downloads early | Paid access remains valid |
+| Results expires | Workspace closes |
+| Switch exhibitions | Data remains isolated |
+| Unauthorized route | Backend rejects access |
+| Missing information | Meaningful empty state |
+| Slow network | Appropriate loading feedback |
+| Failed export | Retry available |
+| Existing customer migration | Existing valid access preserved |
+
+Test across desktop browsers, common laptop screen sizes, iPhone Safari, Android Chrome and supported tablets.
+
+Capture visual evidence for important screens and record the results.
+
+---
+
+Baseline 5e9578e · localhost Vite, Chrome 1440×960 fresh context, emulator exhibitor quick login to visible main h1 6015 ms. One sample includes sign-in and dev compilation. Evidence build/kapt-before.png. Not a production benchmark.
+
+Dev dialog opens and closes with Escape and restores URL and focus. Second and third fresh-context runs 3097 and 2915 ms after Vite warmed. Not evidence of production speedup. Tested role frame entry, not individual workflows.
+
+Desktop screenshot build/kapt-dev.png shows both legacy and simulated information. Split these views to avoid ambiguity. Device presets verify CSS widths only.
+
+DS2 refactor · node tests/kapt-studio.mjs passed including Escape from dashboard with expanded Hot metric. Node strip-types platform assertions, TypeScript, UI standards and Vite build passed. Vite still warns about native config compatibility and large chunks.
+
+1024×900 reduced motion Chrome · original design-system-2 overview retained 20/16/50/14. Motion demo switched to Year. Active role foreground white and background #2f2f2f. Keyboard focus stayed inside dialog and Escape closed it. Screenshots build/kapt-tablet.png, build/kapt-simulator.png, build/kapt-phone.png.
+
+node tests/kapt-keys.mjs and node tests/kapt-inventory.mjs passed. Local Firestore on 8188. Temporary 301-unit allocation cleaned up after verification. Server-side service tested directly, no client endpoint or email test.
+
+Inventory checks passed against private test records. Deliberately undercounting by one blocked further generation. Suspended allocation rejected. No actual payment, billing or customer change.
+
+DS2 Overview chart and folds now shared across the gallery and role simulator. Chart values partition the synthetic summary total. New screenshot build/kapt-tablet.png. No new frontend components.
+
+Release remains blocked. Existing production flows have not migrated to the new module model. Verify individual account authorisation, schedule authority, signed delivery, payments, redemption, companion and session boundaries before any deployment. No physical device coverage yet.
+
+Context audit: project membership used exhibitionName as a fallback even when a project belonged to a different brief. Two events with matching titles could mix records. Workspace and organiser selections use useSelection and are stored by account.
+
+Isolated duplicate event and workspace QA-22 added to the local emulator and removed after test. Used a separate Chrome context. Switch control only appears with multiple workspaces. No client access changes.
+
+Both appointment queries now constrain workspace before the 60-row cap. The 60 appointments per workspace, 100 leads and 30 team member caps remain a reporting limitation.
+
+Local Chrome on localhost:3000 · 2026-12-31 · tests/kapt-workspace.mjs passed workspace switching, reload, 51-task readiness, Live team and meeting, capture dialog, stand QR, reporting follow-up and totals at 1440 and 820, Performance and Downloads, invalid and zero profit. Temporary emulator fixtures removed. No publication, remote delivery or real purchases. UI standards, platform assertions, TypeScript, Vite build and studio checks passed. Vite reports large bundles and future native config compatibility warnings.
+
+2026-12-31 · 36.01 · Local click to heading, one sample during build: Stand briefs 370 ms, Rental orders 179 ms, Committed 402 ms, Tasks 267 ms. Heading only, no backend latency claim. Evidence from tests/kapt-workspace.mjs under build/kapt-{prepare,live,results-1440,results-820}.png on localhost:3000.
+
+2026-12-31 · Organiser Chrome 1440 and 820 · 61 temporary workspaces and engagement records. 1 ready, target 80. QR 183 to 184 live, switched event isolated change to 185, results 122 stand visits, 61 appointments. Private leads list denied. Synthetic fixtures removed. No production tests.
+
+2026-12-31 · Partner Chrome 1440 and 820 · 41 synthetic projects and invoices, active installation, open issued, overdue and disputed commissions, 38 paid. Project stage update changed the primary shortcut to settlements. No real finance actions. Files build/kapt-partner-{before,after}-{1440,820}.png.
+
+2026-12-31 · Staff emulator · 1440 and 820 Chrome queue search and detail return, scoped escalations, Overdue after explicit preview re-login. Plain refresh asked for staff login. Admin Governance search, Escape, focus restoration and audit. Isolated tests/kapt-escalation.mjs and tests/staff-rules.mjs passed. No external emails. Screens build/kapt-{agent,manager,admin}-{before,after}-{1440,820}.png and build/kapt-admin-governance.png.
+
+2026-12-31 · DS2 exhibitor Overview More · localhost Chrome, 40 requestAnimationFrame intervals per width/mode, one sample per condition. Normal/reduced at 1440: 53/80 ms before, 54/68 ms after. 820: 44/60 ms before, 48/60 ms after. Two visible blur layers before, zero after. No general speedup inferred. One frame above 34 ms on reduced desktop both runs. Reports in build/kapt-profile-before.json and build/kapt-profile-after.json.

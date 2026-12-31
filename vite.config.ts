@@ -1,3 +1,4 @@
+import {developerTools} from './scripts/developer-tools'
 import {quickLogin} from './scripts/quick-login'
 import {localPreview} from './scripts/local-preview'
 import tailwindcss from '@tailwindcss/vite';
@@ -18,6 +19,7 @@ const scanAssets = [
 export default defineConfig(() => {
   return {
     plugins: [
+      developerTools(),
       localPreview(),
       quickLogin(),
       react(),

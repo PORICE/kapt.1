@@ -769,8 +769,9 @@ function SuperAdminPageInner({
           schedule={exhibitions.map(e=>({date:e.startDate,title:e.name}))}
           metrics={[
             ['Accounts',users.length,()=>onTabChange('accounts')],
-            ['Pending',pendingAccounts.length,()=>onTabChange('accounts')],
+            ['Pending accounts',pendingAccounts.length,()=>onTabChange('accounts')],
             ['Unpaid',unpaidBatches.length,()=>onTabChange('billing')],
+            ['Pending events',pendingExhibitions.length,()=>onTabChange('exhibitions')],
             ['Exhibitions',exhibitions.length,()=>onTabChange('exhibitions')],
             ['Partners',verifiedPartnerships,()=>onTabChange('exhibitions')],
             ['Rentals',rentalOrders.length,()=>onTabChange('exclusives')]

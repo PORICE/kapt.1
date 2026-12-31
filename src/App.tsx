@@ -98,6 +98,15 @@ const PARTNER_NAV: { id: PartnerTab; label: string }[] = [
   { id: 'profile', label: 'Profile' },
 ];
 
+const adminSections: [string,string[]][] = [
+  ['Platform',['overview','exhibitions']],
+  ['Access',['accounts','requests']],
+  ['Commerce',['marketplace','exclusives']],
+  ['Finance',['billing','commissions']],
+  ['Operations',['support','communications','launch']],
+  ['Governance',['tenant','audit']],
+]
+
 const ADMIN_NAV: { id: AdminTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'tenant', label: 'Tenant' },
@@ -1062,7 +1071,7 @@ function KaptAppShell() {
           </a>}
 
           {inRoleDashboard && dashboardDesign==='current' && desktopView
-            ? <WorkspacePills counts={sidebarCounts} items={roleNavItems} preferred={shortcutOrder}/>
+            ? <WorkspacePills sections={effectiveRole==='super_admin'?adminSections:undefined} counts={sidebarCounts} items={roleNavItems} preferred={shortcutOrder}/>
             : inRoleDashboard && (
             <nav ref={shortcutBar} className="workspace-pills relative flex max-md:order-last max-md:w-full overflow-x-auto [scrollbar-width:none]" aria-label="Workspace shortcuts">
               {shortcutItems.map(item=>(

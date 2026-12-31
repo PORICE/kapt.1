@@ -13,7 +13,7 @@ import {useSearchSource} from '@/components/WorkspaceSearch'
 import {RecordList} from '@/components/RecordList'
 import {useSelection} from './useSelection'
 import { LoadFailure } from '@/components/LoadFailure'
-import { zones, venueZone } from '../utils/venueTime'
+import { openingCountdown, venueDay, zones, venueZone } from '../utils/venueTime'
 import { monthly, asDate } from '@/utils/phase9'
 import { MovingRow } from '@/components/motion/MovingRow'
 import { StaggerGroup } from '@/components/motion/CardReveal'
@@ -94,7 +94,7 @@ import {
 } from '../firebase/phase2Service';
 import {
   EngagementStat,
-  listEngagementStatsForExhibition,
+  listEngagementStatsForExhibition, watchEventEngagement,
 } from '../firebase/phase4Service';
 import {
   downloadOrganiserPerformanceCsv,
@@ -497,8 +497,8 @@ export function OrganiserOperationsPanel({
         : undefined) ?? selectedEx,
     [announcementExFilter, exhibitions, selectedEx]
   );
-  const engagementStats = all_engagementStats.filter(matchesEvent)
-  const orgWorkspaces = portfolio.filter(matchesEvent)
+  const engagementStats = all_engagementStats.filter(row=>matchesEvent(row)&&row.organiserUid===user?.uid)
+  const orgWorkspaces = portfolio.filter(row=>matchesEvent(row)&&row.organiserUid===user?.uid)
   const request = React.useRef(0)
   const brandDraft = useDraft('brand.'+user?.uid+'.'+currentId, {
     eventZone:venueZone(selectedEx),brandColor:selectedEx?.primaryColor || defaultExhibitionColor,
@@ -528,10 +528,12 @@ export function OrganiserOperationsPanel({
 
 
 
+  const engagementWatch=React.useRef<()=>void>(undefined)
   const [loadError,setLoadError] = useState('')
   useDashboardReady(loading,loadError)
   const loadOperations = async (showLoading = true) => {
     if (!user) return;
+    engagementWatch.current?.()
     const version = ++request.current
     setLoadError('')
     if (showLoading) setLoading(true);
@@ -556,6 +558,11 @@ export function OrganiserOperationsPanel({
           return Array.from(byId.values());
         });
         setEngagementStats(statsList);
+        if(selectedEx.status==='Live'){
+          engagementWatch.current=watchEventEngagement(selectedEx.id,user.uid,
+            rows=>{if(request.current===version)setEngagementStats(rows)},
+            error=>{if(request.current===version)setLoadError(getErrorMessage(error))})
+        }
       } else {
         setEngagementStats([]);
       }
@@ -577,7 +584,7 @@ export function OrganiserOperationsPanel({
     setShowAnnouncementForm(false)
     setStage('')
     loadOperations();
-    return () => { request.current++ }
+    return () => { request.current++; engagementWatch.current?.() }
   }, [user?.uid, selectedEx?.id]);
 
   useEffect(() => {
@@ -699,11 +706,11 @@ export function OrganiserOperationsPanel({
       filename: `${tenantSlug()}-organiser-analytics-${eventLabel}`,
       summary: [
         { label: 'Interactions', value: formatNumber(totalInteractions) },
-        { label: 'Unique visitors', value: formatNumber(totalUnique) },
+        { label: 'Stand visits (unique per stand)', value: formatNumber(totalUnique) },
         { label: 'Appointments', value: formatNumber(totalAppointments) },
-        { label: 'QR check-ins', value: formatNumber(totalQr) },
+        { label: 'QR scans', value: formatNumber(totalQr) },
       ],
-      columns: ['Company', 'Stand', 'Total interactions', 'Unique visitors', 'Appointments', 'QR check-ins'],
+      columns: ['Company', 'Stand', 'Total interactions', 'Unique visitors', 'Appointments', 'QR scans'],
       rows: engagementStats.map((st) => [
         st.companyName,
         st.standNumber,
@@ -1179,6 +1186,32 @@ export function OrganiserOperationsPanel({
   const totalBookedMeetings = engagementStats.reduce((s, st) => s + st.appointmentsCount, 0);
   const totalQrScans = engagementStats.reduce((s, st) => s + st.qrScansCount, 0);
   const topStands = engagementStats.slice(0, 4);
+  const organiserLive=selectedEx?.status==='Live'
+  const organiserResults=['Reporting','Closed','Archived'].includes(selectedEx?.status??'')
+  const eventDay=venueDay(venueZone(selectedEx))
+  const countdown=!organiserLive&&!organiserResults&&openingCountdown(eventDay,selectedEx?.startDate)
+  const openEvent=()=>onTabChange('exhibitions')
+  const openInvites=()=>onTabChange('invitations')
+  const openLicences=()=>onTabChange('licences')
+  const analytics=()=>onTabChange('analytics')
+  const participation:React.ComponentProps<typeof WorkspaceOverview>['metrics']=[
+    ['Reporting stands',engagementStats.length,analytics],
+    ['QR scans',totalQrScans,analytics],
+    ['Appointments',totalBookedMeetings,analytics],
+    ['Interactions',totalInteractions,analytics],
+    ['Exhibitors',orgWorkspaces.length,openEvent],
+    ['Active portals',orgWorkspaces.filter(w=>w.licenceStatus==='active').length,openEvent],
+    ['Stand visits',totalUniqueVisitors,analytics],
+  ]
+  const prepareSummary:React.ComponentProps<typeof WorkspaceOverview>['metrics']=[
+    ['Invitations',invitations.length,openInvites],
+    ['Awaiting reply',pendingInvites.length,openInvites],
+    ['Assigned',totalAssigned,openLicences],
+    ['Available',availableLicences,openLicences],
+    ['Exhibitors',orgWorkspaces.length,openEvent],
+    ['Ready',orgWorkspaces.filter(w=>w.readinessPercent===100).length,openEvent],
+    ['Target',target||'—',openEvent],
+  ]
 
   const logReminder = async (invitation: Invitation) => {
     if (!user || remindingId || revokingId) return;
@@ -1430,7 +1463,25 @@ export function OrganiserOperationsPanel({
 
   return (
     <div className="space-y-6">
-      <DashboardHeader title={tabHeading} purpose={pagePurpose.organiser[activeTab]} context={orgName} selection={selectedEx?.name}>
+      <DashboardHeader stage={organiserLive?'live':organiserResults?'reporting':undefined} title={tabHeading} purpose={pagePurpose.organiser[activeTab]} context={activeTab==='overview'&&dashboardDesign==='current'&&countdown?orgName+' · '+countdown:orgName} selection={selectedEx?.name}>
+        {activeTab==='overview'&&dashboardDesign==='current'&&<>
+          {exhibitions.length>1&&<div className="ds2 workspace-overview min-w-0 max-w-full">
+            <div className="worklab" style={{marginBottom:0}}>
+              <select aria-label="Switch exhibition" value={currentId} onChange={e=>setSelectedExId(e.currentTarget.value)}>
+                {exhibitions.map(ex=><option key={ex.id} value={ex.id}>{ex.name} · {ex.startDate} · {ex.status}</option>)}
+              </select>
+            </div>
+          </div>}
+          {(organiserLive||organiserResults)&&<>
+            <Button variant="secondary" size="sm" onClick={organiserLive?()=>onTabChange('announcements'):openLicences}>{organiserLive?'Announcements':'Licences'}</Button>
+            <Button variant="primary" size="sm" onClick={analytics}>{organiserLive?'Live analytics':'View results'}</Button>
+          </>}
+          {!selectedEx?<Button variant="primary" size="sm" onClick={onNewExhibition}><Plus/>New exhibition</Button>:
+            !organiserLive&&!organiserResults&&<>
+              <Button variant="secondary" size="sm" onClick={openLicences}>Licences</Button>
+              <Button variant="primary" size="sm" onClick={openInvites}>Invitations</Button>
+            </>}
+        </>}
         {activeTab === 'exhibitions' && (
           <Button variant="primary" size="sm" data-create="" onClick={onNewExhibition}><Plus />New exhibition</Button>
         )}
@@ -1461,16 +1512,9 @@ export function OrganiserOperationsPanel({
         loading ? (
           <WorkspaceSkeleton label="Loading exhibition overview…" />
         ) : (
-        <WorkspaceOverview role="Organiser" activity="Invitations" dates={invitations.map(i=>i.createdAt)}
-          schedule={exhibitions.map(e=>({date:e.startDate,title:e.name}))}
-          metrics={[
-            ['Invitations',invitations.length,()=>onTabChange('invitations')],
-            ['Overdue',overdueInvites.length,()=>onTabChange('invitations')],
-            ['Unpaid',openInvoices,()=>onTabChange('licences')],
-            ['Exhibitions',exhibitions.length,()=>onTabChange('exhibitions')],
-            ['Licences',totalPurchased,()=>onTabChange('licences')],
-            ['Available',availableLicences,()=>onTabChange('licences')]
-          ]}>
+        <WorkspaceOverview role="Organiser" calendarDay={eventDay} activity={organiserLive||organiserResults?'Portals created':'Invitations'} dates={organiserLive||organiserResults?orgWorkspaces.map(w=>w.createdAt):invitations.map(i=>i.createdAt)}
+          schedule={selectedEx?[{date:selectedEx.startDate,title:selectedEx.name+' opens'},{date:selectedEx.endDate,title:selectedEx.name+' closes'}]:[]}
+          metrics={organiserLive||organiserResults?participation:prepareSummary}>
         <StaggerGroup className="organiser-overview space-y-4">
           {(pendingApprovalsCount > 0 ||
             overdueSelectedInvoices.length > 0 ||
@@ -4292,14 +4336,14 @@ export function OrganiserOperationsPanel({
 
                 <div className="lg:col-span-6">
                   <PulseActivityChart
-                    title="Channel engagement mix"
+                    title="Stand visits · unique per stand"
                     heroValue={`${formatNumber(totalUniqueVisitors)}`}
                     comparisonText={`${formatNumber(totalQrScans)} QR scans · ${formatNumber(totalBookedMeetings)} appointments`}
                     peakLabel={topStands[0] ? `Top: Stand ${topStands[0].standNumber}` : 'Active stands'}
                     columns={[
                         { label: 'QR', count: totalQrScans },
                         { label: 'Bookings', count: totalBookedMeetings },
-                        { label: 'Unique', count: totalUniqueVisitors },
+                        { label: 'Visits', count: totalUniqueVisitors },
                       ]}
                   />
                 </div>

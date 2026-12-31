@@ -42,3 +42,14 @@ export function bookingInstant(day:string,time:string,zone:string) {
   if(!date) throw new Error('Confirm the venue time zone or choose another time. This slot has no unique local time.')
   return date.toISOString()
 }
+
+export function venueDay(zone:string,now=new Date()) {
+  return new Intl.DateTimeFormat('sv-SE',{timeZone:zone||'UTC',year:'numeric',month:'2-digit',day:'2-digit'}).format(now)
+}
+
+export function openingCountdown(today:string,start?:string) {
+  if(!start||!/^\d{4}-\d{2}-\d{2}$/.test(start))return ''
+  const days=(Date.parse(start)-Date.parse(today))/86400000
+  if(!Number.isFinite(days)||days<0||new Date(start).toISOString().slice(0,10)!==start)return ''
+  return days===0?'Opens today':days===1?'Opens tomorrow':days+' days until opening'
+}

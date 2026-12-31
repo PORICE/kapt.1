@@ -979,6 +979,7 @@ export async function listAppointmentsForWorkspace(
     const q = query(
       collection(db, 'appointments'),
       where('ownerUid', '==', ownerUid),
+      where('workspaceId', '==', workspaceId),
       limit(60)
     );
     const snap = await getDocs(q);
@@ -1004,6 +1005,7 @@ export function subscribeAppointmentsForWorkspace(params: {
   const q = query(
     collection(db, 'appointments'),
     where('ownerUid', '==', params.ownerUid),
+    where('workspaceId', '==', params.workspaceId),
     limit(60)
   );
   return onSnapshot(
@@ -1641,16 +1643,22 @@ export async function deleteWorkspaceLead(params: {
 // ---------------------------------------------------------------------------
 // Organiser Aggregate Engagement Analytics (Privacy-Preserving)
 // ---------------------------------------------------------------------------
+function organiserStatsQuery(exhibitionId:string,organiserUid:string) {
+  return query(collection(db,'engagementStats'),where('organiserUid','==',organiserUid),where('exhibitionId','==',exhibitionId))
+}
+
+export function watchEventEngagement(exhibitionId:string,organiserUid:string,onData:(rows:EngagementStat[])=>void,onError:(error:Error)=>void) {
+  return onSnapshot(organiserStatsQuery(exhibitionId,organiserUid),snapshot=>{
+    onData(snapshot.docs.map(d=>d.data() as EngagementStat).sort((a,b)=>b.interactionsCount-a.interactionsCount))
+  },onError)
+}
+
 export async function listEngagementStatsForExhibition(
   exhibitionId: string,
   organiserUid: string
 ): Promise<EngagementStat[]> {
   try {
-    const q = query(
-      collection(db, 'engagementStats'),
-      where('organiserUid', '==', organiserUid),
-      limit(60)
-    );
+    const q = organiserStatsQuery(exhibitionId,organiserUid);
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => d.data() as EngagementStat)

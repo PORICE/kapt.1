@@ -5,7 +5,7 @@ import {Check, ChevronDown, Search} from 'lucide-react'
 
 type Destination = {id:string; label:string; active:boolean; onClick:()=>void}
 
-export function WorkspacePills({items, preferred, counts={}}:{counts?:Partial<Record<string,number>>;items:Destination[]; preferred:string[]}) {
+export function WorkspacePills({items, preferred, sections, counts={}}:{sections?:[string,string[]][]; counts?:Partial<Record<string,number>>;items:Destination[]; preferred:string[]}) {
   const host=useRef<HTMLElement>(null)
   const probe=useRef<HTMLDivElement>(null)
   const [limit,setLimit]=useState(1)
@@ -42,7 +42,11 @@ export function WorkspacePills({items, preferred, counts={}}:{counts?:Partial<Re
   if(current && !visible.includes(current))visible[visible.length-1]=current
   const hidden=sorted.filter(i=>!visible.includes(i))
   const needle=query.trim().toLowerCase()
-  const matches=(needle?sorted:hidden).filter(i=>i.label.toLowerCase().includes(needle))
+  const candidates=needle?sorted:hidden
+  const groups=sections??[['',items.map(i=>i.id)] as [string,string[]]]
+  const matches=groups.map(([group,ids])=>({
+    group,rows:candidates.filter(i=>ids.includes(i.id)&&(group+' '+i.label).toLowerCase().includes(needle))
+  })).filter(g=>g.rows.length)
   return <nav ref={host} aria-label="Workspace shortcuts" className="workspace-pills ds2-shortcuts">
     <div className="pill-ruler" aria-hidden="true" ref={probe}>{sorted.map(i=><span key={i.id}>{label(i)}</span>)}</div>
     <div className="pill-strip">
@@ -54,10 +58,13 @@ export function WorkspacePills({items, preferred, counts={}}:{counts?:Partial<Re
         <Popover.Content className="ds2-destinations" align="end" sideOffset={8} collisionPadding={12} aria-label="More pages">
           <label><Search size={16}/><input type="search" placeholder="Find a page" aria-label="Find a page" value={query} onChange={e=>setQuery(e.target.value)}/></label>
           {matches.length===0 && <p role="status">No matching pages</p>}
-          {matches.map(i=><button type="button" key={i.id} aria-current={i.active?'page':undefined}
+          {matches.map(({group,rows})=><div key={group} role="group" aria-label={group||'Pages'}>
+            {group&&<h2>{group}</h2>}
+            {rows.map(i=><button type="button" key={i.id} aria-current={i.active?'page':undefined}
             onClick={()=>{setOpen(false);setQuery('');i.onClick()}}>
             {label(i)}{i.active?<Check size={16}/>:visible.includes(i)&&<small>In bar</small>}
           </button>)}
+          </div>)}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>}

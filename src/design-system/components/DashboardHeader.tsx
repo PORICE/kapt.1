@@ -61,12 +61,16 @@ type Props = {
   children?: ReactNode
   showPurpose?: boolean
   showMeta?: boolean
+  stage?: 'before'|'live'|'reporting'|'expired'
 }
 
-export function DashboardHeader({title, purpose, context, selection, children, showPurpose = true, showMeta = true}: Props) {
+export function DashboardHeader({title, stage, purpose, context, selection, children, showPurpose = true, showMeta = true}: Props) {
   const {user}=useAuth()
   const firstName=user?.displayName?.trim().split(/\s+/)[0]
   const overview=dashboardDesign==='current' && Object.values(pagePurpose).some(p=>p.overview===purpose)
+  const hour=new Date().getHours()
+  const greeting=stage==='live'?"You're live":stage==='reporting'?"That's a wrap":stage==='expired'?'Exhibition archive':
+    hour<12?'Good morning':hour<18?'Good afternoon':'Good evening'
   const showTopMeta = showMeta && Boolean(selection || context)
   return (
     <div className="flex flex-wrap items-center justify-between gap-4" data-dashboard-header="">
@@ -82,7 +86,7 @@ export function DashboardHeader({title, purpose, context, selection, children, s
             {context && <span className="min-w-0 [overflow-wrap:anywhere]">{context}</span>}
           </div>
         )}
-        <h1 className="font-display text-3xl font-semibold tracking-[-0.025em] text-foreground">{overview && firstName?'Welcome in, '+firstName:title}</h1>
+        <h1 className="font-display text-3xl font-semibold tracking-[-0.025em] text-foreground">{overview && firstName?greeting+', '+firstName:title}</h1>
         {showPurpose && <p data-purpose="" className="text-sm text-muted-foreground">{purpose}</p>}
       </div>
       {children && <div className="flex max-w-full flex-wrap items-center justify-end gap-2 ms-auto" data-header-actions="">{children}</div>}

@@ -1,4 +1,6 @@
 import { BudgetSummary } from './BudgetSummary'
+import '../preview/FoundationsLab.css'
+import {belongsToWorkspace,projectsFor} from '../platform/context'
 import {WorkspaceOverview} from '../components/WorkspaceOverview'
 import { useNotificationPage } from '../hooks/usePlatformNotifications';
 import { getTenantProfile, tenantSlug } from '../tenant/tenantProfile';
@@ -143,16 +145,19 @@ import { WorkspaceLeads } from './WorkspaceLeads';
 import { ExhibitorConnectPanel } from './ExhibitorConnectPanel';
 import { dashboardDesign } from '../design-system/rollout';
 import { ExhibitorLeadsPanel } from './ExhibitorLeadsPanel';
+import {venueDay,venueZone,openingCountdown} from '../utils/venueTime';
+import {estimatedPipeline} from '../platform/roi';
 import { ExhibitorReportsPanel } from './ExhibitorReportsPanel';
 import { ExhibitorOrdersPanel } from './ExhibitorOrdersPanel';
 import { computePostExhibitionWindow } from '../firebase/phase5Service';
 
-function LeadViews({children, count, meetings}: {
+function LeadViews({children, count, meetings, initiallyOpen}: {
+  initiallyOpen?:boolean
   children: [React.ReactElement, React.ReactElement]
   count: number
   meetings: number
 }) {
-  const [showMeetings, setShowMeetings] = useState(false)
+  const [showMeetings, setShowMeetings] = useState(!!initiallyOpen)
   if (dashboardDesign === 'classic') return <div className="space-y-6">{children}</div>
   const [connect, pipeline] = children
   return <div className="lead-views space-y-4">
@@ -359,7 +364,19 @@ export function ExhibitorPlanWorkspace({
 
   const [loadError,setLoadError] = useState('')
   useDashboardReady(loading,loadError)
+  // Never let an older request replace a newer workspace snapshot.
+  const loadVersion = React.useRef(0)
+  const streamVersions = React.useRef(new Map<string,number>())
+  function fromStream<T>(stream:string, setter: React.Dispatch<React.SetStateAction<T>>) {
+    return (rows:T) => {
+      streamVersions.current.set(stream,(streamVersions.current.get(stream)??0)+1)
+      setter(rows)
+    }
+  }
   const loadAll = async (isManual = false) => {
+    const version=++loadVersion.current
+    const seen=new Map(streamVersions.current)
+    const unchanged=(stream:string)=>seen.get(stream)===streamVersions.current.get(stream)
     setLoadError('')
     if (isManual) setRefreshing(true);
     else setLoading(true);
@@ -391,36 +408,37 @@ export function ExhibitorPlanWorkspace({
         user ? listAppointmentsForWorkspace(workspace.id, workspace.ownerUid) : Promise.resolve([]),
         user ? listLeadsForWorkspace(workspace.id) : Promise.resolve([]),
       ]);
+      if(version!==loadVersion.current)return
       setExhibition(exData);
-      setAnnouncements(annList);
-      setTasks(taskList);
-      setExpenses(expList);
+      if(unchanged('Announcements')) setAnnouncements(annList);
+      if(unchanged('Tasks')) setTasks(taskList);
+      if(unchanged('Expenses')) setExpenses(expList);
       setTeam(teamList);
       setDocuments(docList);
-      setRentalOrders(myRentals);
-      setStandBriefs(myBriefs);
-      setQuotations(myQuotes);
-      setStandProjects(myProjects);
-      setAppointments(wsAppointments);
-      setLeads(wsLeads);
+      if(unchanged('RentalOrders')) setRentalOrders(myRentals);
+      if(unchanged('StandBriefs')) setStandBriefs(myBriefs);
+      if(unchanged('Quotations')) setQuotations(myQuotes);
+      if(unchanged('StandProjects')) setStandProjects(myProjects);
+      if(unchanged('Appointments')) setAppointments(wsAppointments);
+      if(unchanged('Leads')) setLeads(wsLeads);
       setLastSyncedAt(Date.now());
     } catch (err) {
-      setLoadError(getErrorMessage(err));
+      if(version===loadVersion.current)setLoadError(getErrorMessage(err));
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if(version===loadVersion.current){setLoading(false);setRefreshing(false)}
     }
   };
 
   useEffect(() => {
     loadAll();
+    return ()=>{loadVersion.current++}
   }, [workspace.id, refreshNonce]);
 
   useEffect(() => {
     if (!workspace.exhibitionId) return;
     return subscribeAnnouncements({
       exhibitionId: workspace.exhibitionId,
-      onData: setAnnouncements,
+      onData: fromStream('Announcements',setAnnouncements),
     });
   }, [workspace.exhibitionId]);
 
@@ -428,7 +446,7 @@ export function ExhibitorPlanWorkspace({
     if (!user?.uid) return;
     return subscribeStandBriefsForOwner({
       ownerUid: user.uid,
-      onData: setStandBriefs,
+      onData: fromStream('StandBriefs',setStandBriefs),
     });
   }, [user?.uid]);
 
@@ -436,7 +454,7 @@ export function ExhibitorPlanWorkspace({
     if (!user?.uid || !workspace.id) return;
     return subscribeLeadsForWorkspace({
       workspaceId: workspace.id,
-      onData: setLeads,
+      onData: fromStream('Leads',setLeads),
     });
   }, [user?.uid, workspace.id]);
 
@@ -445,7 +463,7 @@ export function ExhibitorPlanWorkspace({
     return subscribeAppointmentsForWorkspace({
       workspaceId: workspace.id,
       ownerUid: workspace.ownerUid,
-      onData: setAppointments,
+      onData: fromStream('Appointments',setAppointments),
     });
   }, [user?.uid, workspace.id, workspace.ownerUid]);
 
@@ -453,7 +471,7 @@ export function ExhibitorPlanWorkspace({
     if (!user?.uid || !workspace.ownerUid) return;
     return subscribeMyRentalOrders({
       ownerUid: workspace.ownerUid,
-      onData: setRentalOrders,
+      onData: fromStream('RentalOrders',setRentalOrders),
     });
   }, [user?.uid, workspace.ownerUid]);
 
@@ -461,7 +479,7 @@ export function ExhibitorPlanWorkspace({
     if (!user?.uid || !workspace.id) return;
     return subscribeWorkspaceTasks({
       workspaceId: workspace.id,
-      onData: setTasks,
+      onData: fromStream('Tasks',setTasks),
     });
   }, [user?.uid, workspace.id]);
 
@@ -469,7 +487,7 @@ export function ExhibitorPlanWorkspace({
     if (!user?.uid || !workspace.id) return;
     return subscribeWorkspaceExpenses({
       workspaceId: workspace.id,
-      onData: setExpenses,
+      onData: fromStream('Expenses',setExpenses),
     });
   }, [user?.uid, workspace.id]);
 
@@ -477,7 +495,7 @@ export function ExhibitorPlanWorkspace({
     if (!user?.uid) return;
     return subscribeQuotationsForBriefOwner({
       briefOwnerUid: user.uid,
-      onData: setQuotations,
+      onData: fromStream('Quotations',setQuotations),
     });
   }, [user?.uid]);
 
@@ -485,7 +503,7 @@ export function ExhibitorPlanWorkspace({
     if (!user?.uid) return;
     return subscribeProjectsForExhibitor({
       exhibitorUid: user.uid,
-      onData: setStandProjects,
+      onData: fromStream('StandProjects',setStandProjects),
     });
   }, [user?.uid]);
 
@@ -503,13 +521,13 @@ export function ExhibitorPlanWorkspace({
   }, [notificationTarget?.nonce, notificationTarget?.announcementId, activeTab]);
 
   const workspaceRentals = useMemo(
-    () => rentalOrders.filter((o) => o.workspaceId === workspace.id && o.status !== 'Cancelled'),
-    [rentalOrders, workspace.id]
+    () => rentalOrders.filter((o) => belongsToWorkspace(workspace,o) && o.status !== 'Cancelled'),
+    [rentalOrders, workspace]
   );
 
   const workspaceBriefs = useMemo(
-    () => standBriefs.filter((b) => b.workspaceId === workspace.id),
-    [standBriefs, workspace.id]
+    () => standBriefs.filter((b) => belongsToWorkspace(workspace,b)),
+    [standBriefs, workspace]
   );
 
   const workspaceQuotes = useMemo(() => {
@@ -517,12 +535,10 @@ export function ExhibitorPlanWorkspace({
     return quotations.filter((q) => briefIds.has(q.briefId));
   }, [quotations, workspaceBriefs]);
 
-  const workspaceProjects = useMemo(() => {
-    const briefIds = new Set(workspaceBriefs.map((b) => b.id));
-    return standProjects.filter(
-      (p) => briefIds.has(p.briefId) || p.exhibitionName === workspace.exhibitionName
-    );
-  }, [standProjects, workspaceBriefs, workspace.exhibitionName]);
+  const workspaceProjects = useMemo(
+    () => projectsFor(workspace, workspaceBriefs, standProjects),
+    [workspace, workspaceBriefs, standProjects]
+  );
 
   const totalEstimated = useMemo(
     () => expenses.reduce((s, e) => s + e.estimatedAmount, 0),
@@ -558,8 +574,16 @@ export function ExhibitorPlanWorkspace({
   const openTasks = useMemo(() => tasks.filter((t) => !t.completed), [tasks]);
   const completedTasks = useMemo(() => tasks.filter((t) => t.completed), [tasks]);
 
-  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
-  const dueSoonIso = useMemo(() => new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10), []);
+  const zone=useMemo(()=>venueZone(exhibition)||'UTC',[exhibition])
+  const [todayIso,setTodayIso]=useState(()=>venueDay(zone))
+  useEffect(()=>{
+    const refreshDay=()=>setTodayIso(venueDay(zone))
+    refreshDay()
+    const timer=window.setInterval(refreshDay,60000)
+    window.addEventListener('focus',refreshDay)
+    return ()=>{window.clearInterval(timer);window.removeEventListener('focus',refreshDay)}
+  },[zone])
+  const dueSoonIso = useMemo(()=>new Date(Date.parse(todayIso)+3*86400000).toISOString().slice(0,10),[todayIso])
   const getTaskSla = React.useCallback(
     (task: WorkspaceTask): {
       state: 'done' | 'overdue' | 'due_soon' | 'after_show' | 'on_track';
@@ -641,7 +665,7 @@ export function ExhibitorPlanWorkspace({
         exhibitionStatus: exhibition?.status,
         licenceStatus: workspace.licenceStatus,
       }),
-    [exhibition?.startDate, exhibition?.endDate, exhibition?.status, workspace.licenceStatus]
+    [exhibition?.startDate, exhibition?.endDate, exhibition?.status, workspace.licenceStatus, todayIso]
   );
 
   const handleLoadStarterChecklist = async () => {
@@ -1186,6 +1210,53 @@ export function ExhibitorPlanWorkspace({
     return mapped;
   }, [team, user]);
 
+  const [reportEntry,setReportEntry]=useState<'Performance'|'Downloads'>('Performance')
+  useEffect(()=>{if(activeTab!=='reports')setReportEntry('Performance')},[activeTab])
+  const [leadEntry, setLeadEntry] = useState<'capture'|'meetings'>()
+  useEffect(()=>{if(activeTab!=='leads')setLeadEntry(undefined)},[activeTab])
+  const openLeads=(entry:'capture'|'meetings')=>{
+    setLeadEntry(entry)
+    onTabChange('leads')
+  }
+  const live=dashboardDesign==='current' && lifecycleWindow.phase==='live' && workspace.licenceStatus==='active'
+  const meetingSchedule=appointments.filter(a=>a.status!=='Cancelled')
+    .sort((a,b)=>(a.slotDate+a.slotTime).localeCompare(b.slotDate+b.slotTime))
+    .map(a=>({date:a.slotDate,title:a.slotTime+' · '+a.visitorName}))
+  const meetingTools=()=>openLeads('meetings')
+  const showBoard=()=>onTabChange('leads')
+  const activeMembers=team.filter(m=>m.status==='active').length
+  const liveMetrics:React.ComponentProps<typeof WorkspaceOverview>['metrics']=[
+    ['Leads',leads.length,showBoard],
+    ['Hot',hotLeadsCount,showBoard],
+    ['Warm',leads.filter(l=>l.rating==='Warm').length,showBoard],
+    ['Meetings',meetingSchedule.length,meetingTools],
+    ['Scheduled',appointments.filter(a=>a.status==='Scheduled'||a.status==='Rescheduled').length,meetingTools],
+    ['Checked in',appointments.filter(a=>a.status==='Checked in').length,meetingTools],
+    ['Team',activeMembers,()=>onTabChange('team')],
+  ]
+  const results=dashboardDesign==='current' && ['reporting','expired'].includes(lifecycleWindow.phase)
+  const followUps=leads.filter(l=>l.followUpDate).map(l=>({date:l.followUpDate,title:l.fullName}))
+  const resultMetrics:React.ComponentProps<typeof WorkspaceOverview>['metrics']=[
+    ['Leads',leads.length,showBoard],
+    ['Qualified',leads.filter(l=>l.rating==='Hot'||l.rating==='Warm').length,showBoard],
+    ['Meetings held',appointments.filter(a=>a.status==='Completed'||a.status==='Checked in').length,meetingTools],
+    ['Follow-ups',followUps.length,showBoard],
+    ['Est. pipeline',formatMoney(estimatedPipeline(leads)),showBoard],
+    ['Committed',formatMoney(totalCommitted),()=>onTabChange('budget')],
+    ['Paid',formatMoney(totalActual),()=>onTabChange('budget')],
+  ]
+  const planning=!results&&!live
+  const checklist=()=>onTabChange('tasks')
+  const budget=()=>onTabChange('budget')
+  const prepareMetrics:React.ComponentProps<typeof WorkspaceOverview>['metrics']=[
+    ['Tasks',tasks.length,checklist],
+    ['Stand briefs',workspaceBriefs.length,()=>onTabChange('builders')],
+    ['Overdue',overdueTasks.length,checklist],
+    ['Rental orders',workspaceRentals.length,()=>onTabChange('orders')],
+    ['Budget',formatMoney(plannedBudget),budget],
+    ['Committed',formatMoney(totalCommitted),budget],
+    [isOverBudget?'Over budget':'Remaining',plannedBudget>0?formatMoney(isOverBudget?overBudgetAmount:remainingBudget):'—',budget],
+  ]
   const currentBudget = activeTab === "budget" && dashboardDesign === "current"
   const budgetEditor = showBudgetLimitEditor && !lifecycleWindow.isReadOnly && (
     <ValidatedForm data-reveal="" className="grid gap-4 pt-2" onSubmit={async event=>{
@@ -1220,11 +1291,24 @@ export function ExhibitorPlanWorkspace({
         title={{overview: 'Overview', tasks: 'Checklist', budget: 'Budget', orders: 'Orders & deliveries', exclusives: 'Exclusives',
           builders: 'Stand builders', leads: 'Leads & QR', reports: 'Reports & ROI',
           team: 'Team', documents: 'Documents', announcements: 'Announcements'}[activeTab]}
+        stage={live||results?lifecycleWindow.phase:undefined}
         purpose={pagePurpose.exhibitor[activeTab]}
         showPurpose={dashboardDesign === 'classic' || (!currentBudget && activeTab !== 'orders' && activeTab !== 'reports')}
         selection={[workspace.exhibitionName, 'Stand ' + (workspace.standNumber || 'TBD')].join(' · ')}
-        context={[workspace.companyName, workspace.accessSource === 'organiser_invited' ? 'Organiser invited' : 'Direct access'].join(' · ')}
+        context={[activeTab==='overview' && dashboardDesign==='current' && lifecycleWindow.phase==='before' && openingCountdown(todayIso,exhibition?.startDate),workspace.companyName, workspace.accessSource === 'organiser_invited' ? 'Organiser invited' : 'Direct access'].filter(Boolean).join(' · ')}
       >
+        {dashboardDesign==='current' && activeTab==='overview' && allWorkspaces.length>1 && (
+          <div className="ds2 workspace-overview min-w-0 max-w-full">
+            <div className="worklab" style={{marginBottom:0}}>
+              <select aria-label="Switch exhibition" value={workspace.id}
+                onChange={event=>onSelectWorkspace(event.currentTarget.value)}>
+                {allWorkspaces.map(item=><option key={item.id} value={item.id}>
+                  {item.exhibitionName} · Stand {item.standNumber||'TBD'} · {item.licenceStatus}
+                </option>)}
+              </select>
+            </div>
+          </div>
+        )}
         {currentBudget && !lifecycleWindow.isReadOnly && (
           <Button variant="secondary" size="sm" aria-expanded={showBudgetLimitEditor}
             disabled={loading || !!loadError}
@@ -1240,7 +1324,15 @@ export function ExhibitorPlanWorkspace({
             <RefreshCw size={16} aria-hidden/> Refresh
           </Button>
         </>}
-        {activeTab === 'overview' && !lifecycleWindow.isReadOnly && (
+        {activeTab==='overview' && results && <>
+          <Button variant="secondary" size="sm" onClick={()=>{setReportEntry('Downloads');onTabChange('reports')}}>Downloads</Button>
+          <Button variant="primary" size="sm" onClick={()=>onTabChange('reports')}>View results <ArrowRight/></Button>
+        </>}
+        {activeTab==='overview' && live && <>
+          <Button variant="secondary" size="sm" onClick={()=>openLeads('meetings')}>Stand QR &amp; meetings</Button>
+          <Button variant="primary" size="sm" onClick={()=>openLeads('capture')}><Plus size={16}/>Capture lead</Button>
+        </>}
+        {activeTab === 'overview' && !live && !results && !lifecycleWindow.isReadOnly && (
           <Button variant="primary" size="sm" onClick={() => onTabChange('tasks')}>
             Open checklist <ArrowRight />
           </Button>
@@ -1326,20 +1418,13 @@ export function ExhibitorPlanWorkspace({
       {loadError ? <LoadFailure operation="exhibitor records" error={loadError} retry={loadAll} /> : loading ? (
         <WorkspaceSkeleton label="Loading exhibition dashboard…" />
       ) : activeTab === 'overview' ? (
-        <WorkspaceOverview role="Exhibitor" activity="Leads" dates={leads.map(l=>l.createdAt??l.captureDay)}
-          schedule={openTasks.map(t=>({date:t.dueDate,title:t.title}))}
-          preparation={[...openTasks,...completedTasks].map(t=>({
+        <WorkspaceOverview role="Exhibitor" calendarDay={todayIso} activity={planning?"Tasks due":"Leads"} dates={planning?tasks.map(t=>t.dueDate):leads.map(l=>l.createdAt??l.captureDay)}
+          schedule={results?followUps:live?meetingSchedule:openTasks.map(t=>({date:t.dueDate,title:t.title}))}
+          preparation={results||live?undefined:[...openTasks,...completedTasks].map(t=>({
             title:t.title,done:t.completed,due:t.dueDate,
             toggle:taskLocked||!workspaceActor?undefined:()=>void handleToggleTask(t)
           }))}
-          metrics={[
-            ['Leads',leads.length,()=>onTabChange('leads')],
-            ['Hot',leads.filter(l=>l.rating==="Hot").length,()=>onTabChange('leads')],
-            ['Overdue',overdueTasks.length,()=>onTabChange('tasks')],
-            ['Tasks',tasks.length,()=>onTabChange('tasks')],
-            ['Open',openTasks.length,()=>onTabChange('tasks')],
-            ['Done',completedTasksCount,()=>onTabChange('tasks')]
-          ]}>
+          metrics={results?resultMetrics:live?liveMetrics:prepareMetrics}>
         <StaggerGroup className="exhibitor-overview space-y-6">
           {(overdueTasks.length > 0 || isOverBudget || isNearBudgetLimit || deliveredRentalsCount > 0) && (
             <SurfaceCard padding="p-4" className="space-y-4 border-warning/40 bg-warning/5">
@@ -2503,11 +2588,11 @@ export function ExhibitorPlanWorkspace({
           onProjectConfirmed={loadAll}
         />
       ) : activeTab === 'leads' ? (
-        <WorkspaceLeads key={workspace.id} workspace={workspace} leads={leads}
+        <WorkspaceLeads key={workspace.id} entry={leadEntry} workspace={workspace} leads={leads}
           enabled={dashboardDesign==='current' && !lifecycleWindow.isReadOnly}
           owners={team.filter(member=>member.status==='active').map(member=>member.name)}
           refresh={async()=>{setLeads(await listLeadsForWorkspace(workspace.id))}}>
-        <LeadViews count={leads.length} meetings={scheduledMeetingsCount}>
+        <LeadViews initiallyOpen={leadEntry==='meetings'} count={leads.length} meetings={scheduledMeetingsCount}>
           <ExhibitorConnectPanel
             workspace={workspace}
             exhibition={exhibition}
@@ -2537,7 +2622,7 @@ export function ExhibitorPlanWorkspace({
         </LeadViews>
         </WorkspaceLeads>
       ) : activeTab === 'reports' ? (
-        <ExhibitorReportsPanel
+        <ExhibitorReportsPanel initialView={reportEntry}
           workspace={workspace}
           exhibition={exhibition}
           plannedBudget={plannedBudget}

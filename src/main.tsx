@@ -10,11 +10,12 @@ const designSystem2 = /^\/design-system-2\/?$/.test(location.pathname)
 if (!location.pathname.startsWith('/design-system')) {
   document.documentElement.dataset.presentation = dashboardDesign
 }
-const comparing=window.self!==window.top && new URLSearchParams(location.search).has('compare')
-if(!designSystem2 && import.meta.env.DEV && location.hostname==='localhost' && !comparing){
-  void import('./preview/QuickLogin').then(({default:QuickLogin})=>{
+if(import.meta.env.DEV && location.hostname==='localhost' && window.self===window.top){
+  void fetch('/__kapt_dev',{method:'POST'}).then(async response=>{
+    if(!response.ok || !(await response.json()).allowed)return
+    const {default:QuickLogin}=await import('./preview/QuickLogin')
     createRoot(document.body.appendChild(document.createElement('div'))).render(<QuickLogin/>)
-  })
+  }).catch(()=>{/* Developer tooling must never block the application. */})
 }
 
 const launch = document.getElementById('launch')

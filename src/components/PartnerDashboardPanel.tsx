@@ -1,3 +1,4 @@
+import {dashboardDesign} from '../design-system/rollout'
 import {WorkspaceOverview} from '../components/WorkspaceOverview'
 import {useDashboardReady} from '../pages/onboarding/workspaceEntry'
 import { getTenantProfile, tenantSlug } from '../tenant/tenantProfile'
@@ -610,6 +611,32 @@ export function PartnerDashboardPanel({
   const peak = Math.max(...weekdays.map(day=>day.count))
   const undated = quotations.length - weekdays.reduce((sum,day)=>sum+day.count,0)
   const totalContractValue = projects.reduce((s, p) => s + p.contractValue, 0);
+  const showProjects=(stage:typeof projectStageFilter)=>{
+    setProjectStageFilter(stage)
+    setProjectSearch('')
+    onTabChange('projects')
+  }
+  const showCommissions=(filter:typeof commissionStatusFilter)=>{
+    setCommissionStatusFilter(filter)
+    setSelectedCommissionIds([])
+    onTabChange('commissions')
+  }
+  const priority=dashboardDesign==='current'&&activeBuilds>0
+    ? {name:'Active projects',open:()=>showProjects('Active')}
+    : dashboardDesign==='current'&&openCommissions>0
+      ? {name:'Review settlements',open:()=>showCommissions('Open')}
+      : dashboardDesign==='current'&&unquotedBriefsCount>0
+        ? {name:'Review briefs',open:()=>onTabChange('enquiries')}
+        : {name:'View quotations',open:()=>onTabChange('quotations')}
+  const summary:React.ComponentProps<typeof WorkspaceOverview>['metrics']=[
+    ['Quotes',quotations.length,()=>onTabChange('quotations')],
+    ['Briefs',briefs.length,()=>onTabChange('enquiries')],
+    ['Projects',projects.length,()=>showProjects('All')],
+    ['Completed',projects.length-activeBuilds,()=>showProjects('Completed')],
+    ['Active builds',activeBuilds,()=>showProjects('Active')],
+    ['Unpaid invoices',openCommissions,()=>showCommissions('Open')],
+    ['Paid invoices',commissions.length-openCommissions,()=>showCommissions('Paid')],
+  ]
   const totalCommissionDue = commissions.reduce((s, c) => s + c.commissionAmount, 0);
   const netBuilderRevenue = projects.reduce((s, p) => s + p.builderNetProceeds, 0);
 
@@ -646,8 +673,8 @@ export function PartnerDashboardPanel({
             </Button>
           )}
           {activeTab === 'overview' && (
-            <Button variant="primary" size="sm" onClick={()=>onTabChange('quotations')}>
-              View quotations
+            <Button variant="primary" size="sm" onClick={priority.open}>
+              {priority.name}
             </Button>
           )}
         </div>
@@ -678,14 +705,7 @@ export function PartnerDashboardPanel({
         ) : <WorkspaceSkeleton label="Loading Stand Builder Partner dashboard…" />
       ) : activeTab === 'overview' ? (
         <WorkspaceOverview role="Partner" activity="Quotations" dates={quotations.map(q=>q.createdAt)}
-          metrics={[
-            ['Quotes',quotations.length,()=>onTabChange('quotations')],
-            ['Revised',revised,()=>onTabChange('quotations')],
-            ['Briefs',briefs.length,()=>onTabChange('enquiries')],
-            ['Projects',projects.length,()=>onTabChange('projects')],
-            ['Active',activeBuilds,()=>onTabChange('projects')],
-            ['Completed',projects.length-activeBuilds,()=>onTabChange('projects')]
-          ]}>
+          metrics={summary}>
         <StaggerGroup className="partner-overview grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <div className="lg:col-span-7 space-y-4">
             <div className="min-w-0">

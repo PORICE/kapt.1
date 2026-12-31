@@ -57,6 +57,7 @@ import { formatMoney, formatNumber, formatPercent, formatPlural } from '../utils
 import { exportViewAsCsv, exportViewAsPdf, useExportSource, ViewExportPayload } from '../utils/viewExport';
 import { notify } from '../design-system/components/Feedback';
 import { slotInstant, venueZone } from '../utils/venueTime';
+import {parseProfit,roiPending} from '../platform/roi';
 import { useDraft } from './useDraft';
 
 export function ExhibitorReportsPanel({
@@ -67,6 +68,7 @@ export function ExhibitorReportsPanel({
   leads,
   appointments,
   documents,
+  initialView = "Performance",
   onNavigateTab,
 }: {
   workspace: ExhibitorWorkspace;
@@ -76,6 +78,7 @@ export function ExhibitorReportsPanel({
   leads: WorkspaceLead[];
   appointments: Appointment[];
   documents: WorkspaceDocument[];
+  initialView?: "Performance" | "ROI" | "Downloads";
   onNavigateTab?: (tab: 'overview' | 'tasks' | 'budget' | 'orders' | 'exclusives' | 'builders' | 'leads' | 'reports' | 'team' | 'documents' | 'announcements') => void;
 }) {
   const { user, isSuperAdmin } = useAuth();
@@ -100,12 +103,7 @@ export function ExhibitorReportsPanel({
     return () => window.clearInterval(id);
   }, []);
 
-  const attributedGrossProfit = useMemo(() => {
-    const cleaned = grossProfitInput.trim();
-    if (!cleaned) return null;
-    const parsed = Number(cleaned);
-    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
-  }, [grossProfitInput]);
+  const attributedGrossProfit = parseProfit(grossProfitInput);
 
   const metrics = useMemo(
     () =>
@@ -226,7 +224,7 @@ export function ExhibitorReportsPanel({
       { label: 'Appointments', value: `${formatNumber(metrics.totalAppointments)} (${formatNumber(metrics.completedMeetings)} completed)` },
       { label: 'Expenditure', value: formatMoney(metrics.exhibitionExpenditure) },
       { label: 'Estimated pipeline', value: formatMoney(metrics.pipelineValue) },
-      { label: 'Realised ROI', value: metrics.realisedRoiPct === null ? 'Pending profit input' : formatPercent(metrics.realisedRoiPct, 1) },
+      { label: 'Realised ROI', value: metrics.realisedRoiPct === null ? roiPending(attributedGrossProfit) : formatPercent(metrics.realisedRoiPct, 1) },
     ],
     sections: [
       {
@@ -243,7 +241,7 @@ export function ExhibitorReportsPanel({
           ['Actual expenditure', formatMoney(metrics.actualExpenditure)],
           ['Budget utilisation', formatPercent(metrics.budgetUtilisation, 1)],
           ['Attributed gross profit', attributedGrossProfit === null ? 'Not entered' : formatMoney(attributedGrossProfit)],
-          ['Realised ROI', metrics.realisedRoiPct === null ? 'Awaiting sales profit' : formatPercent(metrics.realisedRoiPct, 1)],
+          ['Realised ROI', metrics.realisedRoiPct === null ? roiPending(attributedGrossProfit) : formatPercent(metrics.realisedRoiPct, 1)],
         ],
       },
       {
@@ -264,7 +262,7 @@ export function ExhibitorReportsPanel({
   useExportSource(buildReportExportPayload, 3);
 
   const current = dashboardDesign === 'current';
-  const [view, setView] = useState<'Performance' | 'ROI' | 'Downloads'>('Performance');
+  const [view, setView] = useState<'Performance' | 'ROI' | 'Downloads'>(initialView);
   const reportStatus = (
     <>
                 <SemanticStatus
@@ -703,7 +701,7 @@ export function ExhibitorReportsPanel({
                 }`}
               >
                 {metrics.realisedRoiPct === null
-                  ? 'Awaiting sales profit'
+                  ? roiPending(attributedGrossProfit)
                   : `${metrics.realisedRoiPct >= 0 ? '+' : ''}${formatPercent(metrics.realisedRoiPct, 1)}`}
               </div>
               <div className="text-sm text-subtle mt-1">
@@ -722,9 +720,8 @@ export function ExhibitorReportsPanel({
               </label>
               <AmountInput
                 id="rep-gross-profit"
-                type="number"
-                min={0}
-                step="any"
+                type="text"
+                inputMode="decimal"
                 onBlur={()=>setProfitTouched(true)}
                 aria-invalid={profitTouched && !!grossProfitInput && attributedGrossProfit===null}
                 aria-describedby={profitTouched && grossProfitInput && attributedGrossProfit===null ? 'profit-error':undefined}
@@ -734,7 +731,7 @@ export function ExhibitorReportsPanel({
                 className="w-full h-9 px-4 rounded-lg border border-border bg-background font-mono text-sm focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
               />
               {profitTouched && grossProfitInput && attributedGrossProfit===null && (
-                <p id="profit-error" role="alert" className="mt-1 text-sm text-danger">Enter zero or a positive amount in USD.</p>
+                <p id="profit-error" role="alert" className="mt-1 text-sm text-danger">Enter zero or a positive USD amount with up to two decimal places.</p>
               )}
             </div>
             {grossProfitInput && !confirmClearProfit && (
@@ -750,7 +747,7 @@ export function ExhibitorReportsPanel({
               className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-warning/30 bg-warning-soft p-4"
             >
               <span className="text-sm font-medium text-warning">
-                Clear the entered attributed gross profit ({formatMoney(attributedGrossProfit ?? 0)})? Realised ROI will revert to pending.
+                Clear the entered attributed gross profit {attributedGrossProfit===null?'':'('+formatMoney(attributedGrossProfit)+')'}? Realised ROI will revert to pending.
               </span>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <Button
@@ -780,10 +777,7 @@ export function ExhibitorReportsPanel({
           <div className="p-4 kapt-panel flex items-start gap-2 text-sm text-muted-foreground">
             <Info className="w-4 h-4 text-foreground mt-1 shrink-0" />
             <span>
-              <strong className="text-foreground">ROI disclosure:</strong> Estimated sales pipeline (
-              {formatMoney(metrics.pipelineValue)}) reflects prospect opportunity estimates and is not
-              realised revenue. Realised ROI is calculated only when confirmed attributed gross
-              profit is entered above.
+              <strong className="text-foreground">ROI disclosure:</strong> The {formatMoney(metrics.pipelineValue)} pipeline is an estimate. Only confirmed gross profit contributes to ROI. Costs use committed expenditure, falling back to paid expenses when there are no commitments.
             </span>
           </div>
         </SurfaceCard>

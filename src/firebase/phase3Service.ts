@@ -1142,8 +1142,7 @@ export async function listQuotationsForPartner(partnerUid: string): Promise<Quot
   try {
     const q = query(
       collection(db, 'quotations'),
-      where('partnerUid', '==', partnerUid),
-      limit(50)
+      where('partnerUid', '==', partnerUid)
     );
     const snap = await getDocs(q);
     return snap.docs.map((d) => d.data() as Quotation).filter(record => record.partnerUid === partnerUid);
@@ -1164,8 +1163,7 @@ export function subscribeQuotationsForPartner(params: {
 
   const q = query(
     collection(db, 'quotations'),
-    where('partnerUid', '==', params.partnerUid),
-    limit(50)
+    where('partnerUid', '==', params.partnerUid)
   );
   return onSnapshot(
     q,
@@ -1520,8 +1518,7 @@ export async function listProjectsForPartner(partnerUid: string): Promise<StandP
   try {
     const q = query(
       collection(db, 'projects'),
-      where('partnerUid', '==', partnerUid),
-      limit(30)
+      where('partnerUid', '==', partnerUid)
     );
     const snap = await getDocs(q);
     return snap.docs.map((d) => d.data() as StandProject).filter(record => record.partnerUid === partnerUid);
@@ -1542,8 +1539,7 @@ export function subscribeProjectsForPartner(params: {
 
   const q = query(
     collection(db, 'projects'),
-    where('partnerUid', '==', params.partnerUid),
-    limit(30)
+    where('partnerUid', '==', params.partnerUid)
   );
   return onSnapshot(
     q,
@@ -1697,8 +1693,7 @@ export async function listCommissionsForPartner(partnerUid: string): Promise<Com
   try {
     const q = query(
       collection(db, 'commissions'),
-      where('partnerUid', '==', partnerUid),
-      limit(40)
+      where('partnerUid', '==', partnerUid)
     );
     const snap = await getDocs(q);
     return snap.docs.map((d) => d.data() as Commission).filter(record => record.partnerUid === partnerUid);
@@ -1719,8 +1714,7 @@ export function subscribeCommissionsForPartner(params: {
 
   const q = query(
     collection(db, 'commissions'),
-    where('partnerUid', '==', params.partnerUid),
-    limit(40)
+    where('partnerUid', '==', params.partnerUid)
   );
   return onSnapshot(
     q,

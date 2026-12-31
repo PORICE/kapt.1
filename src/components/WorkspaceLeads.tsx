@@ -17,7 +17,8 @@ function ticket(l:WorkspaceLead):SampleLead{
     followUp:l.followUpDate??'',notes:l.notes??'',image:demo?portraits[demoFaces.indexOf(l.fullName)]:undefined}
 }
 
-export function WorkspaceLeads({workspace,leads,owners,refresh,enabled,children}:{
+export function WorkspaceLeads({workspace,leads,owners,refresh,enabled,children,entry}:{
+  entry?:'capture'|'meetings'
   workspace:ExhibitorWorkspace
   leads:WorkspaceLead[]
   owners:string[]
@@ -26,7 +27,7 @@ export function WorkspaceLeads({workspace,leads,owners,refresh,enabled,children}
   children:React.ReactNode
 }){
   const {user}=useAuth()
-  const [tools,show]=useState<boolean|null>(null)
+  const [tools,show]=useState<boolean|null>(entry==='meetings'?true:null)
   if(!enabled)return <>{children}</>
   const slot=document.getElementById('lead-tools-slot')
   const actor={actorUid:user?.uid??'',actorName:user?.displayName||'Workspace member'}
@@ -57,7 +58,7 @@ export function WorkspaceLeads({workspace,leads,owners,refresh,enabled,children}
     {slot?createPortal(toggle,slot):toggle}
     <div className="ds2 workspace-leads" hidden={!!tools}>
       <h1>Leads</h1>
-      <LeadsLab data={{leads:leads.map(ticket),team,commit}}/>
+      <LeadsLab capture={entry==='capture'} data={{leads:leads.map(ticket),team,commit}}/>
     </div>
     {tools!==null&&<div hidden={!tools}><h1>Lead tools</h1>{children}</div>}
   </>

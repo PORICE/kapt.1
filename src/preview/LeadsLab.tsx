@@ -77,13 +77,13 @@ export type BoardData={
  team:string[]
  commit:(next:SampleLead,previous?:SampleLead)=>Promise<void>
 }
-export function LeadsLab({data}:{data?:BoardData}={}){
+export function LeadsLab({data,capture=false}:{data?:BoardData;capture?:boolean}={}){
  const [preview,set]=useState(()=>data?[]:samples())
  const leads=data?.leads??preview
  const [busy,lock]=useState(false)
  const [failure,fail]=useState('')
  const editing=(v?:SampleLead)=>{if(!busy){fail('');edit(v)}}
- const [draft,edit]=useState<SampleLead>()
+ const [draft,edit]=useState<SampleLead|undefined>(()=>capture&&data?{...empty,id:leads.length+1}:undefined)
  const [query,search]=useState('')
  const [vip,filter]=useState(false)
  const [target,over]=useState('')

@@ -1,3 +1,4 @@
+import {roiPending,estimatedPipeline,realisedReturn} from '../platform/roi';
 import {
   arrayUnion,
   collection,
@@ -458,7 +459,7 @@ export function computeWorkspaceRoiReport(params: {
   const exhibitionExpenditure =
     committedExpenditure > 0 ? committedExpenditure : actualExpenditure;
 
-  const pipelineValue = params.leads.reduce((s, l) => s + (l.estimatedValue || 0), 0);
+  const pipelineValue = estimatedPipeline(params.leads);
   const costPerLead = totalLeads > 0 ? exhibitionExpenditure / totalLeads : null;
   const costPerQualifiedLead = qualifiedLeads > 0 ? exhibitionExpenditure / qualifiedLeads : null;
   const costPerMeeting = completedMeetings > 0 ? exhibitionExpenditure / completedMeetings : null;
@@ -466,10 +467,7 @@ export function computeWorkspaceRoiReport(params: {
   const budgetUtilisation =
     params.plannedBudget > 0 ? (actualExpenditure / params.plannedBudget) * 100 : 0;
 
-  const realisedRoiPct =
-    params.attributedGrossProfit !== null && exhibitionExpenditure > 0
-      ? ((params.attributedGrossProfit - exhibitionExpenditure) / exhibitionExpenditure) * 100
-      : null;
+  const realisedRoiPct = realisedReturn(params.attributedGrossProfit,exhibitionExpenditure);
 
   const byDay = new Map<string, number>();
   for (const lead of params.leads) {
@@ -564,7 +562,7 @@ export function buildExhibitorHtmlReport(params: {
         <div class="kpi"><label>Cost per lead</label><strong>${formatMoney(metrics.costPerLead)}</strong></div>
         <div class="kpi"><label>Cost per qualified lead</label><strong>${formatMoney(metrics.costPerQualifiedLead)}</strong></div>
         <div class="kpi"><label>Cost per meeting</label><strong>${formatMoney(metrics.costPerMeeting)}</strong></div>
-        <div class="kpi"><label>Realised ROI</label><strong>${metrics.realisedRoiPct !== null ? formatPercent(metrics.realisedRoiPct, 1) : 'Awaiting attributed profit'}</strong></div>
+        <div class="kpi"><label>Realised ROI</label><strong>${metrics.realisedRoiPct !== null ? formatPercent(metrics.realisedRoiPct, 1) : roiPending(attributedGrossProfit)}</strong></div>
       </div>
       <h3>Expenditure Ledger</h3>
       <table>
@@ -580,7 +578,7 @@ export function buildExhibitorHtmlReport(params: {
       </table>
       <div class="note">
         <strong>ROI &amp; Pipeline Disclosure:</strong> Estimated sales pipeline (${formatMoney(metrics.pipelineValue)}) reflects unverified opportunity estimates and is not realised revenue.${
-          attributedGrossProfit !== null
+          metrics.realisedRoiPct !== null && attributedGrossProfit !== null
             ? ` Realised ROI is calculated using entered attributed gross profit (${formatMoney(attributedGrossProfit)}) against exhibition expenditure (${formatMoney(metrics.exhibitionExpenditure)}).`
             : ''
         } Budget utilisation: ${formatPercent(metrics.budgetUtilisation, 1)} of ${formatMoney(metrics.plannedBudget)} planned cap.

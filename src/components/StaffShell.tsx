@@ -32,6 +32,7 @@ export function StaffNavigation({
   go,
   icon,
   inbox,
+  ticketViews,
   shortcuts = pages.slice(0, 5),
 }: {
   pages: string[]
@@ -39,10 +40,14 @@ export function StaffNavigation({
   go: (name: string) => void
   icon: (name: string) => LucideIcon
   inbox?: InboxOptions
+  ticketViews?: string[]
   shortcuts?: string[]
 }) {
   const { rail, bar, compact, role } = useContext(Slots)
   const {user} = useAuth()
+  const destinations=ticketViews?.length
+    ? ['Overview','Tickets',...pages.filter(p=>p!=='Overview'&&!ticketViews.includes(p))]
+    : pages
   const {counts, urgent, controls} = useStaffInbox({uid:user?.uid || '',role,pages,current,go,...inbox})
   return (
     <>
@@ -86,8 +91,11 @@ export function StaffNavigation({
       {bar &&
         createPortal(
           dashboardDesign==='current' ?
-          <WorkspacePills counts={counts} preferred={shortcuts} items={pages.map(name=>({
-            id:name,label:name,active:current===name,onClick:()=>go(name)
+          <WorkspacePills counts={ticketViews?{...counts,Tickets:ticketViews.reduce((n,key)=>n+(counts[key]||0),0)}:counts}
+          preferred={ticketViews?['Overview','Tickets','Exhibitions','Knowledge base','Team']:shortcuts}
+          items={destinations.map(name=>({
+            id:name,label:name,active:name==='Tickets'&&ticketViews?ticketViews.includes(current):current===name,
+            onClick:()=>go(name==='Tickets'&&ticketViews?(ticketViews.includes('All tickets')?'All tickets':'My tickets'):name)
           }))}/> : <nav
             aria-label="Workspace shortcuts"
             className="workspace-pills relative hidden md:flex overflow-x-auto [scrollbar-width:none]"

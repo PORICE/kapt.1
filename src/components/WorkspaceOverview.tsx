@@ -7,8 +7,9 @@ import {OverviewTimer} from './OverviewTimer'
 import '../preview/design-system-2.css'
 import '../design-system/overview.css'
 
-type Metric = [string,number,()=>void]
+type Metric = [string,number|string,()=>void]
 type Props = {
+  calendarDay?:string
   role:string
   metrics:Metric[]
   activity:string
@@ -21,7 +22,7 @@ const icons=[Users,UserPlus,Monitor,Mail,Zap]
 const day=86400000
 const iso=(d:Date)=>d.toISOString().slice(0,10)
 
-export function WorkspaceOverview({role,metrics,activity,dates,schedule,preparation,children}:Props){
+export function WorkspaceOverview({role,calendarDay,metrics,activity,dates,schedule,preparation,children}:Props){
   const {user}=useAuth()
   const [open,expand]=useState(1)
   const [selected,select]=useState(6)
@@ -31,7 +32,7 @@ export function WorkspaceOverview({role,metrics,activity,dates,schedule,preparat
   const done=preparation?.filter(t=>t.done).length??0
   const total=preparation?.length??0
   const progress=total?Math.round(done*100/total):0
-  const today=new Date()
+  const today=calendarDay?new Date(calendarDay):new Date()
   const week=Array.from({length:7},(_,i)=>new Date(+today+(i-6)*day))
   const counts=new Map<string,number>()
   for(const value of dates){
@@ -87,7 +88,7 @@ export function WorkspaceOverview({role,metrics,activity,dates,schedule,preparat
                   <span>{task.title}<small>{task.due}</small></span><i>{task.done&&<Check size={14}/>}</i>
                 </button>
               })}
-              <button onClick={metrics[3][2]}>Open checklist <ArrowUpRight size={16}/></button>
+              <button onClick={metrics[0][2]}>Open checklist <ArrowUpRight size={16}/></button>
             </div>
           </> : <>
           <div className="between"><h2>Workspace</h2><span className="figure">{metrics.length}</span></div>
@@ -95,7 +96,7 @@ export function WorkspaceOverview({role,metrics,activity,dates,schedule,preparat
           <div className="dark tasklist">
             <div className="between"><h2>Quick access</h2><ArrowUpRight/></div>
             {metrics.map(([title,n,go],i)=>{const Icon=icons[i%icons.length]
-              return <button key={title} onClick={go}><span className="round"><Icon size={17}/></span><span>{title}</span><i>{n}</i></button>})}
+              return <button key={title} onClick={go}><span className="round"><Icon size={17}/></span><span>{title}</span>{typeof n==='string'?<small>{n}</small>:<i>{n}</i>}</button>})}
           </div>
           </>}
         </div>

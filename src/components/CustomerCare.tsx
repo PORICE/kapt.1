@@ -43,6 +43,7 @@ const filters:Record<string,(t:Ticket)=>boolean>={
   Pending:t=>t.open&&t.status.startsWith('Waiting'),Overdue:t=>t.open&&t.threshold>=100,Critical:t=>t.open&&t.priority==='Critical',
   Priority:t=>t.open&&['Critical','High'].includes(t.priority),Escalations:t=>t.open&&t.escalated,
 }
+const ticketViews=['My tickets','Live inbox','Ticket queue',...Object.keys(filters)]
 const agentPages=['Overview','My tickets','Live inbox','Ticket queue','Priority','Pending','Escalations','Resolved','Exhibitions','Knowledge base','Saved replies','Team','Performance','Notifications','Settings']
 const icons:Record<string,typeof Inbox>={
  'My tickets':TicketCheck,'All tickets':TicketCheck,'Live inbox':MessagesSquare,Priority:CircleAlert,Pending:Timer,
@@ -225,7 +226,7 @@ function Desk({context}:{context?:Context}){
  const [pending,setPending]=useState(false)
  const [polling,setPolling]=useState(false)
  const [historyHost,setHistoryHost]=useState<HTMLDivElement|null>(null)
- const [view,setView]=useState(customer?'My tickets':[...adminPages,...agentPages].find(page=>careLink(page)===location.hash)||'Overview')
+ const [view,setView]=useState(customer?'My tickets':[...adminPages,...agentPages,...ticketViews].find(page=>careLink(page)===location.hash)||'Overview')
  const [query,setQuery]=useState('')
  const [event,setEvent]=useState('')
  const [since,setSince]=useState('')
@@ -293,6 +294,9 @@ function Desk({context}:{context?:Context}){
  </SurfaceCard>
  if(!feed)return <Skeleton className="h-20"/>
  const pages=customer?['My tickets','New request','Knowledge base','Notifications']:me?.admin?[...adminPages,'Notifications']:manager?[...agentPages.filter(p=>p!=='Ticket queue'),'All tickets','Live queue','Satisfaction','Incidents']:agentPages
+ const queues=[...new Set([...pages.filter(p=>ticketViews.includes(p)),...Object.keys(filters).filter(k=>manager||!['All tickets','Live queue'].includes(k))])]
+ const grouped=!customer&&dashboardDesign==='current'
+ const inQueue=grouped&&queues.includes(view)
  const records=feed.tickets.filter(t=>(!event||t.eventId===event)&&(!since||t.created>=Date.parse(since))&&(!until||t.created<Date.parse(until)+86400000))
  const events=[...new Map([...feed.tickets.filter(t=>t.eventId).map(t=>[t.eventId,t.eventName] as const),...feed.exhibitions.map(e=>[e.id,e.name] as const)]).entries()]
  const current=feed.tickets.find(t=>t.id===selected)
@@ -336,7 +340,7 @@ function Desk({context}:{context?:Context}){
    {customer?<>{localRole==='customer' && location.hash.startsWith('#care/') &&
       <ComparisonPages items={pages.map(label=>({label,active:view===label,onClick:()=>go(label)}))}/>}
       {nav}</>:<>
-     <StaffNavigation pages={pages} current={view} go={go} icon={page=>icons[page]||Inbox}
+     <StaffNavigation pages={grouped?[...new Set([...pages,...queues])]:pages} ticketViews={grouped?queues:undefined} current={view} go={go} icon={page=>icons[page]||Inbox}
        inbox={{alerts:feed.alerts, historyHost, detail:!!current, eventId:event,
          openRecord:(id,page)=>{
            if(!feed.tickets.some(t=>t.id===id))return false
@@ -363,7 +367,14 @@ function Desk({context}:{context?:Context}){
      </div>
      {polling&&me?.admin&&<p role="status" className="text-sm text-muted-foreground">Live ticket updates unavailable. Refreshing every minute.</p>}
      {notice&&<p role="alert">{notice}</p>}
-     {!customer&&!selected&&(['Overview','Performance','All tickets','Exhibitions','Satisfaction','Live inbox'].includes(view)||!!event||!!since||!!until)&&<div data-care-filters="" className="flex flex-wrap items-center gap-2">
+     {inQueue&&!selected&&<div className="ds2 workspace-overview">
+       <div className="worklab" style={{marginBottom:0}}>
+         <select aria-label="Ticket view" value={view} onChange={e=>go(e.currentTarget.value)}>
+           {queues.map(name=><option key={name} value={name}>{name}</option>)}
+         </select>
+       </div>
+     </div>}
+     {!customer&&!selected&&(inQueue&&view!=='Ticket queue'||['Overview','Performance','All tickets','Exhibitions','Satisfaction','Live inbox'].includes(view)||!!event||!!since||!!until)&&<div data-care-filters="" className="flex flex-wrap items-center gap-2">
        <select className="min-h-11 rounded-xl px-3 max-w-full" aria-label="Exhibition" value={event} onChange={e=>setEvent(e.target.value)}><option value="">All exhibitions</option>{events.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>
        <Input className="w-auto" type="date" aria-label="From date UTC" value={since} onChange={e=>setSince(e.target.value)}/>
        <Input className="w-auto" type="date" aria-label="Through date UTC" value={until} onChange={e=>setUntil(e.target.value)}/>
@@ -371,7 +382,7 @@ function Desk({context}:{context?:Context}){
      </div>}
      {!selected&&view==='Overview'&&dashboardDesign==='current'&&<WorkspaceOverview
        role={manager?'Care manager':'Care agent'} activity="Tickets" dates={records.map(t=>t.created)}
-       metrics={['Open',manager?'Critical':'Priority','Pending','Overdue','Escalations','Resolved'].map(key=>[
+       metrics={['Open',manager?'Critical':'Priority','Pending','Overdue','In progress','Escalations','Resolved'].map(key=>[
          key,records.filter(filters[key]).length,()=>go(key)
        ])}/>}
      {!selected&&view==='Overview'&&dashboardDesign==='classic'&&<div className="care-metrics grid grid-cols-2 gap-4 md:grid-cols-4">
@@ -382,7 +393,7 @@ function Desk({context}:{context?:Context}){
          </button>)}
      </div>}
      <SurfaceCard className="space-y-4">
-       {selected?current?<Thread key={current.id} ticket={current} revision={refresh} run={run} feed={feed} back={()=>go(customer?'My tickets':'Live inbox')}/>:pending?<Skeleton className="h-20"/>:<EmptyState title="Ticket unavailable" action={<Button onClick={()=>go('My tickets')}>Back to tickets</Button>}/>:
+       {selected?current?<Thread key={current.id} ticket={current} revision={refresh} run={run} feed={feed} back={()=>{setSelected('');setNotice('')}}/>:pending?<Skeleton className="h-20"/>:<EmptyState title="Ticket unavailable" action={<Button onClick={()=>go('My tickets')}>Back to tickets</Button>}/>:
         view==='Exhibitions'?<>
           {search}
           {matchingEvents.map(e=>{

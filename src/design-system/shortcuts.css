@@ -4,6 +4,10 @@
 .ds2-destinations a {display:block;padding:12px 16px;text-decoration:underline;overflow-wrap:anywhere}
 .kapt-shell[data-design=current] [data-notification-trigger] > .absolute {background:var(--ds2-color-sunshine);color:var(--ds2-color-primary-text)}
 .kapt-shell[data-design=current] .kapt-topbar > div {container-type:inline-size}
+/* DS2 already supplies the pill surfaces. Avoid extra backdrop layers from the legacy shell. */
+body .kapt-shell[data-design=current] .kapt-topbar > div > :is(a,span.inline-flex,nav,div) {
+  backdrop-filter:none;
+}
 body .kapt-shell[data-design=current] .kapt-topbar .ds2-shortcuts {
   display:flex;flex:1;position:relative;overflow:clip;justify-content:center;
   background:none;box-shadow:none;backdrop-filter:none;

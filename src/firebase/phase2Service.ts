@@ -762,8 +762,7 @@ export function subscribeLicenceBatchesForOrganiser(params: {
   }
   const q = query(
     collection(db, 'licenceBatches'),
-    where('organiserUid', '==', params.organiserUid),
-    limit(50)
+    where('organiserUid', '==', params.organiserUid)
   );
   return onSnapshot(
     q,
@@ -861,8 +860,7 @@ export function subscribeInvitationsForOrganiser(params: {
   }
   const q = query(
     collection(db, 'invitations'),
-    where('organiserUid', '==', params.organiserUid),
-    limit(100)
+    where('organiserUid', '==', params.organiserUid)
   );
   return onSnapshot(
     q,
@@ -1113,7 +1111,7 @@ export async function revokeExhibitorInvitation(
 export async function listWorkspaceTasks(workspaceId: string): Promise<WorkspaceTask[]> {
   const path = `workspaces/${workspaceId}/tasks`;
   try {
-    const q = query(collection(db, path), limit(50));
+    const q = collection(db, path);
     const snap = await getDocs(q);
     return snap.docs.map((d) => d.data() as WorkspaceTask);
   } catch (error) {
@@ -1131,7 +1129,7 @@ export function subscribeWorkspaceTasks(params: {
     return () => {};
   }
   const path = `workspaces/${params.workspaceId}/tasks`;
-  const q = query(collection(db, path), limit(50));
+  const q = collection(db, path);
   return onSnapshot(
     q,
     (snap) => {

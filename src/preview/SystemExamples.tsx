@@ -10,10 +10,12 @@ const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
 const tasks = ['Confirm venue','Invite exhibitors','Upload floor plan','Review stand briefs','Send team passes']
 const icons = [Monitor,Zap,Mail,Link,Users]
 
-function Snapshot(){
+export function Snapshot({selected,onSelect,labels=['Confirmed','Pending','Available','Held'],values=['20%','16%','50%','14%'],totals=[78,56,203],captions=['Exhibitors','Partners','Leads']}:{
+ selected?:number;onSelect?:(i:number)=>void;labels?:string[];values?:string[];totals?:number[];captions?:string[]
+}){
  return <section className="between snapshot">
- <div className="slices">{['Confirmed','Pending','Available','Held'].map((v,i)=><div key={v} style={{flex:[20,16,50,14][i]}}>{v}<span>{[20,16,50,14][i]}%</span></div>)}</div>
- <div className="between totals">{[Users,UserPlus,Monitor].map((Icon,i)=><div key={i}><div className="row"><Icon size={22}/><span>{[78,56,203][i]}</span></div>{['Exhibitors','Partners','Leads'][i]}</div>)}</div>
+ <div className="slices">{labels.map((v,i)=><div key={v} style={{flex:values[i].endsWith('%')?parseFloat(values[i]):1}}>{onSelect?<button aria-pressed={selected===i} onClick={()=>onSelect(i)}>{v}<ArrowUpRight size={16}/></button>:v}<span>{values[i]}</span></div>)}</div>
+ <div className="between totals">{[Users,UserPlus,Monitor].slice(0,totals.length).map((Icon,i)=><div key={i}><div className="row"><Icon size={22}/><span>{totals[i]}</span></div>{captions[i]}</div>)}</div>
  </section>
 }
 
@@ -38,18 +40,26 @@ function Agenda(){
  {['Team briefing','Exhibitor check-in'].map((v,i)=><div key={v} className={'between slot '+(i?'':'dark')}><span>{v}<small>{i?'Main entrance':'Hall A'}</small></span><div>{photos.slice(i,i+3).map(src=><img key={src} src={src} alt=""/>)}</div></div>)}</div></div>
 }
 
-export function Overview({go}:{go:(s:string)=>void}){
+export function Overview({go,sample}:{go:(s:string)=>void;sample?:{
+ metric:string; series:number[]; titles:string[]; details:string[]
+}}){
  const [open,expand]=useState(1)
  const [day,select]=useState(5)
- const leads=[14,36,29,21,37,46,12]
+ const leads=sample?.series??[14,36,29,21,37,46,12]
+ const metric=sample?.metric??'Leads'
+ const titles=sample?.titles??['Exhibition','Stand details','Access badges','Venue contacts']
+ const details=sample?.details??['Aviation Expo · April 2027','Hall A · Stand C14','4 team passes','Ayesha Khan · Organiser']
+ const activity=(<div className="panel activity"><div className="between"><h2>{metric}</h2><button aria-label={sample?"Next metric":"View insights"} onClick={()=>go('Insights')}><ArrowUpRight size={20}/></button></div>
+ <div className="row"><span className="figure">{leads.reduce((a,b)=>a+b)}</span> {sample?"Sample total":"This week"}</div>
+ <div className="bars">{leads.map((n,i)=><button key={i} aria-pressed={i===day} aria-label={days[i]+', '+n+' '+metric.toLowerCase()} onClick={()=>select(i)}><i style={{height:(sample?Math.max(2,55*n/Math.max(...leads,1)):n*1.2)+'%'}}>{day===i&&<small>{n}</small>}</i>{days[i][0]}</button>)}</div></div>)
+ const sections=(<div className="panel folds">{titles.map((title,i)=><div key={title}><button aria-expanded={i===open} onClick={()=>expand(open===i?-1:i)}>{title}<ChevronDown size={18}/></button>
+ {open===i&&<div className="row"><span className="round dark"><Building size={18}/></span>{details[i]}</div>}</div>)}</div>)
+ if(sample)return <div className="board">{activity}{sections}</div>
  return <><Snapshot/><div className="board">
  <div className="portrait between" style={{backgroundImage:'linear-gradient(transparent 55%,#221a13aa),url('+photos[0]+')'}}><div><h2>Ayesha Khan</h2>Event organiser</div><button onClick={()=>go('Directory')}>Team ↗</button></div>
- <div className="panel activity"><div className="between"><h2>Leads</h2><button aria-label="View insights" onClick={()=>go('Insights')}><ArrowUpRight size={20}/></button></div>
- <div className="row"><span className="figure">{leads.reduce((a,b)=>a+b)}</span> This week</div>
- <div className="bars">{leads.map((n,i)=><button key={i} aria-pressed={i===day} aria-label={days[i]+', '+n+' leads'} onClick={()=>select(i)}><i style={{height:n*1.2+'%'}}>{day===i&&<small>{n}</small>}</i>{days[i][0]}</button>)}</div></div>
+ {activity}
  <OverviewTimer demo/><Checklist/>
- <div className="panel folds">{['Exhibition','Stand details','Access badges','Venue contacts'].map((title,i)=><div key={title}><button aria-expanded={i===open} onClick={()=>expand(open===i?-1:i)}>{title}<ChevronDown size={18}/></button>
- {open===i&&<div className="row"><span className="round dark"><Building size={18}/></span>{['Aviation Expo · April 2027','Hall A · Stand C14','4 team passes','Ayesha Khan · Organiser'][i]}</div>}</div>)}</div>
+ {sections}
  <Agenda/></div></>
 }
 
