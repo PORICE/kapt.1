@@ -98,3 +98,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2026-12-31 · 12.03 · Redemption now extends an existing account entitlement for the same exhibition. New modules are merged in order, both codes are linked, and a code for a module the account already owns is refused without consuming it.
 
 2026-12-31 · 20.01 · Added individual license assignment for organisers. The allocation owner assigns one generated key with exhibitor name, contact email and optional stand number. One email holds one license per exhibition.
+
+2026-12-31 · 20.02 · Added bulk exhibitor import for license assignment. A CSV parser maps common header names and reports wrong field counts by line. Assignment processes every valid row, picks generated keys in order and returns per-row errors for duplicates, invalid fields and exhausted inventory.

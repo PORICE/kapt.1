@@ -220,7 +220,7 @@ Scope and acceptance include the corresponding master section. A dash means no e
 | ID | Task | Dashboard | Depends | Status | Files | DB | Acceptance | Tests | Issues | Date | Commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 20.01 | Assign individual keys | Organizer license distribution | 11 | 🟢 Completed | care/license-service.mjs, tests/kapt-distribution.mjs | moduleLicenses, moduleAssignments (emulator only) | Assign individual keys per §10 | node tests/kapt-distribution.mjs passed. Owner-only assignment of a generated key with name, email and optional stand. Duplicate exhibitor email refused in any case or spacing. Inventory counts matched. | Client callable stays closed until delivery recovery | 2026-12-31 | — |
-| 20.02 | Validate bulk imports | Organizer license distribution | 11 | ⚪ Pending | — | — | Validate bulk imports per §10 | — | — | — | — |
+| 20.02 | Validate bulk imports | Organizer license distribution | 11 | 🟢 Completed | care/license-service.mjs, tests/kapt-distribution.mjs | moduleLicenses, moduleAssignments (emulator only) | Validate bulk imports per §10 | node tests/kapt-distribution.mjs passed. CSV header mapping, quoted fields, wrong field counts, duplicate exhibitor rows, invalid rows, inventory exhaustion and per-row error report. Valid rows were assigned without restarting the import. | Excel upload and client callable stay closed until delivery recovery | 2026-12-31 | — |
 | 20.03 | Send authorised invitations | Organizer license distribution | 11 | ⚪ Pending | — | — | Send authorised invitations per §10 | — | — | — | — |
 
 ### 21 Partner dashboards · §14

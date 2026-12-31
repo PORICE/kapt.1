@@ -147,6 +147,89 @@ export async function assignLicense(db, auth, {allocationId,licenseId,exhibitorN
       modules: license.modules, exhibitorName: name, contactEmail: email, standNumber: stand, status: 'assigned'}
   })
 }
+
+const csvColumns = {exhibitorname:'exhibitorName',name:'exhibitorName',exhibitor:'exhibitorName',
+  contactemail:'contactEmail',email:'contactEmail',standnumber:'standNumber',stand:'standNumber'}
+const rowErrors = {'Invalid exhibitor name':'invalid_name','Invalid contact email':'invalid_email',
+  'Invalid stand number':'invalid_stand','Exhibitor already assigned':'duplicate','License not available':'no_inventory'}
+
+function splitCsvLine(line) {
+  const cells = []
+  let cur = '', quoted = false
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (quoted) {
+      if (ch === '"' && line[i+1] === '"') { cur += '"'; i++ }
+      else if (ch === '"') quoted = false
+      else cur += ch
+    } else if (ch === '"') quoted = true
+    else if (ch === ',') { cells.push(cur); cur = '' }
+    else cur += ch
+  }
+  cells.push(cur)
+  return cells.map(c=>c.trim())
+}
+
+// Read a CSV import with a header row. Rows with the wrong field count are
+// reported with their line number and do not hide the remaining rows.
+export function parseExhibitorRows(text) {
+  check(typeof text === 'string', 'Invalid template')
+  const lines = text.replace(/^\uFEFF/,'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean)
+  if (!lines.length) throw Error('Invalid template')
+  const header = splitCsvLine(lines[0]).map(h=>h.toLowerCase().replace(/[^a-z]/g,''))
+  const columns = header.map(h=>csvColumns[h] ?? null)
+  if (!columns.includes('exhibitorName') || !columns.includes('contactEmail')) throw Error('Invalid template')
+  const rows = [], errors = []
+  lines.slice(1).forEach((line, i) => {
+    const row = i + 2
+    const cells = splitCsvLine(line)
+    if (cells.length !== header.length) {
+      errors.push({row, code: 'invalid_row', message: 'Row has '+cells.length+' fields, expected '+header.length})
+      return
+    }
+    const record = {row}
+    columns.forEach((key, c) => { if (key) record[key] = cells[c] })
+    rows.push(record)
+  })
+  return {rows, errors}
+}
+
+// Assign each valid row. Invalid or duplicate rows are reported and the rest
+// still go through, so an organiser does not restart the import for one bad row.
+export async function assignLicenseBulk(db, auth, {allocationId, rows} = {}) {
+  check(id(auth?.uid) && auth.token?.email_verified === true, 'Authentication required')
+  check(id(allocationId), 'Invalid reference')
+  check(Array.isArray(rows) && rows.length > 0 && rows.length <= 300, 'Invalid rows')
+  const allocation = (await db.collection('moduleAllocations').doc(allocationId).get()).data()
+  check(allocation?.organiserUid === auth.uid && allocation.status === 'approved', 'Allocation unavailable')
+  const candidates = (await db.collection('moduleLicenses').where('allocationId','==',allocationId).get())
+    .docs.filter(d=>d.get('status')==='generated').map(d=>d.id)
+  const assigned = [], errors = []
+  let next = 0
+  for (const [index, row] of rows.entries()) {
+    const rowNumber = row?.row ?? index + 1
+    const email = typeof row?.contactEmail === 'string' ? row.contactEmail.trim().toLowerCase() : ''
+    for (;;) {
+      if (next >= candidates.length) {
+        errors.push({row: rowNumber, contactEmail: email, code: 'no_inventory', message: 'License not available'})
+        break
+      }
+      try {
+        const result = await assignLicense(db, auth, {allocationId, licenseId: candidates[next],
+          exhibitorName: row?.exhibitorName, contactEmail: row?.contactEmail, standNumber: row?.standNumber})
+        assigned.push({row: rowNumber, contactEmail: result.contactEmail, licenseFingerprint: result.licenseFingerprint,
+          masked: result.masked, status: 'assigned'})
+        next++
+        break
+      } catch (error) {
+        if (error.message === 'License not available' || error.message === 'License unavailable') { next++; continue }
+        errors.push({row: rowNumber, contactEmail: email, code: rowErrors[error.message] ?? 'unavailable', message: error.message})
+        break
+      }
+    }
+  }
+  return {assigned, errors, summary: {total: rows.length, assigned: assigned.length, failed: errors.length}}
+}
 const ordered = list => modules.filter(m=>list.includes(m))
 
 // Redeem a code once. The transaction re-checks the key, then activates the
