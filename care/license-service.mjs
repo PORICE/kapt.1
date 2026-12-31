@@ -1,5 +1,5 @@
 import {FieldValue} from 'firebase-admin/firestore'
-import {fingerprint,generateKey} from './license-keys.mjs'
+import {fingerprint,generateKey,normalizeKey} from './license-keys.mjs'
 
 function check(ok,message) {
   if(!ok) throw Error(message)
@@ -70,3 +70,43 @@ export async function inventory(db,auth,allocationId) {
     return summary
   },{readOnly:true})
 }
+
+const activatable = new Set(['generated','assigned','invited','awaiting'])
+
+function accountMatches(record, auth) {
+  const email = String(auth.token?.email ?? '').toLowerCase()
+  if (record.assignedUid && record.assignedUid !== auth.uid) return false
+  if (record.assignedEmail && String(record.assignedEmail).toLowerCase() !== email) return false
+  return true
+}
+
+// Shared read checks for validation and redemption. No writes here.
+async function checkLicense(read, db, auth, key) {
+  const ref = db.collection('moduleLicenses').doc(fingerprint(key))
+  const license = (await read(ref)).data()
+  if (!license) throw Error('Invalid key')
+  if (license.status === 'activated') throw Error('Already activated')
+  if (!activatable.has(license.status)) throw Error('License unavailable')
+  if (!id(license.allocationId) || !id(license.exhibitionId)) throw Error('License unavailable')
+  if (!accountMatches(license, auth)) throw Error('License assigned to another account')
+  const allocation = (await read(db.collection('moduleAllocations').doc(license.allocationId))).data()
+  if (!allocation || allocation.status !== 'approved' || allocation.exhibitionId !== license.exhibitionId) {
+    throw Error('License unavailable')
+  }
+  const exhibition = (await read(db.collection('exhibitions').doc(license.exhibitionId))).data()
+  if (!exhibition || exhibition.status === 'Archived') throw Error('Exhibition unavailable')
+  const {modules: owned} = license
+  if (!Array.isArray(owned) || !owned.length || new Set(owned).size !== owned.length ||
+    !owned.every(m=>modules.includes(m))) throw Error('License unavailable')
+  return {fingerprint: ref.id, exhibitionId: license.exhibitionId, allocationId: license.allocationId,
+    modules: owned, exhibitionName: exhibition.name || exhibition.title || '', status: license.status}
+}
+
+// Validate a pasted activation code without consuming it.
+export async function validateLicense(db, auth, {key} = {}) {
+  check(id(auth?.uid) && auth.token?.email_verified === true, 'Authentication required')
+  const pasted = normalizeKey(key)
+  const info = await checkLicense(ref=>ref.get(), db, auth, pasted)
+  return {...info, canActivate: true}
+}
+

@@ -90,3 +90,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2026-12-31 · 06.01 · DS2 top bar blur budget zero. Computed visible blur layers in exhibitor Overview with More open dropped from 2 to 0 at 1440 and 820 in both motion modes.
 
 2026-12-31 · 06.02 · Measured Chrome keyboard menu opening, idle animation and 40-frame samples. After: 54/68 ms desktop and 48/60 ms tablet normal/reduced. 57–60 fps, no idle animations. Local snapshots only.
+
+2026-12-31 · 12.01 · Added read-only license validation for pasted activation codes. Normalizes case, spaces and hyphens. Rejects invalid, reserved, unknown, wrong-account, suspended, revoked, refunded, expired, archived and already activated codes without consuming the key.
