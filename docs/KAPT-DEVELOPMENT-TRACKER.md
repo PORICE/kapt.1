@@ -33,7 +33,7 @@ Create the following initial tracker and expand each phase into smaller individu
 | 09 | Pricing and billing restructure | 🔵 In Progress |
 | 10 | License generation service | 🔵 In Progress |
 | 11 | License inventory management | 🟢 Completed |
-| 12 | License activation | 🔵 In Progress |
+| 12 | License activation | 🟢 Completed |
 | 13 | Account and authentication improvements | ⚪ Pending |
 | 14 | Exhibitor Prepare dashboard | 🔵 In Progress |
 | 15 | Exhibitor Live dashboard | 🟢 Completed |
@@ -163,7 +163,7 @@ Scope and acceptance include the corresponding master section. A dash means no e
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 12.01 | Validate pasted code | Shared | 11 | 🟢 Completed | care/license-service.mjs, tests/kapt-activation.mjs | — | Validate pasted code per §11 | node tests/kapt-activation.mjs passed. Pasted codes normalize (case, spaces, hyphens) and validate without consuming the license. Invalid, reserved, unknown, unverified, wrong-account, suspended, revoked, refunded, expired, archived and already activated cases rejected. | Read-only service. Client callable stays closed until delivery recovery and authoritative schedule checks | 2026-12-31 | — |
 | 12.02 | Redeem atomically | Shared | 11 | 🟢 Completed | care/license-service.mjs, tests/kapt-activation.mjs | accountEntitlements, moduleLicenses (emulator only) | Redeem atomically per §11 | node tests/kapt-activation.mjs passed. Two accounts racing the same code produced one activation and one entitlement. Replay rejected. License and account entitlement linked without storing the raw key. | Client callable stays closed until delivery recovery and authoritative schedule checks | 2026-12-31 | — |
-| 12.03 | Extend existing account | Shared | 11 | ⚪ Pending | — | — | Extend existing account per §11 | — | — | — | — |
+| 12.03 | Extend existing account | Shared | 11 | 🟢 Completed | care/license-service.mjs, tests/kapt-activation.mjs | accountEntitlements, moduleLicenses (emulator only) | Extend existing account per §11 | node tests/kapt-activation.mjs passed. A second package for the same account and exhibition added only new modules to the same entitlement. Both codes linked. A duplicate module was refused and its code stayed unused. | Client callable stays closed until delivery recovery and authoritative schedule checks | 2026-12-31 | — |
 
 ### 13 Account and authentication improvements · §11
 

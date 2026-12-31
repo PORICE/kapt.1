@@ -88,3 +88,5 @@ Local Chrome on localhost:3000 · 2026-12-31 · tests/kapt-workspace.mjs passed 
 2026-12-31 · 12.01 · node tests/kapt-activation.mjs against local Firestore emulator passed paste normalization, invalid and reserved codes, account matching, closed statuses, suspended allocation and archived exhibition. Read-only validation left the license record unchanged. node tests/kapt-inventory.mjs and node tests/kapt-keys.mjs still pass.
 
 2026-12-31 · 12.02 · node tests/kapt-activation.mjs passed a two-account race for one code: one activation, one account entitlement and replay rejection. A same-account race also granted one entitlement. No raw key appeared in the stored license or entitlement. Cleanup removed all temporary emulator records.
+
+2026-12-31 · 12.03 · node tests/kapt-activation.mjs passed a second package extending one account entitlement from Prepare+Live to Prepare+Live+Results with both fingerprints and allocations linked. A duplicate module code was refused and stayed generated. node tests/kapt-inventory.mjs still passes. Temporary emulator fixtures removed.

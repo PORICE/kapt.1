@@ -94,3 +94,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2026-12-31 · 12.01 · Added read-only license validation for pasted activation codes. Normalizes case, spaces and hyphens. Rejects invalid, reserved, unknown, wrong-account, suspended, revoked, refunded, expired, archived and already activated codes without consuming the key.
 
 2026-12-31 · 12.02 · Added atomic license redemption. The transaction re-validates the code, marks the license activated, links the account and creates one account entitlement. Replays are rejected.
+
+2026-12-31 · 12.03 · Redemption now extends an existing account entitlement for the same exhibition. New modules are merged in order, both codes are linked, and a code for a module the account already owns is refused without consuming it.

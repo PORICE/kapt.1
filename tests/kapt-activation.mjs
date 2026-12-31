@@ -107,12 +107,39 @@ try{
   assert.equal(same.filter(r=>r.status==='fulfilled').length,1)
   assert.equal((await db.collection('accountEntitlements').where('exhibitionId','==',organiser).get()).size,2)
   console.log('PASS 12.02 one redemption under concurrent accounts, replay rejected, license and account entitlement linked')
+
+  // 12.03 · a second package for the same account and exhibition extends one entitlement.
+  const resultsAllocation=db.collection('moduleAllocations').doc(organiser+'-results')
+  await resultsAllocation.create({organiserUid:organiser,exhibitionId:organiser,purchased:2,generated:0,status:'approved',
+    modules:['Results'],transactionId:organiser+'-results'})
+  const extend=makeAuth()
+  const [prepareKey]=await issueLicenses(db,organiserAuth,{allocationId:organiser,requestId:randomUUID(),quantity:1})
+  const [resultsKey]=await issueLicenses(db,organiserAuth,{allocationId:resultsAllocation.id,requestId:randomUUID(),quantity:1})
+  const [extraKey]=await issueLicenses(db,organiserAuth,{allocationId:organiser,requestId:randomUUID(),quantity:1})
+  const firstGrant=await redeemLicense(db,extend,{key:prepareKey})
+  assert.deepEqual(firstGrant.modules,['Prepare','Live'])
+  assert.deepEqual(firstGrant.added,['Prepare','Live'])
+  const extended=await redeemLicense(db,extend,{key:resultsKey})
+  assert.equal(extended.entitlementId,firstGrant.entitlementId)
+  assert.deepEqual(extended.modules,['Prepare','Live','Results'])
+  assert.deepEqual(extended.added,['Results'])
+  const held=await db.collection('accountEntitlements').where('accountUid','==',extend.uid).get()
+  assert.equal(held.size,1)
+  assert.deepEqual(held.docs[0].get('modules'),['Prepare','Live','Results'])
+  assert.deepEqual(held.docs[0].get('licenseFingerprints'),[fingerprint(prepareKey),fingerprint(resultsKey)])
+  assert.deepEqual(held.docs[0].get('allocationIds').sort(),[organiser,resultsAllocation.id].sort())
+  await assert.rejects(redeemLicense(db,extend,{key:extraKey}),/Modules already active/)
+  assert.equal((await licenseDoc(extraKey).get()).get('status'),'generated')
+  console.log('PASS 12.03 second package extended the same account entitlement and refused a duplicate module')
 }finally{
   const batch=db.batch()
   for(const doc of (await db.collection('accountEntitlements').where('exhibitionId','==',organiser).get()).docs)batch.delete(doc.ref)
-  for(const doc of (await licenses.where('allocationId','==',organiser).get()).docs)batch.delete(doc.ref)
-  const issuances=await allocation.collection('issuances').get()
-  for(const doc of issuances.docs)batch.delete(doc.ref)
-  await batch.delete(event).delete(allocation).commit()
+  for(const collection of [licenses.where('allocationId','==',organiser),licenses.where('allocationId','==',organiser+'-results')]){
+    for(const doc of (await collection.get()).docs)batch.delete(doc.ref)
+  }
+  for(const ref of [allocation,db.collection('moduleAllocations').doc(organiser+'-results')]){
+    for(const doc of (await ref.collection('issuances').get()).docs)batch.delete(doc.ref)
+  }
+  await batch.delete(event).delete(allocation).delete(db.collection('moduleAllocations').doc(organiser+'-results')).commit()
   await deleteApp(app)
 }

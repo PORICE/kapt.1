@@ -114,22 +114,35 @@ const entitlementDoc = (db,uid,exhibitionId) => db.collection('accountEntitlemen
 const ordered = list => modules.filter(m=>list.includes(m))
 
 // Redeem a code once. The transaction re-checks the key, then activates the
-// record and creates one account entitlement. A second or concurrent attempt fails.
+// record and creates or extends one account entitlement. A second or concurrent
+// attempt for the same code fails. A later code for the same exhibition and
+// account adds only the modules that are not owned yet.
 export async function redeemLicense(db, auth, {key} = {}) {
   check(id(auth?.uid) && auth.token?.email_verified === true, 'Authentication required')
   const pasted = normalizeKey(key)
   return db.runTransaction(async tx=>{
     const info = await checkLicense(ref=>tx.get(ref), db, auth, pasted)
     const ref = entitlementDoc(db, auth.uid, info.exhibitionId)
-    if ((await tx.get(ref)).exists) throw Error('Workspace already activated')
+    const existing = (await tx.get(ref)).data()
     const now = FieldValue.serverTimestamp()
+    const license = db.collection('moduleLicenses').doc(info.fingerprint)
+    if (existing) {
+      const added = info.modules.filter(m=>!existing.modules.includes(m))
+      if (!added.length) throw Error('Modules already active')
+      const combined = ordered([...existing.modules, ...added])
+      check(existing.accountUid === auth.uid && existing.exhibitionId === info.exhibitionId, 'Entitlement unavailable')
+      tx.update(ref, {modules: combined, licenseFingerprints: FieldValue.arrayUnion(info.fingerprint),
+        allocationIds: FieldValue.arrayUnion(info.allocationId), updatedAt: now})
+      tx.update(license, {status: 'activated', accountUid: auth.uid, entitlementId: ref.id, activatedAt: now})
+      return {entitlementId: ref.id, exhibitionId: info.exhibitionId, exhibitionName: info.exhibitionName,
+        modules: combined, added: ordered(added), status: 'active'}
+    }
     tx.create(ref, {accountUid: auth.uid, exhibitionId: info.exhibitionId,
       modules: ordered(info.modules), licenseFingerprints: [info.fingerprint],
       allocationIds: [info.allocationId], status: 'active', createdAt: now, updatedAt: now})
-    tx.update(db.collection('moduleLicenses').doc(info.fingerprint), {
-      status: 'activated', accountUid: auth.uid, entitlementId: ref.id, activatedAt: now})
-    return {entitlementId: ref.id, exhibitionId: info.exhibitionId,
-      exhibitionName: info.exhibitionName, modules: ordered(info.modules), status: 'active'}
+    tx.update(license, {status: 'activated', accountUid: auth.uid, entitlementId: ref.id, activatedAt: now})
+    return {entitlementId: ref.id, exhibitionId: info.exhibitionId, exhibitionName: info.exhibitionName,
+      modules: ordered(info.modules), added: ordered(info.modules), status: 'active'}
   })
 }
 
