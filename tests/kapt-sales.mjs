@@ -109,6 +109,8 @@ try{
   assert.equal((await entRef.get()).get('status'),'active')
   // Retry is idempotent; a different request id or a second reversal is refused.
   assert.deepEqual(await reverseCommission(db,admin,{snapshotId:one.snapshotId,requestId:revReq,kind:'refund',reason:'Duplicate charge'}),refunded)
+  await assert.rejects(reverseCommission(db,admin,{snapshotId:one.snapshotId,requestId:revReq,kind:'refund',reason:'Different reason'}),/Payment already reversed/)
+  await assert.rejects(reverseCommission(db,admin,{snapshotId:one.snapshotId,requestId:revReq,kind:'dispute',reason:'Duplicate charge'}),/Payment already reversed/)
   await assert.rejects(reverseCommission(db,admin,{snapshotId:one.snapshotId,requestId:'qa-'+randomUUID(),kind:'refund',reason:'Again'}),/Payment already reversed/)
   await assert.rejects(reverseCommission(db,admin,{snapshotId:late.snapshotId,requestId:'qa-'+randomUUID(),reason:'Not paid'}),/Payment unavailable/)
 

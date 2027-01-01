@@ -7,7 +7,7 @@ const day = 86_400_000
 const check = (ok, message) => { if (!ok) throw Error(message) }
 const id = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(v)
 
-export function validZone(zone) {
+function validZone(zone) {
   if (typeof zone !== 'string' || !zone || zone.length > 64) return false
   try { new Intl.DateTimeFormat('en', {timeZone: zone}); return true } catch { return false }
 }
@@ -114,7 +114,7 @@ export async function exhibitionSchedule(db, exhibitionId, {now = Date.now()} = 
     source = 'override'
   }
   const event = computeSchedule(opens, closes, zone)
-  return {...event, exhibitionId, exhibitionName: exhibition.name || exhibition.title || '', source, overridden: !!override, now,
+  return {...event, exhibitionId, exhibitionName: exhibition.name || exhibition.title || '', source, overridden: !!override,
     phase: now < event.opens ? 'Prepare' : now < event.closes ? 'Live' : 'Results'}
 }
 

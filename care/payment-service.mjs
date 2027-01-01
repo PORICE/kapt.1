@@ -86,7 +86,9 @@ export async function reverseCommission(db, auth, {snapshotId, requestId, kind =
     const payment = (await tx.get(paymentRef)).data()
     check(payment, 'Payment unavailable')
     if (payment.status !== 'paid') {
-      check(payment.reversal?.requestId === requestId, 'Payment already reversed')
+      const same = payment.reversal?.requestId === requestId && payment.reversal.kind === kind &&
+        payment.reversal.reason === note
+      check(same, 'Payment already reversed')
       return {...summary(payment), reversal: {requestId: payment.reversal.requestId, kind: payment.reversal.kind, reason: payment.reversal.reason}}
     }
     check(payment.commissionState === 'confirmed', 'Commission not reversible')

@@ -42,14 +42,14 @@ try{
   const suspended=await account('susp',['Prepare'],'suspended','Sam Suspended')
 
   // Notice text for each scope, with and without a first name.
-  assert.equal(scopeNotice('Live','Live','Ada').title,'Welcome to exhibition day, Ada.')
-  assert.equal(scopeNotice('Live','Live','').title,'Welcome to exhibition day.')
-  assert.equal(scopeNotice('Results','Results','Ada').title,"That's a wrap, Ada!")
-  assert.equal(scopeNotice('Results','Results','').title,"That's a wrap!")
-  assert.equal(scopeNotice('Results','Review').title,'Exhibition closed: review your leads')
-  assert.equal(scopeNotice('Results','Expired','Ada').title,'Your workspace is now closed')
-  assert.equal(scopeNotice('Live','Suspended').priority,'urgent')
-  assert.equal(scopeNotice('Prepare','No license'),null)
+  assert.equal(scopeNotice('Live','Ada').title,'Welcome to exhibition day, Ada.')
+  assert.equal(scopeNotice('Live').title,'Welcome to exhibition day.')
+  assert.equal(scopeNotice('Results','Ada').title,"That's a wrap, Ada!")
+  assert.equal(scopeNotice('Results').title,"That's a wrap!")
+  assert.equal(scopeNotice('Review').title,'Exhibition closed: review your leads')
+  assert.equal(scopeNotice('Expired','Ada').title,'Your workspace is now closed')
+  assert.equal(scopeNotice('Suspended').priority,'urgent')
+  assert.equal(scopeNotice('No license'),null)
 
   // First run stores a baseline and sends nothing.
   let summary=await queueScopeTransitions(db,{now:Date.parse('2029-12-15T00:00:00Z'),exhibitionId:eventRef.id})
