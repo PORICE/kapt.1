@@ -45,7 +45,7 @@ Create the following initial tracker and expand each phase into smaller individu
 | 21 | Partner dashboards | 🔵 In Progress |
 | 22 | Visitor experience | ⚪ Pending |
 | 23 | Salesperson dashboard | ⚪ Pending |
-| 24 | Sales and commission management | ⚪ Pending |
+| 24 | Sales and commission management | 🟢 Completed |
 | 25 | Customer Care dashboard | 🟢 Completed |
 | 26 | Super Admin dashboard | 🟢 Completed |
 | 27 | Desktop and mobile separation | ⚪ Pending |
@@ -248,8 +248,8 @@ Scope and acceptance include the corresponding master section. A dash means no e
 
 | ID | Task | Dashboard | Depends | Status | Files | DB | Acceptance | Tests | Issues | Date | Commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 24.01 | Reconcile payments | Sales and commission management | 09 | ⚪ Pending | — | — | Reconcile payments per §15 | — | — | — | — |
-| 24.02 | Handle commission reversals | Sales and commission management | 09 | ⚪ Pending | — | — | Handle commission reversals per §15 | — | — | — | — |
+| 24.01 | Reconcile payments | Sales and commission management | 09 | 🟢 Completed | care/payment-service.mjs, tests/kapt-sales.mjs | modulePayments, moduleLedger (emulator only) | Reconcile payments per §15 | node tests/kapt-sales.mjs passed. An authorised admin confirms payment against a frozen snapshot with method and reference. Wrong method, blank reference, negative or excessive commission, archived exhibition and non-admin requests are rejected. Retry with the same request returns the stored payment; another request on the same snapshot or a reused reference is refused. The $40, $80 and $100 packages record $4, $8 and $10 salesperson commission, separate provider commission and platform revenue, plus one credit ledger entry. | Internal service only. No payment provider is called and no callable is exposed. Sales dashboard UI is unchanged | 2027-01-01 | — |
+| 24.02 | Handle commission reversals | Sales and commission management | 09 | 🟢 Completed | care/payment-service.mjs, tests/kapt-sales.mjs | modulePayments, moduleLedger, accountEntitlements, priceSnapshots (emulator only) | Handle commission reversals per §15 | node tests/kapt-sales.mjs passed. Admin refund and dispute reversals mark the payment and snapshot, reverse salesperson and provider commission with a separate debit ledger entry, and keep the request idempotent. A second reversal, invalid kind, blank reason, non-admin request and unpaid payment are rejected. The active entitlement is suspended when no other paid package remains for the account and exhibition. | Reverse of an already paid commission is not implemented. Internal service only, no callable | 2027-01-01 | — |
 
 ### 25 Customer Care dashboard · §14
 

@@ -106,3 +106,7 @@ Local Chrome on localhost:3000 · 2026-12-31 · tests/kapt-workspace.mjs passed 
 2027-01-01 · 33.01 · UI standards, TypeScript, build and Chrome localhost at 1440/820 passed. Seven CSVs checked including 101 contacts, 61 meetings, 51 expenses, formula neutralisation and empty inventory. Archive and version tracking separate.
 
 2027-01-01 · 08.03 · node --import tsx tests/kapt-schedule.mjs against the local Firestore emulator passed schedule instants from exhibition dates and IANA zone, DST changes, parity with the shared client schedule and access rules, server clock resolution from the stored entitlement, missing, suspended and Live-only states, postponement, an audited override and fail-closed rejection of blank dates, bad zones, invalid ranges, unauthorised or incomplete overrides and unverified users. Temporary records removed.
+
+2027-01-01 · 24.01 · node tests/kapt-sales.mjs against the local Firestore emulator passed admin-only reconciliation against frozen snapshots, invalid method, reference and commission rejection, exact $4/$8/$10 salesperson commission with separate provider commission and platform revenue, duplicate request and reused reference guards, credit ledger entries and archived exhibition rejection. Temporary records removed.
+
+2027-01-01 · 24.02 · node tests/kapt-sales.mjs passed refund and dispute reversals, idempotent retry, second reversal rejection, debit ledger entries, snapshot and payment states, and entitlement suspension when the last paid package is reversed. Temporary records removed.

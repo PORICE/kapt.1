@@ -112,3 +112,7 @@ Current working tree only. No production migrations, deployments or changes to e
 2027-01-01 · 33.01 · List only nonempty CSVs, including qualified, priority, follow-up and representative summaries. Removed workspace query truncation. Larger workspaces now read more rows.
 
 2027-01-01 · 08.03 · Added an internal authoritative schedule service. It converts official exhibition dates into instants in the official IANA zone, resolves phase and access from the server clock and the stored entitlement, and applies postponements, extensions and audited overrides. Blank, invalid or unauthorised schedules fail closed and grant no access.
+
+2027-01-01 · 24.01 · Added internal payment reconciliation for module packages. An authorised admin confirms a payment against its frozen price snapshot, records method, reference and separate salesperson and provider commission, and writes one ledger credit entry. Retries are idempotent; duplicate payments and reused references are refused.
+
+2027-01-01 · 24.02 · Added commission reversals for refunds and disputes. Reversal records a ledger debit entry, marks the payment and snapshot, is idempotent on retry, and suspends an active entitlement when no other paid package remains.
