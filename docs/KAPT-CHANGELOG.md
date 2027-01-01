@@ -150,3 +150,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2027-01-01 · 36.02 · Removed 8 unused packages and their dependency tree from package.json, package-lock.json and bun.lock. Kept react-is because recharts imports it directly. Built bundle sizes stayed unchanged because the removed modules were not in the app bundle.
 
 2027-01-01 · 13.01 · Blocked unverified accounts from entering role dashboards and showed the email verification screen for an existing profile. Unverified attempts stay rejected, resend sends a new link, and confirmed accounts enter their dashboard. Added tests/kapt-identity.mjs.
+
+2027-01-01 · 13.02 · Kept the dashboard session available after reload and made session loading finish even when profile or auth restoration fails. Password reset recovery works with a new password while the old password is rejected. Added tests/kapt-session.mjs.

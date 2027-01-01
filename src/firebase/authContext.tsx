@@ -120,7 +120,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
-      await loadUserRecords(firebaseUser);
+      try {
+        await loadUserRecords(firebaseUser);
+      } catch (error) {
+        console.error('Could not restore all session records.', error);
+      } finally {
+        setAuthReady(true);
+      }
+    }, (error) => {
+      console.error('Could not restore the saved session.', error);
+      setUser(null);
+      setProfile(null);
+      setPrivateContact(null);
+      setHasAdminDoc(false);
       setAuthReady(true);
     });
     return unsubscribe;
