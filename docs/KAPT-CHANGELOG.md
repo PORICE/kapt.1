@@ -120,3 +120,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2027-01-01 · 33.02 · Organised the exhibition ZIP archive into numbered folders for leads, meetings, reports, finances and stand documents with a versioned manifest and signature.
 
 2027-01-01 · 33.03 · Added archive freshness tracking per workspace. Downloads now show Archive up to date or Updated version available when records change after the last archive.
+
+2027-01-01 · 37.01, 37.02 · Added a negative-access test for module-model collections, staff and care paths, and internal services. Client rules deny read, create, update and delete on every tested private path. Server services reject unverified, unauthorised and missing references.

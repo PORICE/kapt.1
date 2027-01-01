@@ -58,7 +58,7 @@ Create the following initial tracker and expand each phase into smaller individu
 | 34 | Workspace closure and archiving | ⚪ Pending |
 | 35 | Multiple exhibition management | 🟢 Completed |
 | 36 | Performance optimization | 🔵 In Progress |
-| 37 | Security and permission verification | ⚪ Pending |
+| 37 | Security and permission verification | 🟢 Completed |
 | 38 | Data migration and compatibility | ⚪ Pending |
 | 39 | End-to-end testing | ⚪ Pending |
 | 40 | Final visual and functional audit | ⚪ Pending |
@@ -342,8 +342,8 @@ Scope and acceptance include the corresponding master section. A dash means no e
 
 | ID | Task | Dashboard | Depends | Status | Files | DB | Acceptance | Tests | Issues | Date | Commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 37.01 | Verify server authorisation | Shared | 03 | ⚪ Pending | — | — | Verify server authorisation per §21 | — | — | — | — |
-| 37.02 | Test negative access | Shared | 03 | ⚪ Pending | — | — | Test negative access per §21 | — | — | — | — |
+| 37.01 | Verify server authorisation | Shared | 03 | 🟢 Completed | tests/kapt-authorization.mjs | — | Verify server authorisation per §21 | node tests/kapt-authorization.mjs passed. Client rules from firestore.rules denied read, create, update and delete on 18 private and module-model paths. Internal services rejected unverified users, missing references, non-owners and non-admins. Existing activation, distribution, inventory, key, staff-rule and care-rule tests also passed. | Verification only, no production deployment. Existing callable functions were not re-deployed | 2027-01-01 | — |
+| 37.02 | Test negative access | Shared | 03 | 🟢 Completed | tests/kapt-authorization.mjs | — | Test negative access per §21 | node tests/kapt-authorization.mjs passed negative access for moduleAllocations, issuances, moduleLicenses, moduleAssignments, licenseInvitations, licenseMail, accountEntitlements, priceSnapshots, modulePayments, moduleLedger, exhibitionScheduleOverrides, staff, care and admin paths. Server negative calls rejected unverified accounts, foreign owners and non-admins. | Local emulator rules only. Live security rules were not changed or deployed | 2027-01-01 | — |
 
 ### 38 Data migration and compatibility · §21
 
