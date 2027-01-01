@@ -583,6 +583,10 @@ function KaptAppShell() {
       return;
     }
     if (activePage === 'design-system') return;
+    if (!user.emailVerified) {
+      if (location.pathname !== '/onboarding') setActivePage('onboarding');
+      return;
+    }
     if (visitorTarget?.exhibitionId && activePage === 'discovery') return;
 
     if(((partnerEntry && profile?.role==='partner')||(organiserEntry && profile?.role==='organiser')||(exhibitorEntry && profile?.role==='exhibitor')) && !isSuperAdmin) return
@@ -1023,7 +1027,7 @@ function KaptAppShell() {
 
   if (activePage === 'onboarding') {
     return <React.Suspense fallback={<p role="status">Loading setup…</p>}>
-      {authReady && (!profile || (partnerEntry && profile.role==='partner') || (organiserEntry && profile.role==='organiser') || (exhibitorEntry && profile.role==='exhibitor')) && !isSuperAdmin && <OnboardingView key={user?.uid || 'guest'}
+      {authReady && (!profile || !user?.emailVerified || (partnerEntry && profile.role==='partner') || (organiserEntry && profile.role==='organiser') || (exhibitorEntry && profile.role==='exhibitor')) && (!isSuperAdmin || (!!user && !user.emailVerified)) && <OnboardingView key={user?.uid || 'guest'}
         onComplete={()=>setPage('workspace')}
         onBrowseVisitor={()=>{
           if(location.pathname==='/onboarding') history.replaceState(null,'','/'+location.search)

@@ -34,7 +34,7 @@ Create the following initial tracker and expand each phase into smaller individu
 | 10 | License generation service | 🔵 In Progress |
 | 11 | License inventory management | 🟢 Completed |
 | 12 | License activation | 🟢 Completed |
-| 13 | Account and authentication improvements | ⚪ Pending |
+| 13 | Account and authentication improvements | 🔵 In Progress |
 | 14 | Exhibitor Prepare dashboard | 🟢 Completed |
 | 15 | Exhibitor Live dashboard | 🟢 Completed |
 | 16 | Exhibitor Results dashboard | 🔵 In Progress |
@@ -169,7 +169,7 @@ Scope and acceptance include the corresponding master section. A dash means no e
 
 | ID | Task | Dashboard | Depends | Status | Files | DB | Acceptance | Tests | Issues | Date | Commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 13.01 | Verify identity | Shared | 03 | ⚪ Pending | — | — | Verify identity per §11 | — | — | — | — |
+| 13.01 | Verify identity | Shared | 03 | 🟢 Completed | App.tsx, tests/kapt-identity.mjs | — | Verify identity per §11 | node tests/kapt-identity.mjs passed in Chrome with a real local unverified account and workspace. Direct dashboard navigation was blocked, verification without the email link was rejected, resend created a fresh verification link, and after confirmation the account opened the exhibitor dashboard and could read its profile. Existing registration, verification, password recovery and sign-in coverage in tests/setup-foundation.mjs also passed. | Local emulator only. Production email delivery is not tested. | 2027-01-01 | — |
 | 13.02 | Recover session | Shared | 03 | ⚪ Pending | — | — | Recover session per §11 | — | — | — | — |
 
 ### 14 Exhibitor Prepare dashboard · §12

@@ -148,3 +148,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2027-01-01 · 36.01 · Measured cached dashboard transitions in Chrome with an in-page click and animation-frame check, without a concurrent build. All 11 exhibitor, organiser and partner transitions reached the ready view in 15.7 to 139.2 ms, under the 200 ms target. Added tests/kapt-transitions.mjs using the local workspace fixture.
 
 2027-01-01 · 36.02 · Removed 8 unused packages and their dependency tree from package.json, package-lock.json and bun.lock. Kept react-is because recharts imports it directly. Built bundle sizes stayed unchanged because the removed modules were not in the app bundle.
+
+2027-01-01 · 13.01 · Blocked unverified accounts from entering role dashboards and showed the email verification screen for an existing profile. Unverified attempts stay rejected, resend sends a new link, and confirmed accounts enter their dashboard. Added tests/kapt-identity.mjs.
