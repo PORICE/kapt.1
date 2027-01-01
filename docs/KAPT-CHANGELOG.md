@@ -144,3 +144,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2027-01-01 · 16.01 · Completed the exhibitor Results summary. Added a visible Results summary card with follow-ups outstanding, conversion rate, exhibition expenditure, cost per lead, estimated opportunities, realised ROI, download progress and remaining access. Conversion rate shows Not tracked and realised ROI shows Not calculated because no conversion status or realised revenue is recorded.
 
 2027-01-01 · 07.02 · Covered dashboard loading and error states across exhibitor, organiser and partner overviews. Added tests/kapt-dashboard-states.mjs and fixed the local workspace fixture import.meta shim so the existing loading states render in browser tests. Existing WorkspaceSkeleton and LoadFailure components are reused without new UI.
+
+2027-01-01 · 36.01 · Measured cached dashboard transitions in Chrome with an in-page click and animation-frame check, without a concurrent build. All 11 exhibitor, organiser and partner transitions reached the ready view in 15.7 to 139.2 ms, under the 200 ms target. Added tests/kapt-transitions.mjs using the local workspace fixture.
