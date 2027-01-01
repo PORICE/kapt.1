@@ -128,3 +128,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2027-01-01 · 34.02 · Added a workspace access guard. Expired, suspended and unlicensed workspaces are refused, and a requested module must be in the account entitlement.
 
 2027-01-01 · 31.02 · Added internal scope transition notices. A change of authorised scope queues one event for exhibition open, close, review end or expiry, with the personalised opening and wrap messages.
+
+2027-01-01 · 21.01 · Partner priorities now follow exhibition phase. Live work opens active projects, Prepare work with unquoted briefs opens filtered briefs, and Results settlements open open commissions. New projects and commissions store exhibitionId; legacy records use a unique name match only. Normalised report panel gap utilities to pass UI standards.

@@ -92,7 +92,7 @@ export function RoleWorkspacePage({
   refreshNonce?: number;
   notificationTarget?: NotificationTarget | null;
   syncedAnnouncements?: SyncedAnnouncement[];
-  availableExhibitions?: { id: string; name: string }[];
+  availableExhibitions?: { id: string; name: string; status?: string; startDate?: string; endDate?: string }[];
   unreadAnnouncementsCount?: number;
   onMarkAnnouncementsRead?: (ids: string[]) => void;
   onToggleAnnouncementRead?: (id: string) => void;

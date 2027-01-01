@@ -303,14 +303,14 @@ export function useSyncedNotifications({
   const { exhibitionNameById, exhibitionIdByName, availableExhibitions } = useMemo(() => {
     const byId = new Map<string, string>();
     const byName = new Map<string, string>();
-    const list: { id: string; name: string }[] = [];
+    const list: { id: string; name: string; status?: Exhibition['status']; startDate?: string; endDate?: string }[] = [];
     for (const ex of exhibitions) {
       if (ex?.id && ex?.name) {
         byId.set(ex.id, ex.name);
         const name = ex.name.trim().toLowerCase();
         // Never attribute a name-only log to the wrong edition.
         byName.set(name, byName.has(name) && byName.get(name) !== ex.id ? '' : ex.id);
-        list.push({ id: ex.id, name: ex.name });
+        list.push({ id: ex.id, name: ex.name, status: ex.status, startDate: ex.startDate, endDate: ex.endDate });
       }
     }
     list.sort((a, b) => a.name.localeCompare(b.name));

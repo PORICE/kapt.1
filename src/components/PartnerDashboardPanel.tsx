@@ -124,7 +124,7 @@ export function PartnerDashboardPanel({
   onTabChange: (tab: PartnerTab) => void;
   refreshNonce?: number;
   syncedAnnouncements?: SyncedAnnouncement[];
-  availableExhibitions?: { id: string; name: string }[];
+  availableExhibitions?: { id: string; name: string; status?: string; startDate?: string; endDate?: string }[];
   unreadAnnouncementsCount?: number;
   onMarkAnnouncementsRead?: (ids: string[]) => void;
   onToggleAnnouncementRead?: (id: string) => void;
@@ -599,9 +599,38 @@ export function PartnerDashboardPanel({
 
   const openCommissions = commissions.filter(c=>c.paymentStatus!=='Paid').length
   const activeBuilds = projects.filter(project=>project.stage!=='Completed').length
-  const unquotedBriefsCount = briefs.filter(
+  const unquotedBriefs = briefs.filter(
     (b) => !activePartner || !quotations.some((q) => q.briefId === b.id && q.partnerId === activePartner.id)
-  ).length;
+  );
+  const unquotedBriefsCount = unquotedBriefs.length;
+  const today = new Date().toISOString().slice(0,10);
+  const exhibitionPhase = (ex:{status?:string;startDate?:string;endDate?:string}):'Prepare'|'Live'|'Results'|undefined=>{
+    if(!ex.status&&!ex.startDate&&!ex.endDate)return undefined;
+    if(ex.status==='Cancelled')return undefined;
+    if(ex.status==='Live'||(ex.startDate&&ex.endDate&&today>=ex.startDate&&today<=ex.endDate))return 'Live';
+    if(['Reporting','Closed','Archived'].includes(ex.status??'')||(ex.endDate&&today>ex.endDate))return 'Results';
+    if(ex.status||ex.startDate)return 'Prepare';
+    return undefined;
+  };
+  const phaseById = new Map<string,'Prepare'|'Live'|'Results'>();
+  const phaseByName = new Map<string,'Prepare'|'Live'|'Results'|''>();
+  for(const ex of availableExhibitions){
+    const phase=exhibitionPhase(ex);
+    if(!phase)continue;
+    phaseById.set(ex.id,phase);
+    const name=ex.name.trim().toLowerCase();
+    // Never derive a phase from an ambiguous edition name.
+    phaseByName.set(name,phaseByName.has(name)&&phaseByName.get(name)!==phase?'':phase);
+  }
+  const projectPhase=(project:StandProject)=>project.exhibitionId
+    ? phaseById.get(project.exhibitionId)
+    : phaseByName.get(project.exhibitionName.trim().toLowerCase())||undefined;
+  const commissionPhase=(commission:Commission)=>commission.exhibitionId
+    ? phaseById.get(commission.exhibitionId)
+    : phaseByName.get(commission.exhibitionName.trim().toLowerCase())||undefined;
+  const liveActiveBuilds=projects.filter(project=>project.stage!=='Completed'&&projectPhase(project)==='Live').length;
+  const prepareUnquotedBriefs=unquotedBriefs.filter(brief=>phaseById.get(brief.exhibitionId)==='Prepare').length;
+  const resultsOpenCommissions=commissions.filter(commission=>commission.paymentStatus!=='Paid'&&commissionPhase(commission)==='Results').length;
   const revised = quotations.filter(q=>q.status==='Revised').length
   const weekdays = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(label=>({label,count:0}))
   for (const quote of quotations) {
@@ -621,13 +650,20 @@ export function PartnerDashboardPanel({
     setSelectedCommissionIds([])
     onTabChange('commissions')
   }
-  const priority=dashboardDesign==='current'&&activeBuilds>0
+  const priorityPhase=dashboardDesign!=='current'?undefined:liveActiveBuilds>0?'Live':prepareUnquotedBriefs>0?'Prepare':resultsOpenCommissions>0?'Results':undefined;
+  const priority=dashboardDesign==='current'&&liveActiveBuilds>0
     ? {name:'Active projects',open:()=>showProjects('Active')}
-    : dashboardDesign==='current'&&openCommissions>0
-      ? {name:'Review settlements',open:()=>showCommissions('Open')}
-      : dashboardDesign==='current'&&unquotedBriefsCount>0
-        ? {name:'Review briefs',open:()=>onTabChange('enquiries')}
-        : {name:'View quotations',open:()=>onTabChange('quotations')}
+    : dashboardDesign==='current'&&prepareUnquotedBriefs>0
+      ? {name:'Review briefs',open:()=>{setBriefStatusFilter('Needs quote');onTabChange('enquiries')}}
+      : dashboardDesign==='current'&&resultsOpenCommissions>0
+        ? {name:'Review settlements',open:()=>showCommissions('Open')}
+        : dashboardDesign==='current'&&activeBuilds>0
+          ? {name:'Active projects',open:()=>showProjects('Active')}
+          : dashboardDesign==='current'&&openCommissions>0
+            ? {name:'Review settlements',open:()=>showCommissions('Open')}
+            : dashboardDesign==='current'&&unquotedBriefsCount>0
+              ? {name:'Review briefs',open:()=>{setBriefStatusFilter('Needs quote');onTabChange('enquiries')}}
+              : {name:'View quotations',open:()=>onTabChange('quotations')}
   const summary:React.ComponentProps<typeof WorkspaceOverview>['metrics']=[
     ['Quotes',quotations.length,()=>onTabChange('quotations')],
     ['Briefs',briefs.length,()=>onTabChange('enquiries')],
@@ -661,7 +697,7 @@ export function PartnerDashboardPanel({
       <DashboardHeader
         title={{ overview: 'Overview', enquiries: 'Stand briefs', quotations: 'Stand quotations', projects: 'Projects', commissions: 'Commissions', announcements: 'Announcements', profile: 'Profile' }[activeTab]}
         purpose={pagePurpose.partner[activeTab]}
-        context={[activePartner?.companyName || profile?.organisationName || 'Service provider', activePartner?.serviceLocations].filter(Boolean).join(' · ')}>
+        context={[activePartner?.companyName || profile?.organisationName || 'Service provider', priorityPhase ? priorityPhase + ' phase' : '', activePartner?.serviceLocations].filter(Boolean).join(' · ')}>
         <div className="flex flex-wrap items-center gap-2">
           <SemanticStatus
             tone={isVerifiedPartner ? 'success' : 'warning'}

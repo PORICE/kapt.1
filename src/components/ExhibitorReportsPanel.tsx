@@ -668,7 +668,7 @@ export function ExhibitorReportsPanel({
         </div>
       )}
       </div>
-      <div className={current ? 'report-bottom' : 'grid grid-cols-1 lg:grid-cols-12 gap-6'}>
+      <div className={current ? 'report-bottom' : 'grid grid-cols-1 lg:grid-cols-12 gap-4'}>
         <SurfaceCard className="report-roi lg:col-span-7 space-y-4">
           <CardHeader
             title="Standard exhibition ROI metrics"
@@ -806,7 +806,7 @@ export function ExhibitorReportsPanel({
           />
 
           {archiveStatus !== 'none' && archivePreview && (
-            <div data-archive-version="" className="flex flex-col gap-1 rounded-lg border border-border bg-card p-3 text-sm">
+            <div data-archive-version="" className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 text-sm">
               <div>
                 {archiveStatus === 'current'
                   ? <SemanticStatus tone="success" label="Archive up to date" />

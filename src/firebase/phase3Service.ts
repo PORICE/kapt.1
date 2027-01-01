@@ -157,6 +157,7 @@ export interface StandProject {
   id: string;
   briefId: string;
   quotationId: string;
+  exhibitionId?: string;
   exhibitionName: string;
   exhibitorUid: string;
   exhibitorCompany: string;
@@ -175,6 +176,7 @@ export interface Commission {
   projectId: string;
   partnerUid: string;
   partnerName: string;
+  exhibitionId?: string;
   exhibitionName: string;
   invoiceNumber: string;
   contractValue: number;
@@ -1333,6 +1335,7 @@ export async function acceptQuotationAndCreateProject(params: {
       id: projectId,
       briefId: params.brief.id,
       quotationId: params.selectedQuotation.id,
+      exhibitionId: clamp(params.brief.exhibitionId, 128),
       exhibitionName: clamp(params.brief.exhibitionName, 140),
       exhibitorUid: params.brief.ownerUid,
       exhibitorCompany: clamp(params.brief.companyName, 120),
@@ -1351,6 +1354,7 @@ export async function acceptQuotationAndCreateProject(params: {
       projectId,
       partnerUid: params.selectedQuotation.partnerUid,
       partnerName: clamp(params.selectedQuotation.partnerName, 120),
+      exhibitionId: clamp(params.brief.exhibitionId, 128),
       exhibitionName: clamp(params.brief.exhibitionName, 140),
       invoiceNumber,
       contractValue,

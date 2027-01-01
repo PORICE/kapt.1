@@ -493,13 +493,14 @@ service cloud.firestore {
         'builderNetProceeds', 'stage', 'createdAt', 'updatedAt'
       ]) &&
       data.keys().hasOnly([
-        'id', 'briefId', 'quotationId', 'exhibitionName', 'exhibitorUid', 'exhibitorCompany',
+        'id', 'briefId', 'quotationId', 'exhibitionId', 'exhibitionName', 'exhibitorUid', 'exhibitorCompany',
         'partnerUid', 'partnerName', 'contractValue', 'commissionAmount',
         'builderNetProceeds', 'stage', 'createdAt', 'updatedAt'
       ]) &&
       data.id is string && data.id == projectId && isValidId(data.id) &&
       data.briefId is string && isValidId(data.briefId) &&
       data.quotationId is string && isValidId(data.quotationId) &&
+      (!data.keys().hasAny(['exhibitionId']) || isValidId(data.exhibitionId)) &&
       data.exhibitionName is string && data.exhibitionName.size() >= 3 && data.exhibitionName.size() <= 140 &&
       data.exhibitorUid is string && isValidId(data.exhibitorUid) &&
       data.exhibitorCompany is string && data.exhibitorCompany.size() >= 2 && data.exhibitorCompany.size() <= 120 &&
@@ -520,7 +521,7 @@ service cloud.firestore {
         'commissionAmount', 'paymentStatus', 'createdAt', 'updatedAt'
       ]) &&
       data.keys().hasOnly([
-        'id', 'projectId', 'partnerUid', 'partnerName', 'exhibitionName',
+        'id', 'projectId', 'partnerUid', 'partnerName', 'exhibitionId', 'exhibitionName',
         'invoiceNumber', 'contractValue', 'commissionRatePercent',
         'commissionAmount', 'paymentStatus', 'createdAt', 'updatedAt'
       ]) &&
@@ -528,6 +529,7 @@ service cloud.firestore {
       data.projectId is string && isValidId(data.projectId) &&
       data.partnerUid is string && isValidId(data.partnerUid) &&
       data.partnerName is string && data.partnerName.size() >= 2 && data.partnerName.size() <= 120 &&
+      (!data.keys().hasAny(['exhibitionId']) || isValidId(data.exhibitionId)) &&
       data.exhibitionName is string && data.exhibitionName.size() >= 3 && data.exhibitionName.size() <= 140 &&
       data.invoiceNumber is string && data.invoiceNumber.size() >= 4 && data.invoiceNumber.size() <= 40 &&
       data.contractValue is number && data.contractValue >= 100 && data.contractValue <= 5000000 &&

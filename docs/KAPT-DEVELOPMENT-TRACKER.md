@@ -42,7 +42,7 @@ Create the following initial tracker and expand each phase into smaller individu
 | 18 | Organizer Live dashboard | 🔵 In Progress |
 | 19 | Organizer Results dashboard | 🟢 Completed |
 | 20 | Organizer license distribution | 🟢 Completed |
-| 21 | Partner dashboards | 🔵 In Progress |
+| 21 | Partner dashboards | 🟢 Completed |
 | 22 | Visitor experience | ⚪ Pending |
 | 23 | Salesperson dashboard | ⚪ Pending |
 | 24 | Sales and commission management | 🔵 In Progress |
@@ -227,7 +227,7 @@ Scope and acceptance include the corresponding master section. A dash means no e
 
 | ID | Task | Dashboard | Depends | Status | Files | DB | Acceptance | Tests | Issues | Date | Commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 21.01 | Adapt partner priorities | Partner dashboards | 07 | 🔵 In Progress | PartnerDashboardPanel.tsx | — | Adapt partner priorities per §14 | Primary action follows active work, unpaid commissions and unquoted requests | Projects lack exhibitionId, so phase cannot be inferred safely from event names. | — | — |
+| 21.01 | Adapt partner priorities | Partner dashboards | 07 | 🟢 Completed | PartnerDashboardPanel.tsx, phase3Service.ts, useSyncedNotifications.ts, firestore.rules, tests/kapt-partner.mjs | projects, commissions (optional exhibitionId) | Adapt partner priorities per §14 | node tests/kapt-partner.mjs passed. Chrome verified the primary action stayed Active projects for a Live installation, moved to Review settlements after completion, then to Review briefs with Prepare phase context for an upcoming brief. Phase context shows in the header. | Legacy projects and commissions without exhibitionId fall back to a unique exhibition-name match; ambiguous names are ignored. | 2027-01-01 | — |
 | 21.02 | Track orders and settlements | Partner dashboards | 07 | 🟢 Completed | PartnerDashboardPanel.tsx, phase3Service.ts, tests/kapt-partner.mjs | — | Track orders and settlements per §14 | 41 projects previously showed 30 and missed the active installation. Chrome proved 40 completed, 1 active, 3 open and 38 paid invoices. Filtered destinations and project completion passed. | — | 2026-12-31 | — |
 
 ### 22 Visitor experience · §14
