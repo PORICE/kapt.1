@@ -106,3 +106,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2026-12-31 · 09.03 · Added persisted price snapshots for package selections. The official table yields $40, $80 and $100 with 10% commission and the $20 complete saving. A retry with the same request id returns the stored snapshot, so later price changes do not alter it.
 
 2027-01-01 · 02.02 · Mapped public, setup, staff, quote and marketplace detail URLs and corrected rental and activation segments.
+
+2027-01-01 · 02.03 · Keep DS2 catalogue search, category and detail origin with each workspace-scoped history entry. Preserve history when the public calendar updates filters.

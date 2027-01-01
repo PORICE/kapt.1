@@ -59,6 +59,16 @@ const collections = [
   {slug:'experiences',title:'Experiences'},
   {slug:'rentals',title:'Equipment rentals'},
 ]
+// Store only navigation context. Shared links and new tabs start unfiltered.
+function readBrowseContext(scope:string) {
+  const state=history.state?.kaptCatalogue
+  if(state?.scope!==scope || state.hash!==location.hash)return
+  const sections=['All','Saved','packages',...collections.map(c=>c.slug)]
+  if(!sections.includes(state.section)||typeof state.search!=='string')return
+  const origin=state.origin==='packages'||collections.some(c=>'category/'+c.slug===state.origin)?state.origin:''
+  return {section:String(state.section),search:state.search as string,origin:String(origin)}
+}
+
 function groupOf(item: Item) {
   if (item.product) return 'rentals'
   if (item.category==='experiences') return 'experiences'
@@ -145,15 +155,36 @@ export function ExclusivesStore({scope,services,rentals,serviceStatus,editor,his
         catch{setTemporary(true)}
       }}/>
   }
-  const [filter,setFilter] = useState('All')
-  const [search,setSearch] = useState('')
+  const [initial]=useState(()=>current?readBrowseContext(scope):undefined)
+  const [section,setSection]=useState(initial?.section??'All')
+  const [filter,setFilter] = useState(initial?.section==='Saved'?'Saved':'All')
+  const [search,setSearch] = useState(initial?.search??'')
   const [category,setCategory] = useState('')
   const [sort,setSort] = useState('Recommended')
   const {formatConverted} = useCurrencyConverter()
   const anchor = useRef<HTMLDivElement>(null)
   const searchInput = useRef<HTMLInputElement>(null)
   const last = useRef('')
-  const [origin,setOrigin] = useState('')
+  const [origin,setOrigin] = useState(initial?.origin??'')
+  useEffect(()=>{
+    if(!current)return
+    function restore(){
+      const context=readBrowseContext(scope)
+      if(!context)return
+      setSection(context.section)
+      setFilter(context.section==='Saved'?'Saved':'All')
+      setSearch(context.search)
+      setOrigin(context.origin)
+    }
+    window.addEventListener('popstate',restore)
+    return ()=>window.removeEventListener('popstate',restore)
+  },[scope,current])
+  useEffect(()=>{
+    if(!current||page!==readPage()||!(location.hash===base||location.hash.startsWith(base+'/')||location.hash==='#exhibitor/services'))return
+    try{
+      window.history.replaceState({...window.history.state,kaptCatalogue:{scope,hash:location.hash,section,search,origin}},'')
+    }catch{/* Keep the in-memory filters if history storage is unavailable. */}
+  },[current,scope,page,section,search,origin])
   useEffect(()=>{
     const sync = () => {
       setPage(readPage())
@@ -273,7 +304,6 @@ export function ExclusivesStore({scope,services,rentals,serviceStatus,editor,his
     return current?<article key={i.key} className="listing-card">{listing}{favourite(i)}</article>:listing
   }
   const back = item || packageDetail ? origin : ''
-  const [section,setSection]=useState('All')
   if(current && page==='activity'){
     const noQuotes=emptyRequests && !requestDetail
     const noOrders=rentals?.ordersEmpty

@@ -236,7 +236,7 @@ export function PublicCalendarPage({
     if (monthFilter !== 'All dates') url.searchParams.set('month', monthFilter);
     url.searchParams.delete('calendarMonth');
     if (sortBy !== 'date') url.searchParams.set('sort', sortBy);
-    window.history.replaceState(null, '', url.toString());
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url.href);
   }, [searchQuery, countryFilter, industryFilter, monthFilter, sortBy]);
 
   const [loadError,setLoadError] = useState('')

@@ -100,3 +100,5 @@ Local Chrome on localhost:3000 · 2026-12-31 · tests/kapt-workspace.mjs passed 
 2026-12-31 · 09.03 · node tests/kapt-pricing.mjs against the local Firestore emulator passed all seven package totals, commission, saving, duplicate and empty module rejection, invalid prices, unverified user rejection, frozen snapshot on a retry with changed prices, request owner and payload guard, and archived exhibition rejection. node tests/kapt-activation.mjs, node tests/kapt-distribution.mjs and node tests/kapt-inventory.mjs still pass. Temporary records removed.
 
 2027-01-01 · 02.02 · Chrome passed ten catalogue routes, the public sample stand, unavailable stand and DS2 Leads. Other entries source mapped only.
+
+2027-01-01 · 02.03 · Chrome verified reload and browser Back at 1440/820, detail return after reload and rejection of a mismatched scope. Search text stays out of URLs. Baseline and updated captures under build/kapt-links-{before,after}-{1440,820}.png.

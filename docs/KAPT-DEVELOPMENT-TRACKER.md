@@ -23,7 +23,7 @@ Create the following initial tracker and expand each phase into smaller individu
 | ID | Development phase | Initial status |
 |---|---|---|
 | 01 | Existing platform audit | 🟢 Completed |
-| 02 | Page mapping and consolidation | 🔵 In Progress |
+| 02 | Page mapping and consolidation | 🟢 Completed |
 | 03 | Shared architecture | 🔵 In Progress |
 | 04 | Developer mode and dashboard simulator | 🔵 In Progress |
 | 05 | Global design system | 🔵 In Progress |
@@ -82,7 +82,7 @@ Scope and acceptance include the corresponding master section. A dash means no e
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 02.01 | Map dashboard destinations | Shared | 01 | 🟢 Completed | KAPT-PAGE-MAPPING.md | — | Map dashboard destinations per §3 | Compared source destinations with §12–14 parents | — | 2026-12-31 | — |
 | 02.02 | Map public and nested paths | Shared | 01 | 🟢 Completed | KAPT-PAGE-MAPPING.md, tests/kapt-routes.mjs | — | Map public and nested paths per §3 | Chrome passed ten catalogue routes, the public sample stand, unavailable stand and DS2 Leads. Other entries source mapped only. | — | 2027-01-01 | — |
-| 02.03 | Preserve deep links and filters | Shared | 01 | ⚪ Pending | — | — | Preserve deep links and filters per §3 | — | — | — | — |
+| 02.03 | Preserve deep links and filters | Shared | 01 | 🟢 Completed | ExclusivesStore.tsx, PublicCalendarPage.tsx, tests/kapt-routes.mjs | — | Preserve deep links and filters per §3 | Chrome verified reload and browser Back at 1440/820, detail return after reload and rejection of a mismatched scope. Search text stays out of URLs. Baseline and updated captures under build/kapt-links-{before,after}-{1440,820}.png. | — | 2027-01-01 | — |
 
 ### 03 Shared architecture · §21
 
