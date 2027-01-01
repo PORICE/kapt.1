@@ -151,7 +151,12 @@ import {asDate} from '@/utils/phase9';
 import {estimatedPipeline} from '../platform/roi';
 import { ExhibitorReportsPanel } from './ExhibitorReportsPanel';
 import { ExhibitorOrdersPanel } from './ExhibitorOrdersPanel';
-import { computePostExhibitionWindow } from '../firebase/phase5Service';
+import {
+  buildConsolidatedExhibitionArchive,
+  computePostExhibitionWindow,
+  computeWorkspaceRoiReport,
+} from '../firebase/phase5Service';
+import { archiveFreshness } from '../platform/archive';
 
 function LeadViews({children, count, meetings, initiallyOpen}: {
   initiallyOpen?:boolean
@@ -546,7 +551,7 @@ export function ExhibitorPlanWorkspace({
     const seenSynced = new Set<string>();
     return expenses.filter((expense) => {
       if (expense.source !== 'kapt_order') return true;
-      const key = expense.title.trim().toLowerCase();
+      const key = expense.referenceId?.trim() || expense.id;
       if (seenSynced.has(key)) return false;
       seenSynced.add(key);
       return true;
@@ -1309,15 +1314,56 @@ export function ExhibitorPlanWorkspace({
     ['Team',activeMembers,()=>onTabChange('team')],
   ]
   const results=dashboardDesign==='current' && ['reporting','expired'].includes(lifecycleWindow.phase)
+  const resultsRoi=useMemo(
+    () => results
+      ? computeWorkspaceRoiReport({
+          plannedBudget,
+          expenses: countedExpenses,
+          leads,
+          appointments,
+          attributedGrossProfit: null,
+        })
+      : null,
+    [results, plannedBudget, countedExpenses, leads, appointments]
+  );
+  const resultsArchive=useMemo(() => {
+    if (!results || !resultsRoi) return null;
+    const preview=buildConsolidatedExhibitionArchive({
+      workspace,
+      exhibition,
+      metrics: resultsRoi,
+      leads,
+      appointments,
+      expenses: countedExpenses,
+      documents,
+      attributedGrossProfit: null,
+    });
+    let record:{signature?:string;downloadedAt?:string}|null=null;
+    try {
+      const raw=localStorage.getItem(`kapt:archive:${workspace.id}`);
+      record=raw?JSON.parse(raw):null;
+    } catch {
+      record=null;
+    }
+    return {
+      status: archiveFreshness(record?.signature, preview.signature),
+      downloadedAt: record?.downloadedAt,
+    };
+  }, [results, resultsRoi, workspace, exhibition, leads, appointments, countedExpenses, documents]);
   const followUps=leads.filter(l=>l.followUpDate).map(l=>({date:l.followUpDate,title:l.fullName}))
+  const archiveStatusLabel=resultsArchive?.status==='current'
+    ? 'Archive up to date'
+    : resultsArchive?.status==='stale'
+    ? 'Updated version available'
+    : 'Not downloaded';
   const resultMetrics:React.ComponentProps<typeof WorkspaceOverview>['metrics']=[
     ['Leads',leads.length,showBoard],
     ['Qualified',leads.filter(l=>l.rating==='Hot'||l.rating==='Warm').length,showBoard],
     ['Meetings held',appointments.filter(a=>a.status==='Completed'||a.status==='Checked in').length,meetingTools],
     ['Follow-ups',followUps.length,showBoard],
     ['Est. pipeline',formatMoney(estimatedPipeline(leads)),showBoard],
-    ['Committed',formatMoney(totalCommitted),()=>onTabChange('budget')],
-    ['Paid',formatMoney(totalActual),()=>onTabChange('budget')],
+    ['Cost / lead',resultsRoi?.costPerLead==null?'—':formatMoney(resultsRoi.costPerLead),()=>onTabChange('reports')],
+    ['Access',lifecycleWindow.phase==='expired'?'Archived':lifecycleWindow.label,()=>onTabChange('reports')],
   ]
   const planning=!results&&!live
   const checklist=()=>onTabChange('tasks')
@@ -1491,7 +1537,7 @@ export function ExhibitorPlanWorkspace({
 
       {loadError ? <LoadFailure operation="exhibitor records" error={loadError} retry={loadAll} /> : loading ? (
         <WorkspaceSkeleton label="Loading exhibition dashboard…" />
-      ) : activeTab === 'overview' ? (
+      ) : activeTab === 'overview' ? (<>
         <WorkspaceOverview role="Exhibitor" calendarDay={todayIso} activity={planning?"Tasks due":"Leads"} dates={planning?tasks.map(t=>t.dueDate):leads.map(l=>l.createdAt??l.captureDay)}
           schedule={results?followUps:live?meetingSchedule:openTasks.map(t=>({date:t.dueDate,title:t.title}))}
           preparation={results||live?undefined:[...openTasks,...completedTasks].map(t=>({
@@ -1849,7 +1895,74 @@ export function ExhibitorPlanWorkspace({
           </div>
         </StaggerGroup>
         </WorkspaceOverview>
-      ) : activeTab === 'tasks' ? (() => {
+        {results && resultsRoi && resultsArchive && (
+          <div data-results-summary="">
+          <SurfaceCard className="space-y-4">
+            <CardHeader
+              title="Results summary"
+              subtitle="Recorded results and reporting coverage. Missing revenue or conversion records stay marked as not tracked."
+              action={<Button variant="secondary" size="sm" onClick={() => { setReportEntry('Downloads'); onTabChange('reports'); }}>Review downloads</Button>}
+            />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <div className="text-sm text-muted-foreground">Total leads</div>
+                <div className="mt-1 font-display text-2xl font-semibold tabular-nums text-foreground">{formatNumber(resultsRoi.totalLeads)}</div>
+              </div>
+              <div>
+                <div className="text-sm text-muted-foreground">Qualified leads</div>
+                <div className="mt-1 font-display text-2xl font-semibold tabular-nums text-foreground">{formatNumber(resultsRoi.qualifiedLeads)}</div>
+                <div className="mt-1 text-sm text-subtle">{formatPercent(resultsRoi.qualificationRate, 1)} of leads</div>
+              </div>
+              <div>
+                <div className="text-sm text-muted-foreground">Meetings completed</div>
+                <div className="mt-1 font-display text-2xl font-semibold tabular-nums text-foreground">{formatNumber(resultsRoi.completedMeetings)}</div>
+              </div>
+              <div>
+                <div className="text-sm text-muted-foreground">Follow-ups outstanding</div>
+                <div className="mt-1 font-display text-2xl font-semibold tabular-nums text-foreground">{formatNumber(followUps.length)}</div>
+                <div className="mt-1 text-sm text-subtle">Dated leads only. Completion is not inferred.</div>
+              </div>
+              <div>
+                <div className="text-sm text-muted-foreground">Conversion rate</div>
+                <div className="mt-1 font-display text-2xl font-semibold text-foreground">Not tracked</div>
+                <div className="mt-1 text-sm text-subtle">Leads have no conversion status.</div>
+              </div>
+              <div>
+                <div className="text-sm text-muted-foreground">Exhibition expenditure</div>
+                <div className="mt-1 font-display text-2xl font-semibold tabular-nums text-foreground">{formatMoney(resultsRoi.exhibitionExpenditure)}</div>
+                <div className="mt-1 text-sm text-subtle">Committed cost, or actual cost when nothing is committed.</div>
+              </div>
+              <div>
+                <div className="text-sm text-muted-foreground">Cost per lead</div>
+                <div className="mt-1 font-display text-2xl font-semibold tabular-nums text-foreground">{resultsRoi.costPerLead==null?'—':formatMoney(resultsRoi.costPerLead)}</div>
+              </div>
+              <div>
+                <div className="text-sm text-muted-foreground">Estimated opportunities</div>
+                <div className="mt-1 font-display text-2xl font-semibold tabular-nums text-foreground">{formatMoney(resultsRoi.pipelineValue)}</div>
+                <div className="mt-1 text-sm text-subtle">Estimated value, not actual revenue.</div>
+              </div>
+              <div>
+                <div className="text-sm text-muted-foreground">Realised ROI</div>
+                <div className="mt-1 font-display text-2xl font-semibold text-foreground">Not calculated</div>
+                <div className="mt-1 text-sm text-subtle">No realised revenue is recorded for this workspace.</div>
+              </div>
+              <div>
+                <div className="text-sm text-muted-foreground">Download progress</div>
+                <div className="mt-1 font-display text-2xl font-semibold text-foreground">{archiveStatusLabel}</div>
+                <div className="mt-1 text-sm text-subtle">
+                  {resultsArchive.downloadedAt ? `Last download ${new Date(resultsArchive.downloadedAt).toLocaleDateString('en-GB')}` : 'Final ZIP archive has not been downloaded.'}
+                </div>
+              </div>
+              <div>
+                <div className="text-sm text-muted-foreground">Remaining access</div>
+                <div className="mt-1 font-display text-2xl font-semibold text-foreground">{lifecycleWindow.phase==='expired'?'Read-only archive':`${formatPlural(lifecycleWindow.daysRemainingToExpire,'day')} left`}</div>
+                <div className="mt-1 text-sm text-subtle">{lifecycleWindow.label}</div>
+              </div>
+            </div>
+          </SurfaceCard>
+          </div>
+        )}
+      </>) : activeTab === 'tasks' ? (() => {
         const displayedOpenTasks =
           taskFilter === 'overdue'
             ? overdueTasks

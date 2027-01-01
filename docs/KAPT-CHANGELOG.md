@@ -136,3 +136,9 @@ Current working tree only. No production migrations, deployments or changes to e
 2027-01-01 · 14.02 · Consolidated purchases and invoices in the exhibitor Budget view. The new card lists equipment rentals, the stand contract, invoice documents and rental invoices with links to Orders and Documents. Duplicate synced order costs are counted once in budget totals, categories, exports and the expense table.
 
 2027-01-01 · 18.02 · Added a live incident log to the organiser Live overview. Organisers can log event-scoped incidents with severity, see the open count and resolve them with confirmation. Foreign accounts remain denied by rules.
+
+2027-01-01 · 18.02 · Tightened exhibitionIncidents rules so the organiser must own the exhibition on create and update. Updates can only move an Open incident to Resolved with a resolvedAt timestamp. Repeat resolve and reopen are denied. Added tests/kapt-incident-rules.mjs.
+
+2027-01-01 · 14.02 · Duplicate synced expense detection now uses a stable referenceId such as rentalOrder:<id> or project:<id>, with the expense id as fallback for older records, instead of matching titles.
+
+2027-01-01 · 16.01 · Completed the exhibitor Results summary. Added a visible Results summary card with follow-ups outstanding, conversion rate, exhibition expenditure, cost per lead, estimated opportunities, realised ROI, download progress and remaining access. Conversion rate shows Not tracked and realised ROI shows Not calculated because no conversion status or realised revenue is recorded.

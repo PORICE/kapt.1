@@ -74,7 +74,7 @@ try {
   await quotation.create({id:quotation.id,briefId:brief.id,briefOwnerUid:source.ownerUid,partnerId:'partner-care-preview-partner',partnerUid:'care-preview-partner',partnerName:'Preview Partner',amount:5000,scopeSummary:'Custom stand build',deliveryDays:14,status:'Accepted',createdAt:new Date('2027-01-03T09:00:00Z'),updatedAt:new Date('2027-01-04T09:00:00Z')})
   await project.create({id:project.id,briefId:brief.id,quotationId:quotation.id,exhibitionId:id,exhibitionName:sample.name,exhibitorUid:source.ownerUid,exhibitorCompany:'Studio QA',partnerUid:'care-preview-partner',partnerName:'Preview Partner',contractValue:5000,commissionAmount:500,builderNetProceeds:4500,stage:'Fabrication',createdAt:new Date('2027-01-04T09:00:00Z'),updatedAt:new Date('2027-01-05T09:00:00Z')})
   await rental.create({id:rental.id,orderNumber:'KEX-QA-1001',workspaceId:id,exhibitionId:id,exhibitionName:sample.name,startDate:'2030-04-10',endDate:'2030-04-12',ownerUid:source.ownerUid,companyName:'Studio QA',standNumber:'QA-22',itemSummary:'1× Meeting table',productIds:['prod-meeting-table'],subtotal:1000,depositAmount:200,totalAmount:1200,status:'Confirmed',createdAt:new Date(),updatedAt:new Date()})
-  const syncedExpense={title:'KAPT Exclusives KEX-QA-1001: 1× Meeting table',category:'Equipment rentals',estimatedAmount:1200,committedAmount:1200,actualAmount:1200,source:'kapt_order',createdAt:new Date(),updatedAt:new Date()}
+  const syncedExpense={title:'KAPT Exclusives KEX-QA-1001: 1× Meeting table',category:'Equipment rentals',estimatedAmount:1200,committedAmount:1200,actualAmount:1200,source:'kapt_order',referenceId:'rentalOrder:'+rental.id,createdAt:new Date(),updatedAt:new Date()}
   await expenseDupA.create({id:expenseDupA.id,...syncedExpense})
   await expenseDupB.create({id:expenseDupB.id,...syncedExpense})
   await expenseManual.create({id:expenseManual.id,title:'Venue deposit',category:'Exhibition space',estimatedAmount:500,committedAmount:500,actualAmount:100,source:'manual',createdAt:new Date(),updatedAt:new Date()})
@@ -151,6 +151,14 @@ try {
   assert.match(summary,/Qualified\s*1/)
   assert.match(summary,/Meetings held\s*1/)
   assert.match(summary,/123/)
+  const resultCard=await p.locator('main [data-results-summary]').innerText()
+  assert.match(resultCard,/Follow-ups outstanding\s*1/)
+  assert.match(resultCard,/Conversion rate\s*Not tracked/)
+  assert.match(resultCard,/Cost per lead\s*\$0(?!\.)/)
+  assert.match(resultCard,/Realised ROI\s*Not calculated/)
+  assert.match(resultCard,/Download progress\s*Not downloaded/)
+  assert.match(resultCard,/Remaining access\s*5 days left/)
+  console.log('PASS results summary coverage and missing revenue markers')
   for(const width of [1440,820]){
     await p.setViewportSize({width,height:1120})
     await p.waitForTimeout(550)
