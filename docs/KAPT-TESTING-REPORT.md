@@ -120,3 +120,5 @@ Local Chrome on localhost:3000 · 2026-12-31 · tests/kapt-workspace.mjs passed 
 2027-01-01 · 34.01 · node tests/kapt-closure.mjs against the local Firestore emulator passed reminder stage boundaries and content, one-time queueing, retries, owner-only and idempotent download completion, suppression of the 7-day and 24-hour download reminders, a closure notice after expiry, skip of Live-only and suspended accounts, and fail-closed invalid exhibition dates. Temporary records removed.
 
 2027-01-01 · 34.02 · node tests/kapt-closure.mjs passed the workspace guard: licensed workspace allowed, expired workspace refused after resultsEnd, suspended, unlicensed and unverified requests rejected, unknown and unowned modules rejected. Temporary records removed.
+
+2027-01-01 · 31.02 · node tests/kapt-scope.mjs against the local Firestore emulator passed baseline run, personalised opening and wrap notices, Live-only review and expiry notices, one notice per change, allowed event fields, suspended account skip and fail-closed invalid schedule. Temporary records removed.

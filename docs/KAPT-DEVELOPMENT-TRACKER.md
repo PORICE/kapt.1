@@ -52,7 +52,7 @@ Create the following initial tracker and expand each phase into smaller individu
 | 28 | Mobile Companion | ⚪ Pending |
 | 29 | Companion device pairing | ⚪ Pending |
 | 30 | Role-specific onboarding | ⚪ Pending |
-| 31 | Intelligent greetings and notifications | 🔵 In Progress |
+| 31 | Intelligent greetings and notifications | 🟢 Completed |
 | 32 | Reports and analytics | 🟢 Completed |
 | 33 | Download and export centre | 🟢 Completed |
 | 34 | Workspace closure and archiving | 🟢 Completed |
@@ -300,7 +300,7 @@ Scope and acceptance include the corresponding master section. A dash means no e
 | ID | Task | Dashboard | Depends | Status | Files | DB | Acceptance | Tests | Issues | Date | Commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 31.01 | Personalise greeting | Shared | 08 | 🟢 Completed | DashboardHeader.tsx, ExhibitorPlanWorkspace.tsx | — | Personalise greeting per §20 | Chrome asserted live and reporting greetings using the signed-in preview name. Other shared overview headers use device local time. | — | 2026-12-31 | — |
-| 31.02 | Scope transition notices | Shared | 08 | ⚪ Pending | — | — | Scope transition notices per §20 | — | — | — | — |
+| 31.02 | Scope transition notices | Shared | 08 | 🟢 Completed | care/scope-service.mjs, tests/kapt-scope.mjs | notificationEvents, workspaceScopeNotices (emulator only) | Scope transition notices per §20 | node tests/kapt-scope.mjs passed. First run stores a baseline without notices. Scope changes queue one personalised event for exhibition open, close, review end and expiry, with allowed event fields, exhibitor overview destination and no repeat at the same clock. Suspended entitlements and invalid schedules queue nothing. | Internal service only. The scheduled job is not exported or deployed. Notices are queued in Firestore only, no email or push delivery | 2027-01-01 | — |
 
 ### 32 Reports and analytics · §19
 

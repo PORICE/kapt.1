@@ -126,3 +126,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2027-01-01 · 34.01 · Added internal closure reminders for Results accounts. Reminders queue once at results welcome, 14 days, 7 days, 3 days, 24 hours and expiry. Completed downloads suppress the download reminders.
 
 2027-01-01 · 34.02 · Added a workspace access guard. Expired, suspended and unlicensed workspaces are refused, and a requested module must be in the account entitlement.
+
+2027-01-01 · 31.02 · Added internal scope transition notices. A change of authorised scope queues one event for exhibition open, close, review end or expiry, with the personalised opening and wrap messages.
