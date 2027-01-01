@@ -540,6 +540,28 @@ service cloud.firestore {
       data.updatedAt is timestamp;
     }
 
+    function isValidExhibitionIncident(data, incidentId) {
+      return data.keys().hasAll([
+        'id', 'exhibitionId', 'exhibitionName', 'organiserUid', 'title', 'detail',
+        'severity', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'exhibitionId', 'exhibitionName', 'organiserUid', 'title', 'detail',
+        'severity', 'status', 'resolvedAt', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id == incidentId && isValidId(data.id) &&
+      data.exhibitionId is string && isValidId(data.exhibitionId) &&
+      data.exhibitionName is string && data.exhibitionName.size() >= 3 && data.exhibitionName.size() <= 140 &&
+      data.organiserUid is string && isValidId(data.organiserUid) &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+      data.detail is string && data.detail.size() >= 2 && data.detail.size() <= 2000 &&
+      data.severity in ['Low', 'Medium', 'High', 'Critical'] &&
+      data.status in ['Open', 'Resolved'] &&
+      (!data.keys().hasAny(['resolvedAt']) || data.resolvedAt is timestamp) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
     function isValidNotificationLog(data, notificationId) {
       return data.keys().hasAll([
         'id', 'senderIdentity', 'recipientEmail', 'recipientName', 'subject',
@@ -1742,6 +1764,38 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'updatedAt']);
       allow delete: if false;
+    }
+
+    match /exhibitionIncidents/{incidentId} {
+      allow get: if isValidId(incidentId) && isSignedIn() && (
+        existing().organiserUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.organiserUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(incidentId) &&
+        isValidExhibitionIncident(incoming(), incidentId) &&
+        incoming().organiserUid == request.auth.uid &&
+        incoming().status == 'Open' &&
+        !incoming().keys().hasAny(['resolvedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(incidentId) &&
+        isValidExhibitionIncident(incoming(), incidentId) &&
+        incoming().id == existing().id &&
+        incoming().exhibitionId == existing().exhibitionId &&
+        incoming().exhibitionName == existing().exhibitionName &&
+        incoming().organiserUid == existing().organiserUid &&
+        incoming().title == existing().title &&
+        incoming().detail == existing().detail &&
+        incoming().severity == existing().severity &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || existing().organiserUid == request.auth.uid) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolvedAt', 'updatedAt']);
+      allow delete: if isAdmin();
     }
 
     match /tenants/{tenantId} {

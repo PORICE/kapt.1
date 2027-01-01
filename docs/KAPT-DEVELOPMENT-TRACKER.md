@@ -206,7 +206,7 @@ Scope and acceptance include the corresponding master section. A dash means no e
 | ID | Task | Dashboard | Depends | Status | Files | DB | Acceptance | Tests | Issues | Date | Commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 18.01 | Show attendance | Organizer Live dashboard | 07,08 | 🔵 In Progress | phase4Service.ts, OrganiserOperationsPanel.tsx | — | Show attendance per §13 | Live engagement subscription scoped to selected organiser and event. Stand visits unique per stand only. | No event-wide attendance source. Scans do not prove attendance. | — | — |
-| 18.02 | Surface incidents | Organizer Live dashboard | 07,08 | ⚪ Pending | — | — | Surface incidents per §13 | — | — | — | — |
+| 18.02 | Surface incidents | Organizer Live dashboard | 07,08 | 🟢 Completed | OrganiserOperationsPanel.tsx, phase4Service.ts, firestore.rules, tests/kapt-organiser.mjs, tests/kapt-authorization.mjs | exhibitionIncidents | Surface incidents per §13 | node tests/kapt-organiser.mjs in Chrome logged a Critical incident from the Live overview, showed it as 1 open, resolved it with confirmation, and kept it out of another exhibition. Foreign client access stayed denied. | Organiser-owned log only; Customer Care incidents are not exposed because no authenticated organiser callable exists | 2027-01-01 | — |
 
 ### 19 Organizer Results dashboard · §13
 

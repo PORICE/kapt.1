@@ -94,7 +94,13 @@ import {
 } from '../firebase/phase2Service';
 import {
   EngagementStat,
-  listEngagementStatsForExhibition, watchEventEngagement,
+  ExhibitionIncident,
+  IncidentSeverity,
+  listEngagementStatsForExhibition,
+  logExhibitionIncident,
+  resolveExhibitionIncident,
+  subscribeExhibitionIncidentsForOrganiser,
+  watchEventEngagement,
 } from '../firebase/phase4Service';
 import {
   downloadOrganiserPerformanceCsv,
@@ -237,6 +243,13 @@ export function OrganiserOperationsPanel({
   const [all_batches, setBatches] = useState<LicenceBatch[]>([]);
   const [all_announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [all_engagementStats, setEngagementStats] = useState<EngagementStat[]>([]);
+  const [all_incidents, setIncidents] = useState<ExhibitionIncident[]>([]);
+  const [incidentTitle, setIncidentTitle] = useState('');
+  const [incidentDetail, setIncidentDetail] = useState('');
+  const [incidentSeverity, setIncidentSeverity] = useState<IncidentSeverity>('High');
+  const [showIncidentForm, setShowIncidentForm] = useState(false);
+  const [incidentBusy, setIncidentBusy] = useState<string | null>(null);
+  const [confirmResolveIncidentId, setConfirmResolveIncidentId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [remindingId, setRemindingId] = useState<string>();
   const [revokingId, setRevokingId] = useState<string | null>(null);
@@ -574,6 +587,8 @@ export function OrganiserOperationsPanel({
   };
 
   useEffect(() => {
+    setShowIncidentForm(false)
+    setConfirmResolveIncidentId(null)
     setCsvText('')
     setInviteMode('single')
     setInvitePanelOverride(null)
@@ -617,6 +632,18 @@ export function OrganiserOperationsPanel({
       onData: setAnnouncements,
     });
   }, [user?.uid, exhibitionIdsKey]);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setIncidents([]);
+      return;
+    }
+    return subscribeExhibitionIncidentsForOrganiser({
+      organiserUid: user.uid,
+      onData: setIncidents,
+      onError: (error) => notify.error(getErrorMessage(error)),
+    });
+  }, [user?.uid]);
 
   useEffect(() => {
     if (announcementExFilter !== 'all' && !exhibitions.some((e) => e.id === announcementExFilter)) {
@@ -1186,6 +1213,8 @@ export function OrganiserOperationsPanel({
   const totalBookedMeetings = engagementStats.reduce((s, st) => s + st.appointmentsCount, 0);
   const totalQrScans = engagementStats.reduce((s, st) => s + st.qrScansCount, 0);
   const topStands = engagementStats.slice(0, 4);
+  const selectedIncidents = all_incidents.filter((incident) => incident.exhibitionId === currentId);
+  const openIncidentCount = selectedIncidents.filter((incident) => incident.status === 'Open').length;
   const organiserLive=selectedEx?.status==='Live'
   const organiserResults=['Reporting','Closed','Archived'].includes(selectedEx?.status??'')
   const eventDay=venueDay(venueZone(selectedEx))
@@ -1212,6 +1241,73 @@ export function OrganiserOperationsPanel({
     ['Ready',orgWorkspaces.filter(w=>w.readinessPercent===100).length,openEvent],
     ['Target',target||'—',openEvent],
   ]
+
+  const handleLogIncident = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!user || !selectedEx || incidentBusy) return;
+    setIncidentBusy('log');
+    try {
+      await logExhibitionIncident({
+        exhibition: selectedEx,
+        organiserUid: user.uid,
+        title: incidentTitle,
+        detail: incidentDetail,
+        severity: incidentSeverity,
+      });
+      recordOrganiserEvent({
+        action: 'Live incident logged',
+        target: `${incidentTitle} · ${selectedEx.name}`,
+        eventType: 'organiser_incident_logged',
+        category: 'system',
+        priority: 'action_required',
+        description: `${incidentSeverity} incident logged: ${incidentTitle}`,
+        exhibitionId: selectedEx.id,
+        exhibitionName: selectedEx.name,
+        entityType: 'incident',
+        route: 'organiser/overview',
+      });
+      setIncidentTitle('');
+      setIncidentDetail('');
+      setIncidentSeverity('High');
+      setShowIncidentForm(false);
+      showSuccess('Incident logged', 'Surfaced on the live overview.');
+    } catch (error) {
+      notify.error(getErrorMessage(error));
+    } finally {
+      setIncidentBusy(null);
+    }
+  };
+
+  const handleResolveIncident = async (incident: ExhibitionIncident) => {
+    if (!user || incidentBusy) return;
+    setIncidentBusy(incident.id);
+    try {
+      await resolveExhibitionIncident({
+        incident,
+        actorUid: user.uid,
+        actorName: user.displayName || profile?.organisationName || 'Organiser',
+      });
+      recordOrganiserEvent({
+        action: 'Live incident resolved',
+        target: `${incident.title} · ${incident.exhibitionName}`,
+        eventType: 'organiser_incident_resolved',
+        category: 'system',
+        priority: 'informational',
+        description: `${incident.severity} incident resolved: ${incident.title}`,
+        exhibitionId: incident.exhibitionId,
+        exhibitionName: incident.exhibitionName,
+        entityType: 'incident',
+        entityId: incident.id,
+        route: 'organiser/overview',
+      });
+      setConfirmResolveIncidentId(null);
+      showSuccess('Incident resolved', incident.title);
+    } catch (error) {
+      notify.error(getErrorMessage(error));
+    } finally {
+      setIncidentBusy(null);
+    }
+  };
 
   const logReminder = async (invitation: Invitation) => {
     if (!user || remindingId || revokingId) return;
@@ -1511,7 +1607,7 @@ export function OrganiserOperationsPanel({
       {activeTab === 'overview' && (
         loading ? (
           <WorkspaceSkeleton label="Loading exhibition overview…" />
-        ) : (
+        ) : (<>
         <WorkspaceOverview role="Organiser" calendarDay={eventDay} activity={organiserLive||organiserResults?'Portals created':'Invitations'} dates={organiserLive||organiserResults?orgWorkspaces.map(w=>w.createdAt):invitations.map(i=>i.createdAt)}
           schedule={selectedEx?[{date:selectedEx.startDate,title:selectedEx.name+' opens'},{date:selectedEx.endDate,title:selectedEx.name+' closes'}]:[]}
           metrics={organiserLive||organiserResults?participation:prepareSummary}>
@@ -1906,7 +2002,147 @@ export function OrganiserOperationsPanel({
           </SurfaceCard>
         </StaggerGroup>
         </WorkspaceOverview>
-        )
+          {organiserLive && selectedEx && (
+            <SurfaceCard className="space-y-4">
+              <CardHeader
+                title={`Live incidents (${formatNumber(openIncidentCount)} open)`}
+                subtitle={`Operational issues logged for ${selectedEx.name}.`}
+                action={
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={showIncidentForm ? 'secondary' : 'primary'}
+                    aria-expanded={showIncidentForm}
+                    onClick={() => setShowIncidentForm((value) => !value)}
+                  >
+                    {showIncidentForm ? 'Close' : (
+                      <>
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        Log incident
+                      </>
+                    )}
+                  </Button>
+                }
+              />
+              {showIncidentForm && (
+                <ValidatedForm data-reveal="" onSubmit={handleLogIncident} className="grid grid-cols-1 max-w-2xl gap-4">
+                  <FormField label="Incident title">
+                    <Input
+                      id="incident-title"
+                      data-create=""
+                      required
+                      minLength={2}
+                      maxLength={140}
+                      value={incidentTitle}
+                      onChange={(event) => setIncidentTitle(event.target.value)}
+                      placeholder="Power outage in Hall A"
+                      className="min-h-11 px-4 rounded-lg border border-border bg-background text-sm"
+                    />
+                  </FormField>
+                  <FormField label="Severity">
+                    <select
+                      id="incident-severity"
+                      value={incidentSeverity}
+                      onChange={(event) => setIncidentSeverity(event.target.value as IncidentSeverity)}
+                      className="w-full min-h-11 px-3 rounded-lg border border-border bg-card text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 cursor-pointer"
+                    >
+                      {(['Low', 'Medium', 'High', 'Critical'] as const).map((severity) => (
+                        <option key={severity} value={severity}>{severity}</option>
+                      ))}
+                    </select>
+                  </FormField>
+                  <FormField label="Details">
+                    <Textarea
+                      id="incident-detail"
+                      required
+                      minLength={2}
+                      maxLength={2000}
+                      rows={3}
+                      value={incidentDetail}
+                      onChange={(event) => setIncidentDetail(event.target.value)}
+                      placeholder="Describe what happened and where."
+                      className="min-h-24 w-full rounded-lg border border-border bg-background p-3 text-sm"
+                    />
+                  </FormField>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    className="justify-self-start min-h-11"
+                    disabled={incidentBusy === 'log'}
+                    loading={incidentBusy === 'log'}
+                  >
+                    Log incident
+                  </Button>
+                </ValidatedForm>
+              )}
+              {selectedIncidents.length === 0 ? (
+                <EmptyState
+                  icon={<AlertTriangle className="w-6 h-6" aria-hidden="true" />}
+                  title="No live incidents for this exhibition"
+                  description="Log a floor, stand or safety incident here. It stays visible until you mark it resolved."
+                />
+              ) : (
+                <div className="divide-y divide-border/60 text-sm">
+                  {selectedIncidents.map((incident) => (
+                    <div key={incident.id} className="py-3 flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-foreground">{incident.title}</span>
+                          <SemanticStatus
+                            tone={incident.status === 'Resolved'
+                              ? 'success'
+                              : incident.severity === 'Critical' || incident.severity === 'High'
+                                ? 'danger'
+                                : 'warning'}
+                            label={incident.status === 'Resolved' ? 'Resolved' : incident.severity}
+                          />
+                        </div>
+                        <div className="text-muted-foreground [overflow-wrap:anywhere]">{incident.detail}</div>
+                      </div>
+                      {incident.status === 'Open' && (
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {confirmResolveIncidentId === incident.id ? (
+                            <>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                disabled={incidentBusy === incident.id}
+                                onClick={() => setConfirmResolveIncidentId(null)}
+                              >
+                                Cancel
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="primary"
+                                loading={incidentBusy === incident.id}
+                                onClick={() => void handleResolveIncident(incident)}
+                              >
+                                Confirm resolve
+                              </Button>
+                            </>
+                          ) : (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => setConfirmResolveIncidentId(incident.id)}
+                            >
+                              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                              Resolve
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </SurfaceCard>
+          )}
+        </>)
       )}
 
       {/* TAB: Managed Exhibitions */}

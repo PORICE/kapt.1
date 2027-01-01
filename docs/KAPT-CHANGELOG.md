@@ -134,3 +134,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2027-01-01 · 14.01 · Added stand timeline and stand contract cards to the exhibitor Documents view. The timeline uses real brief, project and exhibition dates without invented milestones, and the contract summarises builder, value, stage, confirmed date and accepted scope.
 
 2027-01-01 · 14.02 · Consolidated purchases and invoices in the exhibitor Budget view. The new card lists equipment rentals, the stand contract, invoice documents and rental invoices with links to Orders and Documents. Duplicate synced order costs are counted once in budget totals, categories, exports and the expense table.
+
+2027-01-01 · 18.02 · Added a live incident log to the organiser Live overview. Organisers can log event-scoped incidents with severity, see the open count and resolve them with confirmation. Foreign accounts remain denied by rules.

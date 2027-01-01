@@ -2101,3 +2101,133 @@ export async function seedPhase4DemoData(params: {
     handleFirestoreError(error, OperationType.WRITE, 'seedPhase4DemoData');
   }
 }
+
+// ---------------------------------------------------------------------------
+// Organiser Live Incidents
+// ---------------------------------------------------------------------------
+export type IncidentSeverity = 'Low' | 'Medium' | 'High' | 'Critical';
+
+export interface ExhibitionIncident {
+  id: string;
+  exhibitionId: string;
+  exhibitionName: string;
+  organiserUid: string;
+  title: string;
+  detail: string;
+  severity: IncidentSeverity;
+  status: 'Open' | 'Resolved';
+  resolvedAt?: unknown;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+function incidentMillis(value: unknown): number {
+  if (!value) return 0;
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  if (typeof value === 'object' && 'toMillis' in value && typeof (value as { toMillis?: unknown }).toMillis === 'function') {
+    return (value as { toMillis: () => number }).toMillis();
+  }
+  return 0;
+}
+
+function incidentQuery(organiserUid: string) {
+  return query(collection(db, 'exhibitionIncidents'), where('organiserUid', '==', organiserUid));
+}
+
+export async function listExhibitionIncidentsForOrganiser(organiserUid: string): Promise<ExhibitionIncident[]> {
+  try {
+    const snap = await getDocs(incidentQuery(organiserUid));
+    return snap.docs
+      .map((d) => d.data() as ExhibitionIncident)
+      .filter((row) => row.organiserUid === organiserUid)
+      .sort((a, b) => incidentMillis(b.createdAt) - incidentMillis(a.createdAt));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'exhibitionIncidents');
+  }
+}
+
+export function subscribeExhibitionIncidentsForOrganiser(params: {
+  organiserUid: string;
+  onData: (rows: ExhibitionIncident[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (!auth.currentUser || !params.organiserUid) {
+    params.onData([]);
+    return () => {};
+  }
+  return onSnapshot(
+    incidentQuery(params.organiserUid),
+    (snap) => {
+      params.onData(
+        snap.docs
+          .map((d) => d.data() as ExhibitionIncident)
+          .filter((row) => row.organiserUid === params.organiserUid)
+          .sort((a, b) => incidentMillis(b.createdAt) - incidentMillis(a.createdAt))
+      );
+    },
+    (error) => params.onError?.(error)
+  );
+}
+
+export async function logExhibitionIncident(params: {
+  exhibition: Pick<Exhibition, 'id' | 'name'>;
+  organiserUid: string;
+  title: string;
+  detail: string;
+  severity: IncidentSeverity;
+}): Promise<string> {
+  const id = sanitizeId(`inc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`);
+  try {
+    await setDoc(doc(db, 'exhibitionIncidents', id), {
+      id,
+      exhibitionId: params.exhibition.id,
+      exhibitionName: clamp(params.exhibition.name, 140),
+      organiserUid: sanitizeId(params.organiserUid),
+      title: clamp(params.title, 140),
+      detail: clamp(params.detail, 2000),
+      severity: params.severity,
+      status: 'Open',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await appendAuditLog({
+      actorUid: params.organiserUid,
+      actorName: clamp(params.title, 100),
+      action: 'Live incident logged',
+      targetType: 'exhibition',
+      targetId: params.exhibition.id,
+      details: `${params.severity} · ${params.exhibition.name} · ${clamp(params.title, 140)}`,
+    });
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `exhibitionIncidents/${id}`);
+  }
+}
+
+export async function resolveExhibitionIncident(params: {
+  incident: ExhibitionIncident;
+  actorUid: string;
+  actorName: string;
+}): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'exhibitionIncidents', params.incident.id), {
+      status: 'Resolved',
+      resolvedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await appendAuditLog({
+      actorUid: params.actorUid,
+      actorName: clamp(params.actorName || 'Organiser', 100),
+      action: 'Live incident resolved',
+      targetType: 'exhibition',
+      targetId: params.incident.exhibitionId,
+      details: `${params.incident.severity} · ${params.incident.exhibitionName} · ${params.incident.title}`,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `exhibitionIncidents/${params.incident.id}`);
+  }
+}

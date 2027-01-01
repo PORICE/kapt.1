@@ -24,7 +24,7 @@ connectFirestoreEmulator(rdb,'127.0.0.1',8188,{mockUserToken:{sub:'qa-user',emai
 const paths=['moduleAllocations/alloc-1','moduleAllocations/alloc-1/issuances/req-1','moduleLicenses/lic-1',
  'moduleAssignments/exh__email','licenseInvitations/lic-1','licenseMail/mail-1','accountEntitlements/uid__exh',
  'priceSnapshots/snap-1','modulePayments/snap-1','moduleLedger/entry-1','exhibitionScheduleOverrides/exh-1',
- 'staffSessions/uid_admin','staffRequests/uid_admin','staffAccessAudit/log-1','careMail/mail-1','careStaff/uid','careInvites/email@example.invalid','admins/other']
+ 'staffSessions/uid_admin','staffRequests/uid_admin','staffAccessAudit/log-1','careMail/mail-1','careStaff/uid','careInvites/email@example.invalid','admins/other','exhibitionIncidents/inc-1']
 async function fixture(path){
  const response=await fetch('http://'+host+'/v1/projects/'+projectId+'/databases/(default)/documents/'+path,{
   method:'PATCH',headers:{authorization:'Bearer owner','content-type':'application/json'},
