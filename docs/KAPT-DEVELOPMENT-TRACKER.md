@@ -54,7 +54,7 @@ Create the following initial tracker and expand each phase into smaller individu
 | 30 | Role-specific onboarding | ⚪ Pending |
 | 31 | Intelligent greetings and notifications | 🔵 In Progress |
 | 32 | Reports and analytics | 🟢 Completed |
-| 33 | Download and export centre | 🔵 In Progress |
+| 33 | Download and export centre | 🟢 Completed |
 | 34 | Workspace closure and archiving | ⚪ Pending |
 | 35 | Multiple exhibition management | 🟢 Completed |
 | 36 | Performance optimization | 🔵 In Progress |
@@ -314,8 +314,8 @@ Scope and acceptance include the corresponding master section. A dash means no e
 | ID | Task | Dashboard | Depends | Status | Files | DB | Acceptance | Tests | Issues | Date | Commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 33.01 | List available downloads | Shared | 32 | 🟢 Completed | ExhibitorReportsPanel.tsx, phase2/4/5Service.ts, tests/kapt-downloads.mjs | — | List available downloads per §19 | UI standards, TypeScript, build and Chrome localhost at 1440/820 passed. Seven CSVs checked including 101 contacts, 61 meetings, 51 expenses, formula neutralisation and empty inventory. Archive and version tracking separate. | — | 2027-01-01 | — |
-| 33.02 | Generate archive | Shared | 32 | ⚪ Pending | — | — | Generate archive per §19 | — | — | — | — |
-| 33.03 | Track fresh versions | Shared | 32 | ⚪ Pending | — | — | Track fresh versions per §19 | — | — | — | — |
+| 33.02 | Generate archive | Shared | 32 | 🟢 Completed | phase5Service.ts, src/platform/archive.ts, ExhibitorReportsPanel.tsx, tests/kapt-archive.mjs, tests/kapt-downloads.mjs | — | Generate archive per §19 | node --import tsx tests/kapt-archive.mjs passed signature, manifest and omission rules. Chrome checked the downloaded ZIP includes 01_Leads, 02_Meetings, 03_Reports, 04_Finances and 07_Stand_Documents files plus manifest with version archive-2026-1. | Export runs on demand in the browser, not as a background worker. Invoices and contracts are omitted because this workspace export has no such records | 2027-01-01 | — |
+| 33.03 | Track fresh versions | Shared | 32 | 🟢 Completed | src/platform/archive.ts, ExhibitorReportsPanel.tsx, tests/kapt-archive.mjs, tests/kapt-downloads.mjs | — | Track fresh versions per §19 | Unit checks passed matching and changed signatures. Chrome showed Archive up to date after the ZIP download, Updated version available after a new lead arrived, then Archive up to date after the lead was removed. | Version record is per workspace in browser storage only, not synced across devices | 2027-01-01 | — |
 
 ### 34 Workspace closure and archiving · §19
 

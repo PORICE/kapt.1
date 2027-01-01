@@ -116,3 +116,7 @@ Current working tree only. No production migrations, deployments or changes to e
 2027-01-01 · 24.01 · Added internal payment reconciliation for module packages. An authorised admin confirms a payment against its frozen price snapshot, records method, reference and separate salesperson and provider commission, and writes one ledger credit entry. Retries are idempotent; duplicate payments and reused references are refused.
 
 2027-01-01 · 24.02 · Added commission reversals for refunds and disputes. Reversal records a ledger debit entry, marks the payment and snapshot, is idempotent on retry, and suspends an active entitlement when no other paid package remains.
+
+2027-01-01 · 33.02 · Organised the exhibition ZIP archive into numbered folders for leads, meetings, reports, finances and stand documents with a versioned manifest and signature.
+
+2027-01-01 · 33.03 · Added archive freshness tracking per workspace. Downloads now show Archive up to date or Updated version available when records change after the last archive.

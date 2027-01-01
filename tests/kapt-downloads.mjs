@@ -58,6 +58,25 @@ try {
      if(name==='High-priority leads')assert.ok(rows[1].includes("'=1+2"))
      if(name==='Team performance')assert.equal(rows[1],'"Demo agent","101","61"')
    }
+   // 33.02 · Full archive uses the organised folder layout and manifest.
+   const [zip]=await Promise.all([p.waitForEvent('download'),files.getByRole('button',{name:/Full consolidated ZIP bundle/}).click()])
+   const zipText=readFileSync(await zip.path()).toString('latin1')
+   for(const name of ['KAPT_Exhibition_Archive/01_Leads/leads.csv','KAPT_Exhibition_Archive/01_Leads/qualified-leads.csv',
+     'KAPT_Exhibition_Archive/01_Leads/high-priority-leads.csv','KAPT_Exhibition_Archive/01_Leads/follow-ups.csv',
+     'KAPT_Exhibition_Archive/02_Meetings/appointments.csv','KAPT_Exhibition_Archive/03_Reports/exhibition-performance-report.html',
+     'KAPT_Exhibition_Archive/03_Reports/team-performance.csv','KAPT_Exhibition_Archive/04_Finances/expenses.csv',
+     'KAPT_Exhibition_Archive/manifest.json']) assert.ok(zipText.includes(name),name)
+   assert.ok(zipText.includes('archive-2026-1'))
+
+   // 33.03 · Fresh-version notice after download, after a later change and after restoring.
+   await p.getByText('Archive up to date').waitFor()
+   const extra=ws.collection('leads').doc('extra-'+randomUUID())
+   await extra.set({id:extra.id,workspaceId:id,exhibitionId:id,fullName:'Late Guest',company:'QA',rating:'Warm',priorityTag:'None',followUpDate:'',assignedTo:'Demo agent',captureDay:day,email:'late@example.invalid',consentGranted:true,estimatedValue:10,notes:''})
+   await p.getByText('Updated version available').waitFor()
+   await extra.delete()
+   await p.getByText('Archive up to date').waitFor()
+   console.log('Organised archive ZIP and fresh-version notice verified')
+
    const clear=db.batch()
    for(const ref of [...leads,...meetings,...expenses])clear.delete(ref)
    await clear.commit()

@@ -110,3 +110,7 @@ Local Chrome on localhost:3000 · 2026-12-31 · tests/kapt-workspace.mjs passed 
 2027-01-01 · 24.01 · node tests/kapt-sales.mjs against the local Firestore emulator passed admin-only reconciliation against frozen snapshots, invalid method, reference and commission rejection, exact $4/$8/$10 salesperson commission with separate provider commission and platform revenue, duplicate request and reused reference guards, credit ledger entries and archived exhibition rejection. Temporary records removed.
 
 2027-01-01 · 24.02 · node tests/kapt-sales.mjs passed refund and dispute reversals, idempotent retry, second reversal rejection, debit ledger entries, snapshot and payment states, and entitlement suspension when the last paid package is reversed. Temporary records removed.
+
+2027-01-01 · 33.02 · node --import tsx tests/kapt-archive.mjs passed stable archive signatures, manifest fields and omission lists. node tests/kapt-downloads.mjs passed in Chrome against the local emulator: the downloaded ZIP contained the organised folders and manifest version archive-2026-1. TypeScript passed.
+
+2027-01-01 · 33.03 · node --import tsx tests/kapt-archive.mjs passed fresh-version states. Chrome showed Archive up to date after download, Updated version available after a new lead, and Archive up to date after the lead was removed. Temporary records removed.

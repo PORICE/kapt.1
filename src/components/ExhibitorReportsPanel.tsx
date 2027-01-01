@@ -35,11 +35,13 @@ import {
 import {
   buildExhibitorHtmlReport,
   reportTables,
+  buildConsolidatedExhibitionArchive,
   computePostExhibitionWindow,
   computeWorkspaceRoiReport,
   downloadConsolidatedExhibitionZip,
   downloadTextFile,
 } from '../firebase/phase5Service';
+import { archiveFreshness } from '../platform/archive';
 import {
   Button,
   CardHeader,
@@ -87,6 +89,17 @@ export function ExhibitorReportsPanel({
   const [engagementStat, setEngagementStat] = useState<EngagementStat | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const archiveKey = `kapt:archive:${workspace.id}`;
+  const [archiveRecord, setArchiveRecord] = useState<{ signature: string; downloadedAt: string } | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(archiveKey);
+      setArchiveRecord(raw ? JSON.parse(raw) : null);
+    } catch {
+      setArchiveRecord(null);
+    }
+  }, [archiveKey]);
 
   useEffect(() => {
     if (!user?.uid || !workspace.id) return;
@@ -262,6 +275,11 @@ export function ExhibitorReportsPanel({
 
   const current = dashboardDesign === 'current';
   const [view, setView] = useState<'Performance' | 'ROI' | 'Downloads'>(initialView);
+  const archivePreview = useMemo(() => {
+    if (!(view === 'Downloads' || !current)) return null;
+    return buildConsolidatedExhibitionArchive({ workspace, exhibition, metrics, leads, appointments, expenses, documents, attributedGrossProfit });
+  }, [view, current, workspace, exhibition, metrics, leads, appointments, expenses, documents, attributedGrossProfit]);
+  const archiveStatus = archivePreview ? archiveFreshness(archiveRecord?.signature, archivePreview.signature) : 'none';
   const reportStatus = (
     <>
                 <SemanticStatus
@@ -787,6 +805,21 @@ export function ExhibitorReportsPanel({
             subtitle="Download the branded HTML report, individual CSV tables, or the consolidated ZIP archive."
           />
 
+          {archiveStatus !== 'none' && archivePreview && (
+            <div data-archive-version="" className="flex flex-col gap-1 rounded-lg border border-border bg-card p-3 text-sm">
+              <div>
+                {archiveStatus === 'current'
+                  ? <SemanticStatus tone="success" label="Archive up to date" />
+                  : <SemanticStatus tone="info" label="Updated version available" />}
+              </div>
+              <p className="text-muted-foreground">
+                {archiveStatus === 'current'
+                  ? 'Your last full archive matches the current records.'
+                  : 'Records changed since your last full archive. Download the new version.'}
+              </p>
+            </div>
+          )}
+
           <div className="space-y-2">
             <UiButton variant="plain" size="custom"
               type="button"
@@ -854,7 +887,7 @@ export function ExhibitorReportsPanel({
             <UiButton variant="plain" size="custom"
               type="button"
               onClick={() => {
-                downloadConsolidatedExhibitionZip({
+                const archive = downloadConsolidatedExhibitionZip({
                   workspace,
                   exhibition,
                   metrics,
@@ -864,7 +897,14 @@ export function ExhibitorReportsPanel({
                   documents,
                   attributedGrossProfit,
                 });
-                recordExport('Consolidated exhibition archive', 'zip');
+                const record = { signature: archive.signature, downloadedAt: new Date().toISOString() };
+                try {
+                  localStorage.setItem(archiveKey, JSON.stringify(record));
+                  setArchiveRecord(record);
+                } catch {
+                  // The download still succeeds when browser storage is unavailable.
+                }
+                recordExport('Consolidated exhibition archive', 'zip', archive.rowCount);
                 notifyExport('Generated consolidated exhibition ZIP archive.');
               }}
               className="w-full p-4 rounded-lg border border-transparent kapt-main-action text-primary-foreground hover:brightness-105 transition-colors flex items-center justify-between text-left cursor-pointer"

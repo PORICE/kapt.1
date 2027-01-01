@@ -51,7 +51,8 @@ import {
   toIsoDate,
 } from '../utils/format';
 import { emitReportExportToast } from '../utils/exportNotification';
-import { getTenantProfile, senderEmail, tenantSlug } from '../tenant/tenantProfile';
+import {getTenantProfile, senderEmail, tenantSlug} from '../tenant/tenantProfile';
+import {archiveSignature, buildArchiveManifest} from '../platform/archive';
 
 // ---------------------------------------------------------------------------
 // Types & Constants
@@ -711,6 +712,81 @@ export function buildExpensesCsvString(expenses: WorkspaceExpense[]): string {
   return [headers, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
 }
 
+export function buildConsolidatedExhibitionArchive(params: {
+  workspace: ExhibitorWorkspace;
+  exhibition: ExhibitionBranding | null;
+  metrics: WorkspaceRoiMetrics;
+  leads: WorkspaceLead[];
+  appointments: Appointment[];
+  expenses: WorkspaceExpense[];
+  documents: WorkspaceDocument[];
+  attributedGrossProfit: number | null;
+}): {filename: string; files: {name: string; content: string}[]; signature: string; fileCount: number; rowCount: number} {
+  const slug = sanitizeId(`${params.workspace.companyName}-${params.workspace.exhibitionName}`).toLowerCase();
+  const root = 'KAPT_Exhibition_Archive/';
+  const dataFiles: {name: string; content: string}[] = [];
+  const add = (path: string, content: string) => dataFiles.push({name: root + path, content});
+
+  const qualified = params.leads.filter(l => l.rating === 'Warm' || l.rating === 'Hot');
+  const priority = params.leads.filter(l => l.priorityTag && l.priorityTag !== 'None');
+  const followUps = params.leads.filter(l => l.followUpDate);
+  if (params.leads.length) {
+    add('01_Leads/leads.csv', buildLeadsCsvString(params.leads));
+    if (qualified.length) add('01_Leads/qualified-leads.csv', buildLeadsCsvString(qualified));
+    if (priority.length) add('01_Leads/high-priority-leads.csv', buildLeadsCsvString(priority));
+    if (followUps.length) add('01_Leads/follow-ups.csv', buildLeadsCsvString(followUps));
+  }
+  if (params.appointments.length) add('02_Meetings/appointments.csv', buildAppointmentsCsvString(params.appointments));
+
+  const team = new Map<string, { assigned: number; completed: number }>();
+  const count = (name: string | undefined, metric: 'assigned' | 'completed') => {
+    const rep = name?.trim();
+    if (!rep) return;
+    const row = team.get(rep) ?? { assigned: 0, completed: 0 };
+    row[metric]++;
+    team.set(rep, row);
+  };
+  params.leads.forEach(l => count(l.assignedTo, 'assigned'));
+  params.appointments.forEach(a => { if (a.status === 'Completed') count(a.assignedRep, 'completed'); });
+
+  add('03_Reports/exhibition-performance-report.html', buildExhibitorHtmlReport(params));
+  if (team.size) {
+    add('03_Reports/team-performance.csv', [['Representative', 'Assigned leads', 'Completed meetings'],
+      ...Array.from(team, ([name, row]) => [name, row.assigned, row.completed])]
+      .map(row => row.map(csvCell).join(',')).join('\n'));
+  }
+  if (params.expenses.length) add('04_Finances/expenses.csv', buildExpensesCsvString(params.expenses));
+  if (params.documents.length) {
+    add('07_Stand_Documents/documents.csv', [
+      ['Title', 'Category', 'Approval Status', 'Reference URL'],
+      ...params.documents.map((d) => [d.title, d.category, d.approvalStatus, d.referenceUrl]),
+    ].map((r) => r.map(csvCell).join(',')).join('\n'));
+  }
+
+  const signature = archiveSignature(dataFiles);
+  const recordCounts = {
+    leads: params.leads.length,
+    qualifiedLeads: qualified.length,
+    highPriorityLeads: priority.length,
+    followUps: followUps.length,
+    appointments: params.appointments.length,
+    teamMembers: team.size,
+    expenses: params.expenses.length,
+    documents: params.documents.length,
+  };
+  const included = new Set(dataFiles.map(f => f.name.slice(root.length).split('/')[0]));
+  const omittedFolders = ['01_Leads', '02_Meetings', '03_Reports', '04_Finances', '05_Invoices', '06_Contracts', '07_Stand_Documents']
+    .filter(folder => !included.has(folder) || folder === '05_Invoices' || folder === '06_Contracts');
+  const manifestJson = buildArchiveManifest({
+    signature, company: params.workspace.companyName, exhibition: params.workspace.exhibitionName,
+    standNumber: params.workspace.standNumber, exportedAt: new Date().toISOString(),
+    recordCounts, files: dataFiles, omittedFolders,
+  });
+  const files = [...dataFiles, {name: root + 'manifest.json', content: manifestJson}];
+  return {filename: `${tenantSlug()}-${slug}-export.zip`, files, signature,
+    fileCount: files.length, rowCount: params.leads.length + params.appointments.length + params.expenses.length + params.documents.length};
+}
+
 export function downloadConsolidatedExhibitionZip(params: {
   workspace: ExhibitorWorkspace;
   exhibition: ExhibitionBranding | null;
@@ -720,57 +796,17 @@ export function downloadConsolidatedExhibitionZip(params: {
   expenses: WorkspaceExpense[];
   documents: WorkspaceDocument[];
   attributedGrossProfit: number | null;
-}): void {
-  const slug = sanitizeId(`${params.workspace.companyName}-${params.workspace.exhibitionName}`).toLowerCase();
-  const docsCsv = [
-    ['Title', 'Category', 'Approval Status', 'Reference URL'],
-    ...params.documents.map((d) => [d.title, d.category, d.approvalStatus, d.referenceUrl]),
-  ]
-    .map((r) => r.map(csvCell).join(','))
-    .join('\n');
-
-  const manifestJson = JSON.stringify(
-    {
-      exportedAt: new Date().toISOString(),
-      company: params.workspace.companyName,
-      exhibition: params.workspace.exhibitionName,
-      standNumber: params.workspace.standNumber,
-      metrics: params.metrics,
-      attributedGrossProfit: params.attributedGrossProfit,
-      recordCounts: {
-        leads: params.leads.length,
-        appointments: params.appointments.length,
-        expenses: params.expenses.length,
-        documents: params.documents.length,
-      },
-    },
-    null,
-    2
-  );
-
-  const zipFilename = `${tenantSlug()}-${slug}-export.zip`;
-  downloadZipArchive(zipFilename, [
-    {
-      name: 'exhibition-performance-report.html',
-      content: buildExhibitorHtmlReport(params),
-    },
-    { name: 'leads.csv', content: buildLeadsCsvString(params.leads) },
-    { name: 'appointments.csv', content: buildAppointmentsCsvString(params.appointments) },
-    { name: 'expenses.csv', content: buildExpensesCsvString(params.expenses) },
-    { name: 'documents.csv', content: docsCsv },
-    { name: 'manifest.json', content: manifestJson },
-  ]);
+}): {filename: string; signature: string; fileCount: number; rowCount: number} {
+  const archive = buildConsolidatedExhibitionArchive(params);
+  downloadZipArchive(archive.filename, archive.files);
   emitReportExportToast({
     format: 'zip',
     title: 'Exhibition ZIP archive downloaded',
-    filename: zipFilename,
-    fileCount: 6,
-    rowCount:
-      params.leads.length +
-      params.appointments.length +
-      params.expenses.length +
-      params.documents.length,
+    filename: archive.filename,
+    fileCount: archive.fileCount,
+    rowCount: archive.rowCount,
   });
+  return {filename: archive.filename, signature: archive.signature, fileCount: archive.fileCount, rowCount: archive.rowCount};
 }
 
 // ---------------------------------------------------------------------------
