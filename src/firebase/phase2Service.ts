@@ -141,6 +141,7 @@ export interface WorkspaceExpense {
   committedAmount: number;
   actualAmount: number;
   source: 'manual' | 'kapt_order';
+  referenceId?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }

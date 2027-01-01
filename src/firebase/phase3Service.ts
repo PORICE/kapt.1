@@ -493,6 +493,7 @@ export async function placeRentalOrder(params: {
       committedAmount: totalAmount,
       actualAmount: totalAmount,
       source: 'kapt_order',
+      referenceId: `rentalOrder:${id}`,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -1374,6 +1375,7 @@ export async function acceptQuotationAndCreateProject(params: {
       committedAmount: contractValue,
       actualAmount: 0,
       source: 'kapt_order',
+      referenceId: `project:${projectId}`,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -2083,6 +2085,7 @@ export async function seedFullDemoSuite(params: {
       committedAmount: 12500,
       actualAmount: 6250,
       source: 'kapt_order',
+      referenceId: 'project:demo-stand',
     },
     {
       id: 'exp-demo-rental',
@@ -2092,6 +2095,7 @@ export async function seedFullDemoSuite(params: {
       committedAmount: 1752,
       actualAmount: 1752,
       source: 'kapt_order',
+      referenceId: 'rentalOrder:demo-rental',
     },
     {
       id: 'exp-demo-travel',

@@ -54,6 +54,12 @@ service cloud.firestore {
         get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerUid == request.auth.uid;
     }
 
+    function isExhibitionOrganiser(exhibitionId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/exhibitions/$(exhibitionId)) &&
+        get(/databases/$(database)/documents/exhibitions/$(exhibitionId)).data.organiserUid == request.auth.uid;
+    }
+
     // -------------------------------------------------------------------------
     // Entity Validation Blueprints
     // -------------------------------------------------------------------------
@@ -239,8 +245,9 @@ service cloud.firestore {
         'id', 'title', 'category', 'estimatedAmount', 'committedAmount', 'actualAmount', 'source', 'createdAt', 'updatedAt'
       ]) &&
       data.keys().hasOnly([
-        'id', 'title', 'category', 'estimatedAmount', 'committedAmount', 'actualAmount', 'source', 'createdAt', 'updatedAt'
+        'id', 'title', 'category', 'estimatedAmount', 'committedAmount', 'actualAmount', 'source', 'referenceId', 'createdAt', 'updatedAt'
       ]) &&
+      (!data.keys().hasAny(['referenceId']) || (data.referenceId is string && data.referenceId.size() >= 1 && data.referenceId.size() <= 180)) &&
       data.id is string && data.id == expenseId && isValidId(data.id) &&
       data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
       data.category in ['Exhibition space', 'Stand construction', 'Equipment rentals', 'Travel and accommodation', 'Other expenses'] &&
@@ -1776,6 +1783,7 @@ service cloud.firestore {
       allow create: if isVerifiedUser() &&
         isValidId(incidentId) &&
         isValidExhibitionIncident(incoming(), incidentId) &&
+        isExhibitionOrganiser(incoming().exhibitionId) &&
         incoming().organiserUid == request.auth.uid &&
         incoming().status == 'Open' &&
         !incoming().keys().hasAny(['resolvedAt']) &&
@@ -1784,6 +1792,10 @@ service cloud.firestore {
       allow update: if isVerifiedUser() &&
         isValidId(incidentId) &&
         isValidExhibitionIncident(incoming(), incidentId) &&
+        isExhibitionOrganiser(existing().exhibitionId) &&
+        existing().status == 'Open' &&
+        incoming().status == 'Resolved' &&
+        incoming().resolvedAt is timestamp &&
         incoming().id == existing().id &&
         incoming().exhibitionId == existing().exhibitionId &&
         incoming().exhibitionName == existing().exhibitionName &&
