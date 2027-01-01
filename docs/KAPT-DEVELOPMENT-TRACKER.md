@@ -55,7 +55,7 @@ Create the following initial tracker and expand each phase into smaller individu
 | 31 | Intelligent greetings and notifications | 🔵 In Progress |
 | 32 | Reports and analytics | 🟢 Completed |
 | 33 | Download and export centre | 🟢 Completed |
-| 34 | Workspace closure and archiving | ⚪ Pending |
+| 34 | Workspace closure and archiving | 🟢 Completed |
 | 35 | Multiple exhibition management | 🟢 Completed |
 | 36 | Performance optimization | 🔵 In Progress |
 | 37 | Security and permission verification | 🟢 Completed |
@@ -321,8 +321,8 @@ Scope and acceptance include the corresponding master section. A dash means no e
 
 | ID | Task | Dashboard | Depends | Status | Files | DB | Acceptance | Tests | Issues | Date | Commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 34.01 | Schedule reminders | Shared | 33 | ⚪ Pending | — | — | Schedule reminders per §19 | — | — | — | — |
-| 34.02 | Restrict expired workspace | Shared | 33 | ⚪ Pending | — | — | Restrict expired workspace per §19 | — | — | — | — |
+| 34.01 | Schedule reminders | Shared | 33 | 🟢 Completed | care/closure-service.mjs, tests/kapt-closure.mjs | notificationEvents, workspaceClosureReminders, downloadRecords (emulator only) | Schedule reminders per §19 | node tests/kapt-closure.mjs passed closure reminders at results welcome, 14-day, 7-day, 3-day, 24-hour and expiry stages. Each stage queues one notification event with title, description, reports destination and exhibition fields. Owner-only download completion suppresses the 7-day and 24-hour download reminders; closure notice still queues. Suspended, Live-only and invalid-schedule entitlements queue nothing. | Internal service only. The scheduled job is not exported or deployed. Notifications are queued in Firestore only, no email or push delivery | 2027-01-01 | — |
+| 34.02 | Restrict expired workspace | Shared | 33 | 🟢 Completed | care/schedule-service.mjs, tests/kapt-closure.mjs | accountEntitlements (emulator only) | Restrict expired workspace per §19 | node tests/kapt-closure.mjs passed. requireWorkspaceAccess allows a licensed workspace in its valid period, rejects a workspace after resultsEnd with Workspace expired, rejects suspended, unlicensed and unverified requests and enforces module ownership. Existing client lifecycle already locks expired workspace edits in read-only mode. | Internal guard is not yet called by existing mutation callables. No production deployment | 2027-01-01 | — |
 
 ### 35 Multiple exhibition management · §22
 

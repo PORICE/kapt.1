@@ -114,7 +114,7 @@ export async function exhibitionSchedule(db, exhibitionId, {now = Date.now()} = 
     source = 'override'
   }
   const event = computeSchedule(opens, closes, zone)
-  return {...event, exhibitionId, source, overridden: !!override, now,
+  return {...event, exhibitionId, exhibitionName: exhibition.name || exhibition.title || '', source, overridden: !!override, now,
     phase: now < event.opens ? 'Prepare' : now < event.closes ? 'Live' : 'Results'}
 }
 
@@ -139,4 +139,18 @@ export async function resolveAccountAccess(db, auth, {exhibitionId, now = Date.n
   return {exhibitionId, ...access, owned, state, source: schedule.source,
     schedule: {zone: schedule.zone, opens: schedule.opens, closes: schedule.closes,
       prepare: schedule.prepare, reviewEnd: schedule.reviewEnd, resultsEnd: schedule.resultsEnd}}
+}
+
+// Guard a workspace action. Expired, suspended and unlicensed workspaces are
+// closed, and an optional module must be part of the account entitlement.
+export async function requireWorkspaceAccess(db, auth, {exhibitionId, module} = {}) {
+  const access = await resolveAccountAccess(db, auth, {exhibitionId})
+  check(access.access !== 'Expired', 'Workspace expired')
+  check(access.access !== 'Suspended' && access.state === 'Active', 'Workspace unavailable')
+  check(access.access !== 'No license', 'No license')
+  if (module !== undefined) {
+    check(modules.includes(module), 'Invalid module')
+    check(access.owned.includes(module), 'Module not licensed')
+  }
+  return access
 }

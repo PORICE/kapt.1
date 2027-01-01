@@ -116,3 +116,7 @@ Local Chrome on localhost:3000 · 2026-12-31 · tests/kapt-workspace.mjs passed 
 2027-01-01 · 33.03 · node --import tsx tests/kapt-archive.mjs passed fresh-version states. Chrome showed Archive up to date after download, Updated version available after a new lead, and Archive up to date after the lead was removed. Temporary records removed.
 
 2027-01-01 · 37.01, 37.02 · node tests/kapt-authorization.mjs passed. Local Firestore rules denied read, create, update and delete by a verified client on 18 private and module-model paths. Internal license, schedule and payment services rejected unverified users, missing references, non-owners and non-admins. node tests/kapt-activation.mjs, tests/kapt-distribution.mjs, tests/kapt-inventory.mjs, tests/kapt-keys.mjs, tests/staff-rules.mjs and tests/customer-care-rules.mjs passed. No live rules or functions were deployed.
+
+2027-01-01 · 34.01 · node tests/kapt-closure.mjs against the local Firestore emulator passed reminder stage boundaries and content, one-time queueing, retries, owner-only and idempotent download completion, suppression of the 7-day and 24-hour download reminders, a closure notice after expiry, skip of Live-only and suspended accounts, and fail-closed invalid exhibition dates. Temporary records removed.
+
+2027-01-01 · 34.02 · node tests/kapt-closure.mjs passed the workspace guard: licensed workspace allowed, expired workspace refused after resultsEnd, suspended, unlicensed and unverified requests rejected, unknown and unowned modules rejected. Temporary records removed.

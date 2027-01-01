@@ -122,3 +122,7 @@ Current working tree only. No production migrations, deployments or changes to e
 2027-01-01 · 33.03 · Added archive freshness tracking per workspace. Downloads now show Archive up to date or Updated version available when records change after the last archive.
 
 2027-01-01 · 37.01, 37.02 · Added a negative-access test for module-model collections, staff and care paths, and internal services. Client rules deny read, create, update and delete on every tested private path. Server services reject unverified, unauthorised and missing references.
+
+2027-01-01 · 34.01 · Added internal closure reminders for Results accounts. Reminders queue once at results welcome, 14 days, 7 days, 3 days, 24 hours and expiry. Completed downloads suppress the download reminders.
+
+2027-01-01 · 34.02 · Added a workspace access guard. Expired, suspended and unlicensed workspaces are refused, and a requested module must be in the account entitlement.
