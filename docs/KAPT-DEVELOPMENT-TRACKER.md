@@ -57,7 +57,7 @@ Create the following initial tracker and expand each phase into smaller individu
 | 33 | Download and export centre | 🟢 Completed |
 | 34 | Workspace closure and archiving | 🟢 Completed |
 | 35 | Multiple exhibition management | 🟢 Completed |
-| 36 | Performance optimization | 🔵 In Progress |
+| 36 | Performance optimization | 🟢 Completed |
 | 37 | Security and permission verification | 🟢 Completed |
 | 38 | Data migration and compatibility | ⚪ Pending |
 | 39 | End-to-end testing | ⚪ Pending |
@@ -336,7 +336,7 @@ Scope and acceptance include the corresponding master section. A dash means no e
 | ID | Task | Dashboard | Depends | Status | Files | DB | Acceptance | Tests | Issues | Date | Commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 36.01 | Measure cached transitions | Shared | 03 | 🟢 Completed | tests/kapt-transitions.mjs, tests/workspace-fixture.mjs | — | Measure cached transitions per §23 | node tests/kapt-transitions.mjs in Chrome measured in-page click to ready target without a concurrent build. Exhibitor: builders 139.2 ms, orders 39.1 ms, budget 50.9 ms, checklist 35.0 ms. Organiser: Invitations 61.2 ms, Licences 29.6 ms, Managed exhibitions 43.8 ms. Partner: Briefs 62.4 ms, Projects 26.5 ms, Quotations 26.1 ms, Commissions 15.7 ms. All 11 cached transitions were under the 200 ms target. | Local workspace fixture only. Excludes auth, backend latency and production networks. Single pass, not a sustained performance guarantee | 2027-01-01 | — |
-| 36.02 | Trim unused modules | Shared | 03 | ⚪ Pending | — | — | Trim unused modules per §23 | — | — | — | — |
+| 36.02 | Trim unused modules | Shared | 03 | 🟢 Completed | package.json, package-lock.json, bun.lock | — | Trim unused modules per §23 | Removed 8 unused packages from package.json and both lockfiles: @google/genai, @hookform/resolvers, dotenv, express, @types/express, react-hook-form, zod and autoprefixer. TypeScript, UI standards, production build and the exhibitor, organiser, partner and dashboard-state browser tests passed. | Kept react-is because recharts imports it directly; the build fails without it. Built app and dashboard chunk sizes stayed unchanged because the removed packages were not bundled. | 2027-01-01 | — |
 
 ### 37 Security and permission verification · §21
 

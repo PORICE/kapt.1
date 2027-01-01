@@ -146,3 +146,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2027-01-01 · 07.02 · Covered dashboard loading and error states across exhibitor, organiser and partner overviews. Added tests/kapt-dashboard-states.mjs and fixed the local workspace fixture import.meta shim so the existing loading states render in browser tests. Existing WorkspaceSkeleton and LoadFailure components are reused without new UI.
 
 2027-01-01 · 36.01 · Measured cached dashboard transitions in Chrome with an in-page click and animation-frame check, without a concurrent build. All 11 exhibitor, organiser and partner transitions reached the ready view in 15.7 to 139.2 ms, under the 200 ms target. Added tests/kapt-transitions.mjs using the local workspace fixture.
+
+2027-01-01 · 36.02 · Removed 8 unused packages and their dependency tree from package.json, package-lock.json and bun.lock. Kept react-is because recharts imports it directly. Built bundle sizes stayed unchanged because the removed modules were not in the app bundle.
