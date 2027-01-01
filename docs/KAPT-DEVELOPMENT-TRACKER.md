@@ -28,7 +28,7 @@ Create the following initial tracker and expand each phase into smaller individu
 | 04 | Developer mode and dashboard simulator | 🔵 In Progress |
 | 05 | Global design system | 🔵 In Progress |
 | 06 | Liquid Glass optimization | 🟢 Completed |
-| 07 | Card-based component system | 🔵 In Progress |
+| 07 | Card-based component system | 🟢 Completed |
 | 08 | Exhibition lifecycle engine | 🟢 Completed |
 | 09 | Pricing and billing restructure | 🟢 Completed |
 | 10 | License generation service | 🔵 In Progress |
@@ -124,7 +124,7 @@ Scope and acceptance include the corresponding master section. A dash means no e
 | ID | Task | Dashboard | Depends | Status | Files | DB | Acceptance | Tests | Issues | Date | Commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 07.01 | Share dashboard cards | Shared | 05 | 🟢 Completed | QuickLogin.tsx, SystemExamples.tsx, design-system-2.css | — | Reuse DS2 Overview activity and folds with role data, no new component | Snapshot metrics update the shared DS2 Overview chart. Chrome verified switching and checked original DS2 examples at 1024px. | — | 2026-12-31 | — |
-| 07.02 | Cover loading and error states | Shared | 05 | ⚪ Pending | — | — | Cover loading and error states per §5 | — | — | — | — |
+| 07.02 | Cover loading and error states | Shared | 05 | 🟢 Completed | tests/kapt-dashboard-states.mjs, tests/workspace-fixture.mjs | — | Cover loading and error states per §5 | node tests/kapt-dashboard-states.mjs in Chrome passed loading skeletons with no focusable controls, then content, error panels and keyboard Retry recovery for exhibitor, organiser and partner overviews. Existing WorkspaceSkeleton and LoadFailure states were verified without new UI components. | Browser test uses the local workspace fixture, not live services. Admin tables and secondary list states remain covered where existing suite routes are current | 2027-01-01 | — |
 
 ### 08 Exhibition lifecycle engine · §7
 

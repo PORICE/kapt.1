@@ -40,8 +40,8 @@ module.exports = new Proxy({
 `
 export function workspaceBundle(seed='', plugins=[]) {
 return build({
-  stdin:{contents:"import App from './src/App';import {createRoot} from 'react-dom/client';createRoot(document.getElementById('root')).render(<App/>)",loader:'tsx',resolveDir:process.cwd()},
-  loader:{'.jpg':'dataurl','.png':'dataurl','.webp':'dataurl'},jsx:'automatic',bundle:true,write:false,define:{'process.env.NODE_ENV':'"production"'},
+  stdin:{contents:"globalThis.__kaptGlob=()=>({});import App from './src/App';import {createRoot} from 'react-dom/client';createRoot(document.getElementById('root')).render(<App/>)",loader:'tsx',resolveDir:process.cwd()},
+  loader:{'.jpg':'dataurl','.png':'dataurl','.webp':'dataurl'},jsx:'automatic',bundle:true,write:false,define:{'process.env.NODE_ENV':'"production"','import.meta.env.DEV':'false','import.meta.glob':'globalThis.__kaptGlob'},
   plugins:[{name:'local-only',setup(b){
     b.onLoad({filter:/\.css$/},({path})=>({contents:'document.head.appendChild(document.createElement("style")).textContent='+JSON.stringify(readFileSync(path,'utf8'))}))
     b.onResolve({filter:/^firebase\/firestore$/},()=>({path:'store',namespace:'sample'}))
