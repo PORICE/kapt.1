@@ -29,7 +29,7 @@ Create the following initial tracker and expand each phase into smaller individu
 | 05 | Global design system | 🔵 In Progress |
 | 06 | Liquid Glass optimization | 🟢 Completed |
 | 07 | Card-based component system | 🔵 In Progress |
-| 08 | Exhibition lifecycle engine | 🔵 In Progress |
+| 08 | Exhibition lifecycle engine | 🟢 Completed |
 | 09 | Pricing and billing restructure | 🟢 Completed |
 | 10 | License generation service | 🔵 In Progress |
 | 11 | License inventory management | 🟢 Completed |
@@ -132,7 +132,7 @@ Scope and acceptance include the corresponding master section. A dash means no e
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 08.01 | Calculate calendar boundaries | Shared | 03 | 🟢 Completed | src/platform/access.ts | — | Calculate calendar boundaries per §7 | Passed leap month end, DST shift, invalid range, short and long events | — | 2026-12-31 | — |
 | 08.02 | Resolve live review and closure | Shared | 03 | 🟢 Completed | src/platform/access.ts | — | Resolve live review and closure per §7 | Boundary tests passed for Live capture, review overlap, suspension and expiry | — | 2026-12-31 | — |
-| 08.03 | Integrate authoritative schedule | Shared | 03 | ⚪ Pending | — | — | Integrate authoritative schedule per §7 | — | — | — | — |
+| 08.03 | Integrate authoritative schedule | Shared | 03 | 🟢 Completed | care/schedule-service.mjs, tests/kapt-schedule.mjs | exhibitionScheduleOverrides (emulator only) | Integrate authoritative schedule per §7 | node --import tsx tests/kapt-schedule.mjs passed. Official dates convert to instants in the exhibition IANA zone and match the shared client schedule. Server clock resolves account access from the stored entitlement. Short events get the seven-day Live review minimum, Live-only gets Review then expiry, suspended and missing licenses grant nothing. Postponement, extension and audited overrides apply. Blank dates, bad zones, invalid ranges, unauthorised or incomplete overrides and unverified users are rejected. | Internal service only. Client callable stays closed until delivery recovery and payment reconciliation | 2027-01-01 | — |
 
 ### 09 Pricing and billing restructure · §8
 

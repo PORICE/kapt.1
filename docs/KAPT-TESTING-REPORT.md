@@ -104,3 +104,5 @@ Local Chrome on localhost:3000 · 2026-12-31 · tests/kapt-workspace.mjs passed 
 2027-01-01 · 02.03 · Chrome verified reload and browser Back at 1440/820, detail return after reload and rejection of a mismatched scope. Search text stays out of URLs. Baseline and updated captures under build/kapt-links-{before,after}-{1440,820}.png.
 
 2027-01-01 · 33.01 · UI standards, TypeScript, build and Chrome localhost at 1440/820 passed. Seven CSVs checked including 101 contacts, 61 meetings, 51 expenses, formula neutralisation and empty inventory. Archive and version tracking separate.
+
+2027-01-01 · 08.03 · node --import tsx tests/kapt-schedule.mjs against the local Firestore emulator passed schedule instants from exhibition dates and IANA zone, DST changes, parity with the shared client schedule and access rules, server clock resolution from the stored entitlement, missing, suspended and Live-only states, postponement, an audited override and fail-closed rejection of blank dates, bad zones, invalid ranges, unauthorised or incomplete overrides and unverified users. Temporary records removed.

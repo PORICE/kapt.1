@@ -110,3 +110,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2027-01-01 · 02.03 · Keep DS2 catalogue search, category and detail origin with each workspace-scoped history entry. Preserve history when the public calendar updates filters.
 
 2027-01-01 · 33.01 · List only nonempty CSVs, including qualified, priority, follow-up and representative summaries. Removed workspace query truncation. Larger workspaces now read more rows.
+
+2027-01-01 · 08.03 · Added an internal authoritative schedule service. It converts official exhibition dates into instants in the official IANA zone, resolves phase and access from the server clock and the stored entitlement, and applies postponements, extensions and audited overrides. Blank, invalid or unauthorised schedules fail closed and grant no access.
