@@ -132,3 +132,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2027-01-01 · 21.01 · Partner priorities now follow exhibition phase. Live work opens active projects, Prepare work with unquoted briefs opens filtered briefs, and Results settlements open open commissions. New projects and commissions store exhibitionId; legacy records use a unique name match only. Normalised report panel gap utilities to pass UI standards.
 
 2027-01-01 · 14.01 · Added stand timeline and stand contract cards to the exhibitor Documents view. The timeline uses real brief, project and exhibition dates without invented milestones, and the contract summarises builder, value, stage, confirmed date and accepted scope.
+
+2027-01-01 · 14.02 · Consolidated purchases and invoices in the exhibitor Budget view. The new card lists equipment rentals, the stand contract, invoice documents and rental invoices with links to Orders and Documents. Duplicate synced order costs are counted once in budget totals, categories, exports and the expense table.

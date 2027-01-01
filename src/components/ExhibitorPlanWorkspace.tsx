@@ -33,6 +33,7 @@ import { notify } from '../design-system/components/Feedback';
 import { getErrorMessage } from '../utils/errors';
 import {
   formatDate,
+  formatDateRange,
   formatMoney,
   formatNumber,
   formatPercent,
@@ -541,17 +542,28 @@ export function ExhibitorPlanWorkspace({
     [workspace, workspaceBriefs, standProjects]
   );
 
+  const countedExpenses = useMemo(() => {
+    const seenSynced = new Set<string>();
+    return expenses.filter((expense) => {
+      if (expense.source !== 'kapt_order') return true;
+      const key = expense.title.trim().toLowerCase();
+      if (seenSynced.has(key)) return false;
+      seenSynced.add(key);
+      return true;
+    });
+  }, [expenses]);
+  const duplicateExpenseCount = expenses.length - countedExpenses.length;
   const totalEstimated = useMemo(
-    () => expenses.reduce((s, e) => s + e.estimatedAmount, 0),
-    [expenses]
+    () => countedExpenses.reduce((s, e) => s + e.estimatedAmount, 0),
+    [countedExpenses]
   );
   const totalCommitted = useMemo(
-    () => expenses.reduce((s, e) => s + e.committedAmount, 0),
-    [expenses]
+    () => countedExpenses.reduce((s, e) => s + e.committedAmount, 0),
+    [countedExpenses]
   );
   const totalActual = useMemo(
-    () => expenses.reduce((s, e) => s + e.actualAmount, 0),
-    [expenses]
+    () => countedExpenses.reduce((s, e) => s + e.actualAmount, 0),
+    [countedExpenses]
   );
   const remainingBudget = Math.max(0, plannedBudget - totalCommitted);
   const committedPct = plannedBudget > 0 ? Math.round((totalCommitted / plannedBudget) * 100) : 0;
@@ -559,11 +571,11 @@ export function ExhibitorPlanWorkspace({
   const categoryTotals = useMemo(() => {
     const map = new Map<ExpenseCategory, number>();
     for (const c of EXPENSE_CATEGORIES) map.set(c, 0);
-    for (const e of expenses) {
+    for (const e of countedExpenses) {
       map.set(e.category, (map.get(e.category) ?? 0) + e.committedAmount);
     }
     return map;
-  }, [expenses]);
+  }, [countedExpenses]);
 
   const exclusivesTotal = useMemo(
     () => workspaceRentals.reduce((s, o) => s + o.subtotal, 0),
@@ -647,7 +659,7 @@ export function ExhibitorPlanWorkspace({
         { label: 'Remaining', value: formatMoney(remainingBudget) },
       ],
       columns: ['Item', 'Category', 'Estimated', 'Committed', 'Actual', 'Source'],
-      rows: expenses.map((e) => [
+      rows: countedExpenses.map((e) => [
         e.title,
         e.category,
         e.estimatedAmount,
@@ -1157,6 +1169,48 @@ export function ExhibitorPlanWorkspace({
     'Completed',
   ];
   const standStageIndex = activeProject ? standStages.indexOf(activeProject.stage) : -1;
+  const financeTone = (status: string): 'success' | 'warning' | 'neutral' => {
+    const value = status.toLowerCase();
+    if (['completed', 'closed', 'returned', 'delivered', 'in use', 'approved', 'paid'].some((key) => value.includes(key))) return 'success';
+    if (['confirmed', 'reserved', 'fabrication', 'installation', 'contract confirmed', 'design approval', 'submitted', 'draft', 'issued'].some((key) => value.includes(key))) return 'warning';
+    return 'neutral';
+  };
+  const workspaceInvoices = useMemo(
+    () => documents.filter((document) => document.category === 'Invoice'),
+    [documents]
+  );
+  const purchaseRows = [
+    ...workspaceRentals.map((order) => ({
+      id: 'rental:' + order.id,
+      label: order.orderNumber,
+      detail: `${order.itemSummary} · ${formatDateRange(order.startDate, order.endDate)}`,
+      amount: order.totalAmount,
+      status: order.status,
+    })),
+    ...(activeProject ? [{
+      id: 'project:' + activeProject.id,
+      label: `${activeProject.partnerName} · stand contract`,
+      detail: `Stand build · ${activeProject.stage}`,
+      amount: activeProject.contractValue,
+      status: activeProject.stage,
+    }] : []),
+  ];
+  const invoiceRows = [
+    ...workspaceInvoices.map((document) => ({
+      id: 'document:' + document.id,
+      label: document.title,
+      detail: `Invoice record · ${document.referenceUrl}`,
+      amount: undefined,
+      status: document.approvalStatus,
+    })),
+    ...workspaceRentals.map((order) => ({
+      id: 'receipt:' + order.id,
+      label: `${order.orderNumber} · rental invoice`,
+      detail: `Equipment and refundable deposit ${formatMoney(order.depositAmount)}`,
+      amount: order.totalAmount,
+      status: order.status,
+    })),
+  ];
 
   const scheduledMeetingsCount = useMemo(
     () => appointments.filter((a) => a.status !== 'Cancelled').length,
@@ -2404,7 +2458,7 @@ export function ExhibitorPlanWorkspace({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-secondary text-sm">
-                    <AnimatePresence propagate initial={false}>{expenses.map((ex) => {
+                    <AnimatePresence propagate initial={false}>{countedExpenses.map((ex) => {
                       const estimate = !ex.committedAmount && !ex.actualAmount && ex.estimatedAmount > 0;
                       const isFullyPaid = ex.actualAmount > 0 && ex.actualAmount >= ex.committedAmount;
                       return (
@@ -2455,6 +2509,73 @@ export function ExhibitorPlanWorkspace({
             )}</AnimatePresence>
           </SurfaceCard>
         </div>
+        <SurfaceCard className="space-y-4">
+          <CardHeader
+            title="Purchases & invoices"
+            subtitle="Equipment orders, stand contracts and invoice records linked to this workspace."
+            action={
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" size="sm" onClick={() => onTabChange('orders')}>
+                  Orders <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => onTabChange('documents')}>
+                  Documents <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </div>
+            }
+          />
+          {duplicateExpenseCount > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {formatPlural(duplicateExpenseCount, 'duplicate synced cost')} counted once in budget totals.
+            </p>
+          )}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <h3 className="font-display font-semibold text-foreground">Purchases</h3>
+              {purchaseRows.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No equipment rentals or stand contracts yet.</p>
+              ) : (
+                <div className="divide-y divide-border/60 text-sm">
+                  {purchaseRows.map((row) => (
+                    <div key={row.id} className="py-2 flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-medium text-foreground">{row.label}</div>
+                        <div className="text-muted-foreground [overflow-wrap:anywhere]">{row.detail}</div>
+                      </div>
+                      <div className="flex flex-col items-end gap-2 shrink-0">
+                        <span className="font-mono text-foreground tabular-nums">{formatMoney(row.amount)}</span>
+                        <SemanticStatus tone={financeTone(row.status)} label={row.status} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="space-y-2">
+              <h3 className="font-display font-semibold text-foreground">Invoices &amp; receipts</h3>
+              {invoiceRows.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No invoices or receipts linked yet. Add an Invoice document or place an equipment order.</p>
+              ) : (
+                <div className="divide-y divide-border/60 text-sm">
+                  {invoiceRows.map((row) => (
+                    <div key={row.id} className="py-2 flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-medium text-foreground">{row.label}</div>
+                        <div className="text-muted-foreground [overflow-wrap:anywhere]">{row.detail}</div>
+                      </div>
+                      <div className="flex flex-col items-end gap-2 shrink-0">
+                        {typeof row.amount === 'number' && (
+                          <span className="font-mono text-foreground tabular-nums">{formatMoney(row.amount)}</span>
+                        )}
+                        <SemanticStatus tone={financeTone(row.status)} label={row.status} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </SurfaceCard>
         </div>
       ) : activeTab === 'team' ? (
         <div className="space-y-6">
