@@ -176,7 +176,7 @@ Scope and acceptance include the corresponding master section. A dash means no e
 
 | ID | Task | Dashboard | Depends | Status | Files | DB | Acceptance | Tests | Issues | Date | Commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 14.01 | Combine stand tools | Exhibitor Prepare dashboard | 07,08,12 | 🔵 In Progress | ExhibitorPlanWorkspace.tsx, tests/kapt-workspace.mjs | — | Combine stand tools per §12 | Local Chrome confirmed stand briefs and tasks routes in the selected workspace | Stand timeline and contracts remain | — | — |
+| 14.01 | Combine stand tools | Exhibitor Prepare dashboard | 07,08,12 | 🟢 Completed | ExhibitorPlanWorkspace.tsx, tests/kapt-workspace.mjs | — | Combine stand tools per §12 | node tests/kapt-workspace.mjs in Chrome confirmed the selected workspace routes, then Documents showed the stand timeline with brief, contract, build stage, exhibition dates and contract scope without leaving the workspace. | — | 2027-01-01 | — |
 | 14.02 | Integrate procurement and finances | Exhibitor Prepare dashboard | 07,08,12 | 🔵 In Progress | ExhibitorPlanWorkspace.tsx, tests/kapt-workspace.mjs | — | Integrate procurement and finances per §12 | Local Chrome confirmed rental and committed shortcuts to Orders and Budget keep the selected workspace | Purchases and invoices consolidation remains | — | — |
 | 14.03 | Show readiness | Exhibitor Prepare dashboard | 07,08,12 | 🟢 Completed | phase2Service.ts, ExhibitorPlanWorkspace.tsx, tests/kapt-workspace.mjs | — | Show readiness per §12 | Local Chrome verified 50 done out of 51 yields 98%, including the last open task. Switching workspaces isolates later checklist updates. | — | 2026-12-31 | — |
 

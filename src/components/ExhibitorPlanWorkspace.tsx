@@ -146,6 +146,7 @@ import { ExhibitorConnectPanel } from './ExhibitorConnectPanel';
 import { dashboardDesign } from '../design-system/rollout';
 import { ExhibitorLeadsPanel } from './ExhibitorLeadsPanel';
 import {venueDay,venueZone,openingCountdown} from '../utils/venueTime';
+import {asDate} from '@/utils/phase9';
 import {estimatedPipeline} from '../platform/roi';
 import { ExhibitorReportsPanel } from './ExhibitorReportsPanel';
 import { ExhibitorOrdersPanel } from './ExhibitorOrdersPanel';
@@ -1137,6 +1138,25 @@ export function ExhibitorPlanWorkspace({
   };
 
   const activeProject = workspaceProjects[0] ?? null;
+  const acceptedStandQuote = activeProject
+    ? workspaceQuotes.find((quote) => quote.id === activeProject.quotationId)
+      ?? workspaceQuotes.find((quote) => quote.briefId === activeProject.briefId)
+    : workspaceQuotes.find((quote) => quote.status === 'Accepted');
+  const standDateLabel = (value: unknown) => {
+    const date = asDate(value);
+    return date ? formatDate(date.toISOString().slice(0, 10)) : undefined;
+  };
+  const earliestStandBrief = [...workspaceBriefs].sort(
+    (a, b) => (asDate(a.createdAt)?.getTime() ?? 0) - (asDate(b.createdAt)?.getTime() ?? 0)
+  )[0];
+  const standStages: StandProject['stage'][] = [
+    'Contract confirmed',
+    'Design approval',
+    'Fabrication',
+    'Installation',
+    'Completed',
+  ];
+  const standStageIndex = activeProject ? standStages.indexOf(activeProject.stage) : -1;
 
   const scheduledMeetingsCount = useMemo(
     () => appointments.filter((a) => a.status !== 'Cancelled').length,
@@ -2650,6 +2670,128 @@ export function ExhibitorPlanWorkspace({
         />
       ) : (
         <div className="space-y-6">
+          <SurfaceCard className="space-y-4">
+            <CardHeader
+              title="Stand timeline"
+              subtitle="Dated milestones from your brief, contract, build stage and exhibition schedule."
+            />
+            <div className="divide-y divide-border/60 text-sm">
+              {[
+                {
+                  label: 'Brief published',
+                  detail: earliestStandBrief
+                    ? `${earliestStandBrief.standDimensions} · ${earliestStandBrief.budgetRange}`
+                    : 'No stand brief published yet',
+                  date: standDateLabel(earliestStandBrief?.createdAt),
+                },
+                {
+                  label: 'Contract confirmed',
+                  detail: activeProject
+                    ? `${activeProject.partnerName} · ${formatMoney(activeProject.contractValue)}`
+                    : 'No stand contract confirmed yet',
+                  date: standDateLabel(activeProject?.createdAt),
+                },
+                {
+                  label: 'Current build stage',
+                  detail: activeProject ? activeProject.stage : 'Build has not started',
+                  date: standDateLabel(activeProject?.updatedAt),
+                },
+                {
+                  label: 'Exhibition opens',
+                  detail: exhibition?.venue || 'Venue not set',
+                  date: exhibition?.startDate ? formatDate(exhibition.startDate) : undefined,
+                },
+                {
+                  label: 'Exhibition closes',
+                  detail: exhibition?.city || 'City not set',
+                  date: exhibition?.endDate ? formatDate(exhibition.endDate) : undefined,
+                },
+              ].map((row) => (
+                <div key={row.label} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-medium text-foreground">{row.label}</div>
+                    <div className="text-muted-foreground [overflow-wrap:anywhere]">{row.detail}</div>
+                  </div>
+                  <span className="text-muted-foreground shrink-0 tabular-nums">
+                    {row.date || 'Not recorded'}
+                  </span>
+                </div>
+              ))}
+            </div>
+            {activeProject && (
+              <div className="flex flex-wrap items-center gap-2 pt-2">
+                {standStages.map((stage, idx) => (
+                  <SemanticStatus
+                    key={stage}
+                    tone={idx < standStageIndex || activeProject.stage === 'Completed' && idx === standStageIndex
+                      ? 'success'
+                      : idx === standStageIndex ? 'warning' : 'neutral'}
+                    label={stage}
+                  />
+                ))}
+              </div>
+            )}
+          </SurfaceCard>
+
+          <SurfaceCard className="space-y-4">
+            <CardHeader
+              title="Stand contract"
+              subtitle="Confirmed builder agreement, value and delivery scope."
+              action={
+                <Button variant="secondary" size="sm" onClick={() => onTabChange('builders')}>
+                  Builders <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              }
+            />
+            {activeProject ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <div>
+                  <div className="text-muted-foreground">Builder</div>
+                  <div className="font-medium text-foreground">{activeProject.partnerName}</div>
+                </div>
+                <div>
+                  <div className="text-muted-foreground">Contract value</div>
+                  <div className="font-medium text-foreground tabular-nums">{formatMoney(activeProject.contractValue)}</div>
+                </div>
+                <div>
+                  <div className="text-muted-foreground">Stage</div>
+                  <div className="font-medium text-foreground">{activeProject.stage}</div>
+                </div>
+                <div>
+                  <div className="text-muted-foreground">Confirmed</div>
+                  <div className="font-medium text-foreground">{standDateLabel(activeProject.createdAt) || 'Not recorded'}</div>
+                </div>
+                {acceptedStandQuote && (
+                  <div className="md:col-span-2">
+                    <div className="text-muted-foreground">Scope and delivery</div>
+                    <div className="text-foreground [overflow-wrap:anywhere]">
+                      {acceptedStandQuote.scopeSummary} · {formatPlural(acceptedStandQuote.deliveryDays, 'day')} delivery
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : acceptedStandQuote ? (
+              <div className="text-sm space-y-2">
+                <div className="font-medium text-foreground">{acceptedStandQuote.partnerName} · {formatMoney(acceptedStandQuote.amount)}</div>
+                <div className="text-muted-foreground [overflow-wrap:anywhere]">
+                  {acceptedStandQuote.scopeSummary} · {formatPlural(acceptedStandQuote.deliveryDays, 'day')} delivery
+                </div>
+                <div className="text-muted-foreground">Quotation accepted. Project record not created yet.</div>
+              </div>
+            ) : (
+              <EmptyState
+                icon={<FileText className="w-6 h-6" aria-hidden="true" />}
+                title="No stand contract confirmed yet"
+                description="Award a builder quotation to record your contract value, delivery scope and build stages here."
+                action={
+                  <Button type="button" variant="secondary" size="sm" onClick={() => onTabChange('builders')}>
+                    Review builders
+                  </Button>
+                }
+              />
+            )}
+          </SurfaceCard>
+
           <SurfaceCard>
             <CardHeader
               title="Documents & stand design approvals"

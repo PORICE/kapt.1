@@ -124,3 +124,5 @@ Local Chrome on localhost:3000 · 2026-12-31 · tests/kapt-workspace.mjs passed 
 2027-01-01 · 31.02 · node tests/kapt-scope.mjs against the local Firestore emulator passed baseline run, personalised opening and wrap notices, Live-only review and expiry notices, one notice per change, allowed event fields, suspended account skip and fail-closed invalid schedule. Temporary records removed.
 
 2027-01-01 · 21.01 · node tests/kapt-partner.mjs in Chrome passed project and invoice counts, filtered destinations, Live Active projects priority, Results Review settlements after completion, and Prepare Review briefs with Prepare phase context when an upcoming brief was added. TypeScript and node tests/ui-standards.mjs passed. Temporary records removed.
+
+2027-01-01 · 14.01 · node tests/kapt-workspace.mjs in Chrome passed workspace routes, stand briefs and tasks shortcuts, then verified the Documents stand timeline and contract showed Fabrication, Preview Partner, $5,000, accepted scope and brief dimensions. TypeScript, build and node tests/ui-standards.mjs passed. Temporary records removed.
