@@ -54,7 +54,7 @@ Create the following initial tracker and expand each phase into smaller individu
 | 30 | Role-specific onboarding | ⚪ Pending |
 | 31 | Intelligent greetings and notifications | 🔵 In Progress |
 | 32 | Reports and analytics | 🟢 Completed |
-| 33 | Download and export centre | ⚪ Pending |
+| 33 | Download and export centre | 🔵 In Progress |
 | 34 | Workspace closure and archiving | ⚪ Pending |
 | 35 | Multiple exhibition management | 🟢 Completed |
 | 36 | Performance optimization | 🔵 In Progress |
@@ -313,7 +313,7 @@ Scope and acceptance include the corresponding master section. A dash means no e
 
 | ID | Task | Dashboard | Depends | Status | Files | DB | Acceptance | Tests | Issues | Date | Commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 33.01 | List available downloads | Shared | 32 | ⚪ Pending | — | — | List available downloads per §19 | — | — | — | — |
+| 33.01 | List available downloads | Shared | 32 | 🟢 Completed | ExhibitorReportsPanel.tsx, phase2/4/5Service.ts, tests/kapt-downloads.mjs | — | List available downloads per §19 | UI standards, TypeScript, build and Chrome localhost at 1440/820 passed. Seven CSVs checked including 101 contacts, 61 meetings, 51 expenses, formula neutralisation and empty inventory. Archive and version tracking separate. | — | 2027-01-01 | — |
 | 33.02 | Generate archive | Shared | 32 | ⚪ Pending | — | — | Generate archive per §19 | — | — | — | — |
 | 33.03 | Track fresh versions | Shared | 32 | ⚪ Pending | — | — | Track fresh versions per §19 | — | — | — | — |
 

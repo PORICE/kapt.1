@@ -1265,7 +1265,7 @@ export async function deleteWorkspaceTask(
 export async function listWorkspaceExpenses(workspaceId: string): Promise<WorkspaceExpense[]> {
   const path = `workspaces/${workspaceId}/expenses`;
   try {
-    const q = query(collection(db, path), limit(50));
+    const q = collection(db, path);
     const snap = await getDocs(q);
     return snap.docs.map((d) => d.data() as WorkspaceExpense);
   } catch (error) {
@@ -1283,7 +1283,7 @@ export function subscribeWorkspaceExpenses(params: {
     return () => {};
   }
   const path = `workspaces/${params.workspaceId}/expenses`;
-  const q = query(collection(db, path), limit(50));
+  const q = collection(db, path);
   return onSnapshot(
     q,
     (snap) => {

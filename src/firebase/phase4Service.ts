@@ -979,8 +979,7 @@ export async function listAppointmentsForWorkspace(
     const q = query(
       collection(db, 'appointments'),
       where('ownerUid', '==', ownerUid),
-      where('workspaceId', '==', workspaceId),
-      limit(60)
+      where('workspaceId', '==', workspaceId)
     );
     const snap = await getDocs(q);
     return snap.docs
@@ -1005,8 +1004,7 @@ export function subscribeAppointmentsForWorkspace(params: {
   const q = query(
     collection(db, 'appointments'),
     where('ownerUid', '==', params.ownerUid),
-    where('workspaceId', '==', params.workspaceId),
-    limit(60)
+    where('workspaceId', '==', params.workspaceId)
   );
   return onSnapshot(
     q,
@@ -1197,11 +1195,11 @@ export async function recordQrLeadCheckIn(params: {
 export async function listLeadsForWorkspace(workspaceId: string): Promise<WorkspaceLead[]> {
   const path = `workspaces/${workspaceId}/leads`;
   try {
-    const q = query(collection(db, path), limit(100));
+    const q = collection(db, path);
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => d.data() as WorkspaceLead)
-      .sort((a, b) => b.captureDay.localeCompare(a.captureDay));
+      .sort((a, b) => (b.captureDay ?? '').localeCompare(a.captureDay ?? ''));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -1218,7 +1216,7 @@ export function subscribeLeadsForWorkspace(params: {
   }
   const wsId = sanitizeId(params.workspaceId);
   const path = `workspaces/${wsId}/leads`;
-  const q = query(collection(db, path), limit(100));
+  const q = collection(db, path);
   return onSnapshot(
     q,
     (snap) => {

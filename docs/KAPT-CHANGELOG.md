@@ -108,3 +108,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2027-01-01 · 02.02 · Mapped public, setup, staff, quote and marketplace detail URLs and corrected rental and activation segments.
 
 2027-01-01 · 02.03 · Keep DS2 catalogue search, category and detail origin with each workspace-scoped history entry. Preserve history when the public calendar updates filters.
+
+2027-01-01 · 33.01 · List only nonempty CSVs, including qualified, priority, follow-up and representative summaries. Removed workspace query truncation. Larger workspaces now read more rows.

@@ -228,7 +228,8 @@ export function downloadTextFile(
 }
 
 function csvCell(val: unknown): string {
-  const str = String(val ?? '');
+  const raw = String(val ?? '');
+  const str = typeof val === 'string' && /^[=+@\-\t\r]/.test(raw) ? "'" + raw : raw;
   return `"${str.replace(/"/g, '""')}"`;
 }
 
@@ -602,6 +603,7 @@ export function buildLeadsCsvString(leads: WorkspaceLead[]): string {
     'Phone',
     'Source',
     'Rating',
+    'Priority',
     'Interest',
     'Estimated Value',
     'Assigned To',
@@ -618,6 +620,7 @@ export function buildLeadsCsvString(leads: WorkspaceLead[]): string {
     l.phone || '',
     l.source,
     l.rating,
+    l.priorityTag || 'None',
     l.interestCategory || '',
     l.estimatedValue,
     l.assignedTo || '',
@@ -627,6 +630,38 @@ export function buildLeadsCsvString(leads: WorkspaceLead[]): string {
     l.notes || '',
   ]);
   return [headers, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
+}
+
+export function reportTables(leads: WorkspaceLead[], appointments: Appointment[], expenses: WorkspaceExpense[]) {
+  const team = new Map<string, { assigned: number; completed: number }>();
+  function count(name: string | undefined, metric: 'assigned' | 'completed') {
+    const rep = name?.trim();
+    if (!rep) return;
+    const row = team.get(rep) ?? { assigned: 0, completed: 0 };
+    row[metric]++;
+    team.set(rep, row);
+  }
+  leads.forEach(l => count(l.assignedTo, 'assigned'));
+  appointments.forEach(a => {
+    if (a.status === 'Completed') count(a.assignedRep, 'completed');
+  });
+  const contacts = (name: string, key: string, rows: WorkspaceLead[], description: string) => ({
+    name, key, description, total: rows.length, csv: () => buildLeadsCsvString(rows),
+  });
+  return [
+    contacts('Leads register', 'leads', leads, 'All contacts and consent status'),
+    contacts('Qualified leads', 'qualified', leads.filter(l => l.rating === 'Warm' || l.rating === 'Hot'), 'Warm and hot leads'),
+    contacts('High-priority leads', 'priority', leads.filter(l => l.priorityTag && l.priorityTag !== 'None'), 'Contacts with a priority tag'),
+    contacts('Follow-ups', 'follow-ups', leads.filter(l => l.followUpDate), 'Contacts with a follow-up date'),
+    { name: 'Appointment history', key: 'appointments', total: appointments.length, description: 'All meeting statuses',
+      csv: () => buildAppointmentsCsvString(appointments) },
+    { name: 'Team performance', key: 'team', total: team.size, description: 'Assigned leads and completed meetings by representative',
+      csv: () => [['Representative', 'Assigned leads', 'Completed meetings'],
+        ...Array.from(team, ([name, row]) => [name, row.assigned, row.completed])]
+        .map(row => row.map(csvCell).join(',')).join('\n') },
+    { name: 'Expense ledger', key: 'expenses', total: expenses.length, description: 'Estimated, committed and actual costs',
+      csv: () => buildExpensesCsvString(expenses) },
+  ].filter(file => file.total > 0);
 }
 
 export function buildAppointmentsCsvString(appointments: Appointment[]): string {

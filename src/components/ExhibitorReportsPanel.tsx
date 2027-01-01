@@ -33,10 +33,8 @@ import {
   WorkspaceLead,
 } from '../firebase/phase4Service';
 import {
-  buildAppointmentsCsvString,
   buildExhibitorHtmlReport,
-  buildExpensesCsvString,
-  buildLeadsCsvString,
+  reportTables,
   computePostExhibitionWindow,
   computeWorkspaceRoiReport,
   downloadConsolidatedExhibitionZip,
@@ -105,6 +103,7 @@ export function ExhibitorReportsPanel({
 
   const attributedGrossProfit = parseProfit(grossProfitInput);
 
+  const tables = useMemo(() => reportTables(leads, appointments, expenses), [leads, appointments, expenses]);
   const metrics = useMemo(
     () =>
       computeWorkspaceRoiReport({
@@ -823,94 +822,35 @@ export function ExhibitorReportsPanel({
               </div>
               <Download className="w-4 h-4 text-muted-foreground" />
             </UiButton>
-            <UiButton variant="plain" size="custom"
-              type="button"
-              onClick={() => {
-                const filename = `${tenantSlug()}-leads-${slug}.csv`;
-                downloadTextFile(filename, buildLeadsCsvString(leads));
-                recordExport('Leads register', 'csv', leads.length);
-                notify.reportExport({
-                  format: 'csv',
-                  title: 'Leads register CSV downloaded',
-                  filename,
-                  rowCount: leads.length,
-                });
-                notifyExport(`Exported ${formatPlural(leads.length, 'lead record')} to CSV.`);
-              }}
-              className="w-full p-4 rounded-lg border border-border bg-card hover:bg-background transition-colors flex items-center justify-between text-left cursor-pointer"
-            >
-              <div className="flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4 text-success" />
-                <div>
-                  <div className="text-sm font-medium text-foreground">Leads register (CSV)</div>
-                  <div className="text-sm text-subtle">
-                    {formatPlural(leads.length, 'record')} with qualification & consent status
+            {tables.map(file => (
+              <UiButton key={file.key} variant="plain" size="custom"
+                type="button"
+                onClick={() => {
+                  const filename = `${tenantSlug()}-${file.key}-${slug}.csv`;
+                  downloadTextFile(filename, file.csv());
+                  recordExport(file.name, 'csv', file.total);
+                  notify.reportExport({
+                    format: 'csv',
+                    title: file.name + " CSV downloaded",
+                    filename,
+                    rowCount: file.total,
+                  });
+                  notifyExport(`Exported ${formatPlural(file.total, 'record')} to CSV.`);
+                }}
+                className="w-full p-4 rounded-lg border border-border bg-card hover:bg-background transition-colors flex items-center justify-between text-left cursor-pointer"
+              >
+                <div className="flex items-center gap-2">
+                  <FileSpreadsheet className="w-4 h-4 text-success" />
+                  <div>
+                    <div className="text-sm font-medium text-foreground">{file.name} (CSV)</div>
+                    <div className="text-sm text-subtle">
+                      {formatPlural(file.total, 'record')} · {file.description}
+                    </div>
                   </div>
                 </div>
-              </div>
-              <Download className="w-4 h-4 text-muted-foreground" />
-            </UiButton>
-
-            <UiButton variant="plain" size="custom"
-              type="button"
-              onClick={() => {
-                const filename = `${tenantSlug()}-appointments-${slug}.csv`;
-                downloadTextFile(filename, buildAppointmentsCsvString(appointments));
-                recordExport('Appointment history', 'csv', appointments.length);
-                notify.reportExport({
-                  format: 'csv',
-                  title: 'Appointment history CSV downloaded',
-                  filename,
-                  rowCount: appointments.length,
-                });
-                notifyExport(`Exported ${formatPlural(appointments.length, 'appointment')} to CSV.`);
-              }}
-              className="w-full p-4 rounded-lg border border-border bg-card hover:bg-background transition-colors flex items-center justify-between text-left cursor-pointer"
-            >
-              <div className="flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4 text-brand" />
-                <div>
-                  <div className="text-sm font-medium text-foreground">
-                    Appointment history (CSV)
-                  </div>
-                  <div className="text-sm text-subtle">
-                    {formatPlural(appointments.length, 'scheduled, checked-in & completed meeting')}
-                  </div>
-                </div>
-              </div>
-              <Download className="w-4 h-4 text-muted-foreground" />
-            </UiButton>
-
-            <UiButton variant="plain" size="custom"
-              type="button"
-              onClick={() => {
-                const filename = `${tenantSlug()}-expenses-${slug}.csv`;
-                downloadTextFile(filename, buildExpensesCsvString(expenses));
-                recordExport('Expense ledger', 'csv', expenses.length);
-                notify.reportExport({
-                  format: 'csv',
-                  title: 'Expense ledger CSV downloaded',
-                  filename,
-                  rowCount: expenses.length,
-                });
-                notifyExport(`Exported ${formatPlural(expenses.length, 'expense item')} to CSV.`);
-              }}
-              className="w-full p-4 rounded-lg border border-border bg-card hover:bg-background transition-colors flex items-center justify-between text-left cursor-pointer"
-            >
-              <div className="flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4 text-warning" />
-                <div>
-                  <div className="text-sm font-medium text-foreground">
-                    Expense ledger (CSV)
-                  </div>
-                  <div className="text-sm text-subtle">
-                    {formatPlural(expenses.length, 'line item')} across Exclusives, build & manual costs
-                  </div>
-                </div>
-              </div>
-              <Download className="w-4 h-4 text-muted-foreground" />
-            </UiButton>
-
+                <Download className="w-4 h-4 text-muted-foreground" />
+              </UiButton>
+            ))}
             <UiButton variant="plain" size="custom"
               type="button"
               onClick={() => {
@@ -934,7 +874,7 @@ export function ExhibitorReportsPanel({
                 <div>
                   <div className="text-sm font-medium">Full consolidated ZIP bundle</div>
                   <div className="text-sm text-inverse">
-                    HTML report + Leads CSV + Appointments CSV + Expenses CSV + Manifest
+                    Report, registers, document references and manifest
                   </div>
                 </div>
               </div>
