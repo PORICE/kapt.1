@@ -98,3 +98,5 @@ Local Chrome on localhost:3000 · 2026-12-31 · tests/kapt-workspace.mjs passed 
 2026-12-31 · 20.03 · node tests/kapt-distribution.mjs passed owner-only invitation queueing for an assigned license, exhibition, stand and module text, re-invite counting, rejection of unassigned, revoked, foreign and unverified requests, and no raw key in the invitation or queued mail. Nothing was sent externally. node tests/kapt-activation.mjs, node tests/kapt-inventory.mjs and node tests/kapt-keys.mjs still pass. Temporary records removed.
 
 2026-12-31 · 09.03 · node tests/kapt-pricing.mjs against the local Firestore emulator passed all seven package totals, commission, saving, duplicate and empty module rejection, invalid prices, unverified user rejection, frozen snapshot on a retry with changed prices, request owner and payload guard, and archived exhibition rejection. node tests/kapt-activation.mjs, node tests/kapt-distribution.mjs and node tests/kapt-inventory.mjs still pass. Temporary records removed.
+
+2027-01-01 · 02.02 · Chrome passed ten catalogue routes, the public sample stand, unavailable stand and DS2 Leads. Other entries source mapped only.

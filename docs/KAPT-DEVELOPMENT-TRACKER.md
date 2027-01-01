@@ -81,7 +81,7 @@ Scope and acceptance include the corresponding master section. A dash means no e
 | ID | Task | Dashboard | Depends | Status | Files | DB | Acceptance | Tests | Issues | Date | Commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 02.01 | Map dashboard destinations | Shared | 01 | 🟢 Completed | KAPT-PAGE-MAPPING.md | — | Map dashboard destinations per §3 | Compared source destinations with §12–14 parents | — | 2026-12-31 | — |
-| 02.02 | Map public and nested paths | Shared | 01 | 🟣 Testing | KAPT-PAGE-MAPPING.md | — | Map public and nested paths per §3 | Reviewed entry and store parser | Confirm details against route tests | — | — |
+| 02.02 | Map public and nested paths | Shared | 01 | 🟢 Completed | KAPT-PAGE-MAPPING.md, tests/kapt-routes.mjs | — | Map public and nested paths per §3 | Chrome passed ten catalogue routes, the public sample stand, unavailable stand and DS2 Leads. Other entries source mapped only. | — | 2027-01-01 | — |
 | 02.03 | Preserve deep links and filters | Shared | 01 | ⚪ Pending | — | — | Preserve deep links and filters per §3 | — | — | — | — |
 
 ### 03 Shared architecture · §21

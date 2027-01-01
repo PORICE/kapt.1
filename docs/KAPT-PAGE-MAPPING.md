@@ -144,7 +144,32 @@ Preserve useful routes through redirects where necessary.
 | #sales/sales-reports | Sales reports | Overview / management |
 | #sales/sales-settings | Sales settings | Overview / management |
 
+## Public, setup and nested entry points
 
-Sales agent #sales/home → Overview, clients → Customers, register → New Sale, earnings → Earnings, profile → Account. Lead #sales/team → Overview. Preserve staff access gates. Care agent, manager and admin share hashes with different permitted queues. See src/components/CustomerCare.tsx.
+The table above lists dashboard destinations. These additional paths are handled by the application entry point, hash listeners or individual features. Hashes follow the query string. Retain workspace and organiserEvent when moving between tabs.
 
-/ discovery → Explore. /?ws=… public stand → My Event / Meetings. /onboarding?setup=partner, organiser, exhibitor and ?invite=… → account setup. #sales/activate/:id → activation. #switch/:role → account. #admin/communications/:id → Settings. #exhibitor/exclusives/{activity,service,product,packages} and child IDs → Marketplace or order history. Keep workspace and organiserEvent selection. /design-system, /design-system/corbel, /design-system-2 and /rollout.html remain separate tools. See DEVELOPER-HANDOFF.md for older workflows. All targets are proposed, redirects untested.
+| Entry | Behaviour | Implementation |
+|---|---|---|
+| / and #top | Discovery or signed-in workspace according to account context | main.tsx, App.tsx |
+| /?exhibition=:event&ws=:workspace&mode=qr | Visitor stand. The public event and booking profile must match. An unavailable stand provides retry and directory recovery. | pages/visitor/Stand.tsx |
+| Same URL with mode=book | Start the meeting journey. A stand display number alone cannot authorise a booking. | pages/visitor/Stand.tsx |
+| /onboarding | Account setup and role selection | pages/OnboardingView.tsx |
+| /onboarding?setup=partner or setup=organiser | Role-specific setup | App.tsx, pages/OnboardingView.tsx |
+| /onboarding?setup=exhibitor | Direct setup. Optional exhibition preselection or workspace entry. | pages/onboarding/exhibitorFlow.ts |
+| /onboarding?invite=:invitation | Exhibitor invite entry. Keep invitation values private. | pages/onboarding/exhibitorFlow.ts |
+| #switch/:role | Allowed Super Admin role change, then #top | App.tsx, components/RolePicker.tsx |
+| #admin/communications/:message | Encoded email record ID | pages/SuperAdminPage.tsx |
+| ?ticket=:id#admin/support | Support record selection | components/AdminLaunchSupportPanels.tsx |
+| #admin/marketplace/:request and #partner/service_quotes/:request | Authorised quote detail or unavailable state | components/ServiceMarketplacePanel.tsx |
+| #exhibitor/services and #exhibitor/connect | Legacy aliases for Exclusives and Leads | App.tsx |
+| #exhibitor/exclusives/category/:slug | Rentals, services, travel or experiences. Slugs are lowercase. | components/ExclusivesStore.tsx |
+| #exhibitor/exclusives/packages and #exhibitor/exclusives/package/:id | Package list and customisation | components/ExclusivesStore.tsx |
+| #exhibitor/exclusives/rent/:id and #exhibitor/exclusives/service/:id | Rental item or service detail. The item prefix is rent, not product. | components/ExclusivesStore.tsx |
+| #exhibitor/exclusives/cart | Bag | components/ExclusivesStore.tsx |
+| #exhibitor/exclusives/activity and #exhibitor/exclusives/activity/:request | Order history and scoped quote detail | components/ServiceMarketplacePanel.tsx |
+| #sales/activate/:id/:token | Buyer activation requires both segments and verified identity. Never include a real token in logs or screenshots. | components/Sales.tsx |
+| #sales/home, clients, register, earnings, profile | Agent pages under #sales/. Lead entry uses #sales/team. | components/Sales.tsx |
+| #care/:queue | Staff gate then ticket view, including open, overdue, in-progress, awaiting-customer, escalations and resolved. Availability depends on staff role. | components/CustomerCare.tsx |
+| /design-system, /design-system/corbel, /design-system-2 and /rollout.html | Design tools. DS2 uses section hashes and #exclusives/ detail paths. | main.tsx, preview/DesignSystem2.tsx |
+
+Local Chrome coverage in tests/kapt-routes.mjs exercises all four category URLs, package list, package detail, rental and service detail, cart, activity, valid and missing sample stands and the DS2 Leads anchor. Remaining entries here are mapped from source. No onboarding, booking, purchase, role change or code redemption was submitted in this check.
