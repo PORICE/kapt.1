@@ -154,3 +154,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2027-01-01 · 13.02 · Kept the dashboard session available after reload and made session loading finish even when profile or auth restoration fails. Password reset recovery works with a new password while the old password is rejected. Added tests/kapt-session.mjs.
 
 2027-01-02 · 30.01 · Removed company website, profile description, office address, exhibitor industry and goals prompts. Kept event categories, service requirements, optional stand publishing and consent. Existing schema fields remain readable.
+
+2027-01-02 · 30.02 · Optional Getting started guidance in the existing DS2 support popover for seven roles. Guides collapse and reopen without changing workflow state.

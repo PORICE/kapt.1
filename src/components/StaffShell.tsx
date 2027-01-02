@@ -211,7 +211,7 @@ export function StaffShell({
             {role === 'care' ? 'Customer Care' : 'Sales Dashboard'}
           </div>
             {!standalone && dashboardDesign==='current' && <>
-              <div className="order-2"><SupportMenu/></div>
+              <div className="order-2"><SupportMenu role={role}/></div>
               <StaffProfile name={user?.displayName || user?.email || tenant.name} role={role} switchTo={canSwitch?pick:undefined}/>
             </>}
         </div>

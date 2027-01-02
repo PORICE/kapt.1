@@ -146,3 +146,5 @@ Local Chrome on localhost:3000 · 2026-12-31 · tests/kapt-workspace.mjs passed 
 2027-01-01 · 13.02 · node tests/kapt-session.mjs passed in Chrome using the local Auth and Firestore emulators. A signed-in exhibitor returned to the dashboard after reload. After clearing saved storage, the reset link created a PASSWORD_RESET code, the emulator password reset completed, the old password was rejected and the new password restored the dashboard. Auth loading now finishes after profile or auth restore errors. Production email delivery and live token expiry were not tested.
 
 2027-01-02 · 30.01 · UI standards, tsc, build, exhibitor-setup, exhibitor-public, partner-setup and organiser-setup passed locally in Chrome against emulators. Covers resume, consent, review, activation and public access requests.
+
+2027-01-02 · 30.02 · UI standards, tsc, build and Chrome keyboard checks passed for seven roles at 1440 and 820 and visitor at 390. Checked Enter, Space, Escape, focus return and replay.

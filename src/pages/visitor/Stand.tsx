@@ -1,3 +1,4 @@
+import {SupportMenu} from '../../components/DashboardUtilities'
 import { useEffect, useState } from 'react'
 import {connectFirestoreEmulator,doc,getDoc,getFirestore} from 'firebase/firestore/lite'
 import { ArrowLeft, MapPin, CalendarDays } from 'lucide-react'
@@ -40,7 +41,7 @@ export default function Stand(){
     return ()=>{active=false}
   },[attempt])
   return <main className="visit">
-    <header><a href={directory}><ArrowLeft size={17}/> Exhibition directory</a>{tenant.logoUrl?<img src={tenant.logoUrl} alt={tenant.name} style={{height:'28px',width:'auto',objectFit:'contain'}}/>:<b>{tenant.wordmark}</b>}</header>
+    <header><a href={directory}><ArrowLeft size={17}/> Exhibition directory</a>{tenant.logoUrl?<img src={tenant.logoUrl} alt={tenant.name} style={{height:'28px',width:'auto',objectFit:'contain'}}/>:<b>{tenant.wordmark}</b>}<SupportMenu role="visitor"/></header>
     {!info ? <section className="v-card" role="status">{failed?<><h1>We couldn’t open this stand.</h1>{local && eventId==='sales-preview-expo' && workspace!=='visitor-preview'
       ? <><p>This test stand may have expired or be unpublished.</p><p><a className="underline" href={directory+'&ws=visitor-preview&stand=A14&mode=qr'}>Open sample stand A14</a></p></>
       : <p>Check the link or find the exhibitor in the directory.</p>}<button onClick={()=>retry(n=>n+1)}>Try again</button></>:'Opening the stand…'}</section>:

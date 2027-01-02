@@ -1114,7 +1114,7 @@ function KaptAppShell() {
             {dashboardDesign==='current' && currentNavId==='leads' && <div id="lead-tools-slot"/>}
             <ViewExportMenu />
             {workspaceSearch}
-            {inRoleDashboard && dashboardDesign==='current' && <SupportMenu admin={activePage==='admin'}
+            {inRoleDashboard && dashboardDesign==='current' && <SupportMenu role={effectiveRole} admin={activePage==='admin'}
               openTickets={activePage==='admin'?()=>setAdminTab('support'):()=>openSupport()}/>}
             {!authReady ? (
               <div role="status" aria-label="Checking session…">
