@@ -150,3 +150,5 @@ Local Chrome on localhost:3000 · 2026-12-31 · tests/kapt-workspace.mjs passed 
 2027-01-02 · 30.02 · UI standards, tsc, build and Chrome keyboard checks passed for seven roles at 1440 and 820 and visitor at 390. Checked Enter, Space, Escape, focus return and replay.
 
 2027-01-02 · 22.02 · Chrome 390, 820, 1440 passed. Verified QR lead consent and purpose, separate stands, appointment and lead creation, reload, wrong key rejection, rescheduled lock and cancellation with booking access removal. QR check-in is not event attendance.
+
+2027-01-02 · 22.01 · UI standards, tsc, build and Chrome 390/820/1440 passed using 51 temporary stands. Verified saved state across reload, removal, empty recovery and meeting filtering without creating leads.

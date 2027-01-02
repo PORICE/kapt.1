@@ -158,3 +158,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2027-01-02 · 30.02 · Optional Getting started guidance in the existing DS2 support popover for seven roles. Guides collapse and reopen without changing workflow state.
 
 2027-01-02 · 22.02 · Visitor integration tests now use unique temporary stands and inspect emulator writes and cleanup.
+
+2027-01-02 · 22.01 · Reviewed visitor directory. Removed 50-stand cap, added meeting and saved filters and event/account-scoped local favourites via DS2 LiquidHeart.

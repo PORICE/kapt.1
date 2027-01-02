@@ -43,7 +43,7 @@ Create the following initial tracker and expand each phase into smaller individu
 | 19 | Organizer Results dashboard | 🟢 Completed |
 | 20 | Organizer license distribution | 🟢 Completed |
 | 21 | Partner dashboards | 🟢 Completed |
-| 22 | Visitor experience | 🔵 In Progress |
+| 22 | Visitor experience | 🟢 Completed |
 | 23 | Salesperson dashboard | ⚪ Pending |
 | 24 | Sales and commission management | 🔵 In Progress |
 | 25 | Customer Care dashboard | 🟢 Completed |
@@ -234,7 +234,7 @@ Scope and acceptance include the corresponding master section. A dash means no e
 
 | ID | Task | Dashboard | Depends | Status | Files | DB | Acceptance | Tests | Issues | Date | Commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 22.01 | Review mobile directory | Visitor experience | 03 | 🟣 Testing | PublicCalendarPage.tsx, phase4Service.ts | — | Review mobile directory per §14 | Checking 51 public stands, saved filters, reload and mobile overflow. | — | — | — |
+| 22.01 | Review mobile directory | Visitor experience | 03 | 🟢 Completed | PublicCalendarPage.tsx, phase4Service.ts, tests/kapt-directory.mjs | — | Review mobile directory per §14 | UI standards, tsc, build and Chrome 390/820/1440 passed using 51 temporary stands. Verified saved state across reload, removal, empty recovery and meeting filtering without creating leads. | Directory review only. No public category or floor plan data. Larger events load all active profiles. | 2027-01-02 | — |
 | 22.02 | Verify meetings and check-in | Visitor experience | 03 | 🟢 Completed | tests/visitor-flow.mjs | — | Verify meetings and check-in per §14 | Chrome 390, 820, 1440 passed. Verified QR lead consent and purpose, separate stands, appointment and lead creation, reload, wrong key rejection, rescheduled lock and cancellation with booking access removal. QR check-in is not event attendance. | — | 2027-01-02 | — |
 
 ### 23 Salesperson dashboard · §14
