@@ -1,3 +1,4 @@
+import {LiquidHeart} from '../components/motion/LiquidHeart'
 import { FilterToolbar } from '@/components/FilterToolbar'
 import {Confirmation, sharedCard, sharedDetail} from '@/components/motion/feedback'
 import { LoadFailure } from '@/components/LoadFailure'
@@ -218,7 +219,38 @@ export function PublicCalendarPage({
   const [attempt,retryDirectory] = useState(0)
   const [bookingProfiles, setBookingProfiles] = useState<BookingProfile[]>([]);
   const [standQuery, setStandQuery] = useState('');
-  const [standFilter, setStandFilter] = useState<'all' | 'qr' | 'visited'>('all');
+  const [standFilter, setStandFilter] = useState<'all' | 'qr' | 'visited' | 'saved' | 'meetings'>('all');
+  const savedKey = JSON.stringify(['kapt.savedStands', user?.uid || 'guest', selectedExhibition?.id]);
+  const [savedRevision,refreshSaved] = useState(0);
+  const savedStands = useMemo(() => {
+    try {
+      const ids = JSON.parse(localStorage.getItem(savedKey) || '[]');
+      if (Array.isArray(ids)) return new Set<string>(ids.filter(id => typeof id === 'string'));
+    } catch { /* Browsing still works when storage is unavailable. */ }
+    return new Set<string>();
+  }, [savedKey, savedRevision]);
+  const [heartRevision,refreshHearts] = useState(0);
+  const [saveError,setSaveError] = useState(false);
+  useEffect(() => {
+    setStandFilter('all');
+    setStandQuery('');
+    setSaveError(false);
+    function sync(e: StorageEvent) {
+      if (!e.key || e.key === savedKey) { refreshSaved(n => n + 1); refreshHearts(n => n + 1); }
+    }
+    window.addEventListener('storage',sync);
+    return () => window.removeEventListener('storage',sync);
+  }, [savedKey]);
+  function saveStand(id: string, saved: boolean) {
+    const next = new Set(savedStands);
+    if (saved) next.add(id);
+    else next.delete(id);
+    try {
+      localStorage.setItem(savedKey,JSON.stringify([...next]));
+      setSaveError(false);
+    } catch { setSaveError(true); }
+    refreshSaved(n => n + 1);
+  }
   const [loadingDirectory, setLoadingDirectory] = useState(false);
   const [visitorSession, setVisitorSession] = useState<VisitorSession | null>(null);
   const [confirmRemovePassId, setConfirmRemovePassId] = useState<string | null>(null);
@@ -398,6 +430,8 @@ export function PublicCalendarPage({
     const q = standQuery.trim().toLowerCase();
     const sharedSet = new Set(visitorSession?.sharedWorkspaceIds ?? []);
     return bookingProfiles.filter((bp) => {
+      if (standFilter === 'saved' && !savedStands.has(bp.workspaceId)) return false;
+      if (standFilter === 'meetings' && !bp.bookingEnabled) return false;
       if (standFilter === 'qr' && !bp.qrEnabled) return false;
       if (standFilter === 'visited' && !sharedSet.has(bp.workspaceId)) return false;
       if (q) {
@@ -406,7 +440,7 @@ export function PublicCalendarPage({
       }
       return true;
     });
-  }, [bookingProfiles, standFilter, standQuery, visitorSession]);
+  }, [bookingProfiles, standFilter, standQuery, visitorSession, savedStands]);
 
   const timeZoneName = venueZone(selectedExhibition);
   const savedPassesSummary = useMemo(() => {
@@ -755,8 +789,8 @@ export function PublicCalendarPage({
                     )}
                   </div>
 
-                  {bookingProfiles.length > 1 && (
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  {bookingProfiles.length > 0 && (
+                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                       <Input
                         aria-label="Search participating stands"
                         value={standQuery}
@@ -770,6 +804,8 @@ export function PublicCalendarPage({
                         onChange={setStandFilter}
                         options={[
                           { value: 'all', label: `All (${directoryStats.totalCount})` },
+                          { value: 'saved', label: `Saved (${bookingProfiles.filter(bp=>savedStands.has(bp.workspaceId)).length})` },
+                          { value: 'meetings', label: 'Meetings' },
                           { value: 'qr', label: `QR active (${directoryStats.qrReadyCount})` },
                           { value: 'visited', label: `Visited (${directoryStats.visitedCount})` },
                         ]}
@@ -778,6 +814,8 @@ export function PublicCalendarPage({
                   )}
                 </div>
 
+                <p className="text-sm text-muted-foreground">Save stands on this device without sharing your details.</p>
+                {saveError && <p role="alert">Could not save changes. Allow browser storage and try again.</p>}
                 {bookingProfiles.length > 0 && (
                   filteredBookingProfiles.length === 0 ? (
                     <EmptyState
@@ -801,11 +839,18 @@ export function PublicCalendarPage({
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                       {filteredBookingProfiles.map(bp=>{
-                        return <a key={bp.workspaceId} href={standLink(bp.workspaceId,bp.standNumber,bp.qrEnabled?'qr':'book')}
-                          className="flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-card p-4 hover:border-primary">
+                        return <article key={bp.workspaceId} className="flex min-w-0 items-start rounded-2xl bg-card">
+                          <a href={standLink(bp.workspaceId,bp.standNumber,bp.qrEnabled?'qr':'book')}
+                          className="flex min-w-0 flex-1 flex-col gap-2 rounded-2xl p-4 [overflow-wrap:anywhere]">
                           <strong>{bp.companyName}</strong><span>Stand {bp.standNumber}</span>
                           <span className="text-sm text-muted-foreground">{[bp.qrEnabled&&'Share details',bp.bookingEnabled&&'Book a meeting',visitorSession?.sharedWorkspaceIds.includes(bp.workspaceId)&&'Visited'].filter(Boolean).join(' · ')}</span>
-                        </a>
+                          </a>
+                          <LiquidHeart key={JSON.stringify([savedKey,heartRevision,saveError && savedRevision])}
+                            label={'Save '+bp.companyName+' stand '+bp.standNumber}
+                            className="m-2 grid size-11 shrink-0 place-items-center rounded-full"
+                            size={20} saved={savedStands.has(bp.workspaceId)}
+                            onChange={next=>saveStand(bp.workspaceId,next)}/>
+                        </article>
                       })}
                     </div>
                   )

@@ -617,8 +617,7 @@ export async function listPublicBookingProfilesByExhibition(exhibitionId: string
     const q = query(
       collection(db, 'bookingProfiles'),
       and(where('exhibitionId', '==', exhibitionId),
-      or(where('bookingEnabled', '==', true), where('qrEnabled','==',true))),
-      limit(50)
+      or(where('bookingEnabled', '==', true), where('qrEnabled','==',true)))
     );
     const snap = await getDocs(q);
     return snap.docs.map((d) => d.data() as BookingProfile);
@@ -639,8 +638,7 @@ export function subscribePublicBookingProfilesByExhibition(params: {
   const q = query(
     collection(db, 'bookingProfiles'),
     and(where('exhibitionId', '==', params.exhibitionId),
-    or(where('bookingEnabled', '==', true), where('qrEnabled','==',true))),
-    limit(50)
+    or(where('bookingEnabled', '==', true), where('qrEnabled','==',true)))
   );
   return onSnapshot(
     q,

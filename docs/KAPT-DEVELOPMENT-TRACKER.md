@@ -234,7 +234,7 @@ Scope and acceptance include the corresponding master section. A dash means no e
 
 | ID | Task | Dashboard | Depends | Status | Files | DB | Acceptance | Tests | Issues | Date | Commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 22.01 | Review mobile directory | Visitor experience | 03 | ⚪ Pending | — | — | Review mobile directory per §14 | — | — | — | — |
+| 22.01 | Review mobile directory | Visitor experience | 03 | 🟣 Testing | PublicCalendarPage.tsx, phase4Service.ts | — | Review mobile directory per §14 | Checking 51 public stands, saved filters, reload and mobile overflow. | — | — | — |
 | 22.02 | Verify meetings and check-in | Visitor experience | 03 | 🟢 Completed | tests/visitor-flow.mjs | — | Verify meetings and check-in per §14 | Chrome 390, 820, 1440 passed. Verified QR lead consent and purpose, separate stands, appointment and lead creation, reload, wrong key rejection, rescheduled lock and cancellation with booking access removal. QR check-in is not event attendance. | — | 2027-01-02 | — |
 
 ### 23 Salesperson dashboard · §14
