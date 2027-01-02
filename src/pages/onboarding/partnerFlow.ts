@@ -24,7 +24,7 @@ export const supplies=(d:Business)=>d.categories.some(k=>['furniture','equipment
 export const services=(d:Business)=>d.categories.filter(k=>!['design','construction','furniture','equipment','av','electronics'].includes(k))
 export function problem(i:number,d:Business){
  if(i===1&&(validate('displayName',d.displayName)||!d.phone.trim()||validate('phone',d.phone)||!d.position.trim()))return 'Check your name, telephone number and position.'
- if(i===2&&([d.organisationName,d.city,d.country,d.about].some(v=>v.trim().length<2)||validate('website',d.website)))return 'Enter your company, city, country and a short description. Check any website address.'
+ if(i===2&&[d.organisationName,d.city,d.country].some(v=>v.trim().length<2))return 'Enter your company, city and country.'
  if(i===3&&!d.categories.length)return 'Choose at least one service.'
  if(i===4&&(d.coverage.trim().length<2||(builds(d)&&(!d.scope.trim()||!d.technical.trim()))||(supplies(d)&&!d.products.trim())||(services(d).length&&!d.details.trim())))return 'Add your service area and describe the services you selected.'
  return ''

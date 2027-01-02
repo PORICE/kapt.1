@@ -18,8 +18,6 @@ export function Identity({d,ctx,index,set,email}:Props&{email:string}){
   <Field label="Organisation name" value={d.organisationName} max={120} locked={ctx.locked} onChange={organisationName=>set({organisationName})}/>
   <ImageField title="Company logo (optional)" value={d.logo} change={logo=>set({logo})}/>
   <div className="org-pair"><Field label="Country" value={d.country} onChange={country=>set({country})}/><Field label="City" value={d.city} onChange={city=>set({city})}/></div>
-  <Field label="Website (optional)" value={d.website} max={200} onChange={website=>set({website})}/>
-  <label>Business description<textarea maxLength={400} value={d.about} onChange={e=>set({about:e.target.value})}/></label>
   <Field label="Registration number (if required)" value={d.registration} max={100} onChange={registration=>set({registration})}/>
   <p>Contact · {email} · {d.phone}</p>
  </>

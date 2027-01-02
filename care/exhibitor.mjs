@@ -83,7 +83,7 @@ export const exhibitorService=db=>onCall(async({auth,data})=>{
     }
     check(data.op==='finish'&&record)
     const x=clean(record.form)
-    check(x.name.length>=2&&x.company.length>=2&&x.position&&x.industry&&x.country&&id(x.event))
+    check(x.name.length>=2&&x.company.length>=2&&x.position&&x.country&&id(x.event))
     const [profile,company,e,terms,privacy,existing]=await Promise.all([get(user),get(org),get(db.doc('exhibitions/'+x.event)),
       get(db.doc('legalDocuments/terms')),get(db.doc('legalDocuments/privacy')),tx.get(db.collection('workspaces').where('ownerUid','==',uid))])
     check(!profile||profile.role==='exhibitor')

@@ -35,9 +35,6 @@ export function Identity(props:Props&{id:Step;email:string}){
    {field('organisationName','Organisation name',120,'text',true,ctx.locked)}
    {upload('logo','Organisation logo (optional)')}
    {field('country','Country',80,'text',true,ctx.locked&&!!ctx.known.country)}
-   {field('website','Website (optional)',200,'text',false,ctx.locked&&!!ctx.known.website)}
-   {text('about','About the organisation (optional)')}
-   {field('address','Office address (optional)',240)}
    {field('registration','Registration number (if required)',120)}
    <p>Contact · {email} · {d.phone}</p>
  </>

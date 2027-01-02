@@ -31,7 +31,7 @@ try{
  await fill('Organisation name','KAPT Local Events')
  await fill('Country','Kenya')
  await fill('City','Nairobi')
- await fill('Business description','Exhibition installations and equipment rental.')
+ if(await p.getByLabel(/Business description|Website/).count())throw Error('Unexpected profile fields')
  await next()
  await click('Transport')
  await next()

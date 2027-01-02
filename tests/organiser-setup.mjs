@@ -25,6 +25,7 @@ try{
  await fill('Job title','Director')
  await p.getByRole('combobox',{name:'Authorised relationship'}).selectOption({index:1})
  await next()
+ assert.equal(await p.getByLabel(/Website|About the organisation/).count(),0)
  await fill('Organisation name','KAPT · Local preview')
  await fill('Country','Kenya')
  await next()

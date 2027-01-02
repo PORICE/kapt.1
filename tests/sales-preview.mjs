@@ -81,11 +81,9 @@ try {
   await click(buyer,'Continue')
   if(await buyer.getByLabel('Country').count()){
     await buyer.getByLabel('Country').fill('Kenya')
-    await buyer.getByLabel('Industry').fill('Packaging')
     await click(buyer,'Continue')
   }
   await click(buyer,'Continue')
-  await click(buyer,'Skip')
   await buyer.getByLabel(/Publish the visitor/).check()
   await click(buyer,'Continue')
   const publicUrl = await buyer.locator('small[role=status]').innerText()

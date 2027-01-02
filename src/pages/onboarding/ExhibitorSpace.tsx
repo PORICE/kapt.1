@@ -41,7 +41,6 @@ export function Space({d,set,link}:Props & {link?:Link}){
   </select></label>
  </>
 }
-export const goals=['New leads','New customers','Existing customers','Distributors','Partnerships','Product showcase','Awareness','Meetings','New markets']
 export function Interests({items,selected,change}:{items:string[];selected:string[];change:(a:string[])=>void}){
   return <div className="ex-choices">{items.map(item=><button type="button" key={item} aria-pressed={selected.includes(item)}
     onClick={()=>change(selected.includes(item)?selected.filter(i=>i!==item):[...selected,item])}>{item}</button>)}</div>

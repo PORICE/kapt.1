@@ -10,7 +10,7 @@ import {SummaryCard} from './steps'
 import {readFields,type Draft} from './flow'
 import {useExhibitor,entry,steps,optional,params,message,type Step,type Form} from './exhibitorFlow'
 import {EventCard,Personal,Company} from './ExhibitorCards'
-import {Exhibition,Space,Interests,goals} from './ExhibitorSpace'
+import {Exhibition,Space,Interests} from './ExhibitorSpace'
 import {Designer,Phone,Code,QrActions} from './DigitalStand'
 import {Services,Team} from './ExhibitorExtras'
 import {Drawer} from '../../design-system/components/Primitives'
@@ -59,7 +59,7 @@ export function ExhibitorSetup({seed,back}:{seed?:Draft;back:()=>void}){
  }
  function problem(id:Step){
    if(id==='person'&&(d.name.trim().length<2||!d.position.trim()||(d.phone&&!/^[+]?[0-9][0-9\s().-]{5,29}$/.test(d.phone.trim()))))return 'Check your name, job title and phone number.'
-   if(id==='company'&&(d.company.trim().length<2||!d.industry.trim()||!d.country.trim()))return 'Enter your company, industry and country.'
+   if(id==='company'&&(d.company.trim().length<2||!d.country.trim()))return 'Enter your company and country.'
    if(id==='event'&&(!event||((d.invite||d.workspace)&&!link)))return 'Select an available exhibition or check your invitation.'
    if(id==='team'&&!pending&&(d.team.some(m=>!m.name.trim()||!/^\S+@[^@\s]+\.\S+$/.test(m.email)||m.email.toLowerCase()===user?.email?.toLowerCase())||new Set(d.team.map(m=>m.email.toLowerCase())).size!==d.team.length))return 'Check teammate details. Each person needs a different email.'
    return ''
@@ -81,7 +81,6 @@ export function ExhibitorSetup({seed,back}:{seed?:Draft;back:()=>void}){
    const complete=[...new Set([...d.completed,active])]
    const nextForm={...d,completed:complete}
    if(skip&&active==='team')nextForm.team=[]
-   if(skip&&active==='goals')nextForm.goals=[]
    if(skip&&active==='services')nextForm.services=[]
    if(edits){
      update(nextForm);edit(undefined);move('review');return
@@ -109,7 +108,6 @@ export function ExhibitorSetup({seed,back}:{seed?:Draft;back:()=>void}){
          {!d.publish&&<a href={dashboard+'leads'}>Finish your visitor page and QR</a>}
          {d.publish&&!d.booking&&<a href={dashboard+'leads'}>Set up appointments</a>}
          {d.services.length>0&&<a href={dashboard+'exclusives'}>Explore selected services</a>}
-         {d.goals.includes('New leads')&&<a href={dashboard+'leads'}>Prepare lead capture</a>}
          {!d.team.length&&<a href={dashboard+'team'}>Add your team</a>}
        </>}
        <a className="ex-launch" onClick={result.pending||!user||context?.links.some(l=>l.completed)?undefined:rememberEntry(user.uid,'exhibitor',event?.name||d.stand)} href={result.pending?home:dashboard+'overview'}>{result.pending?`Return to ${getTenantProfile().name}`:'Open workspace'} <ArrowRight/></a>
@@ -118,10 +116,9 @@ export function ExhibitorSetup({seed,back}:{seed?:Draft;back:()=>void}){
  }
  const items:[Step,string,string][]=[
    ['person','Contact',[d.name,d.position,user.email,d.phone].filter(Boolean).join(' · ')],
-   ['company','Business',[d.company,d.industry,d.country].join(' · ')],
+   ['company','Business',[d.company,d.country].join(' · ')],
    ['event','Exhibition',event?.name||'Select an exhibition'],
    ['stand','Stand',[link?.stand||d.stand||'Pending allocation',d.hall,d.size,d.type,d.sides&&d.sides+' open sides'].filter(Boolean).join(' · ')],
-   ['goals','Goals',d.goals.join(', ')],
    ['page','Visitor page',pending||!d.publish?'Private':d.booking?'Publish with bookings':'Publish with QR sharing'],
    ['qr','QR code',pending||!d.publish?'Reserved':'Ready to activate'],
    ['services','Services',d.services.join(', ')],
@@ -136,7 +133,6 @@ export function ExhibitorSetup({seed,back}:{seed?:Draft;back:()=>void}){
      {active==='company'&&<Company d={d} set={set}/>}
      {active==='event'&&<Exhibition context={context} d={d} set={set} event={event} link={link} fixed={!!entry}/>}
      {active==='stand'&&<Space d={d} set={set} link={link}/>}
-     {active==='goals'&&<Interests items={goals} selected={d.goals} change={goals=>set({goals})}/>}
      {active==='page'&&<Designer d={d} set={set} pending={pending}/>}
      {active==='qr'&&<QrActions url={url} live={d.publish&&!pending}/>}
      {active==='services'&&<Services available={context.services} value={d.services} change={services=>set({services})}/>}

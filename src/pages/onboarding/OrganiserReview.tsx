@@ -27,7 +27,7 @@ export function Review({d,open,docs,consent,accept,busy}:{d:Plan;open:(i:number)
 
  const cards=[
   ['Contact',d.displayName,d.position,d.relationship,d.phone],
-  ['Organisation',d.organisationName,d.country,d.website],
+  ['Organisation',d.organisationName,d.country],
   ['Exhibition',d.name,d.venue,d.city,d.location,d.startDate+' – '+d.endDate],
   ['Estimates',d.exhibitors&&d.exhibitors+' exhibitors',d.visitors&&d.visitors+' visitors',d.halls&&d.halls+' halls',d.countries&&d.countries+' countries',d.format],
   ['Schedule',d.installation,d.opening,d.closing,d.dismantling,d.exhibitorDeadline,d.contractorDeadline],

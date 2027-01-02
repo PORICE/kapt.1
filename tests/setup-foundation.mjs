@@ -57,7 +57,7 @@ try {
   assert.equal(await p.getByLabel('Organisation name').inputValue(),'Local setup test')
   await p.getByLabel('Country').fill('Kenya')
   await p.getByLabel('City').fill('Nairobi')
-  await p.getByLabel('Business description').fill('Visitor transfers')
+ if(await p.getByLabel(/Business description|Website/).count())throw Error('Unexpected profile fields')
   await click('Continue')
   await click('Transport')
   await click('Continue')

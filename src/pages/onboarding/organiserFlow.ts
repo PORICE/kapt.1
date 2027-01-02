@@ -26,7 +26,7 @@ export const rows=(text:string)=>text.trim().split(/\r?\n/).filter(Boolean).map(
 export function problem(step:Step,d:Plan){
  const short=(s:string)=>s.trim().length<2
  if(step==='contact'&&(short(d.displayName)||!d.position.trim()||!d.relationship||!d.phone.trim()||validate('phone',d.phone)))return 'Enter your name, phone number, job title and authority.'
- if(step==='organisation'&&(short(d.organisationName)||short(d.country)||validate('website',d.website)))return 'Check the organisation name, country and website.'
+ if(step==='organisation'&&(short(d.organisationName)||short(d.country)))return 'Check the organisation name and country.'
  if(step==='event'){
    if(d.name.trim().length<3||[d.venue,d.industry,d.city,d.location].some(short)||!d.startDate||!d.endDate||validate('website',d.officialWebsite))return 'Enter the exhibition name, category, dates and venue details. Check the website if provided.'
    if(d.startDate>d.endDate)return 'The closing date must be on or after opening day.'

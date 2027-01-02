@@ -55,7 +55,6 @@ export function Company({d,set}:{d:Form;set:(f:Partial<Form>)=>void}){
  return <>
   <ImageField title="Company logo" value={d.logo} change={logo=>set({logo})}/>
   <Field label="Company name" value={d.company} max={120} required onChange={company=>set({company})}/>
-  <Field label="Industry" value={d.industry} required onChange={industry=>set({industry})}/>
   <Field label="Country" value={d.country} required onChange={country=>set({country})}/>
  </>
 }

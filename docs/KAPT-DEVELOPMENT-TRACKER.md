@@ -51,7 +51,7 @@ Create the following initial tracker and expand each phase into smaller individu
 | 27 | Desktop and mobile separation | ⚪ Pending |
 | 28 | Mobile Companion | ⚪ Pending |
 | 29 | Companion device pairing | ⚪ Pending |
-| 30 | Role-specific onboarding | ⚪ Pending |
+| 30 | Role-specific onboarding | 🔵 In Progress |
 | 31 | Intelligent greetings and notifications | 🟢 Completed |
 | 32 | Reports and analytics | 🟢 Completed |
 | 33 | Download and export centre | 🟢 Completed |
@@ -292,7 +292,7 @@ Scope and acceptance include the corresponding master section. A dash means no e
 
 | ID | Task | Dashboard | Depends | Status | Files | DB | Acceptance | Tests | Issues | Date | Commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 30.01 | Remove optional friction | Shared | 13 | ⚪ Pending | — | — | Remove optional friction per §11 | — | — | — | — |
+| 30.01 | Remove optional friction | Shared | 13 | 🟢 Completed | src/pages/onboarding, care/exhibitor.mjs, care/partner.mjs, setup tests | — | Remove optional friction per §11 | UI standards, tsc, build, exhibitor-setup, exhibitor-public, partner-setup and organiser-setup passed locally in Chrome against emulators. Covers resume, consent, review, activation and public access requests. | — | 2027-01-02 | — |
 | 30.02 | Provide replayable guidance | Shared | 13 | ⚪ Pending | — | — | Provide replayable guidance per §11 | — | — | — | — |
 
 ### 31 Intelligent greetings and notifications · §20

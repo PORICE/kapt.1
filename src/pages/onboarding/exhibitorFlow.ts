@@ -11,7 +11,6 @@ export const steps=[
  ['company','Introduce your business.','See how your business will appear to visitors.'],
  ['event','Where are you exhibiting?','Choose your exhibition or enter an invitation code.'],
  ['stand','Let’s find your space.','Add what you know. You can leave unconfirmed details blank.'],
- ['goals','What would make this exhibition a success for you?','Choose any that apply. These only personalise your suggestions.'],
  ['page','Meet your digital exhibition stand.','Visitors can connect without creating an account.'],
  ['qr','One scan. Endless opportunities.','Use this code on your counter, signs or printed materials.'],
  ['services','What do you need for your exhibition?','Save your interests. No orders or requests will be sent.'],
@@ -19,7 +18,7 @@ export const steps=[
  ['review','Everything is coming together.','Check your details before creating your workspace.']
 ] as const
 export type Step=typeof steps[number][0]
-export const optional:Step[]=['goals','services','team']
+export const optional:Step[]=['services','team']
 export type Show={id:string;name:string;city:string;venue:string;country:string;organiser:string;startDate:string;endDate:string}
 export type Link={completed?:boolean;known?:Partial<Form>;id:string;kind:'invite'|'workspace';event:string;company:string;name:string;stand:string;published:boolean;booking:boolean;welcome:string}
 export type Member={name:string;email:string;role:string}

@@ -49,7 +49,7 @@ export function flow(role: Draft['selectedRole']): Step[] {
     {id:'role',title:`How will you use ${getTenantProfile().name}?`,hint:'Choose the experience that fits you best.',keys:[]},
     {id:'personal',title:'First, let’s meet you.',hint:'This is the name people will see in your workspace.',keys:['displayName']},
     {id:'business',title:role === 'organiser' ? 'Introduce your organisation.' : 'Introduce your business.',hint:'We’ll use these details to personalise your workspace.',keys:['organisationName','country']},
-    {id:'extras',title:'Add contact details.',hint:'You can skip this and finish later.',optional:true,keys:role === 'partner' ? ['phone','website','serviceLocations'] : ['phone','website']},
+    {id:'extras',title:'Add contact details.',hint:'You can skip this and finish later.',optional:true,keys:role === 'partner' ? ['phone','serviceLocations'] : ['phone']},
     {id:'review',title:'Check your details.',hint:'Nothing will be published or sent to other users.',keys:[]},
   ]
 }

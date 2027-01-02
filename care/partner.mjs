@@ -74,7 +74,7 @@ export const partnerService=db=>onCall(async({auth,data})=>{
    check(x.displayName.length>=2&&x.position&&/^\+?\d[\d\s().-]{5,29}$/.test(x.phone)&&x.organisationName.length>=2&&x.country.length>=2&&x.city.length>=2)
    check(!company||company.name===x.organisationName)
    check(!x.website||(/^https?:\/\//i.test(x.website)&&URL.canParse(x.website)))
-   check(x.categories.length&&x.coverage.length>=2&&x.about.length>=2)
+   check(x.categories.length&&x.coverage.length>=2)
    const has=(...keys)=>x.categories.some(k=>keys.includes(k))
    const builds=has('design','construction')
    check(!builds||(x.scope&&x.technical))

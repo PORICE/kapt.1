@@ -78,7 +78,7 @@ export default function PartnerSetup({seed,back}:{seed?:Draft;back:()=>void}){
  const props={d,set,ctx,index}
  const cards=[
   ['Contact',d.displayName,d.position,d.phone],
-  ['Business',d.organisationName,d.city,d.country,d.website,d.about],
+  ['Business',d.organisationName,d.city,d.country],
   ['Services',...d.categories.map(k=>labels[k])],
   ['Capabilities',d.coverage,d.scope,d.products,d.details,...d.options],
   ['Portfolio',d.work.length?d.work.length+' examples':''],
