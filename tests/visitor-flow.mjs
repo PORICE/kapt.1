@@ -1,9 +1,25 @@
 import {chromium} from '@playwright/test'
 import assert from 'node:assert/strict'
-import './visitor-local.mjs'
+import {randomUUID} from 'node:crypto'
+process.env.GCLOUD_PROJECT='demo-kapt-local'
+process.env.FIRESTORE_EMULATOR_HOST='127.0.0.1:8188'
+const {db}=await import('../care/index.mjs')
+const first='qa-'+randomUUID(),second='qa-'+randomUUID()
+const event=(await db.doc('exhibitions/sales-preview-expo').get()).data()
+const profile=id=>db.doc('bookingProfiles/'+id)
+const leads=id=>db.collection('workspaces/'+id+'/leads')
+const lock=pass=>profile(second).collection('bookedSlots').doc(pass.slotDate+'_'+pass.slotTime.replace(':',''))
+const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10)
+const width=Number(process.argv[2]||390)
+for(const id of [first,second]){
+  await profile(id).create({id,workspaceId:id,exhibitionId:event.id,exhibitionName:event.name,
+    organiserUid:event.organiserUid,ownerUid:id,companyName:'KAPT QA',standNumber:'QA1',meetingLocation:'Hall A',
+    durationMinutes:30,bufferMinutes:0,maxDailyBookings:10,availableDates:[day(1),day(2)],
+    timeSlots:['10:00','11:00','14:00','15:00'],representatives:['QA'],bookingEnabled:true,qrEnabled:true})
+}
 const base='http://localhost:3000/?salesLocal=visitor&exhibition=sales-preview-expo&ws='
 const b=await chromium.launch({channel:'chrome'})
-const p=await b.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
+const p=await b.newPage({viewport:{width,height:900},reducedMotion:'reduce'})
 p.setDefaultTimeout(20000)
 const errors=[]
 p.on('pageerror',e=>errors.push(e.message.slice(0,150)))
@@ -19,7 +35,7 @@ try{
   assert.equal(new URL(p.url()).searchParams.get('salesLocal'),'visitor')
   assert.equal(new URL(p.url()).searchParams.get('ws'),'visitor-preview')
   console.log('PASS legacy QR recovery')
-  await visit('visitor-preview')
+  await visit(first)
   await p.getByLabel('Full name').fill('Demo Visitor')
   await p.getByLabel('Company',{exact:true}).fill('Local test')
   await p.getByLabel('Email',{exact:true}).fill('visitor@example.invalid')
@@ -28,7 +44,12 @@ try{
   await checkbox.check()
   await click('Share details')
   await p.getByText('You’re connected.').waitFor()
-  await visit('visitor-second')
+  const qr=await leads(first).get()
+  assert.equal(qr.size,1)
+  assert.equal(qr.docs[0].get('consentGranted'),true)
+  assert.equal(qr.docs[0].get('interestCategory'),'Quotation')
+  assert.equal((await leads(second).get()).size,0)
+  await visit(second)
   await p.getByText('Welcome back, Demo.').waitFor()
   assert(!await checkbox.isChecked())
   assert.equal((await getSession()).sharedWorkspaceIds.length,1)
@@ -46,8 +67,16 @@ try{
   await click('Confirm meeting')
   await p.getByText('Meeting confirmed').waitFor()
   const pass=(await getSession()).bookedPasses[0]
+  const appointment=db.doc('appointments/'+pass.id)
+  assert.equal((await appointment.get()).get('status'),'Scheduled')
+  assert.equal((await appointment.get()).get('workspaceId'),second)
+  assert.equal((await lock(pass).get()).exists,true)
+  assert.deepEqual((await leads(second).get()).docs.map(d=>d.get('source')).sort(),['Appointment booking','Stand QR code'])
   const probe=await fetch('http://127.0.0.1:5101/demo-kapt-local/us-central1/visitorMeeting',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:{id:pass.id,original:pass.startsAt,key:crypto.randomUUID(),action:'cancel'}})})
   assert.equal(probe.status,400)
+  assert.equal((await appointment.get()).get('status'),'Scheduled')
+  await p.reload()
+  await click('Manage meetings')
   await click('Reschedule')
   await p.locator('.v-task .v-alt').last().click()
   await p.locator('.v-controls button').last().click()
@@ -55,19 +84,26 @@ try{
   await click('Confirm new time')
   await p.getByText('Meeting rescheduled').waitFor()
   assert.notEqual((await getSession()).bookedPasses[0].startsAt,pass.startsAt)
+  const moved=(await getSession()).bookedPasses[0]
+  assert.equal((await appointment.get()).get('startsAt'),moved.startsAt)
+  assert.equal((await lock(pass).get()).exists,false)
+  assert.equal((await lock(moved).get()).exists,true)
   await click('Cancel meeting')
   await click('Confirm cancellation')
   await p.getByText('Meeting cancelled').waitFor()
   assert.equal((await getSession()).bookedPasses.length,0)
+  assert.equal((await appointment.get()).get('status'),'Cancelled')
+  assert.equal((await lock(moved).get()).exists,false)
+  assert.equal((await db.doc('visitorBookingAccess/'+pass.id).get()).exists,false)
   console.log('PASS booking, invalid key rejection, reschedule and cancellation')
-  await visit('visitor-preview')
+  await visit(first)
   await click('Edit details')
   await p.getByLabel('Full name').waitFor()
   await click('Use different details')
   await click('Clear saved details')
   assert.equal(await getSession(),null)
   await p.evaluate(()=>localStorage.setItem('kapt_visitor_session_sales-preview-expo',JSON.stringify({expiresAt:10})))
-  await visit('visitor-preview')
+  await visit(first)
   await p.getByLabel('Full name').waitFor()
   assert.equal(await getSession(),null)
   await visit('does-not-exist')
@@ -76,4 +112,19 @@ try{
   await p.getByText('KAPT · Local preview',{exact:true}).first().waitFor()
   assert.deepEqual(errors,[])
   console.log('PASS expiry, session reset, invalid link and directory')
-} catch(e){console.log((await p.locator('body').innerText()).slice(-520));throw e}finally{await b.close()}
+} catch(e){console.log((await p.locator('body').innerText()).slice(-520));throw e}finally{
+  await b.close()
+  const batch=db.batch()
+  for(const id of [first,second]){
+    batch.delete(profile(id))
+    for(const query of [leads(id),profile(id).collection('bookedSlots'),db.collection('appointments').where('workspaceId','==',id)]){
+      for(const d of (await query.get()).docs){
+        batch.delete(d.ref)
+        if(d.ref.parent.id==='appointments')batch.delete(db.doc('visitorBookingAccess/'+d.id))
+      }
+    }
+    for(const d of (await db.collection('notificationEvents').where('recipientUids','array-contains',id).get()).docs)batch.delete(d.ref)
+  }
+  await batch.commit()
+  await db.terminate()
+}

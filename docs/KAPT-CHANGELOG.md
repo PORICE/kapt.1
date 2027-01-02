@@ -156,3 +156,5 @@ Current working tree only. No production migrations, deployments or changes to e
 2027-01-02 · 30.01 · Removed company website, profile description, office address, exhibitor industry and goals prompts. Kept event categories, service requirements, optional stand publishing and consent. Existing schema fields remain readable.
 
 2027-01-02 · 30.02 · Optional Getting started guidance in the existing DS2 support popover for seven roles. Guides collapse and reopen without changing workflow state.
+
+2027-01-02 · 22.02 · Visitor integration tests now use unique temporary stands and inspect emulator writes and cleanup.
